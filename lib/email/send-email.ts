@@ -1,3 +1,5 @@
+import "server-only";
+
 /**
  * The app's only way to send email. Callers depend on `EmailSender`, not on Resend, so the
  * provider can be swapped (or faked in tests) without touching them.

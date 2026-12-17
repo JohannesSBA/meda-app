@@ -12,6 +12,23 @@ const SENSITIVE_KEY_PATTERN =
 const MAX_DEPTH = 6;
 
 /**
+ * Redacts sensitive query parameters in a path or URL, keeping the rest for debugging:
+ * "/callback?token=abc&page=2" -> "/callback?token=%5Bredacted%5D&page=2".
+ */
+export function redactUrl(pathOrUrl: string): string {
+  const queryStart = pathOrUrl.indexOf("?");
+  if (queryStart === -1) return pathOrUrl;
+  const hashStart = pathOrUrl.indexOf("#", queryStart);
+  const query = pathOrUrl.slice(queryStart + 1, hashStart === -1 ? undefined : hashStart);
+  const params = new URLSearchParams(query);
+  for (const key of new Set(params.keys())) {
+    if (SENSITIVE_KEY_PATTERN.test(key)) params.set(key, REDACTED);
+  }
+  // The fragment never reaches the server in a real request; drop it rather than risk a token.
+  return `${pathOrUrl.slice(0, queryStart)}?${params.toString()}`;
+}
+
+/**
  * Returns a JSON-safe deep copy of `value` with sensitive fields replaced by REDACTED.
  * Handles cycles, Errors, Dates, Maps and Sets so any context can be passed in safely.
  */
@@ -30,7 +47,9 @@ function redactValue(value: unknown, depth: number, seen: WeakSet<object>): unkn
   if (depth >= MAX_DEPTH) return "[truncated]";
   seen.add(value);
 
-  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString();
+  }
   if (value instanceof Error) {
     return { name: value.name, message: value.message };
   }

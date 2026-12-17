@@ -1,6 +1,7 @@
+import "server-only";
 import type { AlertConfig } from "@/lib/errors/alert-config";
 import type { Logger } from "@/lib/errors/logger";
-import { redact } from "@/lib/errors/redact";
+import { redact, redactUrl } from "@/lib/errors/redact";
 import type { EmailSender } from "@/lib/email/send-email";
 
 /** What was happening when the error occurred. Everything here is redacted before it leaves. */
@@ -54,7 +55,11 @@ export function createErrorReporter({
   const lastEmailedAt = new Map<string, number>();
   const reported = new WeakMap<object, Incident>();
 
-  return async (error, context) => {
+  const report: ErrorReporter = async (error, rawContext) => {
+    const context: ErrorContext = rawContext.request?.path
+      ? { ...rawContext, request: { ...rawContext.request, path: redactUrl(rawContext.request.path) } }
+      : rawContext;
+
     if (typeof error === "object" && error !== null) {
       const earlier = reported.get(error);
       // The same error object often passes through a wrapper and then Next's onRequestError.
@@ -103,6 +108,25 @@ export function createErrorReporter({
       });
     }
     return incident;
+  };
+
+  return async (error, context) => {
+    try {
+      return await report(error, context);
+    } catch (reportingError) {
+      // Last resort: something in the reporting path itself broke (e.g. a value the logger
+      // can't serialize). Keep the promise never to throw, and still leave a trace.
+      console.error(
+        JSON.stringify({
+          level: "error",
+          event: "error_alert.report_failed",
+          operation: context.operation,
+          error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+          reportingError: String(reportingError),
+        }),
+      );
+      return { id: "unreported", fingerprint: context.operation, email: "failed" };
+    }
   };
 }
 

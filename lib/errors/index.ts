@@ -1,3 +1,4 @@
+import "server-only";
 import { readAlertConfig, type AlertConfig } from "@/lib/errors/alert-config";
 import { logger } from "@/lib/errors/logger";
 import { createErrorReporter, type ErrorReporter } from "@/lib/errors/report-error";

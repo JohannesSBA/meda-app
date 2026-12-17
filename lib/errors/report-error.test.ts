@@ -108,6 +108,45 @@ describe("createErrorReporter", () => {
     expect(failing).toHaveBeenCalledTimes(2);
   });
 
+  it("redacts secrets in the request's query string", async () => {
+    const { report, logs, emails } = setup();
+    await report(new Error("boom"), {
+      operation: "payments.callback",
+      request: { method: "GET", path: "/callback?token=SECRET123&tx_ref=t1" },
+    });
+
+    expect(logs[0]).toMatchObject({
+      request: { path: "/callback?token=%5Bredacted%5D&tx_ref=t1" },
+    });
+    expect(emails[0].text).not.toContain("SECRET123");
+  });
+
+  it("never throws, even when the context cannot be logged", async () => {
+    const { report } = setup();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const hostile = {
+      get boom() {
+        throw new Error("getter exploded");
+      },
+    };
+
+    await expect(
+      report(new Error("original"), { operation: "op", details: { hostile } }),
+    ).resolves.toMatchObject({ id: "unreported", email: "failed" });
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("error_alert.report_failed"));
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it("logs and emails an error whose details hold an invalid date", async () => {
+    const { report, emails } = setup();
+    const incident = await report(new Error("boom"), {
+      operation: "op",
+      details: { startsAt: new Date("not a date") },
+    });
+    expect(incident.email).toBe("sent");
+    expect(emails[0].text).toContain('"startsAt": "Invalid Date"');
+  });
+
   it("only logs when no email sender is configured", async () => {
     const { report, logs } = setup({ sendEmail: null });
     expect((await report(new Error("boom"), loginContext)).email).toBe("disabled");

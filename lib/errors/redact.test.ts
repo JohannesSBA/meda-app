@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REDACTED, redact } from "@/lib/errors/redact";
+import { REDACTED, redact, redactUrl } from "@/lib/errors/redact";
 
 describe("redact", () => {
   it("hides passwords, tokens and keys at any depth", () => {
@@ -46,8 +46,28 @@ describe("redact", () => {
     });
   });
 
+  it("describes an invalid date instead of throwing", () => {
+    expect(redact({ when: new Date("bad") })).toEqual({ when: "Invalid Date" });
+  });
+
   it("returns primitives unchanged", () => {
     expect(redact("text")).toBe("text");
     expect(redact(null)).toBeNull();
+  });
+});
+
+describe("redactUrl", () => {
+  it("redacts sensitive query parameters and keeps the rest", () => {
+    expect(redactUrl("/callback?token=SECRET123&page=2&tx_ref=abc")).toBe(
+      "/callback?token=%5Bredacted%5D&page=2&tx_ref=abc",
+    );
+  });
+
+  it("redacts every copy of a repeated parameter and drops the fragment", () => {
+    expect(redactUrl("/reset?password=a&password=b#otp=1")).toBe("/reset?password=%5Bredacted%5D");
+  });
+
+  it("leaves a path without a query unchanged", () => {
+    expect(redactUrl("/events/42")).toBe("/events/42");
   });
 });
