@@ -50,21 +50,24 @@ export function parseSignUp(formData: FormData): Parsed<SignUpInput> {
   return { ok: true, input: { name, email: email.input, password } };
 }
 
-/** Turns a Neon Auth / Better Auth error code into words a person can act on. */
+/**
+ * Turns a Neon Auth error code into words a person can act on. The server SDK
+ * normalizes Better Auth's codes (INVALID_EMAIL_OR_PASSWORD, USER_ALREADY_EXISTS, ...)
+ * to these snake_case ones; network failures keep their NETWORK_* codes.
+ */
 export function messageForAuthError(code: string | undefined): string {
   switch (code) {
-    case "INVALID_EMAIL_OR_PASSWORD":
-    case "INVALID_PASSWORD":
-    case "INVALID_EMAIL":
     case "invalid_credentials":
       return errors.wrongCredentials;
-    case "USER_ALREADY_EXISTS":
-    case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
+    case "email_address_invalid":
+      return errors.emailInvalid;
+    case "user_already_exists":
+    case "email_exists":
       return errors.emailTaken;
-    case "PASSWORD_TOO_SHORT":
-      return errors.passwordTooShort;
-    case "PASSWORD_TOO_LONG":
-      return errors.passwordTooLong;
+    case "weak_password":
+      return errors.weakPassword;
+    case "over_request_rate_limit":
+      return errors.tooManyTries;
     default:
       return code?.startsWith("NETWORK_") ? errors.unreachable : errors.unknown;
   }

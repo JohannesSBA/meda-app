@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { AUTH_COPY } from "@/lib/auth/copy";
 import { messageForAuthError, parseSignIn, parseSignUp, type AuthFormState } from "@/lib/auth/forms";
 import { AFTER_SIGN_IN_PATH, getAuth } from "@/lib/auth/server";
 
@@ -31,7 +32,11 @@ export async function signUpAction(_previous: AuthFormState, formData: FormData)
   redirect(AFTER_SIGN_IN_PATH);
 }
 
-export async function signOutAction(): Promise<void> {
-  await getAuth().signOut();
+export type SignOutState = { error: string } | null;
+
+/** Leaves the session in place and reports it if Neon Auth couldn't end it, so nobody thinks they're signed out when they aren't. */
+export async function signOutAction(): Promise<SignOutState> {
+  const { error } = await getAuth().signOut();
+  if (error) return { error: AUTH_COPY.errors.signOutFailed };
   redirect("/");
 }

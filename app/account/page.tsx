@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { signOutAction } from "@/app/auth/actions";
+import { SignOutForm } from "@/app/account/_components/sign-out-form";
 import { AuthShell } from "@/app/auth/_components/auth-shell";
-import { ActionButton } from "@/components/ui/action-button";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 
@@ -30,12 +29,8 @@ async function AccountDetails() {
           <dd className="font-medium break-all">{user.email}</dd>
         </div>
       </dl>
-      <div className="flex flex-wrap items-center gap-4">
-        <form action={signOutAction}>
-          <ActionButton type="submit" variant="quiet">
-            {copy.signOut}
-          </ActionButton>
-        </form>
+      <div className="flex flex-wrap items-start gap-4">
+        <SignOutForm />
         <Link
           href="/"
           className="rounded-sm text-base underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"

@@ -67,10 +67,12 @@ describe("parseSignUp", () => {
 
 describe("messageForAuthError", () => {
   it.each([
-    ["INVALID_EMAIL_OR_PASSWORD", errors.wrongCredentials],
     ["invalid_credentials", errors.wrongCredentials],
-    ["USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", errors.emailTaken],
-    ["PASSWORD_TOO_SHORT", errors.passwordTooShort],
+    ["email_address_invalid", errors.emailInvalid],
+    ["user_already_exists", errors.emailTaken],
+    ["email_exists", errors.emailTaken],
+    ["weak_password", errors.weakPassword],
+    ["over_request_rate_limit", errors.tooManyTries],
     ["NETWORK_TIMEOUT", errors.unreachable],
     ["NETWORK_DNS", errors.unreachable],
     ["INTERNAL_ERROR", errors.unknown],

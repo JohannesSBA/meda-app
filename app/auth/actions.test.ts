@@ -55,7 +55,7 @@ describe("signInAction", () => {
   it("explains wrong credentials and never echoes the password", async () => {
     fakeAuth.signIn.email.mockResolvedValue({
       data: null,
-      error: { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid", status: 401, statusText: "" },
+      error: { code: "invalid_credentials", message: "Invalid", status: 401, statusText: "" },
     });
 
     const state = await signInAction(null, form({ email: "a@b.et", password: "wrong" }));
@@ -85,7 +85,7 @@ describe("signUpAction", () => {
   it("tells people when the email already has an account", async () => {
     fakeAuth.signUp.email.mockResolvedValue({
       data: null,
-      error: { code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", message: "", status: 422, statusText: "" },
+      error: { code: "user_already_exists", message: "", status: 422, statusText: "" },
     });
 
     const state = await signUpAction(null, form(valid));
@@ -112,5 +112,14 @@ describe("signOutAction", () => {
 
     await expect(signOutAction()).rejects.toThrow("REDIRECT /");
     expect(fakeAuth.signOut).toHaveBeenCalledOnce();
+  });
+
+  it("stays on the page and says so when signing out fails", async () => {
+    fakeAuth.signOut.mockResolvedValue({
+      data: null,
+      error: { code: "NETWORK_TIMEOUT", message: "", status: 0, statusText: "" },
+    });
+
+    await expect(signOutAction()).resolves.toEqual({ error: errors.signOutFailed });
   });
 });
