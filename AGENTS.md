@@ -131,7 +131,13 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
   - One branch per ticket number; follow-up work on the same ticket stays on that branch.
 - **Every PR title starts with its ticket number**: `ENG-XXXX: <what it does>`, e.g. `ENG-0001: Add frontend design skills`. [GUESS on the title format]
 - Commit messages follow Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`. [GUESS]
-- Keep PRs small and focused on one change; describe what changed and how it was checked.
+- Keep PRs small and focused on one change.
+- **Every PR description uses exactly these sections**, in this order (the template is `.github/pull_request_template.md`):
+  - `### Problem`: what is wrong or missing today, and why it matters.
+  - `### Goal`: what should be true once this PR is merged.
+  - `### Changes`: what was changed, grouped by area, as a short list.
+  - `### Testing`: how it was checked (commands run, screens checked, sizes) and the results.
+  - `### Additional Notes`: follow-ups, risks, open questions, screenshots. Write "None" if there are none.
 - CI must be green before merge.
 
 ## 16. Rules for AI agents
