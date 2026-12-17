@@ -1,5 +1,6 @@
 import "server-only";
 import { createNeonAuth } from "@neon/auth/next/server";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { readAuthConfig } from "@/lib/auth/config";
 
@@ -7,6 +8,12 @@ import { readAuthConfig } from "@/lib/auth/config";
 export const SIGN_IN_PATH = "/auth/sign-in";
 /** Where people land after signing in or creating an account. */
 export const AFTER_SIGN_IN_PATH = "/account";
+export const SIGN_UP_PATH = "/auth/sign-up";
+export const VERIFY_EMAIL_PATH = "/auth/verify-email";
+export const FORGOT_PASSWORD_PATH = "/auth/forgot-password";
+export const RESET_PASSWORD_PATH = "/auth/reset-password";
+/** Sign-in with a "password changed" note. */
+export const PASSWORD_CHANGED_PATH = "/auth/sign-in?password=changed";
 
 function createAuth() {
   const { baseUrl, cookieSecret } = readAuthConfig(process.env);
@@ -34,4 +41,17 @@ export async function getSignedInUser() {
   await connection();
   const { data } = await getAuth().getSession();
   return data?.user ?? null;
+}
+
+/** Neon Auth's session cookie is `__Secure-neon-auth.session_token`; match its end so a renamed prefix still works. */
+const SESSION_COOKIE_SUFFIX = "neon-auth.session_token";
+
+/**
+ * True when the browser sent a Neon Auth session cookie. Lets public screens such as sign-in
+ * skip the call to Neon Auth for visitors who can't be signed in (getSession always asks
+ * upstream when the cookie is missing).
+ */
+export async function hasSessionCookie(): Promise<boolean> {
+  const jar = await cookies();
+  return jar.getAll().some(({ name }) => name.endsWith(SESSION_COOKIE_SUFFIX));
 }

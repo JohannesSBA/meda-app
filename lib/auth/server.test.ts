@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const connection = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("next/server", () => ({ connection }));
 
+const cookieJar = vi.hoisted(() => ({ getAll: vi.fn((): { name: string }[] => []) }));
+vi.mock("next/headers", () => ({ cookies: async () => cookieJar }));
+
 const getSession = vi.hoisted(() => vi.fn());
 const createNeonAuth = vi.hoisted(() => vi.fn(() => ({ getSession })));
 vi.mock("@neon/auth/next/server", () => ({ createNeonAuth }));
@@ -54,5 +57,21 @@ describe("getSignedInUser", () => {
     const { getSignedInUser } = await import("@/lib/auth/server");
 
     await expect(getSignedInUser()).resolves.toBeNull();
+  });
+});
+
+describe("hasSessionCookie", () => {
+  it("sees Neon Auth's session cookie", async () => {
+    cookieJar.getAll.mockReturnValue([{ name: "theme" }, { name: "__Secure-neon-auth.session_token" }]);
+    const { hasSessionCookie } = await import("@/lib/auth/server");
+
+    await expect(hasSessionCookie()).resolves.toBe(true);
+  });
+
+  it("ignores other cookies", async () => {
+    cookieJar.getAll.mockReturnValue([{ name: "theme" }, { name: "__Secure-neon-auth.local.session_data" }]);
+    const { hasSessionCookie } = await import("@/lib/auth/server");
+
+    await expect(hasSessionCookie()).resolves.toBe(false);
   });
 });

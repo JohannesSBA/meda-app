@@ -1,6 +1,25 @@
 import type { NextConfig } from "next";
 
+/**
+ * Screens that show or take account details: never framed by another site (clickjacking),
+ * never leak the path to other sites, never cached by the browser or a shared proxy.
+ */
+const ACCOUNT_SCREEN_HEADERS = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Cache-Control", value: "private, no-store" },
+];
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      { source: "/auth/:path*", headers: ACCOUNT_SCREEN_HEADERS },
+      { source: "/account/:path*", headers: ACCOUNT_SCREEN_HEADERS },
+      { source: "/account", headers: ACCOUNT_SCREEN_HEADERS },
+    ];
+  },
   /* config options here */
   experimental: {
     agentFeedback: true,
