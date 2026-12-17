@@ -106,6 +106,7 @@ public/         static assets
 - **Server Components by default.** Add `"use client"` only when a component needs state, effects, browser APIs or event handlers, and push it as far down the tree as possible.
 - Fetch data in Server Components or in `lib/` functions they call. No client-side fetching for initial page data.
 - Mutations go through **Server Actions** (or `route.ts` handlers for external callers). Re-validate auth and input inside every action.
+- **Backend errors are reported, never swallowed.** Wrap every Server Action, `route.ts` handler and risky `lib/` function in `withErrorReporting({ operation: "area.action" }, fn)` from `@/lib/errors`; where you catch an error and recover, call `reportError(error, { operation, userId, details })`. Each report is logged as JSON with an incident id and emailed to `ERROR_ALERT_EMAIL_TO` (see `.env.example`). Anything that slips through is caught by `onRequestError` in `instrumentation.ts`. Use `logger` from `@/lib/errors` instead of `console.*` in server code. Pass inputs in `details` freely: passwords, tokens and keys are redacted.
 - With `cacheComponents` on, wrap dynamic parts in `<Suspense>` and use `"use cache"` deliberately; read the caching guide first.
 - Give every route segment that loads data a `loading.tsx` or a `<Suspense>` fallback, and an `error.tsx` where failure is possible.
 - Use `next/image` for images, `next/link` for internal links, `next/font` for fonts.

@@ -1,9 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// `server-only` throws outside a React Server Components build; the guard itself isn't under test.
-vi.mock("server-only", () => ({}));
-
 const NEON_URL = "postgresql://u:p@ep-example-123.us-east-1.aws.neon.tech/meda_app?sslmode=require";
 
 beforeEach(() => {
