@@ -1,26 +1,69 @@
 @import "tailwindcss";
 
+/*
+ * Colors come from the subject: a grass pitch, its chalk lines, and the
+ * red-brown earth around Addis Ababa. Light first; dark mode follows the OS.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --paper: #f3eddf;
+  --ink: #17201a;
+  --muted: #4f574f;
+  --rule: #d9d0bc;
+  --pitch: #23603a;
+  --pitch-deep: #1a4d2e;
+  --chalk: #f3eddf;
+  --clay: #c43200;
+  --on-clay: #f3eddf;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #111712;
+    --ink: #ece6d6;
+    --muted: #a9ad9f;
+    --rule: #2c362e;
+    --pitch: #1d4f30;
+    --pitch-deep: #163f26;
+    --chalk: #e8e1cf;
+    --clay: #ff7a4d;
+    --on-clay: #111712;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-pitch: var(--pitch);
+  --color-pitch-deep: var(--pitch-deep);
+  --color-chalk: var(--chalk);
+  --color-clay: var(--clay);
+  --color-on-clay: var(--on-clay);
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-display: var(--font-anybody), system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Display type for headings: Anybody at 75% width. */
+@utility font-title {
+  font-family: var(--font-display);
+  font-stretch: 75%;
+  font-weight: 560;
+  letter-spacing: -0.012em;
+  line-height: 1;
 }

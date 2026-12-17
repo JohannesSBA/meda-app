@@ -14,6 +14,12 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Vendored agent skills: third-party code, not ours to lint.
     ".agents/skills/**",
+    // Scratch output the design skill writes while working.
+    ".taste-skill/**",
+    // Test reports.
+    "playwright-report/**",
+    "test-results/**",
+    "coverage/**",
   ]),
 ]);
 

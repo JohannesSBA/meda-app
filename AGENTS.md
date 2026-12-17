@@ -18,6 +18,8 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 | Dev server | `npm run dev` |
 | Lint | `npm run lint` |
 | Build (also type-checks) | `npm run build` |
+| Unit and integration tests | `npm test` (Vitest; `npm run test:watch` while working) |
+| End-to-end tests | `npm run build && npm run test:e2e` (Playwright, runs against the production build) |
 
 - Use **npm** only. Do not add a `yarn.lock` or `pnpm-lock.yaml`.
 - Node 22 (matches CI). [GUESS: pin it with an `.nvmrc` / `engines` field.]
@@ -28,8 +30,9 @@ A change is done when:
 
 1. `npm run lint` passes with zero errors **and zero warnings**. [GUESS on warnings]
 2. `npm run build` passes (CI runs both on every PR).
-3. The change was checked in the running app if it touches UI.
-4. No `// @ts-ignore`, `eslint-disable`, or `any` was added to get there, unless the line has a comment saying why.
+3. **The change has tests, and `npm test` and `npm run test:e2e` pass.** See §14 for which kinds of test a change needs.
+4. The change was checked in the running app if it touches UI, and **the PR has screenshots of every changed screen** (see §15).
+5. No `// @ts-ignore`, `eslint-disable`, or `any` was added to get there, unless the line has a comment saying why.
 
 ### 3.1 Pragmatic checks before calling it done
 
@@ -158,10 +161,22 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - Ask before adding a dependency. Prefer the platform, React or Next built-ins first.
 - Pin exact versions for `next`, `react` and Tailwind (as now); don't upgrade them in a feature PR.
 
-## 14. Testing [GUESS: no tests exist yet]
+## 14. Testing
 
-- Unit tests with Vitest next to the file (`foo.test.ts`); end-to-end tests with Playwright in `e2e/`.
-- New logic in `lib/` gets unit tests; new user flows get at least one e2e test.
+**Everything needs tests.** A PR that adds or changes behavior without tests is not done (§3). Pick the kinds that fit the change; most changes need more than one.
+
+| Kind | Tool | Where | Use it for |
+| --- | --- | --- | --- |
+| Unit | Vitest | next to the file: `lib/foo.test.ts` | Pure logic in `lib/`: formatting, money, time zones, validation, capacity rules. Every exported function in `lib/` has unit tests. |
+| Integration | Vitest + Testing Library (jsdom) | next to the component: `app/_components/foo.test.tsx`, `app/page.test.tsx` | A component or page rendered with its real children: what the user sees, what happens on click, links that point somewhere real. Query by role and name, not by class or DOM shape. |
+| End-to-end | Playwright | `e2e/*.spec.ts` | Each user flow (find an event, book, pay, create an event) in a real browser against the production build, at desktop and phone sizes (both Playwright projects run every spec). |
+
+- A bug fix starts with a test that fails without the fix.
+- Test behavior through the public interface; don't assert on internal state or Tailwind classes.
+- Use a fixed clock and fixed sample data; tests must not depend on today's date, the machine's time zone or the network.
+- Server Actions and `route.ts` handlers get integration tests that call them directly; Chapa and other vendors are faked at the thin `lib/` module that wraps them (§3.2), never called for real in tests.
+- No skipped (`.skip`, `.only`) or flaky tests on `main`. If a test is flaky, fix it or remove it in the same PR and say why.
+- CI runs lint, unit and integration tests, the build, then the e2e tests on every PR. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
 
 ## 15. Git and pull requests
 
@@ -173,12 +188,13 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - **Every PR title starts with its ticket number**: `ENG-XXXX: <what it does>`, e.g. `ENG-0001: Add frontend design skills`. [GUESS on the title format]
 - Commit messages follow Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`. [GUESS]
 - Keep PRs small and focused on one change.
-- **Every PR description uses exactly these sections**, in this order (the template is `.github/pull_request_template.md`):
+- **Every PR description uses these sections**, in this order (the template is `.github/pull_request_template.md`):
   - `### Problem`: what is wrong or missing today, and why it matters.
   - `### Goal`: what should be true once this PR is merged.
   - `### Changes`: what was changed, grouped by area, as a short list.
   - `### Testing`: how it was checked (commands run, screens checked, sizes) and the results.
-  - `### Additional Notes`: follow-ups, risks, open questions, screenshots. Write "None" if there are none.
+  - `### Additional Notes`: follow-ups, risks, open questions. Write "None" if there are none.
+  - `### Screenshots` (optional section, always last): **required whenever the PR changes anything a user can see** (pages, components, styles, copy). Show every changed screen at phone (390px wide) and desktop (1440px wide), and before/after when changing an existing screen. Drag the images into the PR description so GitHub hosts them; if you can't upload (for example as an agent), commit them under `docs/screenshots/eng-XXXX/` on the branch and link them. Delete the section only when the PR has no visible change.
 - CI must be green before merge.
 
 ## 16. Rules for AI agents
