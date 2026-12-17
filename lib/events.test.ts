@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import {
+  bookingTotalSantim,
+  clampSpots,
+  groupEventsByDay,
+  isSoldOut,
+  MAX_SPOTS_PER_BOOKING,
+  sortByStart,
+  type EventListing,
+} from "@/lib/events";
+
+function makeEvent(overrides: Partial<EventListing>): EventListing {
+  return {
+    id: "e",
+    title: "Game",
+    kind: "Pickup game",
+    venue: "Pitch",
+    area: "Bole",
+    startsAt: "2026-12-19T13:00:00Z",
+    durationMinutes: 60,
+    priceSantim: 10000,
+    capacity: 10,
+    spotsLeft: 5,
+    ...overrides,
+  };
+}
+
+describe("sortByStart", () => {
+  it("orders by start time without changing the input", () => {
+    const input = [
+      makeEvent({ id: "late", startsAt: "2026-12-20T10:00:00Z" }),
+      makeEvent({ id: "early", startsAt: "2026-12-19T10:00:00Z" }),
+    ];
+    expect(sortByStart(input).map((e) => e.id)).toEqual(["early", "late"]);
+    expect(input[0]?.id).toBe("late");
+  });
+});
+
+describe("groupEventsByDay", () => {
+  it("groups by Addis Ababa day, in order", () => {
+    const days = groupEventsByDay([
+      makeEvent({ id: "sun", startsAt: "2026-12-20T09:00:00Z" }),
+      makeEvent({ id: "sat-pm", startsAt: "2026-12-19T13:00:00Z" }),
+      makeEvent({ id: "sat-am", startsAt: "2026-12-19T05:00:00Z" }),
+    ]);
+    expect(days.map((d) => d.weekday)).toEqual(["Saturday", "Sunday"]);
+    expect(days[0]?.events.map((e) => e.id)).toEqual(["sat-am", "sat-pm"]);
+  });
+
+  it("puts an event at 1 AM EAT on its Addis day, not its UTC day", () => {
+    const days = groupEventsByDay([makeEvent({ startsAt: "2026-12-18T22:00:00Z" })]);
+    expect(days[0]?.key).toBe("2026-12-19");
+  });
+
+  it("returns nothing for no events", () => {
+    expect(groupEventsByDay([])).toEqual([]);
+  });
+});
+
+describe("isSoldOut", () => {
+  it("is true only when no spots are left", () => {
+    expect(isSoldOut({ spotsLeft: 0 })).toBe(true);
+    expect(isSoldOut({ spotsLeft: 1 })).toBe(false);
+  });
+});
+
+describe("clampSpots", () => {
+  it("keeps at least one spot", () => {
+    expect(clampSpots(0, 5)).toBe(1);
+    expect(clampSpots(-3, 5)).toBe(1);
+  });
+
+  it("never goes above the spots left", () => {
+    expect(clampSpots(4, 3)).toBe(3);
+  });
+
+  it("never goes above the per-booking limit", () => {
+    expect(clampSpots(100, 100)).toBe(MAX_SPOTS_PER_BOOKING);
+    expect(clampSpots(Number.POSITIVE_INFINITY, 100)).toBe(MAX_SPOTS_PER_BOOKING);
+  });
+
+  it("returns zero when the event is full", () => {
+    expect(clampSpots(1, 0)).toBe(0);
+  });
+
+  it("drops fractions", () => {
+    expect(clampSpots(2.7, 5)).toBe(2);
+  });
+});
+
+describe("bookingTotalSantim", () => {
+  it("multiplies price by spots", () => {
+    expect(bookingTotalSantim(15000, 3)).toBe(45000);
+    expect(bookingTotalSantim(0, 3)).toBe(0);
+  });
+});
+
+describe("clampSpots with bad input", () => {
+  it("treats NaN as one spot", () => {
+    expect(clampSpots(Number.NaN, 5)).toBe(1);
+  });
+});

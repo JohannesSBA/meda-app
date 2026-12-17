@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import {
+  dayKey,
+  formatEtb,
+  formatShortWeekday,
+  formatTime,
+  formatTimeRange,
+  formatWeekday,
+} from "@/lib/format";
+
+describe("formatEtb", () => {
+  it("drops decimals for whole birr", () => {
+    expect(formatEtb(15000)).toBe("150 ETB");
+  });
+
+  it("keeps two decimals when there are santim", () => {
+    expect(formatEtb(15050)).toBe("150.50 ETB");
+    expect(formatEtb(5)).toBe("0.05 ETB");
+  });
+
+  it("groups thousands", () => {
+    expect(formatEtb(1_250_000)).toBe("12,500 ETB");
+  });
+
+  it("calls zero free", () => {
+    expect(formatEtb(0)).toBe("Free");
+  });
+
+  it("rejects negative or fractional santim", () => {
+    expect(() => formatEtb(-1)).toThrow(RangeError);
+    expect(() => formatEtb(10.5)).toThrow(RangeError);
+  });
+});
+
+describe("times in Addis Ababa", () => {
+  // 13:00 UTC is 4:00 PM in Addis Ababa (UTC+3, no daylight saving).
+  const saturdayAfternoon = "2026-12-19T13:00:00Z";
+
+  it("formats the time in EAT", () => {
+    expect(formatTime(saturdayAfternoon)).toBe("4:00 PM");
+  });
+
+  it("can format in another zone", () => {
+    expect(formatTime(saturdayAfternoon, "UTC")).toBe("1:00 PM");
+  });
+
+  it("formats a range", () => {
+    expect(formatTimeRange(saturdayAfternoon, 90)).toMatch(/^4:00\s*–\s*5:30\sPM$/);
+  });
+
+  it("names the weekday", () => {
+    expect(formatWeekday(saturdayAfternoon)).toBe("Saturday");
+    expect(formatShortWeekday(saturdayAfternoon)).toBe("Sat");
+  });
+
+  it("puts a late UTC evening on the next Addis day", () => {
+    // 22:30 UTC Friday is 1:30 AM Saturday in Addis Ababa.
+    expect(dayKey("2026-12-18T22:30:00Z")).toBe("2026-12-19");
+    expect(formatWeekday("2026-12-18T22:30:00Z")).toBe("Saturday");
+  });
+});
