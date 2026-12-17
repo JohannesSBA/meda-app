@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
-
 const connection = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("next/server", () => ({ connection }));
 
