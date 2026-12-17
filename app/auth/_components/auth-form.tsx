@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type AuthFormState } from "@/lib/auth/forms";
@@ -10,9 +11,6 @@ type AuthFormProps = {
   action: (previous: AuthFormState, formData: FormData) => Promise<AuthFormState>;
 };
 
-const FIELD =
-  "min-h-12 w-full rounded-lg border border-rule bg-paper px-4 py-3 text-base text-ink placeholder:text-muted focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
-const LABEL = "text-base font-medium";
 
 /** Email-and-password form for signing in or creating an account. */
 export function AuthForm({ mode, action }: AuthFormProps) {
@@ -79,7 +77,7 @@ export function AuthForm({ mode, action }: AuthFormProps) {
       </div>
 
       {state && (
-        <p id={errorId} role="alert" className="rounded-lg border border-clay px-4 py-3 text-base text-clay">
+        <p id={errorId} role="alert" className={ERROR_BOX}>
           {state.error}
         </p>
       )}

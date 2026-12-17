@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { TextLink } from "@/app/auth/_components/text-link";
 
 type SwitchLinkProps = { prompt: string; label: string; href: string };
 
@@ -6,13 +6,7 @@ type SwitchLinkProps = { prompt: string; label: string; href: string };
 export function SwitchLink({ prompt, label, href }: SwitchLinkProps) {
   return (
     <p>
-      <span className="text-muted">{prompt}</span>{" "}
-      <Link
-        href={href}
-        className="rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-      >
-        {label}
-      </Link>
+      <span className="text-muted">{prompt}</span> <TextLink href={href}>{label}</TextLink>
     </p>
   );
 }
