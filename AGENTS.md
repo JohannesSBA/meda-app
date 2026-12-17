@@ -122,9 +122,15 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - Unit tests with Vitest next to the file (`foo.test.ts`); end-to-end tests with Playwright in `e2e/`.
 - New logic in `lib/` gets unit tests; new user flows get at least one e2e test.
 
-## 15. Git and pull requests [GUESS]
+## 15. Git and pull requests
 
 - Branch from `main`; never push to `main` directly.
+- **Every branch is named `johannes/eng-XXXX/<short-kebab-description>`**, e.g. `johannes/eng-0001/add-new-skills-for-the-frontend`.
+  - `XXXX` is a 4-digit, zero-padded ticket number that goes up by one for each new piece of work (`eng-0001`, `eng-0002`, ...). Never reuse a number.
+  - To find the next number, list the existing ones (`git fetch --all && git branch -a | grep -o 'eng-[0-9]\{4\}' | sort -u | tail -1`) and add one.
+  - One branch per ticket number; follow-up work on the same ticket stays on that branch.
+- **Every PR title starts with its ticket number**: `ENG-XXXX: <what it does>`, e.g. `ENG-0001: Add frontend design skills`. [GUESS on the title format]
+- Commit messages follow Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`. [GUESS]
 - Commit messages follow Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`.
 - Keep PRs small and focused on one change; describe what changed and how it was checked.
 - CI must be green before merge.
