@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "design-taste-frontend": {
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "computedHash": "3cfe2c834c9e9a661f7bbae2ca3b98893a46169c0b00ec3d8d153c99f9b4778a"
+    }
+  }
+}

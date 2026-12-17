@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored agent skills: third-party code, not ours to lint.
+    ".agents/skills/**",
   ]),
 ]);
 
