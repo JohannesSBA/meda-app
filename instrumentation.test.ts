@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const request = { path: "/events?page=2", method: "GET", headers: { cookie: "session=abc" } };
+const context = {
+  routerKind: "App Router",
+  routePath: "/events",
+  routeType: "render",
+  renderSource: "react-server-components",
+  revalidateReason: undefined,
+} as const;
+
+describe("onRequestError", () => {
+  let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("ERROR_ALERT_EMAIL_TO", "");
+    fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ id: "email_1" }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("logs uncaught server errors and emails the default address through Resend", async () => {
+    const { onRequestError } = await import("@/instrumentation");
+
+    await onRequestError(new Error("events query failed"), request, context);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.resend.com/emails");
+    const body = JSON.parse(String(init?.body));
+    expect(body.to).toEqual(["johannesseleshi@gmail.com"]);
+    expect(body.subject).toContain("render:/events failed: events query failed");
+    expect(body.text).toContain("Request: GET /events?page=2");
+    expect(body.text).not.toContain("session=abc");
+
+    const logged = JSON.parse(vi.mocked(console.error).mock.calls[0][0]);
+    expect(logged).toMatchObject({ event: "backend.error", operation: "render:/events" });
+  });
+
+  it("does not report again an error a withErrorReporting wrapper already reported", async () => {
+    const { withErrorReporting } = await import("@/lib/errors");
+    const { onRequestError } = await import("@/instrumentation");
+    const action = withErrorReporting({ operation: "auth.login" }, async () => {
+      throw new Error("login failed");
+    });
+
+    const error = await action().catch((caught: unknown) => caught);
+    await onRequestError(error, request, { ...context, routeType: "action" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("still logs, without emailing, when no Resend key is set", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    const { onRequestError } = await import("@/instrumentation");
+
+    await onRequestError(new Error("boom"), request, context);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("error_alert.email_disabled"));
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("backend.error"));
+  });
+
+  it("keeps logging errors when the alert settings are invalid", async () => {
+    vi.stubEnv("ERROR_ALERT_EMAIL_TO", "nope");
+    const { onRequestError } = await import("@/instrumentation");
+
+    await onRequestError(new Error("boom"), request, context);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("error_alert.config_invalid"));
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("backend.error"));
+  });
+});
