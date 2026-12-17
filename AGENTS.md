@@ -31,6 +31,47 @@ A change is done when:
 3. The change was checked in the running app if it touches UI.
 4. No `// @ts-ignore`, `eslint-disable`, or `any` was added to get there, unless the line has a comment saying why.
 
+### 3.1 Pragmatic checks before calling it done
+
+These come from *The Pragmatic Programmer* (Hunt and Thomas). Answer each one for your diff; if one fails, fix it or say why in the PR's Additional Notes.
+
+- **ETC (Easier To Change)**: is the code easier to change after this PR than before? If the next likely change (a new sport, a new payment state, Amharic text) would need edits in many places, it isn't done.
+- **DRY**: every piece of knowledge (a rule, a constant, a type, a validation schema, a price calculation) has one source. No copy-pasted logic, no second hand-written copy of a type that could be derived (for example with `z.infer`, generated DB types or `ReturnType`). Duplicated *text* that happens to look alike but means different things is fine; duplicated *knowledge* is not.
+- **Orthogonality**: changing one thing doesn't break an unrelated one. UI doesn't know about Chapa's API shape; payment code doesn't know about React; the map doesn't know how events are stored.
+- **No broken windows**: you didn't leave behind dead code, commented-out code, stray `console.log`, `TODO`s without an issue/ticket number, or warnings. If you saw a broken window nearby and didn't fix it, note it in the PR.
+- **No programming by coincidence**: you can explain why the code works, not just that it does. No "it passed when I added a `setTimeout`/`await`/`key`". Remove anything you added while debugging that you can't justify.
+- **Crash early, fail loudly**: bad input and impossible states throw (or return a typed error) at the point they're found, instead of being swallowed or turned into a default that hides the bug. No empty `catch {}`.
+- **Finish what you start**: whoever opens a resource closes it (DB transactions, file handles, listeners, timers, subscriptions, `AbortController`s). Every `useEffect` that subscribes also cleans up.
+- **Good-enough, on purpose**: the PR meets the stated goal and the quality bar here, and doesn't gold-plate beyond it. Scope that was cut is listed in Additional Notes.
+- **Tested in the code's own terms**: tests check behavior through the public interface, and the code was shaped to be easy to test (see §3.2, "Design to test").
+
+### 3.2 Implementation rules
+
+Follow these while writing the code, not only when reviewing it.
+
+**Design for change**
+- **ETC is the tie-breaker.** When two designs both work, pick the one that's easier to change later. When you can't tell, pick the one that's easier to replace.
+- **DRY across layers, too.** Define a shape once (e.g. a Zod schema in `lib/`) and derive the form validation, the Server Action input type and the DB insert from it. Constants like ticket limits, currency and time zone live in one module.
+- **Orthogonal modules.** Each module has one job and a small public surface. Talk to Chapa, the database, maps and email through a thin module in `lib/` so the rest of the app depends on our interface, not the vendor's (this is also what makes them swappable: **reversibility**, there are no final decisions).
+- **Decouple.** Follow the Law of Demeter: call methods on what you were given, not on what it returns (`event.venue.owner.payoutAccount.id` is a smell). **Tell, don't ask**: ask an object/module to do the thing instead of pulling its data out and deciding for it. Avoid global mutable state.
+- **Prefer composition and plain functions over inheritance.** Transform data in small, pure steps (input → validate → compute → persist → render) rather than mutating shared objects.
+- **Configuration is data.** Values that differ by environment or that ops may change (URLs, fees, feature flags, limits) come from validated config/env, not from literals in code.
+
+**Work in small, checked steps**
+- **Don't outrun your headlights.** Make small changes and check each one (types, lint, tests, the running app) before stacking the next on top.
+- **Tracer bullets for new features.** Get a thin version working end to end first (UI → Server Action → `lib/` → DB → back to UI) and then widen it, instead of finishing one layer in isolation.
+- **Prototypes are thrown away.** If you spike something to learn, don't ship the spike; rewrite it to these standards, or mark it clearly and keep it out of `main`.
+- **Refactor early, refactor often**, but in separate commits from behavior changes, and with tests green before and after.
+
+**Make the code honest**
+- **Design by contract.** State what a function expects and guarantees: typed inputs and outputs, validation at the boundary (§5), and `assert`-style checks for invariants that must never break (e.g. seats taken never exceed capacity, a paid ticket always has a verified `tx_ref`).
+- **Assertive programming.** If you think "this can't happen", check it and throw with a clear message. Don't turn assertions off in production.
+- **Crash early.** Don't continue with a half-valid state. In Server Actions, fail before any side effect (charge, insert, email) when input or auth is wrong.
+- **Don't program by coincidence.** Read the docs for APIs you use (especially this Next.js version, see §16); don't rely on undocumented behavior or on ordering that happens to work.
+- **Design to test.** Write the test, or at least know how you'll test it, before or while writing the code. Code that is hard to test is usually too coupled; fix the design, don't skip the test.
+- **Name things for what they mean** in Meda's domain (event, reservation, ticket, organizer, venue), and rename when the meaning changes. A misleading name is a broken window.
+- **Keep knowledge in plain text and in the repo.** Decisions that future changes depend on go in code comments that explain *why*, in this file, or in the PR, not only in chat.
+
 ## 4. Project structure [GUESS]
 
 ```
