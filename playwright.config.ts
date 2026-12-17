@@ -30,5 +30,12 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
+    // Placeholder Neon Auth settings so auth pages and the account redirect work offline.
+    // No test signs in for real; a real .env.local still wins when it sets these.
+    env: {
+      NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL ?? "https://auth.example.invalid/neondb/auth",
+      NEON_AUTH_COOKIE_SECRET:
+        process.env.NEON_AUTH_COOKIE_SECRET ?? "e2e-placeholder-cookie-secret-0123456789",
+    },
   },
 });

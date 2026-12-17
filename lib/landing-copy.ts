@@ -14,6 +14,7 @@ export const LANDING_COPY = {
     { href: "#players", label: "How it works" },
     { href: "#payments", label: "Payments" },
     { href: "#organizers", label: "Host an event" },
+    { href: "/auth/sign-in", label: "Sign in" },
   ],
   opening: {
     context:
