@@ -131,7 +131,6 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
   - One branch per ticket number; follow-up work on the same ticket stays on that branch.
 - **Every PR title starts with its ticket number**: `ENG-XXXX: <what it does>`, e.g. `ENG-0001: Add frontend design skills`. [GUESS on the title format]
 - Commit messages follow Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`. [GUESS]
-- Commit messages follow Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`.
 - Keep PRs small and focused on one change; describe what changed and how it was checked.
 - CI must be green before merge.
 
