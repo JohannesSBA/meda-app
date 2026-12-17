@@ -1,0 +1,47 @@
+/** Every word the account screens show, in one place so it can be translated later. */
+export const AUTH_COPY = {
+  signIn: {
+    title: "Sign in",
+    metaTitle: "Sign in · Meda",
+    intro: "Sign in to book spots and see your games.",
+    submit: "Sign in",
+    pending: "Signing in…",
+    switchPrompt: "New to Meda?",
+    switchLink: "Create an account",
+  },
+  signUp: {
+    title: "Create your account",
+    metaTitle: "Create an account · Meda",
+    intro: "One account for booking spots and hosting events.",
+    submit: "Create account",
+    pending: "Creating account…",
+    switchPrompt: "Already have an account?",
+    switchLink: "Sign in",
+  },
+  account: {
+    title: "Your account",
+    metaTitle: "Your account · Meda",
+    loading: "Loading your account…",
+    nameLabel: "Name",
+    emailLabel: "Email",
+    signOut: "Sign out",
+    backHome: "Back to Meda",
+  },
+  fields: {
+    name: "Your name",
+    email: "Email",
+    password: "Password",
+    passwordHint: "At least 8 characters.",
+  },
+  errors: {
+    nameRequired: "Enter your name.",
+    emailInvalid: "Enter a valid email address.",
+    passwordTooShort: "Use at least 8 characters for your password.",
+    passwordTooLong: "Use at most 128 characters for your password.",
+    passwordRequired: "Enter your password.",
+    wrongCredentials: "That email and password don't match. Try again.",
+    emailTaken: "There's already an account with that email. Sign in instead.",
+    unreachable: "We couldn't reach the sign-in service. Check your connection and try again.",
+    unknown: "Something went wrong. Try again.",
+  },
+} as const;
