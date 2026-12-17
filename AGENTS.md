@@ -20,6 +20,8 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 | Build (also type-checks) | `npm run build` |
 | Unit and integration tests | `npm test` (Vitest; `npm run test:watch` while working) |
 | End-to-end tests | `npm run build && npm run test:e2e` (Playwright, runs against the production build) |
+| New migration after editing `lib/db/schema.ts` | `npm run db:generate` (commit the files it writes in `drizzle/`) |
+| Apply migrations | `npm run db:migrate` (needs `DATABASE_URL`) |
 
 - Use **npm** only. Do not add a `yarn.lock` or `pnpm-lock.yaml`.
 - Node 22 (matches CI). [GUESS: pin it with an `.nvmrc` / `engines` field.]
