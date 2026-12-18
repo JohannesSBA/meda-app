@@ -1,0 +1,101 @@
+import type { LegalDocument } from "@/lib/legal/types";
+
+/** How Meda protects accounts, payments and tickets, and how to report a security problem. */
+export const SECURITY: LegalDocument = {
+  slug: "security",
+  title: "Security",
+  summary: "How Meda protects your account, your payments and your tickets, and how to tell us about a security problem.",
+  sections: [
+    {
+      id: "accounts",
+      heading: "Your account",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Passwords are stored only in a scrambled form that can't be turned back into the password.",
+            "New accounts confirm their email with a code before they work. Password resets also need a code sent to your email.",
+            "Changing your password signs you out of your other sessions. Deleting your account needs your password.",
+            "Sign-in pages can't be shown inside another website, which blocks a common trick for stealing clicks.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "payments",
+      heading: "Payments",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "You pay on Chapa's page. Meda never sees your card, bank or mobile money details.",
+            "Meda's keys for Chapa stay on Meda's servers and never reach your browser.",
+            "A booking counts as paid only after Meda's server checks the payment with Chapa, so a faked \"payment done\" page can't confirm a booking.",
+            "Each payment has its own unguessable reference, and the same payment can't be counted twice.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "tickets",
+      heading: "Tickets",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "Ticket QR codes are signed by Meda. A code that was edited or made up won't scan, and a ticket for a different event is refused. Signing doesn't stop copying: a copy of a valid code works until the ticket is first checked in, and after that every scan shows when it was checked in. Don't share your ticket.",
+        },
+      ],
+    },
+    {
+      id: "access",
+      heading: "Who can do what",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Only an event's host can edit it, cancel it, message its guests or check people in.",
+            "Only a group's organizers can invite people, replace the invite link or schedule group events. Invite links are long random codes.",
+            "Every action is checked on Meda's server, not only in your browser.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "admin-safeguards",
+      heading: "Admin safeguards",
+      status: "building",
+      blocks: [
+        {
+          kind: "p",
+          text: "Admin tools will be open only to a short list of Meda staff, and every admin action will be recorded. An admin viewing Meda as you won't be able to pay, delete your account or change your password.",
+        },
+      ],
+    },
+    {
+      id: "monitoring",
+      heading: "Watching for problems",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "Errors on Meda's servers are recorded and emailed to Meda's team straight away, with passwords, codes and keys removed. Work on fraud protection (host checks, payout holds and event reports) is described on the How Meda works page.",
+        },
+      ],
+    },
+    {
+      id: "report",
+      heading: "Report a security problem",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "If you find a security problem in Meda, please tell us through the Contact page before telling anyone else, and give us time to fix it. Don't access other people's accounts or data, and don't disrupt the service while testing.",
+        },
+      ],
+    },
+  ],
+};

@@ -12,7 +12,7 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 
 const { config, default: proxy } = await import("@/proxy");
-import { ADMIN_ROUTES, checkInPath, eventPath, managePath, paymentReturnPath, PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, checkInPath, eventPath, LEGAL_PATHS, managePath, paymentReturnPath, PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
 
@@ -39,7 +39,7 @@ describe("proxy matcher", () => {
     expect(matches("/auth/verify-email")).toBe(false);
   });
 
-  it.each([...Object.values(PUBLIC_ROUTES), "/events?q=bole"])("leaves %s public", (path) => {
+  it.each([...Object.values(PUBLIC_ROUTES), ...LEGAL_PATHS, "/events?q=bole"])("leaves %s public", (path) => {
     expect(matches(path)).toBe(false);
   });
 });

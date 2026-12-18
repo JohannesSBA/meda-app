@@ -8,6 +8,7 @@ import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import type { Copies } from "@/lib/i18n/copy";
+import { LEGAL_COPY } from "@/lib/legal-copy";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
@@ -28,6 +29,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   EVENT_PAGE_COPY,
   EVENT_SEARCH_COPY,
   GROUPS_COPY,
+  LEGAL_COPY,
   MANAGE_COPY,
   MY_EVENTS_COPY,
   NOTIFICATIONS_COPY,
