@@ -78,6 +78,11 @@ export function formatShortDate(iso: string, locale: Locale = DEFAULT_LOCALE, ti
   );
 }
 
+/** "December 18, 2026" in Addis Ababa time. */
+export function formatLongDate(iso: string, locale: Locale = DEFAULT_LOCALE, timeZone = ADDIS_ABABA_TIME_ZONE): string {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "long", day: "numeric", year: "numeric", timeZone }).format(new Date(iso));
+}
+
 /** "December 2026" in Addis Ababa time. */
 export function formatMonthYear(iso: string, locale: Locale = DEFAULT_LOCALE, timeZone = ADDIS_ABABA_TIME_ZONE): string {
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "long", year: "numeric", timeZone }).format(new Date(iso));

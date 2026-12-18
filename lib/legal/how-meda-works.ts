@@ -1,0 +1,249 @@
+import type { LegalDocument } from "@/lib/legal/types";
+
+/**
+ * Every rule Meda runs on, in one place: what happens when you book, pay, cancel, host, run a
+ * group or delete your account, and what admins can do. Sections marked `building` are decided but
+ * not live yet; `pending` blocks are open decisions. Update this page in the same PR as the feature.
+ */
+export const HOW_MEDA_WORKS: LegalDocument = {
+  slug: "how-meda-works",
+  title: "How Meda works",
+  summary:
+    "The rules behind booking, paying, refunds, hosting, groups, account deletion and admin tools. Some parts are still being built; they are marked.",
+  sections: [
+    {
+      id: "accounts",
+      heading: "Accounts",
+      status: "live",
+      blocks: [
+        { kind: "p", text: "You can browse and search events without an account. You need one to book, host an event or join a group." },
+        {
+          kind: "list",
+          items: [
+            "You sign up with your name, email and a password. We email you a code to confirm the address before the account works.",
+            "If you forget your password, we email you a code to set a new one.",
+            "You can change your name, picture, password and language in Settings.",
+            "Your name is shown to other people on events you host and to hosts of events you book. Your email is not shown to other people.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "events",
+      heading: "Hosting events",
+      status: "live",
+      blocks: [
+        { kind: "p", text: "Anyone with an account can create an event: football and other sports, run clubs, wellness sessions, classes and more." },
+        {
+          kind: "list",
+          items: [
+            "An event has a type, a start time and length, a venue on the map, a number of spots and a price. A price of 0 makes it free.",
+            "Times are shown in East Africa Time (UTC+3).",
+            "Public events appear in search and on the map. A group can make an event members-only: it is left out of search and the map, and only the group's members can book it. Anyone who has its link can still open its page.",
+            "When a host changes an event's time or place, everyone booked gets a notification and an email.",
+            "Hosts can send a short message (up to 500 characters) to everyone booked. It is sent by email.",
+            "When a host cancels an event, everyone booked is told by notification and email, and everyone who paid is owed a full refund.",
+            "Hosts check guests in at the door by scanning the QR code on their ticket.",
+          ],
+        },
+        {
+          kind: "pending",
+          text: "What happens to the events someone hosts when they delete their account. Today the events stay up, so guests keep their bookings.",
+        },
+      ],
+    },
+    {
+      id: "booking",
+      heading: "Booking spots",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "You can book up to 6 spots at a time, as long as the event has room and hasn't started.",
+            "A free booking is confirmed straight away.",
+            "A paid booking holds your spots for 15 minutes while you pay. If you don't finish paying in time, the spots go back on sale.",
+            "Two people can never take the last spot: each booking checks and takes its spots in one step.",
+            "Each confirmed booking has a ticket with a QR code. The code is signed by Meda, so an edited or made-up code won't scan. A copy of your code works until the ticket is first checked in, so don't share it.",
+            "You can cancel a booking any time before the event starts, unless the host has already checked you in.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "payments",
+      heading: "Paying",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Payments go through Chapa, in Ethiopian birr. Meda never sees your card, bank or mobile money details.",
+            "Your booking counts as paid only after Meda checks the payment with Chapa. Coming back to Meda's page alone doesn't confirm it.",
+            "Chapa may add its own processing fee. That fee is Chapa's, not Meda's.",
+          ],
+        },
+        {
+          kind: "p",
+          text: "If Chapa takes your money but Meda can't give you the spots (your hold ran out and the event filled up, the event started, or it was cancelled), you are owed the money back. You are never charged for spots you didn't get.",
+        },
+      ],
+    },
+    {
+      id: "refunds",
+      heading: "Refunds",
+      status: "live",
+      blocks: [
+        { kind: "p", text: "You get a full refund of what you paid Meda when:" },
+        {
+          kind: "list",
+          items: [
+            "you cancel a paid booking before the event starts;",
+            "the host cancels the event;",
+            "your payment arrived but your spots couldn't be confirmed (see Paying).",
+          ],
+        },
+        {
+          kind: "p",
+          text: "Meda's team is alerted about every refund owed and sends it back through Chapa to the way you paid. We are building an admin page that sends Chapa refunds in one step and records who refunded what and when.",
+        },
+        {
+          kind: "p",
+          text: "Deleting your account does not cancel or refund your bookings. Cancel any paid bookings first if you want your money back.",
+        },
+        { kind: "pending", text: "How long a refund takes to reach you. It depends on Chapa and your bank or wallet." },
+      ],
+    },
+    {
+      id: "host-payouts",
+      heading: "Getting paid as a host",
+      status: "building",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Hosts of paid events add a bank or mobile money account in Settings. Chapa checks the account. Meda keeps only the bank's name, the account name and the last four digits.",
+            "Meda takes a fee from each paid booking. Hosts see what guests paid, Meda's fee, their share and any money owed back to guests, per event.",
+            "Hosts Meda has verified are paid their share at checkout, through Chapa.",
+            "For other hosts, Meda holds the money until after the event and then pays it out through Chapa. If the event is cancelled, the money goes back to the guests instead.",
+            "If a refund is owed on a payment that already went to a host, Meda refunds the guest from its own balance.",
+          ],
+        },
+        { kind: "pending", text: "Meda's fee. It is set to 5% for now and may change before launch." },
+        { kind: "pending", text: "How long after an event held money is paid out (72 hours is proposed), and how many guests must be checked in for it to be paid out without a review." },
+      ],
+    },
+    {
+      id: "safety",
+      heading: "Protection from fake events",
+      status: "building",
+      blocks: [
+        { kind: "p", text: "To keep buyers safe from fake hosts, we are adding:" },
+        {
+          kind: "list",
+          items: [
+            "Checks before a host can sell paid tickets: a verified phone number and a payout account in the host's own name. Free events stay open to everyone.",
+            "Limits on a new host's first paid events, which rise after events that run without complaints.",
+            "A host card on each event page: verified badge, member since, events hosted and guests checked in.",
+            "A \"Report this event\" button. Reports from several guests who booked pause ticket sales and the host's payout until an admin looks at it. The host isn't told who reported.",
+            "Review of paid events that look risky before they go live, for example a brand-new account selling expensive tickets, or a date or place changed after tickets sold.",
+            "A buyer guarantee: a full refund if an event doesn't happen or isn't as described.",
+          ],
+        },
+        { kind: "pending", text: "The exact limits for new hosts (50 tickets or 25,000 ETB for a first paid event is proposed)." },
+      ],
+    },
+    {
+      id: "groups",
+      heading: "Groups",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "A group is people who play or meet again and again: a team, a pickup game or a club.",
+            "Whoever starts a group is its organizer. Organizers can invite people with a link, replace the link so the old one stops working, and schedule events for the group. Members are notified of each one.",
+            "The last organizer can't leave a group while other people are still in it.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "groups-coming",
+      heading: "Groups: what's coming",
+      status: "building",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Group names will be unique, ignoring capital letters and spaces at the ends.",
+            "Events and groups will have pictures.",
+            "Meda admins will be able to mark a group as verified. Only admins can give or remove the badge.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "account-deletion",
+      heading: "Deleting your account",
+      status: "live",
+      blocks: [
+        { kind: "p", text: "You can delete your account in Settings by entering your password. It can't be undone. When you do:" },
+        {
+          kind: "list",
+          items: [
+            "Your sign-in, name, picture, bookings, group memberships and notifications are deleted.",
+            "Records of payments you made are kept, because they are money records, but your name and email are removed from them.",
+            "If you were the only organizer of a group, the member who has been in it longest becomes its organizer. A group with no one else in it is deleted.",
+            "Events you host stay up, so other people's bookings aren't lost.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "admins",
+      heading: "Meda admins",
+      status: "building",
+      blocks: [
+        { kind: "p", text: "A small list of Meda staff are admins. They will be able to:" },
+        {
+          kind: "list",
+          items: [
+            "see every refund owed and send it through Chapa, or record one done by hand;",
+            "find accounts, events and groups;",
+            "ban an account: the person is signed out everywhere, can't sign in, and their upcoming events are hidden. Admins can lift a ban;",
+            "delete an account or an event. Deleting an event works like a host cancelling it: guests are told and paid guests are owed a refund;",
+            "view Meda as a person sees it, to help with a support request. A banner shows this is happening. It ends by itself, can't be used on other admins, and can't make payments, delete the account or change the password;",
+            "verify groups and hosts, and review reported events.",
+          ],
+        },
+        { kind: "p", text: "Every admin action is recorded with who did it, to whom, when and why." },
+      ],
+    },
+    {
+      id: "notifications",
+      heading: "Notifications and emails",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "The bell in the header tells you when your booking is confirmed, someone pays for your event, an event you booked changes or is cancelled, or your group schedules an event.",
+            "We email you sign-up and password codes, receipts, and changes or cancellations of events you booked. Emails are in English for now.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "language",
+      heading: "Language",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "Meda works in English and Amharic. Switch in the header or in Settings. The Amharic text is a draft until a native speaker reviews it. These policy pages are in English only for now.",
+        },
+      ],
+    },
+  ],
+};

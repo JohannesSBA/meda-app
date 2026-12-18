@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppHeader, AppHeaderFrame } from "@/app/(app)/_components/app-header";
 import { LocaleFrame } from "@/app/_components/locale-frame";
+import { ReaderSiteFooter } from "@/app/_components/site-footer";
 
 /**
  * Shared frame for every in-app screen: the ones that need an account (proxy.ts sends signed-out
@@ -14,6 +15,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <LocaleFrame>
         <AppHeader />
         {children}
+        <ReaderSiteFooter />
       </LocaleFrame>
     </Suspense>
   );
