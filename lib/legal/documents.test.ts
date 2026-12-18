@@ -82,4 +82,9 @@ describe("claims that must match the code", () => {
     for (const slug of LEGAL_SLUGS) expect(text(slug, "live")).not.toMatch(/copied (or edited )?code won't scan/i);
     expect(text("security", "live")).toMatch(/copy of a valid code works until the ticket is first checked in/);
   });
+
+  it("says a members-only event's page still opens from its link: only discovery and booking are limited", () => {
+    expect(text("how-meda-works", "live")).not.toMatch(/only its members see it/i);
+    expect(text("how-meda-works", "live")).toMatch(/Anyone who has its link can still open its page/);
+  });
 });

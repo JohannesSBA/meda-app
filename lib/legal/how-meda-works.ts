@@ -39,7 +39,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           items: [
             "An event has a type, a start time and length, a venue on the map, a number of spots and a price. A price of 0 makes it free.",
             "Times are shown in East Africa Time (UTC+3).",
-            "Public events appear in search and on the map. A group can make an event members-only: then only its members see it and can book it.",
+            "Public events appear in search and on the map. A group can make an event members-only: it is left out of search and the map, and only the group's members can book it. Anyone who has its link can still open its page.",
             "When a host changes an event's time or place, everyone booked gets a notification and an email.",
             "Hosts can send a short message (up to 500 characters) to everyone booked. It is sent by email.",
             "When a host cancels an event, everyone booked is told by notification and email, and everyone who paid is owed a full refund.",
