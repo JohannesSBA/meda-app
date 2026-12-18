@@ -2,10 +2,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 import { assertTestDatabase, E2E_DATABASE_URL } from "./database";
+import { startFakeChapa } from "./fake-chapa";
 
 /**
  * Before any test: make sure the e2e database exists and has every migration in `drizzle/`.
  * Needs a reachable Postgres: `npm run db:up` locally; CI starts one as a service.
+ * Also starts the fake Chapa (e2e/fake-chapa.ts) and returns the teardown that stops it.
  */
 export default async function globalSetup() {
   assertTestDatabase(E2E_DATABASE_URL);
@@ -38,4 +40,7 @@ export default async function globalSetup() {
   } finally {
     await client.end();
   }
+
+  const chapa = await startFakeChapa();
+  return () => new Promise<void>((resolve) => chapa.close(() => resolve()));
 }

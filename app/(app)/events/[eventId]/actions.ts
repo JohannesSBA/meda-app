@@ -6,6 +6,7 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { BOOKING_COPY as copy } from "@/lib/booking-copy";
 import { bookSpots, cancelMyBooking } from "@/lib/bookings/service";
 import { withErrorReporting } from "@/lib/errors";
+import { payForBooking } from "@/lib/payments/service";
 
 /** What the booking form shows after a try: nothing, or why it didn't work. */
 export type BookingFormState = { error: string | null };
@@ -33,10 +34,31 @@ export const bookSpotsAction = withErrorReporting(
       const reason = copy.refusals[result.reason];
       return { error: result.spotsLeft === undefined ? reason : `${reason} ${copy.spotsLeftNow(result.spotsLeft)}` };
     }
+    // A paid booking is held; go straight on to pay for it.
+    if (result.status === "pending") return goToCheckout(user, readEventId(formData));
     refresh();
     return { error: null };
   },
 );
+
+/** Sends the person to Chapa to pay for their held spots. */
+export const payBookingAction = withErrorReporting(
+  { operation: "payments.pay_action" },
+  async (_previous: BookingFormState, formData: FormData): Promise<BookingFormState> => {
+    const user = await getSignedInUser();
+    if (!user) redirect(SIGN_IN_PATH);
+    return goToCheckout(user, readEventId(formData));
+  },
+);
+
+async function goToCheckout(user: { id: string; name: string; email: string }, eventId: string): Promise<BookingFormState> {
+  const result = await payForBooking({ payer: { id: user.id, name: user.name, email: user.email }, eventId, now: new Date() });
+  if (!result.ok) {
+    refresh();
+    return { error: result.reason === "payments-off" ? copy.paymentsOff : copy.refusals[result.reason] };
+  }
+  redirect(result.checkoutUrl);
+}
 
 /** Cancels the signed-in person's booking, then re-renders the event page. */
 export const cancelBookingAction = withErrorReporting(

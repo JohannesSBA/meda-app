@@ -5,6 +5,8 @@ const signedInUser = vi.fn();
 const bookSpots = vi.fn();
 const cancelMyBooking = vi.fn();
 const refresh = vi.fn();
+const payForBooking = vi.fn();
+vi.mock("@/lib/payments/service", () => ({ payForBooking }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/bookings/service", () => ({ bookSpots, cancelMyBooking }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
@@ -15,7 +17,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { bookSpotsAction, cancelBookingAction } = await import("@/app/(app)/events/[eventId]/actions");
+const { bookSpotsAction, cancelBookingAction, payBookingAction } = await import("@/app/(app)/events/[eventId]/actions");
 
 const eventId = "3f2b8c1e-9d4a-4b6e-8f00-1234567890ab";
 function form(values: Record<string, string>): FormData {
@@ -50,6 +52,26 @@ describe("bookSpotsAction", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it("goes straight on to Chapa after holding spots on a paid event", async () => {
+    bookSpots.mockResolvedValue({ ok: true, status: "pending" });
+    payForBooking.mockResolvedValue({ ok: true, checkoutUrl: "https://checkout.chapa.co/x", txRef: "meda-x" });
+    await expect(bookSpotsAction({ error: null }, form({ eventId, spots: "1" }))).rejects.toThrow("redirect:https://checkout.chapa.co/x");
+    expect(payForBooking).toHaveBeenCalledWith({
+      payer: { id: "guest", name: "Tirunesh", email: "t@example.com" },
+      eventId,
+      now: expect.any(Date),
+    });
+  });
+
+  it("keeps the hold and explains when payments aren't switched on", async () => {
+    bookSpots.mockResolvedValue({ ok: true, status: "pending" });
+    payForBooking.mockResolvedValue({ ok: false, reason: "payments-off" });
+    expect(await bookSpotsAction({ error: null }, form({ eventId, spots: "1" }))).toEqual({
+      error: "Online payment isn't switched on yet. Your spots stay held until the hold ends.",
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
   it("sends signed-out people to sign in", async () => {
     signedInUser.mockResolvedValue(null);
     await expect(bookSpotsAction({ error: null }, form({ eventId, spots: "1" }))).rejects.toThrow("redirect:/auth/sign-in");
@@ -57,9 +79,18 @@ describe("bookSpotsAction", () => {
   });
 });
 
+describe("payBookingAction", () => {
+  it("opens Chapa for the held booking, or says the hold has ended", async () => {
+    payForBooking.mockResolvedValue({ ok: true, checkoutUrl: "https://checkout.chapa.co/y", txRef: "meda-y" });
+    await expect(payBookingAction({ error: null }, form({ eventId }))).rejects.toThrow("redirect:https://checkout.chapa.co/y");
+    payForBooking.mockResolvedValue({ ok: false, reason: "no-held-booking" });
+    expect(await payBookingAction({ error: null }, form({ eventId }))).toEqual({ error: "Your hold has ended. Book again to pay." });
+  });
+});
+
 describe("cancelBookingAction", () => {
   it("cancels the signed-in guest's booking and refreshes", async () => {
-    cancelMyBooking.mockResolvedValue({ ok: true });
+    cancelMyBooking.mockResolvedValue({ ok: true, refundDue: [] });
     expect(await cancelBookingAction({ error: null }, form({ eventId }))).toEqual({ error: null });
     expect(cancelMyBooking).toHaveBeenCalledWith({ userId: "guest", eventId, now: expect.any(Date) });
     expect(refresh).toHaveBeenCalled();

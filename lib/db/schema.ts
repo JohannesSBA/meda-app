@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
+import { PAYMENT_STATUSES } from "@/lib/payments/rules";
 import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile/picture-rules";
 
 /**
@@ -110,6 +111,53 @@ export const bookings = pgTable(
 );
 
 export type BookingRow = typeof bookings.$inferSelect;
+
+/**
+ * One Chapa checkout for a booking (issue #30). The row, with its unique `tx_ref`, is stored
+ * before checkout starts, so every callback and webhook can be matched. A booking can have several
+ * (a failed try, then a new one). Payments are money records, so they outlive their booking: the
+ * links are set to null when a booking or event is deleted, and the person's id is cleared when
+ * their account is deleted.
+ */
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    txRef: text("tx_ref").notNull(),
+    bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
+    /** Neon Auth user id of the payer; null once their account is deleted. */
+    userId: text("user_id"),
+    /** Where the receipt goes, since Chapa's webhook can settle a payment with no one signed in. Cleared with the account. */
+    payerEmail: text("payer_email"),
+    amountSantim: integer("amount_santim").notNull(),
+    /** Spots this checkout charged for. Settlement confirms the booking only if it still holds this many. */
+    spots: integer("spots").notNull(),
+    currency: text("currency").notNull().default("ETB"),
+    status: text("status", { enum: PAYMENT_STATUSES }).notNull().default("initialized"),
+    checkoutUrl: text("checkout_url"),
+    /** Chapa's own reference for the transaction, once verified. */
+    chapaReference: text("chapa_reference"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    verifiedAt: timestamp("verified_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [
+    uniqueIndex("payments_tx_ref_idx").on(table.txRef),
+    index("payments_booking_idx").on(table.bookingId),
+    check("payments_amount_positive", sql`${table.amountSantim} > 0`),
+    check(
+      "payments_status_known",
+      sql`${table.status} in (${sql.raw(PAYMENT_STATUSES.map((status) => `'${status}'`).join(", "))})`,
+    ),
+  ],
+);
+
+export type PaymentRow = typeof payments.$inferSelect;
 export type NewBookingRow = typeof bookings.$inferInsert;
 
 /** People who play or organize together again and again (kinds and roles: lib/group-rules.ts). */

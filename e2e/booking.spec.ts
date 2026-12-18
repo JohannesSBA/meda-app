@@ -62,18 +62,33 @@ test.describe("booking spots", () => {
     await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, guest));
   });
 
-  test("holds spots on a paid event while the guest pays", async ({ context, page }) => {
+  test("holds spots on a paid event, pays with Chapa and confirms only after verifying", async ({ context, page }) => {
     const guest = `guest-${randomUUID()}`;
     const eventId = await addEvent({ title: `Paid ${randomUUID().slice(0, 8)} game`, priceSantim: 15000, capacity: 10 });
     await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
 
     await page.goto(`/events/${eventId}`);
     await expect(page.getByTestId("booking-total")).toHaveText("150 ETB");
-    await page.getByRole("button", { name: "Book 1 spot" }).click();
+    await page.getByRole("button", { name: "One spot more" }).click();
+    await page.getByRole("button", { name: "Book 2 spots" }).click();
 
-    await expect(page.getByText("1 spot held for you.")).toBeVisible();
-    await expect(page.getByText(/Waiting for payment\. The hold ends at/)).toBeVisible();
-    await expect(page.getByText("9 of 10 left")).toBeVisible();
+    // The fake Chapa takes the payment and sends the browser back, like Chapa's checkout.
+    await expect(page).toHaveURL(/\/payments\/return\?tx_ref=meda-[0-9a-f]{32}$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Payment received");
+    const [payment] = await database.db.select().from(database.schema.payments).where(eq(database.schema.payments.eventId, eventId));
+    expect(payment).toMatchObject({ status: "paid", amountSantim: 30000, userId: guest });
+
+    await page.getByRole("link", { name: "Open the event" }).click();
+    await expect(page.getByText("You've booked 2 spots.")).toBeVisible();
+    await expect(page.getByText("8 of 10 left")).toBeVisible();
+
+    // Coming back to the return page again changes nothing.
+    await page.goto(`/payments/return?tx_ref=${payment.txRef}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Payment received");
+    expect(await database.db.select().from(database.schema.notifications).where(eq(database.schema.notifications.eventId, eventId))).toHaveLength(2);
+
+    await database.db.delete(database.schema.payments).where(eq(database.schema.payments.eventId, eventId));
+    await database.db.delete(database.schema.notifications).where(eq(database.schema.notifications.eventId, eventId));
     await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, guest));
   });
 

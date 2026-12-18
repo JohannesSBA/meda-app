@@ -103,3 +103,21 @@ export async function markBookingCancelled(
     .set({ status: "cancelled", holdExpiresAt: null, cancelledAt: now, updatedAt: now })
     .where(and(eq(bookings.eventId, eventId), eq(bookings.userId, userId)));
 }
+
+export type BookingRecord = MyBooking & { eventId: string; userId: string };
+
+/** A booking by its id, or null. */
+export async function findBookingById(db: Database, bookingId: string): Promise<BookingRecord | null> {
+  const [row] = await db
+    .select({
+      id: bookings.id,
+      eventId: bookings.eventId,
+      userId: bookings.userId,
+      spots: bookings.spots,
+      status: bookings.status,
+      holdExpiresAt: bookings.holdExpiresAt,
+    })
+    .from(bookings)
+    .where(eq(bookings.id, bookingId));
+  return row ?? null;
+}

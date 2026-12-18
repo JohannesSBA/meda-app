@@ -2,7 +2,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, notifications, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { isLiveBooking, PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
 import { liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
@@ -32,6 +32,7 @@ describe("reserveSpots and cancelSpots", () => {
     ({ db, close } = await createTestDb());
   });
   beforeEach(async () => {
+    await db.delete(payments);
     await db.delete(notifications);
     await db.delete(bookings);
     await db.delete(events);
@@ -112,7 +113,7 @@ describe("reserveSpots and cancelSpots", () => {
     const eventId = await addEvent();
     await reserveSpots(db, { eventId, user: guest, spots: 4, now });
 
-    expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: true });
+    expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: true, refundDue: [] });
     const [row] = await db.select().from(bookings).where(and(eq(bookings.eventId, eventId), eq(bookings.userId, "guest")));
     expect(row).toMatchObject({ status: "cancelled", cancelledAt: now });
     expect(await liveSpotsTaken(db, { eventId, exceptUserId: "nobody", now })).toBe(0);
@@ -120,6 +121,28 @@ describe("reserveSpots and cancelSpots", () => {
     expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: false, reason: "no-booking" });
     expect(await reserveSpots(db, { eventId, user: guest, spots: 1, now })).toMatchObject({ ok: true, status: "confirmed" });
     expect(await db.select().from(bookings)).toHaveLength(1);
+  });
+
+  it("marks a paid booking's payment as owed back when it is cancelled", async () => {
+    const eventId = await addEvent({ priceSantim: 15000 });
+    const reserved = await reserveSpots(db, { eventId, user: guest, spots: 1, now });
+    if (!reserved.ok) throw new Error("expected a booking");
+    await db.insert(payments).values({
+      txRef: "meda-0123456789abcdef0123456789abcdef",
+      bookingId: reserved.bookingId,
+      eventId,
+      userId: "guest",
+      amountSantim: 15000,
+      spots: 1,
+      status: "paid",
+    });
+    await db.update(bookings).set({ status: "confirmed", holdExpiresAt: null });
+
+    expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({
+      ok: true,
+      refundDue: ["meda-0123456789abcdef0123456789abcdef"],
+    });
+    expect((await db.select().from(payments))[0].status).toBe("refund_due");
   });
 
   it("refuses to cancel once the event has started", async () => {
