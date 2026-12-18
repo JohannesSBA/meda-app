@@ -1,0 +1,187 @@
+"use client";
+
+import "leaflet/dist/leaflet.css";
+import type { LayerGroup, Map as LeafletMap, Marker } from "leaflet";
+import { useEffect, useRef, useState } from "react";
+import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
+import type { MapPin } from "@/lib/events/map-pins";
+import { DEFAULT_MAP_CENTER } from "@/lib/events/new-event";
+import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortDate, formatTime } from "@/lib/format";
+import { formatBounds, MAX_BOUNDS_SPAN_DEGREES } from "@/lib/maps/bounds";
+import { MAP_TILES } from "@/lib/maps/tiles";
+
+const copy = EVENT_SEARCH_COPY.map;
+const IN_AREA_URL = "/api/events/in-area";
+/** Wait this long after the map stops moving before asking for its events. */
+const MOVE_SETTLE_MS = 300;
+
+type Status = { kind: "loading" } | { kind: "ready"; shown: number; truncated: boolean } | { kind: "failed" } | { kind: "too-wide" };
+
+/** The card a pin opens. Built with DOM text nodes, never HTML strings, so event text can't inject markup. */
+function pinCard(pin: MapPin): HTMLElement {
+  const card = document.createElement("div");
+  card.className = "grid gap-1 font-sans text-sm text-ink";
+  const add = (tag: string, text: string, className = "") => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    card.append(element);
+    return element;
+  };
+  add("strong", pin.title, "text-base leading-snug");
+  add("span", `${formatShortDate(pin.startsAt)}, ${formatTime(pin.startsAt)} ${ADDIS_ABABA_ZONE_LABEL}`);
+  add("span", `${pin.venue}, ${pin.area}`, "text-muted");
+  add("span", `${formatEtb(pin.priceSantim)} · ${copy.spotsLeft(pin.spotsLeft)}`, "font-medium");
+  const link = add("a", copy.open, "mt-1 font-semibold text-clay underline underline-offset-4") as HTMLAnchorElement;
+  link.href = pin.href;
+  return card;
+}
+
+/**
+ * Upcoming events as pins on a map (issue #28). Loads only what's inside the visible area, again
+ * each time the map settles after moving, and cancels a request the next move makes stale.
+ */
+export function EventMap() {
+  const container = useRef<HTMLDivElement>(null);
+  const map = useRef<LeafletMap | null>(null);
+  const [status, setStatus] = useState<Status>({ kind: "loading" });
+  const [locating, setLocating] = useState<"idle" | "locating" | "failed">("idle");
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let request: AbortController | undefined;
+
+    import("leaflet").then((L) => {
+      if (cancelled || !container.current) return;
+      const created = L.map(container.current).setView([DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude], 13);
+      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom }).addTo(created);
+      const pins: LayerGroup = L.layerGroup().addTo(created);
+      const pinIcon = (fill: string) =>
+        L.divIcon({ className: `rounded-full border-2 border-paper shadow-md ${fill}`, iconSize: [20, 20], iconAnchor: [10, 10], popupAnchor: [0, -10] });
+      const openIcon = pinIcon("bg-clay");
+      const fullIcon = pinIcon("bg-muted");
+
+      // Markers by event id, so a reload keeps the ones still in view (and any open popup) in place.
+      const markers = new Map<string, Marker>();
+
+      const load = async () => {
+        const area = created.getBounds();
+        const bounds = { south: area.getSouth(), west: area.getWest(), north: area.getNorth(), east: area.getEast() };
+        // Whatever happens next, an older request is stale and must not draw its pins.
+        request?.abort();
+        if (bounds.north - bounds.south > MAX_BOUNDS_SPAN_DEGREES || bounds.east - bounds.west > MAX_BOUNDS_SPAN_DEGREES) {
+          pins.clearLayers();
+          markers.clear();
+          return setStatus({ kind: "too-wide" });
+        }
+        request = new AbortController();
+        setStatus({ kind: "loading" });
+        try {
+          const response = await fetch(`${IN_AREA_URL}?bbox=${formatBounds(bounds)}`, { signal: request.signal });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const body = (await response.json()) as { events: MapPin[]; truncated: boolean };
+          const current = new Set(body.events.map((pin) => pin.id));
+          for (const [id, marker] of markers) {
+            // An open popup's pin stays even when its event is no longer returned, so the card the person is reading doesn't vanish.
+            if (!current.has(id) && !marker.isPopupOpen()) {
+              pins.removeLayer(marker);
+              markers.delete(id);
+            }
+          }
+          for (const pin of body.events) {
+            const existing = markers.get(pin.id);
+            if (existing) {
+              existing.setIcon(pin.spotsLeft > 0 ? openIcon : fullIcon);
+              if (!existing.isPopupOpen()) existing.setPopupContent(pinCard(pin));
+              continue;
+            }
+            // A focusable marker named after the event, so pins work by keyboard and screen reader too.
+            const marker = L.marker([pin.latitude, pin.longitude], {
+              icon: pin.spotsLeft > 0 ? openIcon : fullIcon,
+              title: pin.title,
+              alt: pin.title,
+              keyboard: true,
+            })
+              .bindPopup(() => pinCard(pin))
+              .addTo(pins);
+            markers.set(pin.id, marker);
+          }
+          setStatus({ kind: "ready", shown: body.events.length, truncated: body.truncated });
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          setStatus({ kind: "failed" });
+        }
+      };
+
+      created.on("moveend", () => {
+        clearTimeout(timer);
+        timer = setTimeout(load, MOVE_SETTLE_MS);
+      });
+      map.current = created;
+      void load();
+    });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      request?.abort();
+      map.current?.remove();
+      map.current = null;
+    };
+  }, []);
+
+  function nearMe() {
+    if (!("geolocation" in navigator)) return setLocating("failed");
+    setLocating("locating");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating("idle");
+        map.current?.setView([coords.latitude, coords.longitude], 14);
+      },
+      () => setLocating("failed"),
+      { timeout: 10_000 },
+    );
+  }
+
+  const message =
+    locating === "failed"
+      ? copy.locationFailed
+      : status.kind === "loading"
+        ? copy.loading
+        : status.kind === "failed"
+          ? copy.failed
+          : status.kind === "too-wide"
+            ? copy.tooWide
+            : copy.count(status.shown, status.truncated);
+
+  return (
+    <section aria-labelledby="map-title" className="grid gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="grid gap-1">
+          <h1 id="map-title" className="font-title text-4xl md:text-5xl">
+            {copy.title}
+          </h1>
+          <p className="text-base text-muted">{copy.hint}</p>
+        </div>
+        <button
+          type="button"
+          onClick={nearMe}
+          disabled={locating === "locating"}
+          className="min-h-11 rounded-full px-4 font-semibold text-clay ring-[1.5px] ring-current ring-inset hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+        >
+          {locating === "locating" ? copy.locating : copy.nearMe}
+        </button>
+      </div>
+      <div
+        ref={container}
+        role="application"
+        aria-label={copy.label}
+        className="z-0 h-[65dvh] min-h-80 w-full overflow-hidden rounded-lg border border-rule bg-rule/40"
+      />
+      <p aria-live="polite" className="text-base text-muted">
+        {message}
+      </p>
+    </section>
+  );
+}

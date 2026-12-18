@@ -36,3 +36,10 @@ export function eventPath(eventId: string): string {
   return `${PUBLIC_ROUTES.eventSearch}/${encodeURIComponent(eventId)}`;
 }
 export const EVENT_SEARCH_PARAM = "q";
+/** `?view=map` shows events on the map (issue #28); anything else is the list. */
+export const EVENT_VIEW_PARAM = "view";
+export type EventView = "list" | "map";
+
+export function parseEventView(value: string | string[] | undefined): EventView {
+  return (Array.isArray(value) ? value[0] : value) === "map" ? "map" : "list";
+}

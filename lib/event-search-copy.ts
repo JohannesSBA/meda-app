@@ -20,6 +20,22 @@ export const EVENT_SEARCH_COPY = {
     title: "No upcoming events yet",
     body: "Events show up here as soon as someone creates one.",
   },
+  views: { label: "Show events as", list: "List", map: "Map" },
+  map: {
+    title: "Events on the map",
+    hint: "Upcoming events in the area you're looking at. Move the map to see more.",
+    label: "Map of upcoming events",
+    nearMe: "Near me",
+    locating: "Finding you…",
+    locationFailed: "We couldn't get your location, so the map stays on Addis Ababa.",
+    loading: "Loading events…",
+    failed: "Events didn't load for this area. Move the map to try again.",
+    count: (shown: number, truncated: boolean) =>
+      shown === 0 ? "No upcoming events here. Zoom out or move the map." : truncated ? `Showing the first ${shown} events here. Zoom in to see the rest.` : shown === 1 ? "1 event here." : `${shown} events here.`,
+    tooWide: "Zoom in to see events.",
+    spotsLeft: (left: number) => (left === 0 ? "Full" : left === 1 ? "1 spot left" : `${left} spots left`),
+    open: "Open event",
+  },
   error: {
     title: "Events didn't load",
     body: "Something went wrong on our side and we've been told about it. Try again in a moment.",

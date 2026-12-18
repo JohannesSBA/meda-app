@@ -19,9 +19,29 @@ export function assertTestDatabase(url: string): void {
   }
 }
 
-/** A Drizzle client for seeding test data. Call `close()` when done. */
+function connect() {
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 2 });
+  return { pool, db: drizzle({ client: pool, schema }) };
+}
+
+/**
+ * A Drizzle client for seeding test data. Call `close()` in `afterAll`. The connection opens on
+ * first use and reopens after `close()`: with fullyParallel, one worker can run a describe
+ * block's `beforeAll`/`afterAll` more than once, and an ended pool can't be used again.
+ */
 export function openTestDatabase() {
   assertTestDatabase(E2E_DATABASE_URL);
-  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 2 });
-  return { db: drizzle({ client: pool, schema }), schema, close: () => pool.end() };
+  let current: ReturnType<typeof connect> | null = null;
+  return {
+    schema,
+    get db() {
+      current ??= connect();
+      return current.db;
+    },
+    async close() {
+      const ending = current;
+      current = null;
+      await ending?.pool.end();
+    },
+  };
 }

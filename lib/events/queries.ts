@@ -1,10 +1,11 @@
-import { and, asc, eq, ilike, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, ilike, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { bookings, events, userProfiles, type EventRow } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/client";
 import { LIVE_BOOKING_STATUSES, myEventRole, type MyEvent } from "@/lib/events/rules";
 import { isUuid } from "@/lib/uuid";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { escapeLike, searchWords } from "@/lib/events/search";
+import type { MapBounds } from "@/lib/maps/bounds";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 /**
@@ -86,11 +87,15 @@ export async function listMyEvents(
   );
 }
 
-/** Spots held at the event: the sum over its live (not cancelled) bookings. */
+/**
+ * Spots held at the event: the sum over its live (not cancelled) bookings. Columns are qualified
+ * by hand because Drizzle leaves them bare when a query reads one table, and a bare "id" inside
+ * this subquery would mean the booking's id.
+ */
 export function spotsTakenSql(): SQL<number> {
   return sql<number>`(
-    select coalesce(sum(${bookings.spots}), 0)::int from ${bookings}
-    where ${bookings.eventId} = ${events.id} and ${inArray(bookings.status, [...LIVE_BOOKING_STATUSES])}
+    select coalesce(sum(b.spots), 0)::int from ${bookings} as b
+    where b.event_id = ${events}.id and b.status in ${sql`(${sql.join(LIVE_BOOKING_STATUSES.map((status) => sql`${status}`), sql`, `)})`}
   )`;
 }
 
@@ -121,4 +126,46 @@ export async function insertEvent(db: Database, { organizerId, input }: { organi
     .values({ ...input, organizerId })
     .returning({ id: events.id });
   return row.id;
+}
+
+/** What a map pin needs to show. */
+export type MapEvent = Pick<
+  EventRow,
+  "id" | "title" | "kind" | "venue" | "area" | "latitude" | "longitude" | "startsAt" | "durationMinutes" | "priceSantim" | "capacity"
+> & { spotsTaken: number };
+
+/**
+ * Upcoming events inside `bounds`, soonest first, at most `limit`. Uses events_location_idx; only
+ * the visible area is ever loaded (AGENTS.md §10, Lists and maps).
+ */
+export async function listEventsInArea(
+  db: Database,
+  { bounds, now, limit }: { bounds: MapBounds; now: Date; limit: number },
+): Promise<MapEvent[]> {
+  if (!(limit > 0)) throw new RangeError(`listEventsInArea needs a positive limit, got ${limit}`);
+  return db
+    .select({
+      id: events.id,
+      title: events.title,
+      kind: events.kind,
+      venue: events.venue,
+      area: events.area,
+      latitude: events.latitude,
+      longitude: events.longitude,
+      startsAt: events.startsAt,
+      durationMinutes: events.durationMinutes,
+      priceSantim: events.priceSantim,
+      capacity: events.capacity,
+      spotsTaken: spotsTakenSql(),
+    })
+    .from(events)
+    .where(
+      and(
+        between(events.latitude, bounds.south, bounds.north),
+        between(events.longitude, bounds.west, bounds.east),
+        sql`not ${finishedSql(now)}`,
+      ),
+    )
+    .orderBy(asc(events.startsAt), asc(events.id))
+    .limit(limit);
 }
