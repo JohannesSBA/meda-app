@@ -30,7 +30,9 @@ export function readNeonAdminConfig(env: Readonly<Record<string, string | undefi
 
 /**
  * Deletes a Neon Auth user, with their sessions, through Neon's management API. A user who is
- * already gone counts as deleted. Any other failure throws, so it gets reported.
+ * already gone counts as deleted, but only once the project and branch are confirmed to exist:
+ * a wrong NEON_PROJECT_ID or NEON_BRANCH_ID also answers 404, and treating that as success would
+ * wipe the person's Meda data while their sign-in lives on. Any other failure throws, so it gets reported.
  */
 export async function deleteAuthUser(
   config: NeonAdminConfig,
@@ -38,15 +40,21 @@ export async function deleteAuthUser(
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
   if (!userId) throw new Error("deleteAuthUser needs the person's id");
-  const path = ["projects", config.projectId, "branches", config.branchId, "auth", "users", userId]
-    .map(encodeURIComponent)
-    .join("/");
-  const response = await fetchImpl(`${config.apiUrl}/${path}`, {
+  const branchPath = ["projects", config.projectId, "branches", config.branchId].map(encodeURIComponent).join("/");
+  const headers = { Authorization: `Bearer ${config.apiKey}`, Accept: "application/json" };
+  const response = await fetchImpl(`${config.apiUrl}/${branchPath}/auth/users/${encodeURIComponent(userId)}`, {
     method: "DELETE",
-    headers: { Authorization: `Bearer ${config.apiKey}`, Accept: "application/json" },
+    headers,
     cache: "no-store",
   });
-  if (response.ok || response.status === 404) return;
+  if (response.ok) return;
+  if (response.status === 404) {
+    const branch = await fetchImpl(`${config.apiUrl}/${branchPath}`, { headers, cache: "no-store" });
+    if (branch.ok) return;
+    throw new Error(
+      `Neon API answered 404 for the auth user, and the branch lookup failed with HTTP ${branch.status}: check NEON_PROJECT_ID and NEON_BRANCH_ID.`,
+    );
+  }
   const detail = await response.text().catch(() => "");
   throw new Error(`Neon API refused to delete the auth user: HTTP ${response.status} ${detail.slice(0, 200)}`.trim());
 }

@@ -36,8 +36,21 @@ describe("deleteAuthUser", () => {
     expect(init.headers).toMatchObject({ Authorization: "Bearer key" });
   });
 
-  it("treats a user who is already gone as deleted", async () => {
-    await expect(deleteAuthUser(config, "user-1", respond(404))).resolves.toBeUndefined();
+  it("treats a user who is already gone as deleted once the branch is confirmed", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("not found", { status: 404 }))
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    await expect(deleteAuthUser(config, "user-1", fetchImpl)).resolves.toBeUndefined();
+    expect(fetchImpl.mock.calls[1][0]).toBe("https://neon.example/api/v2/projects/proj-1/branches/br-1");
+  });
+
+  it("throws on a 404 when the project or branch is wrong, so no data is wiped", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("not found", { status: 404 }))
+      .mockResolvedValueOnce(new Response("not found", { status: 404 }));
+    await expect(deleteAuthUser(config, "user-1", fetchImpl)).rejects.toThrow(/NEON_PROJECT_ID and NEON_BRANCH_ID/);
   });
 
   it("throws on any other failure, with Neon's answer", async () => {

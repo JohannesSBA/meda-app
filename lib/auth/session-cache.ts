@@ -30,3 +30,13 @@ export async function forgetSession(): Promise<void> {
     }
   }
 }
+
+/**
+ * True when this request has just dropped the cached user (see forgetCachedSession). Neon Auth
+ * reads the cache from the incoming request headers, which still carry the old copy while a
+ * Server Action re-renders the page with `refresh()`, so callers must skip the cache then.
+ */
+export async function wasCachedSessionForgotten(): Promise<boolean> {
+  const jar = await cookies();
+  return jar.getAll().some(({ name, value }) => name.endsWith(SESSION_DATA_COOKIE_SUFFIX) && value === "");
+}
