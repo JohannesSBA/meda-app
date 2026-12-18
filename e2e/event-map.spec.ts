@@ -68,6 +68,18 @@ test.describe("events on the map", () => {
     await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Events on the map");
     // The map wasn't rebuilt: the card the reader opened is still open.
     await expect(page.locator(".leaflet-popup").getByText(title)).toBeVisible();
+
+    // Pins kept across a reload still build their card in the language chosen since.
+    await page.locator(".leaflet-popup-close-button").click();
+    await expect(page.locator(".leaflet-popup")).toHaveCount(0);
+    const reloaded = page.waitForResponse((response) => response.url().includes("/api/events/in-area"));
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await reloaded;
+    await page.getByRole("button", { name: "ቋንቋውን ወደ English ቀይር" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Events on the map");
+    await page.getByRole("button", { name: title }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".leaflet-popup").getByRole("link", { name: "Open event" })).toBeVisible();
   });
 
   test("stops loading pins when zoomed out too far, even with a request still on its way", async ({ context, page }) => {

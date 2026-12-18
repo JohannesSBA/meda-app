@@ -102,7 +102,8 @@ export function EventMap() {
             const existing = markers.get(pin.id);
             if (existing) {
               existing.setIcon(pin.spotsLeft > 0 ? openIcon : fullIcon);
-              if (!existing.isPopupOpen()) existing.setPopupContent(pinCard(pin, cardLocale.current));
+              // Rebinding keeps the card a function, so it is built in the language of the moment it opens.
+              if (!existing.isPopupOpen()) existing.bindPopup(() => pinCard(pin, cardLocale.current));
               continue;
             }
             // A focusable marker named after the event, so pins work by keyboard and screen reader too.
