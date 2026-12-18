@@ -23,7 +23,11 @@ test.describe("host an event", () => {
     const title = `Friday ${randomUUID().slice(0, 8)} 7-a-side`;
     await signInAs(context, { id: host, name: "Haile Gebrselassie", email: "haile@example.com" });
     // Tests never reach the network: map tiles come back empty.
-    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    const tileReferrers: (string | undefined)[] = [];
+    await context.route(/tile\.openstreetmap\.org/, (route) => {
+      tileReferrers.push(route.request().headers().referer);
+      return route.fulfill({ status: 204 });
+    });
     await page.goto("/my-events");
     await page.getByRole("button", { name: "Open your account menu" }).click();
     await page.getByRole("navigation", { name: "Your account" }).getByRole("link", { name: "Host an event" }).click();
@@ -41,6 +45,10 @@ test.describe("host an event", () => {
     // The map loads Leaflet; tapping it drops the pin.
     await page.getByRole("application", { name: /tap to place/ }).click({ position: { x: 120, y: 120 } });
     await expect(page.getByText(/^Pinned at /)).toBeVisible();
+    // This screen's own policy is no-referrer, but tiles still send the site's origin, which a
+    // domain-restricted tile key (Geoapify, #62) needs.
+    expect(tileReferrers.length).toBeGreaterThan(0);
+    expect(new Set(tileReferrers)).toEqual(new Set([`${new URL(page.url()).origin}/`]));
     await page.getByLabel("Date", { exact: true }).fill("2099-03-07");
     await page.getByLabel("Start time (EAT)", { exact: true }).fill("18:00");
     await page.getByLabel("Length", { exact: true }).selectOption("60");

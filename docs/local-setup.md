@@ -172,8 +172,20 @@ the job only tidies the booking and tells the guest.
 
 ## 9. Maps
 
-Maps use OpenStreetMap tiles by default, with no key. For production traffic, use a tile provider (OSM's own
-servers aren't meant for apps at scale) and set `NEXT_PUBLIC_MAP_TILE_URL` and `NEXT_PUBLIC_MAP_TILE_ATTRIBUTION`.
+Locally, maps use OpenStreetMap's own tiles, with no key. Production uses **Geoapify** (issue #62), because
+OpenStreetMap's servers aren't meant for apps at scale. Geoapify's free plan allows commercial use and gives
+about 3,000 credits a day (a credit is 4 tiles, so roughly 12,000 tiles a day); paid plans start when Meda
+outgrows that.
+
+1. Sign up at https://myprojects.geoapify.com and create a project called Meda.
+2. Copy its API key into `NEXT_PUBLIC_GEOAPIFY_API_KEY` in Vercel (Production and Preview).
+3. In the project's API key settings, restrict the key to Meda's domains (and Vercel preview domains if you
+   want maps there). The key is public: every visitor's browser sends it with each tile request, so the
+   restriction is what stops other sites from using up Meda's credits.
+4. Redeploy. The map now credits "Powered by Geoapify", which Geoapify's terms require.
+
+To use another tile server instead, set `NEXT_PUBLIC_MAP_TILE_URL` (it wins over the Geoapify key) and
+`NEXT_PUBLIC_MAP_TILE_ATTRIBUTION`.
 
 ## 10. Tests
 
@@ -187,6 +199,8 @@ npm run test:e2e         # starts that build on its own port; Chapa is faked
 ```
 
 ## 11. Vercel (when you deploy)
+
+The full, ordered list is in [deploy-checklist.md](deploy-checklist.md). In short:
 
 Set these in Vercel → Project → Settings → Environment Variables (Production), using the **main** branch values:
 `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (a new value), `NEON_API_KEY`, `NEON_PROJECT_ID`,
