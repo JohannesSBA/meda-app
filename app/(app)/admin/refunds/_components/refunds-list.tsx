@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { checkRefundAction, markRefundedAction, refundWithChapaAction } from "@/app/(app)/admin/refunds/actions";
+import { checkRefundAction, markRefundedAction, refundWithChapaAction, retryRefundAction } from "@/app/(app)/admin/refunds/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { Pager } from "@/components/ui/pager";
 import { isAdmin } from "@/lib/admin/rules";
@@ -47,6 +47,15 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 function Refund({ item, copy, locale }: { item: OpenRefund; copy: RefundsCopy; locale: Locale }) {
   const guest = item.guestName ?? item.payerEmail ?? copy.unknownGuest;
   const waiting = item.status === "refund_pending";
+  // Sent, but Chapa's answer never arrived: retry with the same reference rather than check.
+  const unconfirmed = waiting && item.chapaRefundId === null;
+  const chapaStep = unconfirmed
+    ? { action: retryRefundAction, label: copy.retryWithChapa }
+    : waiting
+      ? { action: checkRefundAction, label: copy.checkWithChapa }
+      : item.chapaReference
+        ? { action: refundWithChapaAction, label: copy.refundWithChapa }
+        : null;
   return (
     <article aria-label={`${guest}, ${formatEtb(item.amountSantim, locale)}`} className="grid gap-4 py-5 md:grid-cols-[1fr_auto] md:items-start md:px-2">
       <div className="grid gap-3">
@@ -66,13 +75,15 @@ function Refund({ item, copy, locale }: { item: OpenRefund; copy: RefundsCopy; l
             <span className="font-mono text-sm break-all">{item.txRef}</span>
           </Fact>
         </dl>
-        {waiting && item.refundRequestedAt ? <p className="text-base text-muted">{copy.waiting(when(item.refundRequestedAt, locale))}</p> : null}
+        {waiting && item.refundRequestedAt ? (
+          <p className="text-base text-muted">{(unconfirmed ? copy.unconfirmedSince : copy.waiting)(when(item.refundRequestedAt, locale))}</p>
+        ) : null}
       </div>
       <div className="flex flex-wrap gap-2 md:grid md:justify-items-end">
-        {waiting || item.chapaReference ? (
-          <form action={waiting ? checkRefundAction : refundWithChapaAction}>
+        {chapaStep ? (
+          <form action={chapaStep.action}>
             <input type="hidden" name="paymentId" value={item.id} />
-            <ActionButton type="submit">{waiting ? copy.checkWithChapa : copy.refundWithChapa}</ActionButton>
+            <ActionButton type="submit">{chapaStep.label}</ActionButton>
           </form>
         ) : null}
         <form action={markRefundedAction}>

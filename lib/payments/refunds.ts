@@ -1,7 +1,7 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { events, payments, userProfiles, type PaymentRow } from "@/lib/db/schema";
-import type { RefundGateway } from "@/lib/payments/chapa";
+import { ChapaError, type RefundGateway } from "@/lib/payments/chapa";
 import { OPEN_REFUND_STATUSES, refundOutcome, TX_REF_PREFIX } from "@/lib/payments/rules";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 import { isUuid } from "@/lib/uuid";
@@ -25,6 +25,8 @@ export type OpenRefund = {
   eventTitle: string | null;
   paidAt: Date;
   refundRequestedAt: Date | null;
+  /** Chapa's id for the refund once it accepted one; null while owed or unconfirmed. */
+  chapaRefundId: string | null;
 };
 
 /** Payments still owed back or waiting on Chapa, oldest first, a page at a time. */
@@ -42,6 +44,7 @@ export async function listOpenRefunds(db: Database, { page }: { page: number }):
       eventTitle: events.title,
       paidAt: sql<Date>`coalesce(${payments.verifiedAt}, ${payments.createdAt})`.mapWith(payments.createdAt),
       refundRequestedAt: payments.refundRequestedAt,
+      chapaRefundId: payments.refundReference,
     })
     .from(payments)
     .leftJoin(events, eq(events.id, payments.eventId))
@@ -62,41 +65,105 @@ async function lockPayment(tx: Database, paymentId: string): Promise<PaymentRow 
 
 export type RefundResult =
   | { ok: true; status: "refund_pending" | "refunded" | "refund_due" }
-  | { ok: false; reason: "not-found" | "not-owed" | "not-pending" | "no-chapa-reference" };
+  | { ok: false; reason: "not-found" | "not-owed" | "not-pending" };
 
-/** A unique reference for each refund we ask Chapa for (Chapa wants one per refund). */
-function refundReference(payment: PaymentRow, now: Date): string {
-  return `${TX_REF_PREFIX}refund-${payment.id.replaceAll("-", "")}-${now.getTime()}`;
+/**
+ * What asking Chapa for a refund came to. `chapa-refused`: Chapa answered no, so no refund started.
+ * `unconfirmed`: no clear answer (timeout, network, Chapa's own error), so the refund may have
+ * started; the payment stays waiting on Chapa until an admin retries or settles it by hand.
+ */
+export type ChapaRefundResult =
+  | { ok: true; status: "refund_pending" }
+  | { ok: false; reason: "not-found" | "not-owed" | "not-pending" | "no-chapa-reference" }
+  | { ok: false; reason: "chapa-refused" | "unconfirmed"; error: unknown };
+
+/**
+ * The reference Chapa gets for one refund attempt: unique per attempt, and rebuilt from the saved
+ * attempt time, so a retry after an unclear answer sends the same one and Chapa can't refund twice.
+ */
+export function refundReference(paymentId: string, requestedAt: Date): string {
+  return `${TX_REF_PREFIX}refund-${paymentId.replaceAll("-", "")}-${requestedAt.getTime()}`;
+}
+
+/** True only when Chapa answered and refused, so the refund certainly didn't start. */
+function chapaRefused(error: unknown): boolean {
+  return error instanceof ChapaError && error.status !== undefined && error.status >= 400 && error.status < 500;
+}
+
+/** A payment recorded as sent to Chapa, still without Chapa's refund id. */
+type Attempt = { id: string; txRef: string; chapaReference: string; refundRequestedAt: Date };
+
+/** Sends the attempt to Chapa and saves Chapa's refund id when it answers yes. */
+async function sendToChapa(db: Database, gateway: RefundGateway, attempt: Attempt, now: Date): Promise<ChapaRefundResult> {
+  let refId: string;
+  try {
+    ({ refId } = await gateway.refund({
+      chapaReference: attempt.chapaReference,
+      txRef: attempt.txRef,
+      reason: "Meda booking refund",
+      reference: refundReference(attempt.id, attempt.refundRequestedAt),
+    }));
+  } catch (error) {
+    return { ok: false, reason: chapaRefused(error) ? "chapa-refused" : "unconfirmed", error };
+  }
+  await db
+    .update(payments)
+    .set({ refundReference: refId, updatedAt: now })
+    .where(and(eq(payments.id, attempt.id), eq(payments.status, "refund_pending"), isNull(payments.refundReference)));
+  return { ok: true, status: "refund_pending" };
 }
 
 /**
- * Asks Chapa to refund a payment that is owed back, and records that it was asked. The payment's
- * row stays locked while Chapa answers, so a second click waits and then finds it no longer owed.
- * If Chapa refuses, the error is thrown and nothing changes.
+ * Asks Chapa to refund a payment that is owed back. The attempt is saved first (`refund_pending`,
+ * no Chapa refund id yet, row locked while it's claimed), so a second click finds it no longer
+ * owed, and a refund Chapa accepted is never forgotten if its answer gets lost. Only a clear
+ * refusal from Chapa puts the payment back to owed.
  */
 export async function refundWithChapa(
   db: Database,
   gateway: RefundGateway,
   { paymentId, adminId, now }: { paymentId: string; adminId: string; now: Date },
-): Promise<RefundResult> {
+): Promise<ChapaRefundResult> {
   if (!adminId) throw new Error("refundWithChapa needs the admin's id");
-  return db.transaction(async (tx) => {
+  const claimed = await db.transaction(async (tx): Promise<Attempt | Exclude<ChapaRefundResult, { ok: true } | { error: unknown }>> => {
     const payment = await lockPayment(tx, paymentId);
     if (!payment) return { ok: false, reason: "not-found" };
     if (payment.status !== "refund_due") return { ok: false, reason: "not-owed" };
     // Chapa's refund API needs Chapa's own reference, saved when the payment was verified.
     if (!payment.chapaReference) return { ok: false, reason: "no-chapa-reference" };
-    const { refId } = await gateway.refund({
-      chapaReference: payment.chapaReference,
-      txRef: payment.txRef,
-      reason: "Meda booking refund",
-      reference: refundReference(payment, now),
-    });
     await tx
       .update(payments)
-      .set({ status: "refund_pending", refundReference: refId, refundMethod: "chapa", refundedBy: adminId, refundRequestedAt: now, updatedAt: now })
+      .set({ status: "refund_pending", refundReference: null, refundMethod: "chapa", refundedBy: adminId, refundRequestedAt: now, updatedAt: now })
       .where(eq(payments.id, payment.id));
-    return { ok: true, status: "refund_pending" };
+    return { id: payment.id, txRef: payment.txRef, chapaReference: payment.chapaReference, refundRequestedAt: now };
+  });
+  if ("ok" in claimed) return claimed;
+  const result = await sendToChapa(db, gateway, claimed, now);
+  if (!result.ok && result.reason === "chapa-refused") {
+    await db
+      .update(payments)
+      .set({ status: "refund_due", refundMethod: null, refundedBy: null, refundRequestedAt: null, updatedAt: now })
+      .where(and(eq(payments.id, claimed.id), eq(payments.status, "refund_pending"), isNull(payments.refundReference), eq(payments.refundRequestedAt, now)));
+  }
+  return result;
+}
+
+/**
+ * Sends an unconfirmed attempt to Chapa again, with the same reference, under the row lock. A
+ * refusal now may mean Chapa already has it, so the payment stays waiting: the admin checks
+ * Chapa's dashboard and marks it refunded by hand.
+ */
+export async function retryChapaRefund(
+  db: Database,
+  gateway: RefundGateway,
+  { paymentId, now }: { paymentId: string; now: Date },
+): Promise<ChapaRefundResult> {
+  return db.transaction(async (tx) => {
+    const payment = await lockPayment(tx, paymentId);
+    if (!payment) return { ok: false, reason: "not-found" };
+    const unconfirmed = payment.status === "refund_pending" && payment.refundMethod === "chapa" && !payment.refundReference;
+    if (!unconfirmed || !payment.refundRequestedAt || !payment.chapaReference) return { ok: false, reason: "not-pending" };
+    return sendToChapa(tx, gateway, { id: payment.id, txRef: payment.txRef, chapaReference: payment.chapaReference, refundRequestedAt: payment.refundRequestedAt }, now);
   });
 }
 

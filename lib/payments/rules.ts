@@ -80,7 +80,7 @@ export function refundOutcome(chapaStatus: unknown): "refunded" | "reversed" | "
 }
 
 /** What an admin's refund action led to, for the refunds page to say (lib/admin-refunds-copy.ts). */
-export const REFUND_NOTICES = ["sent", "refunded", "waiting", "owed-again", "not-owed", "no-reference", "chapa-refused", "payments-off"] as const;
+export const REFUND_NOTICES = ["sent", "refunded", "waiting", "owed-again", "not-owed", "no-reference", "chapa-refused", "unconfirmed", "retry-refused", "payments-off"] as const;
 export type RefundNotice = (typeof REFUND_NOTICES)[number];
 
 /** The notice named in the page's `?notice=`, or null for anything else. */

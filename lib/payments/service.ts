@@ -3,10 +3,10 @@ import { appUrl } from "@/lib/app-url";
 import { getDb } from "@/lib/db/client";
 import { appEmailSender } from "@/lib/email/app-sender";
 import { reportError, withErrorReporting } from "@/lib/errors";
-import { ChapaError, createChapaGateway, readChapaConfig, type PaymentGateway, type RefundGateway } from "@/lib/payments/chapa";
+import { createChapaGateway, readChapaConfig, type PaymentGateway, type RefundGateway } from "@/lib/payments/chapa";
 import { confirmPayment, startCheckout, type ConfirmResult, type Payer, type StartCheckoutResult } from "@/lib/payments/checkout";
 import { paymentReceiptEmail } from "@/lib/payments/emails";
-import { checkChapaRefund, markRefundedByHand, refundWithChapa, type RefundResult } from "@/lib/payments/refunds";
+import { checkChapaRefund, markRefundedByHand, refundWithChapa, retryChapaRefund, type ChapaRefundResult, type RefundResult } from "@/lib/payments/refunds";
 import { type RefundNotice } from "@/lib/payments/rules";
 import { eventPath, paymentReturnPath, ticketPath } from "@/lib/routes";
 
@@ -84,24 +84,43 @@ function noticeFor(result: RefundResult): RefundNotice {
   return result.status === "refunded" ? "refunded" : "owed-again";
 }
 
+/** The notice for asking Chapa to refund; an unclear or refused answer is reported first. */
+async function chapaNotice(
+  result: ChapaRefundResult,
+  { operation, adminId, paymentId, retry }: { operation: string; adminId?: string; paymentId: string; retry: boolean },
+): Promise<RefundNotice> {
+  if (result.ok) return "sent";
+  if ("error" in result) {
+    await reportError(result.error, { operation, userId: adminId, details: { paymentId, outcome: result.reason } });
+    if (result.reason === "unconfirmed") return "unconfirmed";
+    return retry ? "retry-refused" : "chapa-refused";
+  }
+  if (result.reason === "no-chapa-reference") return "no-reference";
+  return "not-owed";
+}
+
 /**
- * Refunds an owed payment through Chapa (issue #58). A refusal from Chapa is reported and
- * becomes a notice, so the admin can try again or refund by hand.
+ * Refunds an owed payment through Chapa (issue #58). A refusal or unclear answer from Chapa is
+ * reported and becomes a notice, so the admin can try again or refund by hand.
  */
 export const refundPayment = withErrorReporting(
   ({ paymentId, adminId }: { paymentId: string; adminId: string; now: Date }) => ({ operation: "payments.refund", userId: adminId, details: { paymentId } }),
   async ({ paymentId, adminId, now }: { paymentId: string; adminId: string; now: Date }): Promise<RefundNotice> => {
     const chapa = gateway();
     if (!chapa) return "payments-off";
-    try {
-      const result = await refundWithChapa(getDb(), chapa, { paymentId, adminId, now });
-      if (result.ok) return "sent";
-      return result.reason === "no-chapa-reference" ? "no-reference" : "not-owed";
-    } catch (error) {
-      if (!(error instanceof ChapaError)) throw error;
-      await reportError(error, { operation: "payments.refund", userId: adminId, details: { paymentId } });
-      return "chapa-refused";
-    }
+    const result = await refundWithChapa(getDb(), chapa, { paymentId, adminId, now });
+    return chapaNotice(result, { operation: "payments.refund", adminId, paymentId, retry: false });
+  },
+);
+
+/** Sends a refund Chapa never clearly answered again, with the same reference. */
+export const retryRefund = withErrorReporting(
+  ({ paymentId, adminId }: { paymentId: string; adminId: string; now: Date }) => ({ operation: "payments.refund_retry", userId: adminId, details: { paymentId } }),
+  async ({ paymentId, adminId, now }: { paymentId: string; adminId: string; now: Date }): Promise<RefundNotice> => {
+    const chapa = gateway();
+    if (!chapa) return "payments-off";
+    const result = await retryChapaRefund(getDb(), chapa, { paymentId, now });
+    return chapaNotice(result, { operation: "payments.refund_retry", adminId, paymentId, retry: true });
   },
 );
 
