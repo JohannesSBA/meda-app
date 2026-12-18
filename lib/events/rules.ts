@@ -73,6 +73,11 @@ export function hasFinished(event: Pick<EventRow, "startsAt" | "durationMinutes"
   return eventEndsAt(event).getTime() <= now.getTime();
 }
 
+/** True once the event has started at `now`. From then on nobody can book or cancel (lib/bookings/rules.ts). */
+export function hasStarted(event: Pick<EventRow, "startsAt">, now: Date): boolean {
+  return event.startsAt.getTime() <= now.getTime();
+}
+
 /** The person's part in an event: they host it, or they have a booking for it. */
 export type MyEventRole = { kind: "hosting" } | { kind: "booked"; spots: number; status: Exclude<BookingStatus, "cancelled"> };
 

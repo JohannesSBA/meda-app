@@ -140,6 +140,21 @@ describe("EventDetails", () => {
     expect(screen.getByText("10 of 10 left")).toBeInTheDocument();
   });
 
+  it("closes booking once the event starts, but still shows a guest their booking without Cancel", async () => {
+    const running = { ...game, startsAt: new Date(Date.now() - 30 * 60_000), durationMinutes: 180 };
+    const [{ id }] = await db.insert(events).values(running).returning({ id: events.id });
+    signedInUser.mockResolvedValue({ id: "guest", name: "Tirunesh", email: "t@example.com" });
+    await show(id);
+    expect(screen.getByText("This event has started, so booking is closed.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Book/ })).not.toBeInTheDocument();
+
+    await db.insert(bookings).values({ eventId: id, userId: "guest", spots: 1, status: "confirmed" });
+    document.body.innerHTML = "";
+    await show(id);
+    expect(screen.getByText("You've booked 1 spot.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel booking" })).not.toBeInTheDocument();
+  });
+
   it("is a 404 for an unknown or malformed id", async () => {
     await expect(show("00000000-0000-4000-8000-000000000000")).rejects.toThrow("NOT_FOUND");
     await expect(show("nope")).rejects.toThrow("NOT_FOUND");

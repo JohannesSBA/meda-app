@@ -1,5 +1,5 @@
 import type { BookingStatus, EventRow } from "@/lib/db/schema";
-import { MAX_SPOTS_PER_BOOKING } from "@/lib/events/rules";
+import { hasStarted, MAX_SPOTS_PER_BOOKING } from "@/lib/events/rules";
 
 /**
  * Booking rules (issue #29). Pure: the transaction in lib/bookings/reserve.ts feeds them what it
@@ -50,7 +50,7 @@ export function decideBooking({
 }): BookingDecision {
   if (!userId) throw new Error("decideBooking needs the person's id");
   if (!event) return { ok: false, reason: "not-found" };
-  if (event.startsAt.getTime() <= now.getTime()) return { ok: false, reason: "started" };
+  if (hasStarted(event, now)) return { ok: false, reason: "started" };
   if (event.organizerId === userId) return { ok: false, reason: "host" };
   if (existing && isLiveBooking(existing, now)) return { ok: false, reason: "already-booked" };
   if (!Number.isInteger(spots) || spots < 1 || spots > MAX_SPOTS_PER_BOOKING) return { ok: false, reason: "invalid-spots" };
@@ -73,6 +73,6 @@ export function decideCancel({
   now: Date;
 }): { ok: true } | { ok: false; reason: CancelRefusal } {
   if (!booking || !isLiveBooking(booking, now)) return { ok: false, reason: "no-booking" };
-  if (event.startsAt.getTime() <= now.getTime()) return { ok: false, reason: "started" };
+  if (hasStarted(event, now)) return { ok: false, reason: "started" };
   return { ok: true };
 }

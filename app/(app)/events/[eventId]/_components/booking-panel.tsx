@@ -7,17 +7,20 @@ import { formatTime } from "@/lib/format";
 /**
  * A guest's booking on the event page: their live booking with a way to cancel it, or the form
  * to book. `booking` must already be live (lib/bookings/rules.ts, isLiveBooking) or null.
+ * `locked` once the event has started: the booking is shown, without ways to change it.
  */
 export function BookingPanel({
   eventId,
   priceSantim,
   spotsLeft,
   booking,
+  locked,
 }: {
   eventId: string;
   priceSantim: number;
   spotsLeft: number;
   booking: MyBooking | null;
+  locked: boolean;
 }) {
   if (!booking) return <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />;
   const confirmed = booking.status === "confirmed";
@@ -31,7 +34,7 @@ export function BookingPanel({
             : copy.pendingNote(booking.holdExpiresAt ? formatTime(booking.holdExpiresAt.toISOString()) : null)}
         </p>
       </div>
-      <CancelBookingForm eventId={eventId} />
+      {locked ? null : <CancelBookingForm eventId={eventId} />}
     </div>
   );
 }
