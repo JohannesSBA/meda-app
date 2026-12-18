@@ -41,7 +41,7 @@ describe("LEGAL_DOCUMENTS", () => {
 
   it("marks the undecided fee as pending, not as a promise", () => {
     const payouts = LEGAL_DOCUMENTS["how-meda-works"].sections.find((section) => section.id === "host-payouts");
-    expect(payouts?.status).toBe("building");
+    expect(payouts?.status).toBe("live");
     expect(payouts?.blocks).toContainEqual(expect.objectContaining({ kind: "pending", text: expect.stringContaining("5%") }));
   });
 

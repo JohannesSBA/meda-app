@@ -117,19 +117,31 @@ export const HOW_MEDA_WORKS: LegalDocument = {
     {
       id: "host-payouts",
       heading: "Getting paid as a host",
-      status: "building",
+      status: "live",
       blocks: [
         {
           kind: "list",
           items: [
             "Hosts of paid events add a bank or mobile money account in Settings. Chapa checks the account. Meda keeps only the bank's name, the account name and the last four digits.",
             "Meda takes a fee from each paid booking. Hosts see what guests paid, Meda's fee, their share and any money owed back to guests, per event.",
-            "Hosts Meda has verified are paid their share at checkout, through Chapa.",
-            "For other hosts, Meda holds the money until after the event and then pays it out through Chapa. If the event is cancelled, the money goes back to the guests instead.",
+            "Hosts Meda has approved are paid their share at checkout, through Chapa. For other hosts, Meda holds the money.",
             "If a refund is owed on a payment that already went to a host, Meda refunds the guest from its own balance.",
           ],
         },
         { kind: "pending", text: "Meda's fee. It is set to 5% for now and may change before launch." },
+      ],
+    },
+    {
+      id: "held-payouts",
+      heading: "Getting paid as a host: what's coming",
+      status: "building",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Money Meda holds for a host will be paid out through Chapa after the event. If the event is cancelled, the money goes back to the guests instead.",
+          ],
+        },
         { kind: "pending", text: "How long after an event held money is paid out (72 hours is proposed), and how many guests must be checked in for it to be paid out without a review." },
       ],
     },
