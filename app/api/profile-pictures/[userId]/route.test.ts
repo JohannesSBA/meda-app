@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { saveProfilePicture } from "@/lib/profile-pictures";
 
-let db: Db;
+let db: Database;
 let close: () => Promise<void>;
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));

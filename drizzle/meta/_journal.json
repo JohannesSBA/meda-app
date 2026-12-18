@@ -12,8 +12,22 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1797563091156,
-      "tag": "0001_add_profile_pictures",
+      "when": 1797562537996,
+      "tag": "0001_add_hosts_and_bookings",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797564727414,
+      "tag": "0002_add_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797565264756,
+      "tag": "0003_add_profile_pictures",
       "breakpoints": true
     }
   ]

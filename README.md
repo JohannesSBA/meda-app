@@ -20,6 +20,25 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Local database
+
+The app can run against a Postgres database on your own machine, started with Docker
+([Docker Desktop](https://www.docker.com/products/docker-desktop/) or any Docker with Compose).
+
+```bash
+npm run db:up       # start Postgres 17 on localhost:5432 (waits until it's ready)
+npm run db:migrate  # create the tables
+npm run dev
+```
+
+Set `DATABASE_URL=postgresql://meda:meda@localhost:5432/meda_app` in your env file (the
+default in `.env.example`). To go back to Neon, paste the Neon connection string instead.
+
+- `npm run db:down` stops it; the data stays in a Docker volume.
+- `npm run db:reset` wipes the data and starts fresh (run `npm run db:migrate` again after).
+- Port 5432 taken? Run with `POSTGRES_PORT=5433` and use that port in `DATABASE_URL`.
+- Sign-in still uses Neon Auth on the Neon `dev` branch, so keep `NEON_AUTH_BASE_URL` as it is.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

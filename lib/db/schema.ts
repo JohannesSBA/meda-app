@@ -6,10 +6,13 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { GROUP_KINDS, GROUP_ROLES } from "@/lib/group-rules";
 import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile-picture";
 
 /**
@@ -36,6 +39,12 @@ export const events = pgTable(
     durationMinutes: integer("duration_minutes").notNull(),
     priceSantim: integer("price_santim").notNull(),
     capacity: integer("capacity").notNull(),
+    /**
+     * Neon Auth user id of the person hosting the event. Neon Auth keeps users in its own
+     * `neon_auth` schema, so this is a plain id rather than a foreign key. Null only for
+     * events created before hosts were recorded.
+     */
+    organizerId: text("organizer_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
@@ -43,6 +52,7 @@ export const events = pgTable(
   (table) => [
     index("events_starts_at_idx").on(table.startsAt),
     index("events_location_idx").on(table.latitude, table.longitude),
+    index("events_organizer_idx").on(table.organizerId, table.startsAt),
     check("events_title_not_blank", sql`length(trim(${table.title})) > 0`),
     check("events_duration_positive", sql`${table.durationMinutes} > 0`),
     check("events_price_not_negative", sql`${table.priceSantim} >= 0`),
@@ -54,6 +64,88 @@ export const events = pgTable(
 
 export type EventRow = typeof events.$inferSelect;
 export type NewEventRow = typeof events.$inferInsert;
+
+/**
+ * Where a booking stands. `pending` until the payment is verified with Chapa (or straight to
+ * `confirmed` for a free event); `cancelled` keeps the row for history but frees the spots.
+ */
+export const BOOKING_STATUSES = ["pending", "confirmed", "cancelled"] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+/** A person's spots at an event: one row per person per event. */
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Neon Auth user id of the person who booked (see events.organizerId). */
+    userId: text("user_id").notNull(),
+    spots: integer("spots").notNull(),
+    status: text("status", { enum: BOOKING_STATUSES }).notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("bookings_event_user_idx").on(table.eventId, table.userId),
+    index("bookings_user_idx").on(table.userId),
+    check("bookings_spots_positive", sql`${table.spots} > 0`),
+    check(
+      "bookings_status_known",
+      sql`${table.status} in (${sql.raw(BOOKING_STATUSES.map((status) => `'${status}'`).join(", "))})`,
+    ),
+  ],
+);
+
+export type BookingRow = typeof bookings.$inferSelect;
+export type NewBookingRow = typeof bookings.$inferInsert;
+
+/** People who play or organize together again and again (kinds and roles: lib/group-rules.ts). */
+export const groups = pgTable(
+  "groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: GROUP_KINDS }).notNull(),
+    /** Where the group usually plays, such as "Bole". Empty when it moves around. */
+    area: text("area").notNull().default(""),
+    /** Neon Auth user id of whoever started the group (users live in the `neon_auth` schema). */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check("groups_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("groups_kind_known", sql`${table.kind} in (${sql.raw(GROUP_KINDS.map((kind) => `'${kind}'`).join(", "))})`),
+  ],
+);
+
+/** Who belongs to which group: one row per person per group. */
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    /** Neon Auth user id. */
+    userId: text("user_id").notNull(),
+    role: text("role", { enum: GROUP_ROLES }).notNull().default("member"),
+    joinedAt: timestamp("joined_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.userId] }),
+    index("group_members_user_idx").on(table.userId),
+    check("group_members_role_known", sql`${table.role} in (${sql.raw(GROUP_ROLES.map((role) => `'${role}'`).join(", "))})`),
+  ],
+);
+
+export type GroupRow = typeof groups.$inferSelect;
+export type GroupMemberRow = typeof groupMembers.$inferSelect;
 
 /** Raw bytes (Postgres `bytea`), read and written as a Uint8Array. */
 const bytes = customType<{ data: Uint8Array; driverData: Uint8Array | Buffer | string }>({

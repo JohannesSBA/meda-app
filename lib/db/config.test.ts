@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readDatabaseUrl } from "@/lib/db/config";
+import { chooseDatabaseDriver, readDatabaseUrl } from "@/lib/db/config";
 
 const NEON_URL =
   "postgresql://neondb_owner:secret@ep-example-123.us-east-1.aws.neon.tech/meda_app?sslmode=require";
@@ -32,6 +32,34 @@ describe("readDatabaseUrl", () => {
   it("rejects a URL without a database name", () => {
     expect(() => readDatabaseUrl({ DATABASE_URL: "postgresql://u:p@host/" })).toThrow(
       /host and a database name/,
+    );
+  });
+});
+
+describe("chooseDatabaseDriver", () => {
+  it("uses Neon's HTTP driver for Neon hosts", () => {
+    expect(chooseDatabaseDriver(NEON_URL)).toBe("neon-http");
+  });
+
+  it("uses Neon's HTTP driver for Neon's pooled hosts", () => {
+    expect(
+      chooseDatabaseDriver(
+        "postgresql://u:p@ep-example-123-pooler.c-4.us-east-1.aws.neon.tech/meda_app?sslmode=require",
+      ),
+    ).toBe("neon-http");
+  });
+
+  it.each([
+    "postgresql://meda:meda@localhost:5432/meda_app",
+    "postgresql://meda:meda@127.0.0.1:5432/meda_app",
+    "postgres://u:p@db.example.com/meda_app",
+  ])("uses a TCP connection for any other Postgres (%s)", (url) => {
+    expect(chooseDatabaseDriver(url)).toBe("node-postgres");
+  });
+
+  it("doesn't mistake a host that only contains neon.tech for Neon", () => {
+    expect(chooseDatabaseDriver("postgresql://u:p@neon.tech.example.com/meda_app")).toBe(
+      "node-postgres",
     );
   });
 });

@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { findProfilePicture, saveProfilePicture } from "@/lib/profile-pictures";
 
-let db: Db;
+let db: Database;
 let close: () => Promise<void>;
 const signedInUser = vi.fn();
 const setAccountImage = vi.fn();

@@ -2,14 +2,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { profilePictures } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { deleteProfilePicture, findProfilePicture, saveProfilePicture } from "@/lib/profile-pictures";
 
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9]);
 
 describe("profile pictures", () => {
-  let db: Db;
+  let db: Database;
   let close: () => Promise<void>;
 
   beforeAll(async () => {

@@ -6,7 +6,8 @@ loadEnvConfig(process.cwd());
 
 /**
  * drizzle-kit settings. `db:generate` and `db:check` work offline from the schema;
- * `db:migrate` and `db:studio` need DATABASE_URL to point at the Neon database.
+ * `db:migrate` and `db:studio` need DATABASE_URL to point at a database:
+ * local Postgres (`npm run db:up`) or Neon.
  */
 export default defineConfig({
   dialect: "postgresql",
