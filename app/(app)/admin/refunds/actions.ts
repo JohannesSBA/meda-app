@@ -2,17 +2,16 @@
 
 import { notFound, redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin/rules";
-import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import type { RefundNotice } from "@/lib/payments/rules";
 import { checkRefund, recordManualRefund, refundPayment } from "@/lib/payments/service";
-import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES } from "@/lib/routes";
 
-/** The signed-in admin's id; anyone else gets the same 404 as a page that doesn't exist. */
+/** The signed-in admin's id; anyone else, signed out too, gets the same 404 as a page that doesn't exist. */
 async function requireAdminId(): Promise<string> {
   const user = await getSignedInUser();
-  if (!user) redirect(SIGN_IN_PATH);
-  if (!isAdmin(user.id)) notFound();
+  if (!user || !isAdmin(user.id)) notFound();
   return user.id;
 }
 
@@ -22,7 +21,7 @@ function paymentIdFrom(formData: FormData): string {
 }
 
 function showNotice(notice: RefundNotice): never {
-  redirect(`${SIGNED_IN_ROUTES.adminRefunds}?${new URLSearchParams({ notice })}`);
+  redirect(`${ADMIN_ROUTES.refunds}?${new URLSearchParams({ notice })}`);
 }
 
 /** Refunds the payment through Chapa's refund API. */

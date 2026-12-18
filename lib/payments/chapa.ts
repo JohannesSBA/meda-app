@@ -32,10 +32,12 @@ export type PaymentGateway = {
 /** Refunds (issue #58, https://developer.chapa.co/refund). Separate so checkout fakes needn't fake it. */
 export type RefundGateway = {
   /**
-   * Asks Chapa to refund the whole transaction. `reference` must be unique per refund in Meda's
-   * Chapa account. Returns Chapa's `ref_id` for the refund. Throws ChapaError when Chapa refuses.
+   * Asks Chapa to refund the whole transaction. Chapa names the transaction by its own reference
+   * (`chapaReference`, from verify), not Meda's tx_ref, which goes in `meta`. `reference` must be
+   * unique per refund in Meda's Chapa account. Returns Chapa's `ref_id` for the refund. Throws
+   * ChapaError when Chapa refuses.
    */
-  refund(request: { txRef: string; reason: string; reference: string }): Promise<{ refId: string }>;
+  refund(request: { chapaReference: string; txRef: string; reason: string; reference: string }): Promise<{ refId: string }>;
   /** Asks Chapa where a refund stands; `status` is Chapa's own word (see refundOutcome). */
   refundStatus(refId: string): Promise<{ status: string | null }>;
 };
@@ -128,8 +130,8 @@ export function createChapaGateway({
       };
     },
 
-    async refund({ txRef, reason, reference }) {
-      const response = await fetchImpl(`${apiUrl}/v1/refund/${encodeURIComponent(txRef)}`, {
+    async refund({ chapaReference, txRef, reason, reference }) {
+      const response = await fetchImpl(`${apiUrl}/v1/refund/${encodeURIComponent(chapaReference)}`, {
         method: "POST",
         headers,
         body: JSON.stringify({ reason: chapaText(reason, 100), reference, meta: { tx_ref: txRef } }),

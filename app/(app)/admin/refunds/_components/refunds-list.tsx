@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { checkRefundAction, markRefundedAction, refundWithChapaAction } from "@/app/(app)/admin/refunds/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { Pager } from "@/components/ui/pager";
 import { isAdmin } from "@/lib/admin/rules";
 import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
-import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { getSignedInUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortDate, formatTime } from "@/lib/format";
@@ -14,7 +14,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { parsePage } from "@/lib/pagination";
 import { listOpenRefunds, type OpenRefund } from "@/lib/payments/refunds";
 import { parseRefundNotice } from "@/lib/payments/rules";
-import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES } from "@/lib/routes";
 
 type RefundsCopy = (typeof ADMIN_REFUNDS_COPY)[Locale];
 
@@ -22,7 +22,7 @@ const LINK =
   "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 function hrefFor(page: number): string {
-  return page > 1 ? `${SIGNED_IN_ROUTES.adminRefunds}?page=${page}` : SIGNED_IN_ROUTES.adminRefunds;
+  return page > 1 ? `${ADMIN_ROUTES.refunds}?page=${page}` : ADMIN_ROUTES.refunds;
 }
 
 const findOpenRefunds = withErrorReporting(
@@ -69,10 +69,12 @@ function Refund({ item, copy, locale }: { item: OpenRefund; copy: RefundsCopy; l
         {waiting && item.refundRequestedAt ? <p className="text-base text-muted">{copy.waiting(when(item.refundRequestedAt, locale))}</p> : null}
       </div>
       <div className="flex flex-wrap gap-2 md:grid md:justify-items-end">
-        <form action={waiting ? checkRefundAction : refundWithChapaAction}>
-          <input type="hidden" name="paymentId" value={item.id} />
-          <ActionButton type="submit">{waiting ? copy.checkWithChapa : copy.refundWithChapa}</ActionButton>
-        </form>
+        {waiting || item.chapaReference ? (
+          <form action={waiting ? checkRefundAction : refundWithChapaAction}>
+            <input type="hidden" name="paymentId" value={item.id} />
+            <ActionButton type="submit">{waiting ? copy.checkWithChapa : copy.refundWithChapa}</ActionButton>
+          </form>
+        ) : null}
         <form action={markRefundedAction}>
           <input type="hidden" name="paymentId" value={item.id} />
           <ActionButton type="submit" variant="quiet">
@@ -88,8 +90,8 @@ function Refund({ item, copy, locale }: { item: OpenRefund; copy: RefundsCopy; l
 export async function RefundsList({ searchParams }: { searchParams: PageProps<"/admin/refunds">["searchParams"] }) {
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   const copy = ADMIN_REFUNDS_COPY[locale];
-  if (!user) redirect(SIGN_IN_PATH);
-  if (!isAdmin(user.id)) notFound();
+  // Signed out gets the same 404 as a non-admin: nothing says an admin page is here.
+  if (!user || !isAdmin(user.id)) notFound();
 
   const notice = parseRefundNotice(params.notice);
   const page = await findOpenRefunds(getDb(), { page: parsePage(params.page) });

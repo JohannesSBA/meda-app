@@ -62,7 +62,7 @@ async function lockPayment(tx: Database, paymentId: string): Promise<PaymentRow 
 
 export type RefundResult =
   | { ok: true; status: "refund_pending" | "refunded" | "refund_due" }
-  | { ok: false; reason: "not-found" | "not-owed" | "not-pending" };
+  | { ok: false; reason: "not-found" | "not-owed" | "not-pending" | "no-chapa-reference" };
 
 /** A unique reference for each refund we ask Chapa for (Chapa wants one per refund). */
 function refundReference(payment: PaymentRow, now: Date): string {
@@ -84,7 +84,10 @@ export async function refundWithChapa(
     const payment = await lockPayment(tx, paymentId);
     if (!payment) return { ok: false, reason: "not-found" };
     if (payment.status !== "refund_due") return { ok: false, reason: "not-owed" };
+    // Chapa's refund API needs Chapa's own reference, saved when the payment was verified.
+    if (!payment.chapaReference) return { ok: false, reason: "no-chapa-reference" };
     const { refId } = await gateway.refund({
+      chapaReference: payment.chapaReference,
       txRef: payment.txRef,
       reason: "Meda booking refund",
       reference: refundReference(payment, now),

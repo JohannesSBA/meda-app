@@ -92,19 +92,21 @@ describe("listOpenRefunds", () => {
 });
 
 describe("refundWithChapa", () => {
-  it("asks Chapa to refund an owed payment and records who asked and Chapa's ref_id", async () => {
-    const id = await addPayment();
+  const owed = () => addPayment({ chapaReference: "APchapa1" });
+
+  it("asks Chapa to refund an owed payment by Chapa's reference and records who asked and Chapa's ref_id", async () => {
+    const id = await owed();
     const gateway = fakeGateway();
 
     expect(await refundWithChapa(db, gateway, { paymentId: id, adminId: ADMIN, now: NOW })).toEqual({ ok: true, status: "refund_pending" });
 
     const row = await statusOf(id);
-    expect(gateway.refund).toHaveBeenCalledWith({ txRef: row.txRef, reason: "Meda booking refund", reference: expect.stringMatching(/^meda-refund-[0-9a-f]{32}-\d+$/) });
+    expect(gateway.refund).toHaveBeenCalledWith({ chapaReference: "APchapa1", txRef: row.txRef, reason: "Meda booking refund", reference: expect.stringMatching(/^meda-refund-[0-9a-f]{32}-\d+$/) });
     expect(row).toMatchObject({ status: "refund_pending", refundReference: "RF-1", refundMethod: "chapa", refundedBy: ADMIN, refundRequestedAt: NOW });
   });
 
   it("refunds once when asked twice at the same time", async () => {
-    const id = await addPayment();
+    const id = await owed();
     const gateway = fakeGateway();
     const results = await Promise.all([
       refundWithChapa(db, gateway, { paymentId: id, adminId: ADMIN, now: NOW }),
@@ -114,8 +116,16 @@ describe("refundWithChapa", () => {
     expect(gateway.refund).toHaveBeenCalledTimes(1);
   });
 
-  it("changes nothing when Chapa refuses, and refuses payments that aren't owed or don't exist", async () => {
+  it("doesn't ask Chapa without Chapa's reference for the payment", async () => {
     const id = await addPayment();
+    const gateway = fakeGateway();
+    expect(await refundWithChapa(db, gateway, { paymentId: id, adminId: ADMIN, now: NOW })).toEqual({ ok: false, reason: "no-chapa-reference" });
+    expect(gateway.refund).not.toHaveBeenCalled();
+    expect((await statusOf(id)).status).toBe("refund_due");
+  });
+
+  it("changes nothing when Chapa refuses, and refuses payments that aren't owed or don't exist", async () => {
+    const id = await owed();
     const refusing = fakeGateway({ refund: vi.fn().mockRejectedValue(new ChapaError("Chapa refused the refund: no balance", 400)) });
     await expect(refundWithChapa(db, refusing, { paymentId: id, adminId: ADMIN, now: NOW })).rejects.toBeInstanceOf(ChapaError);
     expect((await statusOf(id)).status).toBe("refund_due");

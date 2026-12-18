@@ -58,9 +58,12 @@ describe("admin refund actions", () => {
     expect(recordManualRefund).not.toHaveBeenCalled();
   });
 
-  it("sends a signed-out visitor to sign in", async () => {
+  it("is a 404 for a signed-out visitor too, not a sign-in page", async () => {
     signedInUser.mockResolvedValue(null);
-    await expect(markRefundedAction(form())).rejects.toThrow("redirected to /auth/sign-in");
+    for (const action of [refundWithChapaAction, checkRefundAction, markRefundedAction]) {
+      await expect(action(form())).rejects.toThrow("not found");
+    }
+    expect(redirect).not.toHaveBeenCalled();
     expect(recordManualRefund).not.toHaveBeenCalled();
   });
 });

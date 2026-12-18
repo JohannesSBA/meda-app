@@ -90,6 +90,7 @@ async function seed() {
       createdAt: new Date("2026-12-11T08:00:00Z"),
     },
     { txRef: "meda-00000000000000000000000000000003", eventId, userId: "guest", amountSantim: 15000, spots: 1, status: "paid" },
+    { txRef: "meda-00000000000000000000000000000004", payerEmail: "noref@example.com", amountSantim: 5000, spots: 1, status: "refund_due", createdAt: new Date("2026-12-12T08:00:00Z") },
   ]);
 }
 
@@ -112,7 +113,13 @@ describe("RefundsList", () => {
     expect(within(waiting).getByRole("button", { name: "Check with Chapa" })).toBeInTheDocument();
     expect(within(waiting).queryByRole("button", { name: "Refund with Chapa" })).not.toBeInTheDocument();
 
-    expect(screen.getAllByRole("article")).toHaveLength(2);
+    // Chapa's refund API needs Chapa's own reference; without it, only refunding by hand is offered.
+    const noReference = screen.getByRole("article", { name: "noref@example.com, 50 ETB" });
+    expect(within(noReference).getByText("Not given")).toBeInTheDocument();
+    expect(within(noReference).queryByRole("button", { name: "Refund with Chapa" })).not.toBeInTheDocument();
+    expect(within(noReference).getByRole("button", { name: "Mark refunded" })).toBeInTheDocument();
+
+    expect(screen.getAllByRole("article")).toHaveLength(3);
   });
 
   it("says what the last action did, ignoring notices it doesn't know", async () => {
@@ -128,8 +135,10 @@ describe("RefundsList", () => {
     expect(screen.getByRole("heading", { name: "Nothing owed" })).toBeInTheDocument();
   });
 
-  it("is a 404 for anyone who isn't an admin", async () => {
+  it("is a 404 for anyone who isn't an admin, signed out too", async () => {
     signedInUser.mockResolvedValue({ id: "someone", name: "S", email: "s@example.com" });
+    await expect(show()).rejects.toThrow("NOT_FOUND");
+    signedInUser.mockResolvedValue(null);
     await expect(show()).rejects.toThrow("NOT_FOUND");
   });
 });
