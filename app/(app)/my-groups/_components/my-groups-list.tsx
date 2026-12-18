@@ -4,10 +4,11 @@ import { Pager } from "@/components/ui/pager";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
-import { GROUPS_COPY as copy } from "@/lib/groups-copy";
+import { GROUPS_COPY } from "@/lib/groups-copy";
 import { listMyGroups } from "@/lib/groups/queries";
 import { parsePage } from "@/lib/pagination";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { getLocale } from "@/lib/i18n/server";
 
 function hrefFor(page: number): string {
   return page > 1 ? `${SIGNED_IN_ROUTES.myGroups}?page=${page}` : SIGNED_IN_ROUTES.myGroups;
@@ -25,6 +26,7 @@ const findMyGroups = withErrorReporting(
 
 /** The signed-in person's groups, a page at a time, each linking to its own page. */
 export async function MyGroupsList({ searchParams }: { searchParams: PageProps<"/my-groups">["searchParams"] }) {
+  const copy = GROUPS_COPY[await getLocale()];
   const [params, user] = await Promise.all([searchParams, getSignedInUser()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);

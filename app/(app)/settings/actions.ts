@@ -11,6 +11,7 @@ import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { rememberPerson } from "@/lib/people/queries";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
+import { getLocale } from "@/lib/i18n/server";
 
 /** What a settings form shows after a submit. `values` keeps what was typed (never passwords). */
 export type SettingsFormState = { notice: string } | { error: string; values?: { name?: string } } | null;
@@ -59,7 +60,7 @@ export const updateNameAction = withErrorReporting(
     // Others see this name on events the person hosts and books (lib/people/queries.ts).
     await rememberPerson(getDb(), { userId, name: parsed.input.name, now: new Date() });
     refresh();
-    return { notice: SETTINGS_COPY.name.saved };
+    return { notice: SETTINGS_COPY[await getLocale()].name.saved };
   },
 );
 
@@ -72,7 +73,7 @@ export const changePasswordAction = withErrorReporting(
 
     const change = await changeAccountPassword(parsed.input.currentPassword, parsed.input.newPassword);
     if (!change.ok) return { error: await explainFailure(change, "change_password", userId) };
-    return { notice: SETTINGS_COPY.password.saved };
+    return { notice: SETTINGS_COPY[await getLocale()].password.saved };
   },
 );
 
@@ -89,7 +90,7 @@ export const deleteAccountAction = withErrorReporting(
     } catch (error) {
       // Missing Neon admin settings or a Neon API failure: the account is still there.
       await reportError(error, { operation: "settings.delete_account", userId });
-      return { error: SETTINGS_COPY.delete.failed };
+      return { error: SETTINGS_COPY[await getLocale()].delete.failed };
     }
     if (!change.ok) return { error: await explainFailure(change, "delete_account", userId) };
     // Only once the account is gone (the password was right). The account can't come back, so a

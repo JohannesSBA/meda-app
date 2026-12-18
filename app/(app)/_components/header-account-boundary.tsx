@@ -2,8 +2,7 @@
 
 import { catchError, type ErrorInfo } from "next/error";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
-
-const copy = DASHBOARD_COPY.header;
+import { useLocale } from "@/lib/i18n/locale-context";
 
 /**
  * Stands in for the account menu when the session lookup fails, so the rest of the header
@@ -11,6 +10,7 @@ const copy = DASHBOARD_COPY.header;
  * `onRequestError` in instrumentation.ts.
  */
 function AccountLoadFailed(_props: object, { retry }: ErrorInfo) {
+  const copy = DASHBOARD_COPY[useLocale()].header;
   return (
     <button
       type="button"

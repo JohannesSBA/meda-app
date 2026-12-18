@@ -1,7 +1,8 @@
 import type { NotificationKind } from "@/lib/notifications/kinds";
+import { defineCopies } from "@/lib/i18n/copy";
 
 /** Words on the notifications page and the header's bell, in one place so they can be translated later. */
-export const NOTIFICATIONS_COPY = {
+const en = {
   metaTitle: "Notifications · Meda",
   title: "Notifications",
   intro: "Bookings, payments and changes to your events.",
@@ -37,3 +38,41 @@ export const NOTIFICATIONS_COPY = {
     retry: "Try again",
   },
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const NOTIFICATIONS_COPY = defineCopies(en, {
+  metaTitle: "ማሳወቂያዎች · Meda",
+  title: "ማሳወቂያዎች",
+  intro: "ቦታ ማስያዣዎች፣ ክፍያዎች እና በዝግጅቶችዎ ላይ የተደረጉ ለውጦች።",
+  loading: "ማሳወቂያዎችዎ እየተጫኑ ነው",
+  listLabel: "ማሳወቂያዎችዎ",
+  kinds: {
+    booking_confirmed: "ቦታ ማስያዣዎ ተረጋግጧል",
+    payment_received: "አንድ ሰው በዝግጅትዎ ቦታ ከፍሏል",
+    event_changed: "ሰዓቱ ወይም ቦታው ተቀይሯል",
+    event_cancelled: "ይህ ዝግጅት ተሰርዟል",
+    group_game: "ቡድንዎ ዝግጅት አዘጋጅቷል",
+  },
+  unread: "አዲስ",
+  sentAt: (when: string) => `የተላከው ${when}`,
+  markRead: "እንደተነበበ ምልክት አድርግ",
+  markReadLabel: (what: string) => `“${what}”ን እንደተነበበ ምልክት አድርግ`,
+  markAllRead: "ሁሉንም እንደተነበቡ ምልክት አድርግ",
+  bellLabel: (unread: number) =>
+    unread === 0 ? "ማሳወቂያዎች" : `ማሳወቂያዎች፣ ${unread > 99 ? "ከ99 በላይ" : unread} ያልተነበቡ`,
+  bellCount: (unread: number) => (unread > 9 ? "9+" : String(unread)),
+  empty: {
+    title: "አዲስ ነገር የለም",
+    body: "ቦታ ማስያዣ ሲረጋገጥ፣ አንድ ሰው ለዝግጅትዎ ሲከፍል ወይም የያዙት ዝግጅት ሲቀየር እዚህ ያገኙታል።",
+  },
+  pastEnd: {
+    title: (page: number) => `በገጽ ${page} ላይ ምንም የለም`,
+    body: "ዝርዝርዎ አሁን ከዚያ ያነሰ ነው።",
+    firstPage: "ወደ መጀመሪያው ገጽ ይመለሱ",
+  },
+  error: {
+    title: "ማሳወቂያዎችዎ አልተጫኑም",
+    body: "በእኛ በኩል ችግር ተፈጥሯል፤ ለቡድናችን ተነግሯል። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    retry: "እንደገና ይሞክሩ",
+  },
+});

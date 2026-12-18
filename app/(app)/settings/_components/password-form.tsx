@@ -7,8 +7,7 @@ import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/forms";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
-
-const copy = SETTINGS_COPY.password;
+import { useLocale } from "@/lib/i18n/locale-context";
 
 type PasswordFormProps = {
   action: (previous: SettingsFormState, formData: FormData) => Promise<SettingsFormState>;
@@ -16,6 +15,7 @@ type PasswordFormProps = {
 
 /** Current and new password. The fields empty after every submit, so a password never lingers on screen. */
 export function PasswordForm({ action }: PasswordFormProps) {
+  const copy = SETTINGS_COPY[useLocale()].password;
   const [state, formAction, isPending] = useActionState(action, null);
 
   return (

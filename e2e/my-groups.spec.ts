@@ -30,17 +30,17 @@ test.describe("signed-in", () => {
     await page.goto("/my-groups");
     await expect(page.getByRole("heading", { name: "You're not in a group yet" })).toBeVisible();
 
-    await page.getByRole("textbox", { name: "Group name" }).fill("Bole Tuesday futsal");
+    await page.getByRole("textbox", { name: "Group name" }).fill("Bole Tuesday run club");
     await page.getByRole("radio", { name: /Regular meetup/ }).check();
-    await page.getByRole("textbox", { name: /Where do you usually play/ }).fill("Bole");
+    await page.getByRole("textbox", { name: /Where do you usually meet/ }).fill("Bole");
     await page.getByRole("button", { name: "Start the group" }).click();
 
     await expect(page).toHaveURL(/\/my-groups\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bole Tuesday futsal");
-    await expect(page.getByText("Plays in Bole")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bole Tuesday run club");
+    await expect(page.getByText("Meets in Bole")).toBeVisible();
 
     await page.getByRole("link", { name: "All your groups" }).click();
-    await expect(page.getByRole("link", { name: /Bole Tuesday futsal/ })).toContainText("Regular meetup · Bole · 1 member");
+    await expect(page.getByRole("link", { name: /Bole Tuesday run club/ })).toContainText("Regular meetup · Bole · 1 member");
   });
 
   test("hides a group from people outside it", async ({ context, page }) => {

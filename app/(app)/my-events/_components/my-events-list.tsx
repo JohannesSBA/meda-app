@@ -7,17 +7,19 @@ import { Pager } from "@/components/ui/pager";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
-import { MY_EVENTS_COPY as copy } from "@/lib/my-events-copy";
+import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import type { MyEvent } from "@/lib/events/rules";
 import { listMyEvents } from "@/lib/events/queries";
 import { parsePage } from "@/lib/pagination";
 import { EVENT_SEARCH_PATH, eventPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import type { Locale } from "@/lib/i18n/locales";
+import { getLocale } from "@/lib/i18n/server";
 
 function hrefFor(page: number): string {
   return page > 1 ? `${SIGNED_IN_ROUTES.myEvents}?page=${page}` : SIGNED_IN_ROUTES.myEvents;
 }
 
-function EventGroup({ title, items }: { title: string; items: MyEvent[] }) {
+function EventGroup({ title, items, copy }: { title: string; items: MyEvent[]; copy: (typeof MY_EVENTS_COPY)[Locale] }) {
   if (items.length === 0) return null;
   return (
     <section aria-label={title} className="grid gap-2">
@@ -49,6 +51,7 @@ const findMyEvents = withErrorReporting(
 
 /** The signed-in person's events, a page at a time: coming up first, then finished. */
 export async function MyEventsList({ searchParams }: { searchParams: PageProps<"/my-events">["searchParams"] }) {
+  const copy = MY_EVENTS_COPY[await getLocale()];
   const [params, user] = await Promise.all([searchParams, getSignedInUser()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
@@ -92,8 +95,8 @@ export async function MyEventsList({ searchParams }: { searchParams: PageProps<"
 
   return (
     <div className="grid gap-8">
-      <EventGroup title={copy.upcoming} items={page.items.filter((item) => !item.isFinished)} />
-      <EventGroup title={copy.finished} items={page.items.filter((item) => item.isFinished)} />
+      <EventGroup title={copy.upcoming} items={page.items.filter((item) => !item.isFinished)} copy={copy} />
+      <EventGroup title={copy.finished} items={page.items.filter((item) => item.isFinished)} copy={copy} />
       <Pager page={page} hrefFor={hrefFor} />
     </div>
   );

@@ -2,11 +2,11 @@
 
 import { ActionButton } from "@/components/ui/action-button";
 import { GROUPS_COPY } from "@/lib/groups-copy";
-
-const copy = GROUPS_COPY.error;
+import { useLocale } from "@/lib/i18n/locale-context";
 
 /** Shown when the list fails to load; the error itself was already reported on the server. */
 export default function MyGroupsError({ retry }: { retry: () => void }) {
+  const copy = GROUPS_COPY[useLocale()].error;
   return (
     <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-3 px-4 py-8 md:px-8 md:py-12">
       <h1 className="font-title text-4xl">{copy.title}</h1>

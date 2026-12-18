@@ -15,8 +15,12 @@ import {
   resetGroupInvite,
 } from "@/lib/groups/service";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { getLocale } from "@/lib/i18n/server";
 
-const copy = GROUPS_COPY.detail;
+/** The group page's words in the reader's language. */
+async function detailCopy() {
+  return GROUPS_COPY[await getLocale()].detail;
+}
 
 /** What a group-page form shows after it runs: a short confirmation or a refusal. */
 export type GroupNotice = { tone: "ok" | "error"; message: string } | null;
@@ -38,7 +42,7 @@ export const removeMemberAction = withErrorReporting(
   async (groupId: string, _previous: GroupNotice, formData: FormData): Promise<GroupNotice> => {
     const user = await requireUser();
     const result = await removeGroupMember({ groupId, actorId: user.id, targetId: target(formData) });
-    if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
+    if (!result.ok) return { tone: "error", message: (await detailCopy()).refusals[result.reason] };
     refresh();
     return null;
   },
@@ -49,7 +53,7 @@ export const promoteMemberAction = withErrorReporting(
   async (groupId: string, _previous: GroupNotice, formData: FormData): Promise<GroupNotice> => {
     const user = await requireUser();
     const result = await promoteGroupMember({ groupId, actorId: user.id, targetId: target(formData) });
-    if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
+    if (!result.ok) return { tone: "error", message: (await detailCopy()).refusals[result.reason] };
     refresh();
     return null;
   },
@@ -60,9 +64,9 @@ export const resetInviteAction = withErrorReporting(
   async (groupId: string): Promise<GroupNotice> => {
     const user = await requireUser();
     const result = await resetGroupInvite({ groupId, userId: user.id });
-    if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
+    if (!result.ok) return { tone: "error", message: (await detailCopy()).refusals[result.reason] };
     refresh();
-    return { tone: "ok", message: copy.invite.resetDone };
+    return { tone: "ok", message: (await detailCopy()).invite.resetDone };
   },
 );
 
@@ -70,12 +74,12 @@ export const editGroupAction = withErrorReporting(
   (...[groupId]: [string, GroupNotice, FormData]) => ({ operation: "groups.edit_action", details: { groupId } }),
   async (groupId: string, _previous: GroupNotice, formData: FormData): Promise<GroupNotice> => {
     const user = await requireUser();
-    const parsed = parseNewGroup(formData);
+    const parsed = parseNewGroup(formData, await getLocale());
     if (!parsed.ok) return { tone: "error", message: parsed.error };
     const result = await editMyGroup({ groupId, userId: user.id, input: parsed.input });
-    if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
+    if (!result.ok) return { tone: "error", message: (await detailCopy()).refusals[result.reason] };
     refresh();
-    return { tone: "ok", message: copy.edit.saved };
+    return { tone: "ok", message: (await detailCopy()).edit.saved };
   },
 );
 
@@ -85,7 +89,7 @@ export const leaveGroupAction = withErrorReporting(
   async (groupId: string): Promise<GroupNotice> => {
     const user = await requireUser();
     const result = await leaveMyGroup({ groupId, userId: user.id });
-    if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
+    if (!result.ok) return { tone: "error", message: (await detailCopy()).refusals[result.reason] };
     redirect(SIGNED_IN_ROUTES.myGroups);
   },
 );
@@ -95,9 +99,9 @@ export const deleteGroupAction = withErrorReporting(
   (...[groupId]: [string, GroupNotice, FormData]) => ({ operation: "groups.delete_action", details: { groupId } }),
   async (groupId: string, _previous: GroupNotice, formData: FormData): Promise<GroupNotice> => {
     const user = await requireUser();
-    if (formData.get("confirm") !== "yes") return { tone: "error", message: copy.remove.confirmNeeded };
+    if (formData.get("confirm") !== "yes") return { tone: "error", message: (await detailCopy()).remove.confirmNeeded };
     const result = await deleteMyGroup({ groupId, userId: user.id });
-    if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
+    if (!result.ok) return { tone: "error", message: (await detailCopy()).refusals[result.reason] };
     redirect(SIGNED_IN_ROUTES.myGroups);
   },
 );

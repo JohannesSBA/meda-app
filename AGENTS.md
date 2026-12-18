@@ -157,7 +157,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - **Capacity**: booking a reservation or ticket must check and take a seat in one database transaction so two people can't get the last spot.
 - **Time**: store times in UTC; show them in `Africa/Addis_Ababa` (EAT, UTC+3) unless the user picks another zone. [GUESS: Gregorian calendar only for now.]
 - **Lists and maps**: event lists are paginated on the server (never load all events to the client). Map views only ask for events inside the visible area.
-- **Language**: [GUESS: English first, with all user-facing text kept ready for Amharic later, so no hard-coded strings scattered in components.]
+- **Language**: Meda speaks English and Amharic (issue #35; owner chose a cookie and a typed dictionary, no i18n library). Every user-facing word lives in a `lib/*-copy.ts` file that exports `defineCopies(en, am)`; screens look words up with the reader's locale, never hard-code them. Dates stay Gregorian in Addis Ababa time.
 - **Phones**: assume mobile devices and slow connections. Keep client JavaScript small and pages usable on 3G.
 
 ## 11. Accessibility
@@ -240,6 +240,13 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - Rules that refuse an action (`decideBooking`, `decideCancel`, `decideCheckIn`, group `decide*`) return a reason string that maps to copy, never throw.
 - A "first time" result (first check-in, first join) comes from the conditional update's `returning`, not from a read before it, so two requests at once can't both win.
 - Members-only events (`events.members_only`) are hidden from every public list and map and can only be booked by members of their group. Group changes lock the group row.
+
+**Language (i18n)**
+- The reader's locale is the `meda_locale` cookie (set by `setLocaleAction` from the header toggle or settings), else their browser's Accept-Language, else English (`lib/i18n`).
+- Server components and actions call `await getLocale()` (`lib/i18n/server.ts`) and index the copy: `SETTINGS_COPY[locale].name`. Client components call `useLocale()`; the `(app)` layout's `LocaleFrame` provides it and sets `lang`. Rules in `lib/` that return messages take a `locale` argument (default English).
+- Reading the cookie makes a screen render per request, so it must sit under `<Suspense>`; the `(app)` layout wraps everything in one, with the header's frame as the fallback. Pages export `generateMetadata` (not a `metadata` constant) so titles translate.
+- An Amharic version must have exactly the English keys: `Translation<T>` enforces it at compile time and `lib/i18n/copy.test.ts` checks every translated area (add new areas to its list). Amharic copy is a draft until a native speaker reviews it.
+- Tests render in English: `vitest.setup.ts` mocks `getLocale`; set `vi.mocked(getLocale).mockResolvedValue("am")` or wrap a client component in `<LocaleProvider locale="am">` to test Amharic.
 
 **Auth and routing**
 - Return-after-sign-in (`lib/auth/return-path.ts`): only `safeReturnPath` values are trusted. The proxy *sets* the return cookie from `?next=` and never clears it on plain visits (Link prefetches hit the auth pages); the sign-in action reads and deletes it.

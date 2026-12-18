@@ -4,13 +4,14 @@ import { redirect } from "next/navigation";
 import { EventSummary } from "@/app/(app)/_components/event-summary";
 import { actionClassName } from "@/components/ui/action-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
-import { DASHBOARD_COPY as copy } from "@/lib/dashboard-copy";
+import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { nextUpHref } from "@/lib/dashboard/rules";
 import { loadDashboard } from "@/lib/dashboard/service";
 import { spotsLeft } from "@/lib/events/rules";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import { EVENT_SEARCH_PATH, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { getLocale } from "@/lib/i18n/server";
 
 const TEXT_LINK =
   "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -29,9 +30,10 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 /** The signed-in person's dashboard: next events, bookable events soon, and shortcuts with their groups. */
 export async function DashboardView() {
-  const user = await getSignedInUser();
+  const [user, locale] = await Promise.all([getSignedInUser(), getLocale()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
+  const copy = DASHBOARD_COPY[locale];
 
   // What's next depends on the current time: read it per request, never in a prerender.
   await io();
@@ -62,7 +64,7 @@ export async function DashboardView() {
                 <ul className="divide-y divide-rule border-y border-rule">
                   {view.nextUp.map((item) => (
                     <li key={item.event.id}>
-                      <EventSummary event={item.event} note={MY_EVENTS_COPY.role(item.role)} href={nextUpHref(item)} />
+                      <EventSummary event={item.event} note={MY_EVENTS_COPY[locale].role(item.role)} href={nextUpHref(item)} />
                     </li>
                   ))}
                 </ul>
@@ -115,7 +117,7 @@ export async function DashboardView() {
                     >
                       <span className="text-base font-semibold leading-snug">{group.name}</span>
                       <span className="text-sm text-muted">
-                        {[GROUPS_COPY.kinds[group.kind].label, GROUPS_COPY.members(group.memberCount)].join(" · ")}
+                        {[GROUPS_COPY[locale].kinds[group.kind].label, GROUPS_COPY[locale].members(group.memberCount)].join(" · ")}
                       </span>
                     </Link>
                   </li>

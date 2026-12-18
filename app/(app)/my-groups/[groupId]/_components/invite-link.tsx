@@ -4,11 +4,11 @@ import { useState } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { GROUPS_COPY } from "@/lib/groups-copy";
-
-const copy = GROUPS_COPY.detail.invite;
+import { useLocale } from "@/lib/i18n/locale-context";
 
 /** The group's invite link, ready to select or copy in one tap. */
 export function InviteLink({ url }: { url: string }) {
+  const copy = GROUPS_COPY[useLocale()].detail.invite;
   const [copied, setCopied] = useState(false);
 
   async function copyLink() {

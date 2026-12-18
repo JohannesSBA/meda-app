@@ -4,12 +4,14 @@ import { joinGroupAction } from "@/app/(app)/join/[code]/actions";
 import { JoinForm } from "@/app/(app)/join/[code]/_components/join-form";
 import { actionClassName } from "@/components/ui/action-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
-import { GROUPS_COPY as copy } from "@/lib/groups-copy";
+import { GROUPS_COPY } from "@/lib/groups-copy";
 import { loadInvite } from "@/lib/groups/service";
 import { groupPath } from "@/lib/routes";
+import { getLocale } from "@/lib/i18n/server";
 
 /** What an invite link shows: the group and a button to join it, or why the link doesn't work. */
 export async function InviteView({ params }: { params: PageProps<"/join/[code]">["params"] }) {
+  const copy = GROUPS_COPY[await getLocale()];
   const [{ code }, user] = await Promise.all([params, getSignedInUser()]);
   // proxy.ts sends signed-out visitors to sign in first, and brings them back here afterwards.
   if (!user) redirect(SIGN_IN_PATH);

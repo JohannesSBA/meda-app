@@ -7,10 +7,14 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime } from "@/lib/format";
-import { NOTIFICATIONS_COPY as copy } from "@/lib/notifications-copy";
+import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
 import { listNotifications, type NotificationItem } from "@/lib/notifications/queries";
 import { parsePage } from "@/lib/pagination";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { getLocale } from "@/lib/i18n/server";
+import type { Locale } from "@/lib/i18n/locales";
+
+type NotificationsCopy = (typeof NOTIFICATIONS_COPY)[Locale];
 
 const LINK =
   "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -34,7 +38,7 @@ function when(date: Date): string {
   return `${formatShortDate(iso)}, ${formatTime(iso)} ${ADDIS_ABABA_ZONE_LABEL}`;
 }
 
-function Notification({ item }: { item: NotificationItem }) {
+function Notification({ item, copy }: { item: NotificationItem; copy: NotificationsCopy }) {
   const isUnread = item.readAt === null;
   const message = copy.kinds[item.kind];
   return (
@@ -71,7 +75,8 @@ function Notification({ item }: { item: NotificationItem }) {
 
 /** The signed-in person's notifications, newest first, a page at a time, with ways to mark them read. */
 export async function NotificationsList({ searchParams }: { searchParams: PageProps<"/notifications">["searchParams"] }) {
-  const [params, user] = await Promise.all([searchParams, getSignedInUser()]);
+  const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
+  const copy = NOTIFICATIONS_COPY[locale];
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
 
@@ -105,7 +110,7 @@ export async function NotificationsList({ searchParams }: { searchParams: PagePr
       <ul className="divide-y divide-rule border-y border-rule">
         {page.items.map((item) => (
           <li key={item.id}>
-            <Notification item={item} />
+            <Notification item={item} copy={copy} />
           </li>
         ))}
       </ul>

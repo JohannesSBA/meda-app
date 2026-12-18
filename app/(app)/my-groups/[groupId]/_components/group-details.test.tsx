@@ -51,7 +51,7 @@ describe("GroupDetails", () => {
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Bole Lions");
     expect(screen.getAllByText("Club")[0]).toBeInTheDocument();
-    expect(screen.getByText("Plays in Bole")).toBeInTheDocument();
+    expect(screen.getByText("Meets in Bole")).toBeInTheDocument();
     expect(screen.getByText("1 member")).toBeInTheDocument();
     expect(screen.getByText("You organize this group")).toBeInTheDocument();
     expect((screen.getByLabelText("Invite link") as HTMLInputElement).value).toMatch(/\/join\/[0-9a-f]{32}$/);

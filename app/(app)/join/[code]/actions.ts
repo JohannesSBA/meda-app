@@ -6,6 +6,7 @@ import { withErrorReporting } from "@/lib/errors";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { joinGroup } from "@/lib/groups/service";
 import { groupPath } from "@/lib/routes";
+import { getLocale } from "@/lib/i18n/server";
 
 export type JoinState = { error: string } | null;
 
@@ -16,7 +17,7 @@ export const joinGroupAction = withErrorReporting(
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
     const result = await joinGroup({ code, user: { id: user.id, name: user.name }, now: new Date() });
-    if (!result.ok) return { error: GROUPS_COPY.join.invalidTitle };
+    if (!result.ok) return { error: GROUPS_COPY[await getLocale()].join.invalidTitle };
     redirect(groupPath(result.groupId));
   },
 );
