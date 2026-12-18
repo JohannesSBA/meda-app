@@ -121,6 +121,23 @@ describe("EventDetails", () => {
     expect(screen.queryByText("This event is full.")).not.toBeInTheDocument();
   });
 
+  it("tells a checked-in guest they're checked in, with the time, instead of offering Cancel", async () => {
+    const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
+    await db.insert(bookings).values({
+      eventId: id,
+      userId: "guest",
+      spots: 1,
+      status: "confirmed",
+      checkedInAt: new Date("2099-12-19T12:40:00Z"),
+    });
+    signedInUser.mockResolvedValue({ id: "guest", name: "Tirunesh", email: "t@example.com" });
+    await show(id);
+    expect(screen.getByText("You're checked in.")).toBeInTheDocument();
+    expect(screen.getByText(/^Checked in at .+\.$/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel booking" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Show ticket" })).toBeInTheDocument();
+  });
+
   it("shows a held paid booking as waiting for payment, and ignores an expired hold", async () => {
     const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
     await db.insert(bookings).values({

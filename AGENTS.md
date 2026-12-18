@@ -231,7 +231,8 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - Money is integer santim everywhere (`priceSantim`, `amountSantim`); format only for display.
 - A server component or loader that reads the clock during prerender calls `await io()` (or reads a request API) before `new Date()`, or `cacheComponents` fails the build.
 - In Drizzle subqueries, qualify columns by hand with an alias (`b`, `mine`, `m`): Drizzle doesn't qualify columns in raw `sql` fragments, and an unqualified `event_id` silently binds to the outer table.
-- Migrations: never edit one that is on `main`. Editing an unmerged one means patching its SQL **and** its snapshot JSON (plus later snapshots), then `npx drizzle-kit generate --name check` must say "No schema changes". Every new user-keyed table is added to `lib/account-data.ts` so account deletion removes it.
+- Migrations: never edit one that is on `main`. Editing an unmerged one means patching its SQL **and** its snapshot JSON (plus later snapshots), then `npx drizzle-kit generate --name check` must say "No schema changes". Every new user-keyed table is added to `deleteAccountData` in `lib/account/queries.ts` so account deletion removes it.
+- Account deletion never leaves a group unrun: a group the person organized alone passes to its longest-standing member.
 
 **Bookings and payments**
 - A booking is *live* when it is `confirmed`, or `pending` with a hold that hasn't expired (`isLiveBooking` / `liveBookingSql`). Capacity counts live bookings only.
