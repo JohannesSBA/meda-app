@@ -5,6 +5,7 @@ import { TICKET_COPY } from "@/lib/ticket-copy";
 import { BookForm } from "@/app/(app)/events/[eventId]/_components/book-form";
 import { PayForm } from "@/app/(app)/events/[eventId]/_components/pay-form";
 import { CancelBookingForm } from "@/app/(app)/events/[eventId]/_components/cancel-booking-form";
+import { HoldCountdown } from "@/app/(app)/events/[eventId]/_components/hold-countdown";
 import { BOOKING_COPY } from "@/lib/booking-copy";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import type { MyBooking } from "@/lib/bookings/queries";
@@ -50,6 +51,7 @@ export function BookingPanel({
               ? copy.bookedNote
               : copy.pendingNote(booking.holdExpiresAt ? formatTime(booking.holdExpiresAt.toISOString(), locale) : null)}
           </p>
+          {!confirmed && !locked && booking.holdExpiresAt ? <HoldCountdown until={booking.holdExpiresAt.toISOString()} /> : null}
         </div>
       )}
       {confirmed ? (

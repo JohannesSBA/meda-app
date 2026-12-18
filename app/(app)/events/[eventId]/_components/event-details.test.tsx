@@ -13,6 +13,7 @@ vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unk
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/(app)/events/[eventId]/actions", () => ({ bookSpotsAction: vi.fn(), cancelBookingAction: vi.fn(), payBookingAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
   notFound: () => {
     throw new Error("NOT_FOUND");
   },
@@ -151,6 +152,7 @@ describe("EventDetails", () => {
     await show(id);
     expect(screen.getByText("1 spot held for you.")).toBeInTheDocument();
     expect(screen.getByText(/Waiting for payment\. The hold ends at/)).toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveTextContent(/^(10:00|9:5\d) left to pay$/);
     expect(screen.getByRole("button", { name: "Pay 150 ETB with Chapa" })).toBeInTheDocument();
 
     await db.update(bookings).set({ holdExpiresAt: new Date(Date.now() - 60_000) });

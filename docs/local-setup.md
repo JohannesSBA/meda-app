@@ -156,6 +156,19 @@ every existing ticket code invalid.
 Camera scanning on the check-in screen needs a browser with `BarcodeDetector` (Chrome on Android, Chrome and
 Edge on desktop) and HTTPS or `localhost`. iPhones don't have it: use the typed code or the name search.
 
+### Ending unpaid holds
+
+A paid booking holds its spots for 15 minutes. `GET /api/cron/end-lapsed-holds` marks lapsed holds as
+ended and notifies each guest. It needs `Authorization: Bearer $CRON_SECRET` and is safe to run at any
+time. Run it by hand locally:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/end-lapsed-holds
+```
+
+In production it runs on a schedule (see §11). Spots free up when the hold ends whether or not it runs;
+the job only tidies the booking and tells the guest.
+
 ## 9. Maps
 
 Maps use OpenStreetMap tiles by default, with no key. For production traffic, use a tile provider (OSM's own
@@ -177,9 +190,10 @@ npm run test:e2e         # starts that build on its own port; Chapa is faked
 Set these in Vercel → Project → Settings → Environment Variables (Production), using the **main** branch values:
 `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (a new value), `NEON_API_KEY`, `NEON_PROJECT_ID`,
 `NEON_BRANCH_ID=br-shy-bread-aiz5zdpu`, `RESEND_API_KEY`, the three `*_EMAIL_FROM` senders, `APP_URL`,
-`CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`.
+`CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`, `CRON_SECRET`.
 Vercel's Neon integration may have set `DATABASE_URL` to the old `neondb` database: switch it to `meda_app`.
 Then add the production domain as a trusted origin in Neon Auth, and run the migrations against main (step 3).
+Schedule `GET <APP_URL>/api/cron/end-lapsed-holds` every 5 minutes with `Authorization: Bearer $CRON_SECRET` (§8).
 
 ## Troubleshooting
 

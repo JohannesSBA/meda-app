@@ -6,7 +6,8 @@
  * - `event_cancelled`: an event they booked was cancelled.
  * - `group_game`: a group they belong to scheduled a game.
  * - `host_message`: the host of an event they booked sent everyone a message (issue #60).
+ * - `hold_expired`: their spots were held while they paid, and the hold ended unpaid (issue #64).
  * Kept apart from the schema so client components can use the list without loading Drizzle.
  */
-export const NOTIFICATION_KINDS = ["booking_confirmed", "payment_received", "event_changed", "event_cancelled", "group_game", "host_message"] as const;
+export const NOTIFICATION_KINDS = ["booking_confirmed", "payment_received", "event_changed", "event_cancelled", "group_game", "host_message", "hold_expired"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

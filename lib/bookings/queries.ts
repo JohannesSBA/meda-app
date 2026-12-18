@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import type { BookingState } from "@/lib/bookings/rules";
@@ -140,4 +140,31 @@ export async function findBookingById(db: Database, bookingId: string): Promise<
     .from(bookings)
     .where(eq(bookings.id, bookingId));
   return row ?? null;
+}
+
+/** Events with at least one paid hold that has lapsed unpaid by `now`, oldest lapse first. */
+export async function eventsWithLapsedHolds(db: Database, { now, limit }: { now: Date; limit: number }): Promise<string[]> {
+  if (!Number.isInteger(limit) || limit < 1) throw new RangeError(`limit must be a positive whole number, got ${limit}`);
+  const rows = await db
+    .select({ eventId: bookings.eventId, lapsed: sql`min(${bookings.holdExpiresAt})` })
+    .from(bookings)
+    .where(and(eq(bookings.status, "pending"), isNotNull(bookings.holdExpiresAt), lte(bookings.holdExpiresAt, now)))
+    .groupBy(bookings.eventId)
+    .orderBy(asc(sql`min(${bookings.holdExpiresAt})`))
+    .limit(limit);
+  return rows.map((row) => row.eventId);
+}
+
+/**
+ * Ends the event's lapsed holds: their bookings become `cancelled` as of when the hold ended, so
+ * the guest can book again. Returns the people whose hold this call ended (from `returning`, so
+ * two runs at once can't both end, and notify about, the same hold). Call under the event's lock.
+ */
+export async function releaseLapsedHolds(tx: Database, { eventId, now }: { eventId: string; now: Date }): Promise<string[]> {
+  const rows = await tx
+    .update(bookings)
+    .set({ status: "cancelled", cancelledAt: sql`${bookings.holdExpiresAt}`, updatedAt: now })
+    .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "pending"), isNotNull(bookings.holdExpiresAt), lte(bookings.holdExpiresAt, now)))
+    .returning({ userId: bookings.userId });
+  return rows.map((row) => row.userId);
 }
