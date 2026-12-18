@@ -51,4 +51,20 @@ describe("NotificationsBell", () => {
     expect(reportError).toHaveBeenCalledWith(failure, { operation: "notifications.count_unread", userId: "user-me" });
     expect(screen.getByRole("link", { name: "Notifications" })).toBeInTheDocument();
   });
+
+  it("reports a failed session lookup and still shows the bell", async () => {
+    const failure = new Error("Neon Auth down");
+    signedInUser.mockRejectedValue(failure);
+    render(await NotificationsBell());
+    expect(reportError).toHaveBeenCalledWith(failure, { operation: "notifications.count_unread", userId: undefined });
+    expect(countUnread).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Notifications" })).toBeInTheDocument();
+  });
+
+  it("shows the plain bell when nobody is signed in", async () => {
+    signedInUser.mockResolvedValue(null);
+    render(await NotificationsBell());
+    expect(countUnread).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Notifications" })).toBeInTheDocument();
+  });
 });

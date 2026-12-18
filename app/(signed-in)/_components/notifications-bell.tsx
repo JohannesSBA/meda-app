@@ -29,17 +29,19 @@ export function BellLink({ unread = 0 }: { unread?: number }) {
 }
 
 /**
- * Reads the unread count, so render it inside <Suspense>. A failed count is reported and the
- * plain bell shows instead, so the header never breaks over a badge.
+ * Reads the session and the unread count, so render it inside <Suspense>. Any failure is
+ * reported and the plain bell shows instead, so the header (and every signed-in page under the
+ * layout) never breaks over a badge.
  */
 export async function NotificationsBell() {
-  const user = await getSignedInUser();
-  if (!user) return <BellLink />;
   let unread = 0;
+  let userId: string | undefined;
   try {
-    unread = await countUnread(getDb(), user.id);
+    const user = await getSignedInUser();
+    userId = user?.id;
+    if (user) unread = await countUnread(getDb(), user.id);
   } catch (error) {
-    await reportError(error, { operation: "notifications.count_unread", userId: user.id });
+    await reportError(error, { operation: "notifications.count_unread", userId });
   }
   return <BellLink unread={unread} />;
 }
