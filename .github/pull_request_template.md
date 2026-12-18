@@ -7,6 +7,7 @@
 ### Changes
 <!-- What changed, grouped by area. -->
 -
+- Policy pages (AGENTS.md §18): <!-- which of lib/legal/ changed, or "no change" -->
 
 ### Testing
 <!-- How it was checked: tests added (unit, integration, e2e), commands run, screens checked, and results. Every change needs tests (AGENTS.md §14). -->

@@ -30,7 +30,7 @@ export default function Home() {
         <ReserveSection event={featured} />
         <HostSection />
       </main>
-      <SiteFooter />
+      <SiteFooter locale="en" />
     </>
   );
 }

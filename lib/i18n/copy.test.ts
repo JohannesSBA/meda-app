@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { BOOKING_COPY } from "@/lib/booking-copy";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
@@ -7,6 +8,7 @@ import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import type { Copies } from "@/lib/i18n/copy";
+import { LEGAL_COPY } from "@/lib/legal-copy";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
@@ -18,6 +20,7 @@ import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
 
 /** Every area translated so far. Add an area here when its copy file gets an Amharic version. */
 const TRANSLATED: Record<string, Copies<unknown>> = {
+  ADMIN_REFUNDS_COPY,
   AUTH_COPY,
   BOOKING_COPY,
   CHECK_IN_COPY,
@@ -26,6 +29,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   EVENT_PAGE_COPY,
   EVENT_SEARCH_COPY,
   GROUPS_COPY,
+  LEGAL_COPY,
   MANAGE_COPY,
   MY_EVENTS_COPY,
   NOTIFICATIONS_COPY,

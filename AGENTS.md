@@ -38,6 +38,7 @@ A change is done when:
 3. **The change has tests, and `npm test` and `npm run test:e2e` pass.** See §14 for which kinds of test a change needs.
 4. The change was checked in the running app if it touches UI, and **the PR has screenshots of every changed screen** (see §15).
 5. No `// @ts-ignore`, `eslint-disable`, or `any` was added to get there, unless the line has a comment saying why.
+6. **The policy pages still tell the truth** (§18): if the change affects anything they describe, they are updated in the same PR.
 
 ### 3.1 Pragmatic checks before calling it done
 
@@ -222,6 +223,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - Don't delete or rewrite code unrelated to the task.
 - Ask before adding dependencies, changing the folder structure, or anything that can't be undone.
 - Leave the Next.js-managed blocks below as they are; `next dev` rewrites them.
+- Before opening a PR, check it against the policy pages (§18) and update them in the same PR.
 
 ## 17. Patterns we've settled on (project memory)
 
@@ -237,7 +239,8 @@ Agents start without memory of earlier work. These are the decisions and traps f
 **Bookings and payments**
 - A booking is *live* when it is `confirmed`, or `pending` with a hold that hasn't expired (`isLiveBooking` / `liveBookingSql`). Capacity counts live bookings only.
 - Booking, cancelling and settling a payment all lock the event row first (`for update`), then read the booking. Same order everywhere, or two of them can deadlock or overbook.
-- Payment settlement (`settlePaidBooking`) owes the money back (`refund_due`, plus an owner alert) instead of confirming when: the booking is already paid by another payment, the charged spots (`payments.spots`) differ from the booking's, the spots no longer fit, or the event has started. It always rechecks capacity, even for a booking that still looks held. Refunds are manual for now.
+- Payment settlement (`settlePaidBooking`) owes the money back (`refund_due`, plus an owner alert) instead of confirming when: the booking is already paid by another payment, the charged spots (`payments.spots`) differ from the booking's, the spots no longer fit, or the event has started. It always rechecks capacity, even for a booking that still looks held.
+- Refunds (issue #58): admins (`ADMIN_USER_IDS`, `lib/admin/rules.ts`) see `refund_due` payments at `/admin/refunds` and refund them through Chapa's refund API, which names the payment by Chapa's own reference (`payments.chapa_reference`), not our tx_ref (`refund_pending` until Chapa says `refunded`; `reversed` makes it owed again) or mark one refunded by hand. Each refund change locks the payment row. A Chapa refund is saved as an attempt (`refund_pending`, no Chapa refund id) before Chapa is called, so a lost answer is never forgotten; only a clear 4xx refusal puts it back to owed, and an unconfirmed attempt is retried with the same reference (`refundReference(id, refund_requested_at)`) so Chapa can't refund twice. Non-admins, signed out too, get a 404, not a sign-in or forbidden page: admin screens live in `ADMIN_ROUTES`, outside the proxy matcher.
 - Rules that refuse an action (`decideBooking`, `decideCancel`, `decideCheckIn`, group `decide*`) return a reason string that maps to copy, never throw.
 - A "first time" result (first check-in, first join) comes from the conditional update's `returning`, not from a read before it, so two requests at once can't both win.
 - Members-only events (`events.members_only`) are hidden from every public list and map and can only be booked by members of their group. Group changes lock the group row.
@@ -262,6 +265,27 @@ Agents start without memory of earlier work. These are the decisions and traps f
 **Pull requests**
 - Codex reviews every PR on GitHub. Verify each finding, fix the real ones with a test, reply on the thread with the commit, resolve it, then comment `@codex review` until it reports no findings and CI is green. Only then merge (squash).
 - Stacked PRs: after the base squash-merges, `git rebase --onto origin/main <old-base-tip>` the next branch and force-push it.
+
+## 18. Policy pages: keep them in step with the app
+
+Meda's footer links, on every screen, to five public pages: **How Meda works** (`/how-meda-works`), **Terms** (`/terms`), **Privacy** (`/privacy`), **Security** (`/security`) and **Contact** (`/contact`). Their text is data in `lib/legal/` (one file per page; `documents.ts` lists them), rendered by `app/_components/legal-page.tsx`. People rely on them, so they must match what the app actually does.
+
+**Update them in the same PR** whenever a change touches any of these:
+
+- **Money**: prices, fees (`MEDA_FEE_PERCENT`), Chapa checkout, refunds and when they're owed, host payouts, holds, buyer guarantee.
+- **Bookings and tickets**: hold length, spot limits, cancelling, check-in, QR codes.
+- **Accounts**: sign-up, sign-in, passwords, what account deletion deletes, keeps or hands on (groups, hosted events, payments).
+- **Data**: a new table or column about people, a new cookie, a new vendor that receives people's data (storage, email, maps, analytics), what others can see (hosts, group members, the public), how long anything is kept.
+- **Admins and safety**: who counts as an admin, what they can do (ban, delete, impersonate, verify, refund), reports, red-flag review, new-host limits.
+- **Groups and events**: who can create, edit, cancel, invite, verify; members-only rules; pictures.
+- **Contact and security**: how to reach Meda (`MEDA_CONTACT_EMAIL`), security measures described on `/security`.
+
+How:
+
+- Edit the matching file in `lib/legal/` (usually `how-meda-works.ts`, plus `privacy.ts` or `terms.ts` when data or obligations change) and set `LEGAL_UPDATED` in `lib/legal/documents.ts` to the PR's date.
+- Mark sections `status: "building"` while a feature is decided but not merged, and switch them to `"live"` in the PR that ships it. Put anything the owner hasn't decided (numbers, timings) in a `{ kind: "pending" }` block; never state an undecided value as final.
+- Write plain English that states only what the code does; check each claim against the code. The pages are English only until a lawyer and a translator review them; their footer links and frame are translated in `lib/legal-copy.ts`.
+- Say in the PR's Changes which policy pages changed, or "Policy pages: no change" when the PR touches the areas above but nothing they say.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

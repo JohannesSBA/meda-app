@@ -12,7 +12,7 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 
 const { config, default: proxy } = await import("@/proxy");
-import { checkInPath, eventPath, managePath, paymentReturnPath, PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, checkInPath, eventPath, LEGAL_PATHS, managePath, paymentReturnPath, PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
 
@@ -29,13 +29,17 @@ describe("proxy matcher", () => {
     expect(matches(paymentReturnPath("meda-abc"))).toBe(false);
   });
 
+  it.each(Object.values(ADMIN_ROUTES))("leaves admin screen %s to its own 404, never a sign-in page", (path) => {
+    expect(matches(path)).toBe(false);
+  });
+
   it("runs on sign-in and sign-up, to remember where to return", () => {
     expect(matches("/auth/sign-in")).toBe(true);
     expect(matches("/auth/sign-up")).toBe(true);
     expect(matches("/auth/verify-email")).toBe(false);
   });
 
-  it.each([...Object.values(PUBLIC_ROUTES), "/events?q=bole"])("leaves %s public", (path) => {
+  it.each([...Object.values(PUBLIC_ROUTES), ...LEGAL_PATHS, "/events?q=bole"])("leaves %s public", (path) => {
     expect(matches(path)).toBe(false);
   });
 });
