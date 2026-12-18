@@ -114,6 +114,12 @@ test.describe("returning after sign-in", () => {
     expect(cookie?.httpOnly).toBe(true);
   });
 
+  test("the header's Sign in keeps the page's search", async ({ page }) => {
+    await page.goto("/events?q=bole");
+    await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/auth\/sign-in\?next=%2Fevents%3Fq%3Dbole$/);
+  });
+
   test("keeps the return path when switching to sign-up, and never takes another site", async ({ context, page }) => {
     await page.goto("/auth/sign-up?next=https%3A%2F%2Fevil.example%2F");
     expect((await context.cookies()).find((entry) => entry.name === "meda-return-to")).toBeUndefined();

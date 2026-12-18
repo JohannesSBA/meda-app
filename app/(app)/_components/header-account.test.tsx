@@ -7,6 +7,7 @@ vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PAT
 vi.mock("@/app/auth/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/events/abc",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT ${path}`);
   }),
