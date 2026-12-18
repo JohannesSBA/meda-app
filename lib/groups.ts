@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { groupMembers, groups, type GroupRow } from "@/lib/db/schema";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { GROUP_AREA_MAX_LENGTH, GROUP_NAME_MAX_LENGTH, isGroupKind, type GroupKind, type GroupRole } from "@/lib/group-rules";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
@@ -39,7 +39,7 @@ export function parseNewGroup(formData: FormData): Parsed<NewGroupInput> {
  * Creates a group with `userId` as its organizer, in one statement so there is never a group
  * without its organizer (Neon's HTTP driver can't hold a transaction open). Returns the new id.
  */
-export async function createGroup(db: Db, { userId, input }: { userId: string; input: NewGroupInput }): Promise<string> {
+export async function createGroup(db: Database, { userId, input }: { userId: string; input: NewGroupInput }): Promise<string> {
   if (!userId) throw new Error("createGroup needs the signed-in person's id");
   const id = randomUUID();
   await db.execute(sql`
@@ -60,7 +60,7 @@ export type MyGroup = GroupRow & { role: GroupRole; memberCount: number };
 const memberCount = sql<number>`(select count(*)::int from ${groupMembers} as everyone where everyone.group_id = ${groups.id})`;
 
 /** The groups `userId` belongs to, by name, a page at a time. */
-export async function listMyGroups(db: Db, { userId, page }: { userId: string; page: number }): Promise<Page<MyGroup>> {
+export async function listMyGroups(db: Database, { userId, page }: { userId: string; page: number }): Promise<Page<MyGroup>> {
   if (!userId) throw new Error("listMyGroups needs the signed-in person's id");
   const { limit, offset } = pageWindow(page);
   const rows = await db
@@ -81,7 +81,7 @@ const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 /** The group, if it exists and `userId` belongs to it; null otherwise (including a malformed id). */
 export async function getGroupForMember(
-  db: Db,
+  db: Database,
   { groupId, userId }: { groupId: string; userId: string },
 ): Promise<MyGroup | null> {
   if (!userId) throw new Error("getGroupForMember needs the signed-in person's id");

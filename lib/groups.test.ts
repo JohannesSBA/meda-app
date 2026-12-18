@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { groupMembers, groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { createGroup, getGroupForMember, listMyGroups, parseNewGroup } from "@/lib/groups";
 import { PAGE_SIZE } from "@/lib/pagination";
 
@@ -39,7 +39,7 @@ describe("parseNewGroup", () => {
 });
 
 describe("groups in the database", () => {
-  let db: Db;
+  let db: Database;
   let close: () => Promise<void>;
 
   beforeAll(async () => {

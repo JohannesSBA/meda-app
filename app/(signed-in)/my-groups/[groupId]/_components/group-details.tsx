@@ -1,8 +1,19 @@
 import { notFound, redirect } from "next/navigation";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
+import { withErrorReporting } from "@/lib/errors";
 import { GROUPS_COPY as copy } from "@/lib/groups-copy";
 import { getGroupForMember } from "@/lib/groups";
+
+/** The group query, with any database failure reported along with the group and who asked. */
+const findGroup = withErrorReporting(
+  (_db: Parameters<typeof getGroupForMember>[0], { groupId, userId }: Parameters<typeof getGroupForMember>[1]) => ({
+    operation: "groups.details",
+    userId,
+    details: { groupId },
+  }),
+  getGroupForMember,
+);
 
 /** One group, for its members only: anyone else gets a 404, so ids don't reveal that a group exists. */
 export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[groupId]">["params"] }) {
@@ -10,7 +21,7 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
 
-  const group = await getGroupForMember(getDb(), { groupId, userId: user.id });
+  const group = await findGroup(getDb(), { groupId, userId: user.id });
   if (!group) notFound();
 
   return (

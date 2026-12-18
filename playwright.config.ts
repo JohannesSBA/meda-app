@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_DATABASE_URL } from "./e2e/database";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const BASE_URL = `http://localhost:${PORT}`;
@@ -12,6 +13,7 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -32,7 +34,9 @@ export default defineConfig({
     timeout: 60_000,
     // Placeholder Neon Auth settings so auth pages and the account redirect work offline.
     // No test signs in for real; a real .env.local still wins when it sets these.
+    // The app uses the e2e database (see e2e/database.ts), never the one in your .env.
     env: {
+      DATABASE_URL: E2E_DATABASE_URL,
       NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL ?? "https://auth.example.invalid/neondb/auth",
       NEON_AUTH_COOKIE_SECRET:
         process.env.NEON_AUTH_COOKIE_SECRET ?? "e2e-placeholder-cookie-secret-0123456789",

@@ -66,3 +66,10 @@ export function dayKey(iso: string, timeZone = ADDIS_ABABA_TIME_ZONE): string {
     timeZone,
   }).format(new Date(iso));
 }
+
+/** "Sat, Dec 19" in Addis Ababa time. */
+export function formatShortDate(iso: string, timeZone = ADDIS_ABABA_TIME_ZONE): string {
+  return new Intl.DateTimeFormat(LOCALE, { weekday: "short", month: "short", day: "numeric", timeZone }).format(
+    new Date(iso),
+  );
+}

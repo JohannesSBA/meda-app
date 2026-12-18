@@ -2,10 +2,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { getGroupForMember } from "@/lib/groups";
 
-let db: Db;
+let db: Database;
 let close: () => Promise<void>;
 const signedInUser = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));

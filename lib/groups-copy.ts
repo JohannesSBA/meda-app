@@ -18,6 +18,11 @@ export const GROUPS_COPY = {
     title: "You're not in a group yet",
     body: "A group is the people you play with again and again: your team, your club, or the Tuesday night game. Start one below and you'll organize it. To join someone else's, ask its organizer to add you.",
   },
+  pastEnd: {
+    title: (page: number) => `Nothing on page ${page}`,
+    body: "Your list of groups is shorter than that now.",
+    firstPage: "Back to the first page",
+  },
   form: {
     title: "Start a group",
     name: "Group name",

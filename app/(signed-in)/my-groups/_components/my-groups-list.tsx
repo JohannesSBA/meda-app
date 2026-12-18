@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Pager } from "@/components/ui/pager";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
+import { withErrorReporting } from "@/lib/errors";
 import { GROUPS_COPY as copy } from "@/lib/groups-copy";
 import { listMyGroups } from "@/lib/groups";
 import { parsePage } from "@/lib/pagination";
@@ -12,19 +13,44 @@ function hrefFor(page: number): string {
   return page > 1 ? `${SIGNED_IN_ROUTES.myGroups}?page=${page}` : SIGNED_IN_ROUTES.myGroups;
 }
 
+/** The list query, with any database failure reported along with whose list and which page. */
+const findMyGroups = withErrorReporting(
+  (_db: Parameters<typeof listMyGroups>[0], { userId, page }: Parameters<typeof listMyGroups>[1]) => ({
+    operation: "groups.list",
+    userId,
+    details: { page },
+  }),
+  listMyGroups,
+);
+
 /** The signed-in person's groups, a page at a time, each linking to its own page. */
 export async function MyGroupsList({ searchParams }: { searchParams: PageProps<"/my-groups">["searchParams"] }) {
   const [params, user] = await Promise.all([searchParams, getSignedInUser()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
 
-  const page = await listMyGroups(getDb(), { userId: user.id, page: parsePage(params.page) });
+  const page = await findMyGroups(getDb(), { userId: user.id, page: parsePage(params.page) });
 
   if (page.items.length === 0 && page.page === 1) {
     return (
       <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
         <h2 className="text-xl font-semibold">{copy.empty.title}</h2>
         <p className="text-base text-muted">{copy.empty.body}</p>
+      </div>
+    );
+  }
+
+  if (page.items.length === 0) {
+    return (
+      <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
+        <h2 className="text-xl font-semibold">{copy.pastEnd.title(page.page)}</h2>
+        <p className="text-base text-muted">{copy.pastEnd.body}</p>
+        <Link
+          href={hrefFor(1)}
+          className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          {copy.pastEnd.firstPage}
+        </Link>
       </div>
     );
   }

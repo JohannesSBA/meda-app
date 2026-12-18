@@ -2,14 +2,22 @@ import { render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { groupMembers, groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { createGroup } from "@/lib/groups";
 
 // A real (in-memory) database with every migration applied, and a signed-in person.
-let db: Db;
+let db: Database;
 let close: () => Promise<void>;
 const signedInUser = vi.fn();
-vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+let brokenDb = false;
+vi.mock("@/lib/db/client", () => ({
+  getDb: () => (brokenDb ? { select: () => { throw new Error("database down"); } } : db),
+}));
+const report = vi.hoisted(() => vi.fn<(error: unknown, context: unknown) => Promise<void>>(async () => {}));
+vi.mock("@/lib/errors", async () => {
+  const { createWithErrorReporting } = await import("@/lib/errors/with-error-reporting");
+  return { withErrorReporting: createWithErrorReporting(report as never) };
+});
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 
 const { MyGroupsList } = await import("@/app/(signed-in)/my-groups/_components/my-groups-list");
@@ -25,6 +33,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  brokenDb = false;
+  report.mockClear();
   await db.delete(groups);
   signedInUser.mockResolvedValue({ id: ME, name: "Abebe Bikila", email: "abebe@example.com" });
 });
@@ -54,5 +64,18 @@ describe("MyGroupsList", () => {
     await renderList();
     expect(screen.getByRole("heading", { name: "You're not in a group yet" })).toBeInTheDocument();
     expect(screen.getByText(/ask its organizer to add you/)).toBeInTheDocument();
+  });
+
+  it("says a page past the end is empty and links to the first page", async () => {
+    await createGroup(db, { userId: ME, input: { name: "Bole Lions", kind: "club", area: "Bole" } });
+    await renderList({ page: "3" });
+    expect(screen.getByRole("heading", { name: "Nothing on page 3" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to the first page" })).toHaveAttribute("href", "/my-groups");
+  });
+
+  it("reports a failed load with whose list it was, then rethrows", async () => {
+    brokenDb = true;
+    await expect(renderList()).rejects.toThrow("database down");
+    expect(report).toHaveBeenCalledWith(expect.any(Error), { operation: "groups.list", userId: ME, details: { page: 1 } });
   });
 });

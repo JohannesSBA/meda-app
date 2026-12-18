@@ -4,13 +4,23 @@ import { redirect } from "next/navigation";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
-import { createGroup, parseNewGroup, type NewGroupFormState } from "@/lib/groups";
+import { createGroup as insertGroup, parseNewGroup, type NewGroupFormState } from "@/lib/groups";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 function typed(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";
 }
+
+/** The insert, with any database failure reported along with who was creating the group. */
+const createGroup = withErrorReporting(
+  (_db: Parameters<typeof insertGroup>[0], { userId, input }: Parameters<typeof insertGroup>[1]) => ({
+    operation: "groups.create.insert",
+    userId,
+    details: { kind: input.kind },
+  }),
+  insertGroup,
+);
 
 /** Starts a group with the signed-in person as its organizer, then opens it. */
 export const createGroupAction = withErrorReporting(
