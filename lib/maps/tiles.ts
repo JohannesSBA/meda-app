@@ -20,6 +20,9 @@ type TileEnv = {
   NEXT_PUBLIC_MAP_TILE_ATTRIBUTION?: string;
 };
 
+/** Geoapify's key, when production maps use it ("" otherwise). */
+export const GEOAPIFY_API_KEY = process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY?.trim() ?? "";
+
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 /** Geoapify's terms require this credit on every map. */

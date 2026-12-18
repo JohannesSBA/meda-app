@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { BookingPanel } from "@/app/(app)/events/[eventId]/_components/booking-panel";
 import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-action";
@@ -10,7 +11,8 @@ import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
 import { loadEventDetails } from "@/lib/events/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTimeRange } from "@/lib/format";
-import { directionsUrl, embeddedMapUrl } from "@/lib/maps/links";
+import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
+import { GEOAPIFY_API_KEY } from "@/lib/maps/tiles";
 
 const LINK =
   "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -26,6 +28,8 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const now = new Date();
   const iso = event.startsAt.toISOString();
   const left = spotsLeft(event.capacity, spotsTaken);
+  // Geoapify's key is restricted to Meda's domains, so this image keeps the default referrer.
+  const map = placeMap(event.latitude, event.longitude, GEOAPIFY_API_KEY);
   const role = eventViewerRole(event, user?.id ?? null);
   const saved = user && role === "guest" ? await loadMyBooking(event.id, user.id) : null;
   const booking = saved && isLiveBooking(saved, now) ? saved : null;
@@ -87,13 +91,28 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
       </div>
 
       <figure className="grid content-start gap-2">
-        <iframe
-          title={copy.mapTitle(event.venue)}
-          src={embeddedMapUrl(event.latitude, event.longitude)}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="aspect-[4/3] w-full rounded-lg border border-rule bg-rule/40"
-        />
+        {map.kind === "image" ? (
+          <>
+            {/* Geoapify already sizes it for the screen, so Next's image optimizer has nothing to add. */}
+            <Image
+              src={map.src}
+              alt={copy.mapTitle(event.venue)}
+              width={PLACE_MAP_SIZE.width}
+              height={PLACE_MAP_SIZE.height}
+              unoptimized
+              className="aspect-[4/3] w-full rounded-lg border border-rule bg-rule/40 object-cover"
+            />
+            <span className="text-xs text-muted">{map.credit}</span>
+          </>
+        ) : (
+          <iframe
+            title={copy.mapTitle(event.venue)}
+            src={map.src}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="aspect-[4/3] w-full rounded-lg border border-rule bg-rule/40"
+          />
+        )}
         <figcaption>
           <a href={directionsUrl(event.latitude, event.longitude)} target="_blank" rel="noopener noreferrer" className={LINK}>
             {copy.directions}
