@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EventSummary } from "@/app/(signed-in)/_components/event-summary";
@@ -47,6 +48,8 @@ export async function MyEventsList({ searchParams }: { searchParams: PageProps<"
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
 
+  // Results depend on the current time: read it per request, never in a prerender.
+  await io();
   const page = await findMyEvents(getDb(), { userId: user.id, page: parsePage(params.page), now: new Date() });
 
   if (page.items.length === 0 && page.page === 1) {
