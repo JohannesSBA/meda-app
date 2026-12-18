@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
 import type { ErrorReporter } from "@/lib/errors/report-error";
 import { createWithErrorReporting } from "@/lib/errors/with-error-reporting";
@@ -34,5 +35,13 @@ describe("withErrorReporting", () => {
       operation: "auth.login",
       details: { email: "a@b.et", password: "pw" },
     });
+  });
+
+  it("lets redirect() through without reporting it", async () => {
+    const { report, withErrorReporting } = setup();
+    const goHome = withErrorReporting({ operation: "auth.sign_out" }, async () => redirect("/"));
+
+    await expect(goHome()).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
+    expect(report).not.toHaveBeenCalled();
   });
 });

@@ -39,14 +39,56 @@ export function parseSignIn(formData: FormData): Parsed<SignInInput> {
   return { ok: true, input: { email: email.input, password } };
 }
 
+/** Length of the one-time codes Neon Auth emails for verification and password resets. */
+export const CODE_LENGTH = 6;
+
+export type CodeInput = { otp: string };
+export type ResetPasswordInput = CodeInput & { password: string };
+
+/** Accepts the code with stray spaces or dashes, as people often paste it. */
+export function parseCode(formData: FormData): Parsed<CodeInput> {
+  const otp = text(formData, "code").replace(/[\s-]/g, "");
+  return new RegExp(`^\\d{${CODE_LENGTH}}$`).test(otp)
+    ? { ok: true, input: { otp } }
+    : { ok: false, error: errors.codeInvalid };
+}
+
+export function parseEmailOnly(formData: FormData): Parsed<{ email: string }> {
+  const email = parseEmail(formData);
+  return email.ok ? { ok: true, input: { email: email.input } } : email;
+}
+
+function checkPassword(password: string): string | null {
+  if (password.length < PASSWORD_MIN_LENGTH) return errors.passwordTooShort;
+  if (password.length > PASSWORD_MAX_LENGTH) return errors.passwordTooLong;
+  return null;
+}
+
+export function parseResetPassword(formData: FormData): Parsed<ResetPasswordInput> {
+  const code = parseCode(formData);
+  if (!code.ok) return code;
+  const password = text(formData, "password");
+  const problem = checkPassword(password);
+  if (problem) return { ok: false, error: problem };
+  return { ok: true, input: { otp: code.input.otp, password } };
+}
+
+/** "abebe@example.com" → "ab•••@example.com", so a screen can name the address without spelling it out. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf("@");
+  if (at < 1) return AUTH_COPY.fields.emailFallback;
+  const name = email.slice(0, at);
+  return `${name.slice(0, Math.min(2, name.length))}•••${email.slice(at)}`;
+}
+
 export function parseSignUp(formData: FormData): Parsed<SignUpInput> {
   const name = text(formData, "name").trim();
   if (!name) return { ok: false, error: errors.nameRequired };
   const email = parseEmail(formData);
   if (!email.ok) return email;
   const password = text(formData, "password");
-  if (password.length < PASSWORD_MIN_LENGTH) return { ok: false, error: errors.passwordTooShort };
-  if (password.length > PASSWORD_MAX_LENGTH) return { ok: false, error: errors.passwordTooLong };
+  const problem = checkPassword(password);
+  if (problem) return { ok: false, error: problem };
   return { ok: true, input: { name, email: email.input, password } };
 }
 
@@ -71,4 +113,35 @@ export function messageForAuthError(code: string | undefined): string {
     default:
       return code?.startsWith("NETWORK_") ? errors.unreachable : errors.unknown;
   }
+}
+
+/** Codes a person causes and can fix themselves. Anything else is our problem and gets reported. */
+const EXPECTED_AUTH_ERRORS: ReadonlySet<string> = new Set([
+  "invalid_credentials",
+  "email_address_invalid",
+  "user_already_exists",
+  "email_exists",
+  "weak_password",
+  "over_request_rate_limit",
+  "email_not_confirmed",
+]);
+
+export function isExpectedAuthError(code: string | undefined): boolean {
+  return code !== undefined && EXPECTED_AUTH_ERRORS.has(code);
+}
+
+/*
+ * Better Auth reports a wrong or expired code as a bare 400 ("Invalid OTP", "OTP expired") and
+ * too many attempts as a 403. Neon's normalizer has no code for those, so they arrive as
+ * validation_failed and feature_not_supported. Only while checking a code do they mean "wrong code".
+ */
+const WRONG_CODE_ERRORS: ReadonlySet<string> = new Set(["validation_failed", "feature_not_supported"]);
+
+/** Like messageForAuthError, for calls that check an emailed code. */
+export function messageForCodeError(code: string | undefined): string {
+  return code !== undefined && WRONG_CODE_ERRORS.has(code) ? errors.codeWrong : messageForAuthError(code);
+}
+
+export function isExpectedCodeError(code: string | undefined): boolean {
+  return (code !== undefined && WRONG_CODE_ERRORS.has(code)) || isExpectedAuthError(code);
 }

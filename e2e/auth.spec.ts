@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signInAs } from "./session";
 
 // These flows stop before any call to Neon Auth, so they run offline with the
 // placeholder auth settings from playwright.config.ts.
@@ -45,4 +46,62 @@ test.describe("accounts", () => {
 
     await expect(page.getByRole("main").getByRole("alert")).toHaveText("Use at least 8 characters for your password.");
   });
+});
+
+test.describe("email codes and password reset", () => {
+  test("sends visitors who never signed up from the code screen to sign-up", async ({ page }) => {
+    await page.goto("/auth/verify-email");
+    await expect(page).toHaveURL(/\/auth\/sign-up$/);
+  });
+
+  test("sends visitors who never asked for a reset code back to the start", async ({ page }) => {
+    await page.goto("/auth/reset-password");
+    await expect(page).toHaveURL(/\/auth\/forgot-password$/);
+  });
+
+  test("links from sign in to password reset and back", async ({ page }) => {
+    await page.goto("/auth/sign-in");
+    await page.getByRole("link", { name: "Forgot your password?" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reset your password");
+    await page.getByRole("link", { name: "Back to sign in" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  });
+
+  test("checks the email before sending a reset code", async ({ page }) => {
+    await page.goto("/auth/forgot-password");
+    await page.getByLabel("Email").fill("abebe.example.com");
+    await page.getByRole("button", { name: "Send code" }).click();
+
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Enter a valid email address.");
+    await expect(page.getByLabel("Email")).toHaveValue("abebe.example.com");
+  });
+
+  test("confirms a changed password on the sign-in screen", async ({ page }) => {
+    await page.goto("/auth/sign-in?password=changed");
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(
+      "Your password has been changed. Sign in with the new one.",
+    );
+  });
+
+  test("keeps the account screens out of frames and caches", async ({ request }) => {
+    const response = await request.get("/auth/sign-in");
+    expect(response.headers()["x-frame-options"]).toBe("DENY");
+    expect(response.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  });
+});
+
+test.describe("staying signed in", () => {
+  test.beforeEach(async ({ context }) => {
+    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+  });
+
+  for (const path of ["/auth/sign-in", "/auth/sign-up", "/auth/forgot-password"]) {
+    test(`skips ${path} for someone already signed in`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/account$/);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your account");
+      await expect(page.getByText("Abebe Bikila")).toBeVisible();
+    });
+  }
 });
