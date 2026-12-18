@@ -26,6 +26,7 @@ export const BOOKING_COPY = {
   cancelled: "Your booking is cancelled and the spots are free again.",
   refusals: {
     "not-found": "This event no longer exists.",
+    cancelled: "This event was cancelled.",
     started: "This event has already started.",
     host: "You're hosting this event, so you can't book it.",
     "already-booked": "You've already booked this event.",

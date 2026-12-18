@@ -13,7 +13,10 @@ export function liveBookingSql(alias: string, now: Date): SQL<boolean> {
 }
 
 /** The fields of an event that booking decisions need. */
-export type BookableEvent = Pick<EventRow, "id" | "organizerId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area">;
+export type BookableEvent = Pick<
+  EventRow,
+  "id" | "organizerId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt"
+>;
 
 /**
  * Reads the event and locks its row until the transaction ends, so two people booking the last
@@ -30,6 +33,7 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
       title: events.title,
       venue: events.venue,
       area: events.area,
+      cancelledAt: events.cancelledAt,
     })
     .from(events)
     .where(eq(events.id, eventId))

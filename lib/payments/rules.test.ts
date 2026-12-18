@@ -53,7 +53,7 @@ describe("judgeTransaction", () => {
 
 describe("settlePaidBooking", () => {
   const now = new Date("2026-12-18T10:00:00Z");
-  const event = { capacity: 10, startsAt: new Date("2026-12-19T10:00:00Z") };
+  const event = { capacity: 10, startsAt: new Date("2026-12-19T10:00:00Z"), cancelledAt: null };
   const held = { status: "pending", holdExpiresAt: new Date(now.getTime() + 60_000), spots: 2 } as const;
   const expired = { ...held, holdExpiresAt: new Date(now.getTime() - 60_000) };
   const paid = { chargedSpots: 2, alreadyPaid: false };
@@ -72,6 +72,9 @@ describe("settlePaidBooking", () => {
   it("owes the money back when a hold that still looks live no longer fits", () => {
     // The hold lapsed while Chapa was verifying and another guest took the spots.
     expect(settlePaidBooking({ booking: held, event, ...paid, takenByOthers: 9, now })).toBe("refund_due");
+  });
+  it("owes the money back when the host cancelled the event", () => {
+    expect(settlePaidBooking({ booking: held, event: { ...event, cancelledAt: now }, ...paid, takenByOthers: 0, now })).toBe("refund_due");
   });
   it("owes the money back when the booking changed size since this checkout", () => {
     expect(settlePaidBooking({ booking: { ...held, spots: 6 }, event, ...paid, takenByOthers: 0, now })).toBe("refund_due");
