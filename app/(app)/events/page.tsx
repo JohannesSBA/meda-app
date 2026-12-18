@@ -32,12 +32,14 @@ async function EventsView({ searchParams }: { searchParams: PageProps<"/events">
   const view = parseEventView(params[EVENT_VIEW_PARAM]);
   const query = parseSearchQuery(params[EVENT_SEARCH_PARAM]);
   const filters = parseEventFilters((name) => params[name]);
+  const filterQuery = new URLSearchParams(eventFilterParams(filters)).toString();
   return (
     <>
       <ViewToggle current={view} query={query} filters={filters} locale={locale} />
-      <EventFiltersForm filters={filters} query={query} view={view} locale={locale} />
+      {/* Keyed by what's applied: the controls keep what was picked otherwise, after client-side navigation (Clear filters, a shared link) changed the URL under them. */}
+      <EventFiltersForm key={filterQuery || "none"} filters={filters} query={query} view={view} locale={locale} />
       {view === "map" ? (
-        <EventMap filterQuery={new URLSearchParams(eventFilterParams(filters)).toString()} />
+        <EventMap filterQuery={filterQuery} />
       ) : (
         <EventSearchResults query={query} filters={filters} page={parsePage(params.page)} />
       )}

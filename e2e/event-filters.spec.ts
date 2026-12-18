@@ -61,6 +61,9 @@ test.describe("event filters", () => {
 
     await page.getByRole("link", { name: "Clear filters" }).click();
     await expect(page).toHaveURL(/\/events\?view=map$/);
+    // The form shows the cleared filters too, so submitting it doesn't bring them back.
+    await expect(form.getByRole("combobox", { name: "Type" })).toHaveValue("");
+    await expect(form.getByRole("combobox", { name: "Price" })).toHaveValue("");
     await expect(page.getByRole("button", { name: `Free game ${word}` })).toBeAttached();
   });
 
