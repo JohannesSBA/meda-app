@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { events, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
+import { NO_FILTERS, type EventFilters } from "@/lib/events/filters";
 import { finishedSql, searchEvents } from "@/lib/events/queries";
 import { hasFinished } from "@/lib/events/rules";
 import { PAGE_SIZE } from "@/lib/pagination";
@@ -111,6 +112,33 @@ describe("searchEvents", () => {
     const second = await searchEvents(db, { query: "game", page: 2, now: NOW });
     expect(second.items.map((event) => event.title)).toEqual(["Game 20", "Game 21", "Game 22"]);
     expect(second.hasNextPage).toBe(false);
+  });
+  it("narrows by type or category, day, price and spots left, together with the search words", async () => {
+    const rows = await db
+      .insert(events)
+      .values([
+        sampleEvent({ title: "Bole run", kind: "Group run", priceSantim: 0, startsAt: new Date("2026-12-19T04:00:00Z") }),
+        sampleEvent({ title: "Bole race", kind: "Race", priceSantim: 20000, startsAt: new Date("2026-12-20T04:00:00Z") }),
+        sampleEvent({ title: "Bole track", kind: "Track session", priceSantim: 50000, startsAt: new Date("2026-12-23T04:00:00Z") }),
+        sampleEvent({ title: "Full Bole run", kind: "Group run", priceSantim: 0, capacity: 2, startsAt: new Date("2026-12-19T05:00:00Z") }),
+        sampleEvent({ title: "Bole futsal", priceSantim: 0, startsAt: new Date("2026-12-18T15:00:00Z") }),
+      ])
+      .returning({ id: events.id, title: events.title });
+    const full = rows.find((row) => row.title === "Full Bole run")!;
+    await db.insert(bookings).values({ eventId: full.id, userId: "a", spots: 2, status: "confirmed" });
+
+    const titles = async (filters: Partial<EventFilters>, query = "bole") =>
+      (await searchEvents(db, { query, page: 1, now: NOW, filters: { ...NO_FILTERS, ...filters } })).items.map((event) => event.title);
+
+    expect(await titles({ kind: { category: "running" } })).toEqual(["Bole run", "Full Bole run", "Bole race", "Bole track"]);
+    expect(await titles({ kind: { kind: "Race" } })).toEqual(["Bole race"]);
+    expect(await titles({ when: "today" })).toEqual(["Bole futsal"]);
+    expect(await titles({ when: "weekend" })).toEqual(["Bole run", "Full Bole run", "Bole race"]);
+    expect(await titles({ when: { date: "2026-12-23" } })).toEqual(["Bole track"]);
+    expect(await titles({ price: "free" })).toEqual(["Bole futsal", "Bole run", "Full Bole run"]);
+    expect(await titles({ price: { maxEtb: 200 } })).toEqual(["Bole futsal", "Bole run", "Full Bole run", "Bole race"]);
+    expect(await titles({ kind: { category: "running" }, price: "free", hasSpots: true })).toEqual(["Bole run"]);
+    expect(await titles({ kind: { category: "running" } }, "track")).toEqual(["Bole track"]);
   });
 });
 
