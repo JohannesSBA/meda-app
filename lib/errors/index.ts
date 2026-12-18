@@ -3,7 +3,7 @@ import { readAlertConfig, type AlertConfig } from "@/lib/errors/alert-config";
 import { logger } from "@/lib/errors/logger";
 import { createErrorReporter, type ErrorReporter } from "@/lib/errors/report-error";
 import { createWithErrorReporting } from "@/lib/errors/with-error-reporting";
-import { createResendSender } from "@/lib/email/send-email";
+import { createEmailSender, readEmailProvider, type EmailProvider } from "@/lib/email/email-provider";
 
 export type { ErrorContext, Incident } from "@/lib/errors/report-error";
 export { logger } from "@/lib/errors/logger";
@@ -25,17 +25,23 @@ function getDefaultReporter(): ErrorReporter {
     return defaultReporter;
   }
 
-  if (!config.resendApiKey) {
+  let provider: EmailProvider;
+  try {
+    provider = readEmailProvider();
+  } catch (providerError) {
+    logger.error("error_alert.email_config_invalid", { error: providerError });
+    provider = { kind: "disabled", reason: "email settings are invalid" };
+  }
+
+  if (provider.kind === "disabled") {
     logger.warn("error_alert.email_disabled", {
-      reason: "RESEND_API_KEY is not set; errors are logged but not emailed",
+      reason: `${provider.reason}; errors are logged but not emailed`,
     });
   }
   defaultReporter = createErrorReporter({
     config,
     logger,
-    sendEmail: config.resendApiKey
-      ? createResendSender({ apiKey: config.resendApiKey, from: config.from })
-      : undefined,
+    sendEmail: createEmailSender(provider, { from: config.from }),
   });
   return defaultReporter;
 }

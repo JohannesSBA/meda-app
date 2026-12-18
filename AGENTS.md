@@ -22,6 +22,7 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 | End-to-end tests | `npm run build && npm run test:e2e` (Playwright, runs against the production build) |
 | New migration after editing `lib/db/schema.ts` | `npm run db:generate` (commit the files it writes in `drizzle/`) |
 | Apply migrations | `npm run db:migrate` (needs `DATABASE_URL`) |
+| See emails the app sends locally | Run Mailpit (`mailpit`), then open http://localhost:8025 |
 
 - Use **npm** only. Do not add a `yarn.lock` or `pnpm-lock.yaml`.
 - Node 22 (matches CI). [GUESS: pin it with an `.nvmrc` / `engines` field.]
@@ -106,7 +107,8 @@ public/         static assets
 - **Server Components by default.** Add `"use client"` only when a component needs state, effects, browser APIs or event handlers, and push it as far down the tree as possible.
 - Fetch data in Server Components or in `lib/` functions they call. No client-side fetching for initial page data.
 - Mutations go through **Server Actions** (or `route.ts` handlers for external callers). Re-validate auth and input inside every action.
-- **Backend errors are reported, never swallowed.** Wrap every Server Action, `route.ts` handler and risky `lib/` function in `withErrorReporting({ operation: "area.action" }, fn)` from `@/lib/errors`; where you catch an error and recover, call `reportError(error, { operation, userId, details })`. Each report is logged as JSON with an incident id and emailed to `ERROR_ALERT_EMAIL_TO` (see `.env.example`). Anything that slips through is caught by `onRequestError` in `instrumentation.ts`. Use `logger` from `@/lib/errors` instead of `console.*` in server code. Pass inputs in `details` freely: passwords, tokens and keys are redacted.
+- **Backend errors are reported, never swallowed.** Wrap every Server Action, `route.ts` handler and risky `lib/` function in `withErrorReporting({ operation: "area.action" }, fn)` from `@/lib/errors`; where you catch an error and recover, call `reportError(error, { operation, userId, details })`. Each report is logged as JSON with an incident id and emailed to `ERROR_ALERT_EMAIL_TO` (see `.env.example`). Anything that slips through is caught by `onRequestError` in `instrumentation.ts`. Use `logger` from `@/lib/errors` instead of `console.*` in server code.
+- **Email goes through `lib/email`.** Build a sender with `createEmailSender(readEmailProvider(), { from })` from `@/lib/email/email-provider`; never call Resend or Mailpit directly. On a developer's machine (anything not on Vercel) every email goes to the local Mailpit at `MAILPIT_URL` (default http://localhost:8025), so no real inbox is written to; on Vercel it goes to Resend. `EMAIL_PROVIDER` (`mailpit`, `resend` or `none`) overrides that. Pass inputs in `details` freely: passwords, tokens and keys are redacted.
 - With `cacheComponents` on, wrap dynamic parts in `<Suspense>` and use `"use cache"` deliberately; read the caching guide first.
 - Give every route segment that loads data a `loading.tsx` or a `<Suspense>` fallback, and an `error.tsx` where failure is possible.
 - Use `next/image` for images, `next/link` for internal links, `next/font` for fonts.

@@ -14,6 +14,10 @@ describe("onRequestError", () => {
 
   beforeEach(() => {
     vi.resetModules();
+    // Deployed (Vercel) unless a test says otherwise, so email goes to Resend.
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("EMAIL_PROVIDER", "");
+    vi.stubEnv("MAILPIT_URL", "");
     vi.stubEnv("RESEND_API_KEY", "re_test");
     vi.stubEnv("ERROR_ALERT_EMAIL_TO", "");
     fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ id: "email_1" }));
@@ -26,6 +30,20 @@ describe("onRequestError", () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("logs app.started once when the server starts", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const { register } = await import("@/instrumentation");
+
+    register();
+
+    expect(console.info).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(vi.mocked(console.info).mock.calls[0][0])).toMatchObject({
+      level: "info",
+      event: "app.started",
+      email: "resend",
+    });
   });
 
   it("logs uncaught server errors and emails the default address through Resend", async () => {
@@ -44,6 +62,21 @@ describe("onRequestError", () => {
 
     const logged = JSON.parse(vi.mocked(console.error).mock.calls[0][0]);
     expect(logged).toMatchObject({ event: "backend.error", operation: "render:/events" });
+  });
+
+  it("sends alerts to the local Mailpit, not Resend, when running on a developer's machine", async () => {
+    vi.stubEnv("VERCEL", "");
+    fetchMock.mockImplementation(async () => Response.json({ ID: "mailpit_1" }));
+    const { onRequestError } = await import("@/instrumentation");
+
+    await onRequestError(new Error("events query failed"), request, context);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://localhost:8025/api/v1/send");
+    const body = JSON.parse(String(init?.body));
+    expect(body.To).toEqual([{ Email: "johannesseleshi@gmail.com" }]);
+    expect(body.Subject).toContain("render:/events failed: events query failed");
   });
 
   it("does not report again an error a withErrorReporting wrapper already reported", async () => {
@@ -67,6 +100,17 @@ describe("onRequestError", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("error_alert.email_disabled"));
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("backend.error"));
+  });
+
+  it("keeps logging, without emailing, when EMAIL_PROVIDER is not one it knows", async () => {
+    vi.stubEnv("EMAIL_PROVIDER", "carrier-pigeon");
+    const { onRequestError } = await import("@/instrumentation");
+
+    await onRequestError(new Error("boom"), request, context);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("error_alert.email_config_invalid"));
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining("backend.error"));
   });
 

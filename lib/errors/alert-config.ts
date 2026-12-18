@@ -13,8 +13,6 @@ export type AlertConfig = {
   /** Recipients of alert emails. */
   to: string[];
   from: string;
-  /** Resend API key. Without one, errors are still logged but no email is sent. */
-  resendApiKey: string | undefined;
   /** The same error (same operation, type and message) is emailed at most once per window. */
   throttleMs: number;
   /** Shown in the subject so a production alert is not mistaken for a local one. */
@@ -48,7 +46,6 @@ export function readAlertConfig(env: Env = process.env): AlertConfig {
   return {
     to,
     from: env.ERROR_ALERT_EMAIL_FROM?.trim() || DEFAULT_ALERT_EMAIL_FROM,
-    resendApiKey: env.RESEND_API_KEY?.trim() || undefined,
     throttleMs: minutes * 60_000,
     environment: env.VERCEL_ENV || env.NODE_ENV || "development",
   };

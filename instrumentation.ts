@@ -1,5 +1,11 @@
 import type { Instrumentation } from "next";
-import { reportError } from "@/lib/errors";
+import { logAppStarted } from "@/lib/app-start";
+import { logger, reportError } from "@/lib/errors";
+
+/** Next calls this once when each server runtime starts (`next dev`, `next start`, or on Vercel). */
+export function register() {
+  logAppStarted(logger);
+}
 
 /**
  * Next calls this for every uncaught server error: Server Components, Route Handlers, Server
