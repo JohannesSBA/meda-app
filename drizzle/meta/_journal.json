@@ -15,6 +15,13 @@
       "when": 1797562537996,
       "tag": "0001_add_hosts_and_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797564727414,
+      "tag": "0002_add_groups",
+      "breakpoints": true
     }
   ]
 }

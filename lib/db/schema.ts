@@ -5,11 +5,13 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { GROUP_KINDS, GROUP_ROLES } from "@/lib/group-rules";
 
 /**
  * Database schema: the single source of truth for Meda's tables.
@@ -97,3 +99,48 @@ export const bookings = pgTable(
 
 export type BookingRow = typeof bookings.$inferSelect;
 export type NewBookingRow = typeof bookings.$inferInsert;
+
+/** People who play or organize together again and again (kinds and roles: lib/group-rules.ts). */
+export const groups = pgTable(
+  "groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: GROUP_KINDS }).notNull(),
+    /** Where the group usually plays, such as "Bole". Empty when it moves around. */
+    area: text("area").notNull().default(""),
+    /** Neon Auth user id of whoever started the group (users live in the `neon_auth` schema). */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check("groups_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("groups_kind_known", sql`${table.kind} in (${sql.raw(GROUP_KINDS.map((kind) => `'${kind}'`).join(", "))})`),
+  ],
+);
+
+/** Who belongs to which group: one row per person per group. */
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    /** Neon Auth user id. */
+    userId: text("user_id").notNull(),
+    role: text("role", { enum: GROUP_ROLES }).notNull().default("member"),
+    joinedAt: timestamp("joined_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.userId] }),
+    index("group_members_user_idx").on(table.userId),
+    check("group_members_role_known", sql`${table.role} in (${sql.raw(GROUP_ROLES.map((role) => `'${role}'`).join(", "))})`),
+  ],
+);
+
+export type GroupRow = typeof groups.$inferSelect;
+export type GroupMemberRow = typeof groupMembers.$inferSelect;
