@@ -69,6 +69,9 @@ async function main() {
   process.on("SIGINT", () => void stop(0));
   process.on("SIGTERM", () => void stop(0));
   child?.on("exit", () => void stop(1));
+  // With a tunnel you run yourself there is no child process holding the event loop open, and
+  // signal listeners alone don't, so keep the process alive until Ctrl+C runs the cleanup.
+  if (!child) setInterval(() => {}, 1 << 30);
 
   console.log("Pointing Neon branch %s at %s%s…", branchName, url, WEBHOOK_PATH);
   try {
