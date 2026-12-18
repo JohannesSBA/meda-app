@@ -19,7 +19,8 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 | Lint | `npm run lint` |
 | Build (also type-checks) | `npm run build` (runs `scripts/build.ts`: `next build`, then emails whether it passed) |
 | Unit and integration tests | `npm test` (Vitest; `npm run test:watch` while working) |
-| End-to-end tests | `npm run build && npm run test:e2e` (Playwright, runs against the production build) |
+| End-to-end tests | `npm run db:up`, then `npm run build && npm run test:e2e` (Playwright, runs against the production build and its own `meda_e2e` database, see `e2e/database.ts`) |
+| Start / stop local Postgres (Docker) | `npm run db:up` / `npm run db:down` (`npm run db:reset` wipes its data) |
 | New migration after editing `lib/db/schema.ts` | `npm run db:generate` (commit the files it writes in `drizzle/`) |
 | Apply migrations | `npm run db:migrate` (needs `DATABASE_URL`) |
 | See emails the app sends locally | Run Mailpit (`mailpit`), then open http://localhost:8025 |
@@ -180,6 +181,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - A bug fix starts with a test that fails without the fix.
 - Test behavior through the public interface; don't assert on internal state or Tailwind classes.
 - Use a fixed clock and fixed sample data; tests must not depend on today's date, the machine's time zone or the network.
+- End-to-end tests that need data seed it themselves with `openTestDatabase()` from `e2e/database.ts`, and sign in with `signInAs` from `e2e/session.ts` using a user id unique to the test, so tests running in parallel (and on both projects) never see each other's rows.
 - Server Actions and `route.ts` handlers get integration tests that call them directly; Chapa and other vendors are faked at the thin `lib/` module that wraps them (§3.2), never called for real in tests.
 - No skipped (`.skip`, `.only`) or flaky tests on `main`. If a test is flaky, fix it or remove it in the same PR and say why.
 - CI runs lint, unit and integration tests, the build, then the e2e tests on every PR. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.

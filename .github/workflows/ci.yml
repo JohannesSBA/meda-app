@@ -16,6 +16,21 @@ jobs:
   lint-test-build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The end-to-end tests read and write a real Postgres (e2e/database.ts); same major version as Neon.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: meda
+          POSTGRES_PASSWORD: meda
+          POSTGRES_DB: meda_app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U meda -d meda_app"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v7
 
