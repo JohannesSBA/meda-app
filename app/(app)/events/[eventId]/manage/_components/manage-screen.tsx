@@ -14,7 +14,9 @@ import { hasStarted } from "@/lib/events/rules";
 import { loadManageView } from "@/lib/events/service";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
-import { checkInPath, eventPath } from "@/lib/routes";
+import { checkInPath, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { formatEtb } from "@/lib/format";
+import { loadHostEarnings } from "@/lib/payouts/service";
 import { addisAbabaDate } from "@/lib/time";
 
 const BACK =
@@ -30,7 +32,7 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
   if (!view) notFound();
 
   const { event, attendees, spotsTaken } = view;
-  const locale = await getLocale();
+  const [locale, money] = await Promise.all([getLocale(), loadHostEarnings({ eventId, hostId: user.id })]);
   const copy = MANAGE_COPY[locale];
   const editable = !event.cancelledAt && !hasStarted(event, now);
   const hasGuests = attendees.some((row) => isLiveBooking(row, now));
@@ -66,6 +68,40 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
         </div>
         <AttendeeList attendees={attendees} now={now} locale={locale} />
       </section>
+
+      {event.priceSantim > 0 || money.earnings.paidSantim > 0 || money.earnings.refundsSantim > 0 || money.earnings.refundedSantim > 0 ? (
+        <section aria-labelledby="earnings-title" className="grid gap-4">
+          <h2 id="earnings-title" className="text-2xl font-semibold">
+            {copy.earnings.title}
+          </h2>
+          <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 md:grid-cols-4">
+            {/* The fee is what was recorded at each checkout, so it carries no rate: the rate may have changed since. */}
+            {[
+              [copy.earnings.paid, money.earnings.paidSantim],
+              [copy.earnings.fee, money.earnings.feeSantim],
+              [copy.earnings.yours, money.earnings.hostSantim],
+              [copy.earnings.refunds, money.earnings.refundsSantim],
+              ...(money.earnings.refundedSantim > 0 ? [[copy.earnings.refunded, money.earnings.refundedSantim] as const] : []),
+            ].map(([label, santim]) => (
+              <div key={label} className="grid gap-0.5">
+                <dt className="text-sm text-muted">{label}</dt>
+                <dd className="text-xl font-semibold tabular-nums">{formatEtb(Number(santim), locale)}</dd>
+              </div>
+            ))}
+          </dl>
+          {money.earnings.owedByMedaSantim > 0 ? (
+            <p className="max-w-prose text-base">{copy.earnings.heldByMeda(formatEtb(money.earnings.owedByMedaSantim, locale))}</p>
+          ) : null}
+          {money.hasPayoutAccount ? null : (
+            <div className="grid gap-2">
+              <p className="max-w-prose text-base text-muted">{copy.earnings.noAccount}</p>
+              <Link href={`${SIGNED_IN_ROUTES.settings}#settings-payouts-title`} className={BACK}>
+                {copy.earnings.addAccount}
+              </Link>
+            </div>
+          )}
+        </section>
+      ) : null}
 
       {editable && hasGuests ? (
         <section aria-labelledby="message-title" className="grid gap-3">

@@ -8,6 +8,7 @@ import { confirmPayment, startCheckout, type ConfirmResult, type Payer, type Sta
 import { paymentReceiptEmail } from "@/lib/payments/emails";
 import { checkChapaRefund, markRefundedByHand, refundWithChapa, retryChapaRefund, type ChapaRefundResult, type RefundResult } from "@/lib/payments/refunds";
 import { type RefundNotice } from "@/lib/payments/rules";
+import { readFeeBasisPoints } from "@/lib/payouts/rules";
 import { eventPath, paymentReturnPath, ticketPath } from "@/lib/routes";
 
 /** Chapa callback route: Chapa calls it (GET) when a payment finishes. */
@@ -33,6 +34,7 @@ export const payForBooking = withErrorReporting(
       payer,
       eventId,
       now,
+      feeBasisPoints: readFeeBasisPoints(),
       urls: (txRef) => ({ returnUrl: appUrl(paymentReturnPath(txRef)), callbackUrl: appUrl(CHAPA_CALLBACK_PATH) }),
     });
   },

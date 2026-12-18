@@ -49,6 +49,21 @@ export function startFakeChapa(): Promise<Server> {
         data: { status: found.paid ? "success" : "pending", tx_ref: txRef, amount: Number(found.amount), currency: "ETB", reference: `AP${txRef.slice(-8)}` },
       });
     }
+    // Host payouts (issue #59): two banks, and every subaccount is accepted.
+    if (request.method === "GET" && url.pathname === "/v1/banks") {
+      return json(200, {
+        message: "Banks retrieved",
+        data: [
+          { id: 128, name: "Commercial Bank of Ethiopia (CBE)", currency: "ETB", acct_length: 13 },
+          { id: 855, name: "telebirr", currency: "ETB", is_mobilemoney: 1 },
+        ],
+      });
+    }
+    if (request.method === "POST" && url.pathname === "/v1/subaccount") {
+      request.resume();
+      request.on("end", () => json(200, { status: "success", message: "Subaccount created", data: { subaccount_id: `sub-${Date.now()}` } }));
+      return;
+    }
     // Refunds (issue #58): every refund is accepted, and reads back as done.
     const refund = url.pathname.match(/^\/v1\/refund\/([^/]+)$/);
     if (request.method === "POST" && refund) {

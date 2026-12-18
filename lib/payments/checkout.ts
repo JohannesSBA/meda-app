@@ -13,6 +13,8 @@ import {
   confirmPaidBooking,
 } from "@/lib/payments/queries";
 import { isSettled, isTxRef, judgeTransaction, newTxRef, settledOutcome, settlePaidBooking } from "@/lib/payments/rules";
+import { findPayoutAccount } from "@/lib/payouts/queries";
+import { chapaSplitValue, feeSantim } from "@/lib/payouts/rules";
 import { isUuid } from "@/lib/uuid";
 
 export type Payer = { id: string; name: string; email: string };
@@ -25,6 +27,11 @@ export type StartCheckoutResult =
  * Starts paying for the person's held booking (issue #30): stores a payment with a new tx_ref,
  * then asks Chapa for a checkout page. A checkout already open for the same spots is reused.
  * `urls` builds the return and callback addresses for a tx_ref.
+ *
+ * When the host has a payout account that an admin approved for split payouts (issues #59, #83),
+ * the checkout is split: Chapa sends the host everything but Meda's fee (`feeBasisPoints`).
+ * Otherwise all of it reaches Meda, which pays the host after the event (#82). The fee and any
+ * subaccount are stored on the payment, so the host's earnings stay right if the fee changes.
  */
 export async function startCheckout(
   db: Database,
@@ -34,7 +41,14 @@ export async function startCheckout(
     eventId,
     now,
     urls,
-  }: { payer: Payer; eventId: string; now: Date; urls: (txRef: string) => { returnUrl: string; callbackUrl: string } },
+    feeBasisPoints,
+  }: {
+    payer: Payer;
+    eventId: string;
+    now: Date;
+    urls: (txRef: string) => { returnUrl: string; callbackUrl: string };
+    feeBasisPoints: number;
+  },
 ): Promise<StartCheckoutResult> {
   if (!payer.id) throw new Error("startCheckout needs the payer's id");
   if (!isUuid(eventId)) return { ok: false, reason: "no-held-booking" };
@@ -50,8 +64,11 @@ export async function startCheckout(
     const open = await findOpenCheckout(tx, { bookingId: booking.id, amountSantim, since });
     if (open?.checkoutUrl) return { kind: "reuse" as const, checkoutUrl: open.checkoutUrl, txRef: open.txRef };
 
+    const payout = event.organizerId ? await findPayoutAccount(tx, event.organizerId) : null;
     const payment = await insertPayment(tx, {
       txRef: newTxRef(),
+      payoutSubaccountId: payout?.splitApprovedAt ? payout.chapaSubaccountId : null,
+      medaFeeSantim: feeSantim(amountSantim, feeBasisPoints),
       bookingId: booking.id,
       eventId,
       userId: payer.id,
@@ -60,7 +77,7 @@ export async function startCheckout(
       spots: booking.spots,
       now,
     });
-    return { kind: "new" as const, txRef: payment.txRef, amountSantim, event, spots: booking.spots };
+    return { kind: "new" as const, txRef: payment.txRef, amountSantim, event, spots: booking.spots, subaccountId: payment.payoutSubaccountId };
   });
 
   if (!prepared) return { ok: false, reason: "no-held-booking" };
@@ -77,6 +94,7 @@ export async function startCheckout(
       title: "Meda booking",
       description: `${prepared.spots} spot${prepared.spots === 1 ? "" : "s"} ${prepared.event.title}`,
       ...urls(prepared.txRef),
+      ...(prepared.subaccountId ? { split: { subaccountId: prepared.subaccountId, medaShare: chapaSplitValue(feeBasisPoints) } } : {}),
     });
     await saveCheckoutUrl(db, { txRef: prepared.txRef, checkoutUrl, now });
     return { ok: true, checkoutUrl, txRef: prepared.txRef };

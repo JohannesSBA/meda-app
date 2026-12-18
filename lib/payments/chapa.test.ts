@@ -111,6 +111,63 @@ describe("createChapaGateway refunds", () => {
   });
 });
 
+describe("createChapaGateway payouts", () => {
+  const gatewayFor = (fetchImpl: typeof fetch) => createChapaGateway({ secretKey: "secret", apiUrl: "https://api.chapa.co", fetchImpl });
+
+  it("names the host's subaccount and Meda's share on a split checkout", async () => {
+    const fetchImpl = reply(200, { status: "success", data: { checkout_url: "https://checkout.chapa.co/x" } });
+    await gatewayFor(fetchImpl).startCheckout({ ...request, split: { subaccountId: "sub-1", medaShare: 0.05 } });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).subaccounts).toEqual({ id: "sub-1", split_type: "percentage", split_value: 0.05 });
+
+    const plain = reply(200, { status: "success", data: { checkout_url: "https://checkout.chapa.co/y" } });
+    await gatewayFor(plain).startCheckout(request);
+    expect(JSON.parse(String(plain.mock.calls[0][1]?.body))).not.toHaveProperty("subaccounts");
+  });
+
+  it("lists birr banks by Chapa's id, skipping rows it can't use", async () => {
+    const fetchImpl = reply(200, {
+      message: "Banks retrieved",
+      data: [
+        { id: 128, name: "Commercial Bank of Ethiopia (CBE)", currency: "ETB" },
+        { id: "855", name: "telebirr ", currency: "ETB", is_mobilemoney: 1 },
+        { id: 9, name: "Dollar bank", currency: "USD" },
+        { name: "No id" },
+      ],
+    });
+    expect(await gatewayFor(fetchImpl).listBanks()).toEqual([
+      { code: "128", name: "Commercial Bank of Ethiopia (CBE)" },
+      { code: "855", name: "telebirr" },
+    ]);
+    expect(fetchImpl.mock.calls[0][0]).toBe("https://api.chapa.co/v1/banks");
+    await expect(gatewayFor(reply(401, { message: "Invalid API Key" })).listBanks()).rejects.toBeInstanceOf(ChapaError);
+  });
+
+  it("registers a host's account as a subaccount and returns its id", async () => {
+    const fetchImpl = reply(200, { status: "success", message: "Subaccount created", data: { subaccount_id: "sub-9" } });
+    const result = await gatewayFor(fetchImpl).createSubaccount({
+      bankCode: "128",
+      accountNumber: "1000123456789",
+      accountName: "Abebe Bikila",
+      businessName: "Abebe Bikila on Meda",
+      medaShare: 0.05,
+    });
+    expect(result).toEqual({ subaccountId: "sub-9" });
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe("https://api.chapa.co/v1/subaccount");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      business_name: "Abebe Bikila on Meda",
+      account_name: "Abebe Bikila",
+      bank_code: 128,
+      account_number: "1000123456789",
+      split_type: "percentage",
+      split_value: 0.05,
+    });
+    await expect(
+      gatewayFor(reply(400, { status: "failed", message: "Invalid account" })).createSubaccount({ bankCode: "128", accountNumber: "1", accountName: "A", businessName: "B", medaShare: 0 }),
+    ).rejects.toThrow("Chapa refused the bank account: Invalid account");
+  });
+});
+
 describe("isValidChapaSignature", () => {
   const secret = "webhook-secret";
   const rawBody = JSON.stringify({ event: "charge.success", tx_ref: "meda-abc", status: "success" });

@@ -1,0 +1,93 @@
+// @vitest-environment node
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Database } from "@/lib/db/client";
+import { hostPayoutAccounts } from "@/lib/db/schema";
+import { createTestDb } from "@/lib/db/test-db";
+import { ChapaError, type PayoutGateway } from "@/lib/payments/chapa";
+
+let db: Database;
+let close: () => Promise<void>;
+const reportError = vi.hoisted(() => vi.fn());
+const chapa = vi.hoisted(() => ({ listBanks: vi.fn<PayoutGateway["listBanks"]>(), createSubaccount: vi.fn<PayoutGateway["createSubaccount"]>() }));
+vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError }));
+vi.mock("@/lib/payments/chapa", async (original) => ({
+  ...(await original<typeof import("@/lib/payments/chapa")>()),
+  createChapaGateway: () => chapa,
+}));
+
+const { addPayoutAccount, loadPayoutSettings } = await import("@/lib/payouts/service");
+
+const NOW = new Date("2026-12-18T10:00:00Z");
+const host = { id: "host-1", name: "Abebe Bikila" };
+const raw = { bankCode: "128", accountName: "Abebe Bikila", accountNumber: "1000 1234 56789" };
+
+beforeAll(async () => {
+  ({ db, close } = await createTestDb());
+});
+
+afterAll(async () => {
+  await close();
+});
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  vi.stubEnv("CHAPA_SECRET_KEY", "CHASECK_TEST-x");
+  vi.stubEnv("MEDA_FEE_PERCENT", "5");
+  await db.delete(hostPayoutAccounts);
+  chapa.listBanks.mockResolvedValue([{ code: "128", name: "Commercial Bank of Ethiopia" }]);
+  chapa.createSubaccount.mockResolvedValue({ subaccountId: "sub-1" });
+});
+
+describe("addPayoutAccount", () => {
+  it("registers the account with Chapa at Meda's fee and keeps only its last four digits", async () => {
+    expect(await addPayoutAccount({ host, raw, now: NOW })).toEqual({ ok: true });
+    expect(chapa.createSubaccount).toHaveBeenCalledWith({
+      bankCode: "128",
+      accountNumber: "1000123456789",
+      accountName: "Abebe Bikila",
+      businessName: "Abebe Bikila on Meda",
+      medaShare: 0.05,
+    });
+    const rows = await db.select().from(hostPayoutAccounts);
+    expect(rows).toEqual([
+      expect.objectContaining({ userId: "host-1", chapaSubaccountId: "sub-1", bankName: "Commercial Bank of Ethiopia", accountLast4: "6789" }),
+    ]);
+    expect(JSON.stringify(rows)).not.toContain("1000123456789");
+  });
+
+  it("refuses wrong details before asking Chapa", async () => {
+    expect(await addPayoutAccount({ host, raw: { ...raw, bankCode: "999" }, now: NOW })).toEqual({ ok: false, reason: "invalid", fields: ["bankCode"] });
+    expect(chapa.createSubaccount).not.toHaveBeenCalled();
+  });
+
+  it("reports and returns Chapa's refusal, saving nothing", async () => {
+    chapa.createSubaccount.mockRejectedValue(new ChapaError("Chapa refused the bank account: Invalid account", 400));
+    expect(await addPayoutAccount({ host, raw, now: NOW })).toEqual({ ok: false, reason: "chapa-refused" });
+    expect(reportError).toHaveBeenCalledWith(expect.any(ChapaError), expect.objectContaining({ operation: "payouts.add_account", userId: "host-1" }));
+    expect(await db.select().from(hostPayoutAccounts)).toEqual([]);
+  });
+
+  it("says when payments are off or the bank list can't be had", async () => {
+    chapa.listBanks.mockRejectedValue(new ChapaError("down", 503));
+    expect(await addPayoutAccount({ host, raw, now: NOW })).toEqual({ ok: false, reason: "banks-unavailable" });
+    vi.stubEnv("CHAPA_SECRET_KEY", "");
+    expect(await addPayoutAccount({ host, raw, now: NOW })).toEqual({ ok: false, reason: "payments-off" });
+  });
+});
+
+describe("loadPayoutSettings", () => {
+  it("shows the account, banks and fee, and copes without the bank list", async () => {
+    vi.stubEnv("MEDA_FEE_PERCENT", "7.5");
+    expect(await loadPayoutSettings("host-1")).toEqual({
+      paymentsOn: true,
+      account: null,
+      banks: [{ code: "128", name: "Commercial Bank of Ethiopia" }],
+      feeBasisPoints: 750,
+    });
+    chapa.listBanks.mockRejectedValue(new ChapaError("down", 503));
+    expect(await loadPayoutSettings("host-1")).toMatchObject({ banks: null });
+    vi.stubEnv("CHAPA_SECRET_KEY", "");
+    expect(await loadPayoutSettings("host-1")).toEqual({ paymentsOn: false });
+  });
+});

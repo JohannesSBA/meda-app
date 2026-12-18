@@ -85,6 +85,13 @@
       "when": 1797604860737,
       "tag": "0011_add_refunds",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797606059455,
+      "tag": "0012_add_host_payouts",
+      "breakpoints": true
     }
   ]
 }
