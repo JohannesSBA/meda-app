@@ -47,11 +47,17 @@ test.describe("paid holds that run out", () => {
     await expect(page.getByRole("button", { name: "Book" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("2 spots held for you.")).toHaveCount(0);
 
-    // The scheduled job refuses strangers, then ends the hold and notifies the guest.
+    // The scheduled job refuses strangers, then ends the hold and notifies the guest. The phone and
+    // desktop runs share the database, so either run's request may end this guest's hold: check the
+    // booking itself, not how many holds this request ended.
     expect((await request.get("/api/cron/end-lapsed-holds")).status()).toBe(401);
     const run = await request.get("/api/cron/end-lapsed-holds", { headers: { authorization: `Bearer ${E2E_CRON_SECRET}` } });
     expect(run.status()).toBe(200);
-    expect((await run.json()).holds).toBeGreaterThanOrEqual(1);
+    const [booking] = await database.db
+      .select({ status: database.schema.bookings.status })
+      .from(database.schema.bookings)
+      .where(eq(database.schema.bookings.userId, guest));
+    expect(booking.status).toBe("cancelled");
 
     await page.goto("/notifications");
     await expect(page.getByText("Your hold ended before you paid")).toBeVisible();

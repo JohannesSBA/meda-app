@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-const { formatTimeLeft, HoldCountdown } = await import("@/app/(app)/events/[eventId]/_components/hold-countdown");
+const { formatTimeLeft, HoldCountdown, RETRY_MS } = await import("@/app/(app)/events/[eventId]/_components/hold-countdown");
 
 const NOW = new Date("2026-12-18T10:00:00Z");
 
@@ -37,7 +37,20 @@ describe("HoldCountdown", () => {
 
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.getByRole("timer")).toHaveTextContent("Your hold has ended.");
-    act(() => vi.advanceTimersByTime(5000));
     expect(refresh).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(RETRY_MS - 1000));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads again while the server, with a slower clock, still shows the hold", () => {
+    render(<HoldCountdown until={new Date(NOW.getTime() + 1000).toISOString()} />);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    // The reload came back with the same hold, so the countdown is still on the page.
+    act(() => vi.advanceTimersByTime(RETRY_MS));
+    expect(refresh).toHaveBeenCalledTimes(2);
+    act(() => vi.advanceTimersByTime(RETRY_MS));
+    expect(refresh).toHaveBeenCalledTimes(3);
   });
 });
