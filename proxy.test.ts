@@ -16,7 +16,7 @@ describe("proxy matcher", () => {
     expect(matches(`${path}/anything`)).toBe(true);
   });
 
-  it.each(["/", "/events", "/auth/sign-in"])("leaves %s public", (path) => {
+  it.each(["/", "/auth/sign-in", "/eventsx"])("leaves %s public", (path) => {
     expect(matches(path)).toBe(false);
   });
 });
