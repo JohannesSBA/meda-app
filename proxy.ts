@@ -17,5 +17,7 @@ export const config = {
     "/settings/:path*",
     "/notifications/:path*",
     "/events/new/:path*",
+    "/events/:eventId/check-in",
+    "/tickets/:path*",
   ],
 };

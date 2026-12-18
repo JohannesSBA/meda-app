@@ -96,6 +96,7 @@ export type ConfirmResult =
       amountSantim: number;
       userId: string | null;
       payerEmail: string | null;
+      bookingId: string | null;
       /** The event's name, when known. */
       eventTitle: string | null;
       /** True only for the call that settled it, so receipts and alerts go out once. */
@@ -123,6 +124,7 @@ export async function confirmPayment(
     amountSantim: row.amountSantim,
     userId: row.userId,
     payerEmail: row.payerEmail,
+    bookingId: row.bookingId,
     eventTitle,
     settledNow,
   });

@@ -92,6 +92,8 @@ export const bookings = pgTable(
      */
     holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true, mode: "date" }),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
+    /** When the host checked the guest in at the event (issue #31). All the booking's spots arrive together. */
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),

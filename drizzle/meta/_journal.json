@@ -57,6 +57,13 @@
       "when": 1797571722569,
       "tag": "0007_add_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797572470476,
+      "tag": "0008_add_booking_check_in",
+      "breakpoints": true
     }
   ]
 }

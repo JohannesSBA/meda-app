@@ -17,7 +17,19 @@ export const SIGNED_IN_ROUTES = {
   notifications: "/notifications",
   /** The "Host an event" form (issue #26). The event pages beside it are public. */
   newEvent: "/events/new",
+  /** A guest's tickets, one page each under it (issue #31). */
+  tickets: "/tickets",
 } as const;
+
+/** A guest's ticket for one booking. */
+export function ticketPath(bookingId: string): string {
+  return `${SIGNED_IN_ROUTES.tickets}/${encodeURIComponent(bookingId)}`;
+}
+
+/** The host's check-in screen for an event (issue #31). Needs an account, like SIGNED_IN_ROUTES. */
+export function checkInPath(eventId: string): string {
+  return `/events/${encodeURIComponent(eventId)}/check-in`;
+}
 
 /**
  * Screens anyone can open, signed in or not (issue #36): browsing events never needs an account,

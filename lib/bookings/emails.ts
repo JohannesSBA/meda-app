@@ -31,7 +31,7 @@ export function bookingConfirmedEmail({
       `When: ${when}`,
       `Where: ${event.venue}, ${event.area}${paid}`,
       "",
-      `See the event or cancel: ${link}`,
+      `Your ticket (show it at the event, or cancel from there): ${link}`,
       "",
       "Meda",
     ].join("\n"),

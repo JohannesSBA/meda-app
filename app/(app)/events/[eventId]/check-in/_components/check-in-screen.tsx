@@ -1,0 +1,38 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { CheckInDesk } from "@/app/(app)/events/[eventId]/check-in/_components/check-in-desk";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { eventPath } from "@/lib/routes";
+import { CHECK_IN_COPY as copy } from "@/lib/ticket-copy";
+import { loadCheckInList } from "@/lib/tickets/service";
+
+/** Loads the guest list for the event's host; anyone else gets the not-found screen. */
+export async function CheckInScreen({ params }: { params: PageProps<"/events/[eventId]/check-in">["params"] }) {
+  const { eventId } = await params;
+  const user = await getSignedInUser();
+  if (!user) redirect(SIGN_IN_PATH);
+  const list = await loadCheckInList({ hostId: user.id, eventId, now: new Date() });
+  if (!list) notFound();
+
+  return (
+    <>
+      <div className="grid gap-1">
+        <Link
+          href={eventPath(eventId)}
+          className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          {copy.back}
+        </Link>
+        <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
+        <p className="text-lg text-muted">{list.eventTitle}</p>
+      </div>
+      <p className="font-title text-3xl tabular-nums" aria-live="polite">
+        {copy.counter(list.arrived, list.booked)}
+      </p>
+      <CheckInDesk
+        eventId={eventId}
+        guests={list.guests.map((guest) => ({ ...guest, checkedIn: guest.checkedInAt !== null }))}
+      />
+    </>
+  );
+}

@@ -82,6 +82,7 @@ describe("EventDetails", () => {
     signedInUser.mockResolvedValue({ id: "host", name: "Abebe", email: "a@example.com" });
     await show(id);
     expect(screen.getByText("You're hosting this event.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Check people in" })).toHaveAttribute("href", `/events/${id}/check-in`);
     expect(screen.queryByRole("link", { name: "Sign in to book" })).not.toBeInTheDocument();
   });
 
@@ -116,6 +117,7 @@ describe("EventDetails", () => {
     await show(id);
     expect(screen.getByText("You've booked 2 spots.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel booking" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Show ticket" })).toHaveAttribute("href", expect.stringMatching(/^\/tickets\/[0-9a-f-]{36}$/));
     expect(screen.queryByText("This event is full.")).not.toBeInTheDocument();
   });
 

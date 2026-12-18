@@ -86,7 +86,7 @@ export async function saveBooking(
     .values({ eventId, userId, spots, status, holdExpiresAt, createdAt: now, updatedAt: now })
     .onConflictDoUpdate({
       target: [bookings.eventId, bookings.userId],
-      set: { spots, status, holdExpiresAt, cancelledAt: null, createdAt: now, updatedAt: now },
+      set: { spots, status, holdExpiresAt, cancelledAt: null, checkedInAt: null, createdAt: now, updatedAt: now },
     })
     .returning({ id: bookings.id });
   return row.id;
