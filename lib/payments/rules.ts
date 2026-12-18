@@ -73,11 +73,15 @@ export function judgeTransaction(
 }
 
 /**
- * What to do with a booking once Chapa has verified its payment. Normally it is still held and
- * is confirmed. The money is owed back instead when another payment already paid for the booking,
- * when the booking now holds a different number of spots than this payment charged for (the guest
- * rebooked after an old checkout), or when the hold ran out (or the person cancelled) and the
- * spots have since gone or the event has started.
+ * What to do with a booking once Chapa has verified its payment. The money is owed back when
+ * another payment already paid for the booking, when the booking now holds a different number of
+ * spots than this payment charged for (the guest rebooked after an old checkout), when the spots
+ * no longer fit beside everyone else's live bookings, or when the hold lapsed and the event has
+ * started. Otherwise the booking is confirmed.
+ *
+ * Capacity is always checked, even for a booking that still looks held: `now` is read before
+ * Chapa is asked, so a hold can lapse, and its spots go to someone else, while verification runs.
+ * An older `now` only counts more bookings as live, so it can refund too eagerly but never overbook.
  */
 export function settlePaidBooking({
   booking,
@@ -95,7 +99,7 @@ export function settlePaidBooking({
   now: Date;
 }): "confirm" | "refund_due" {
   if (alreadyPaid || booking.spots !== chargedSpots) return "refund_due";
-  if (isLiveBooking(booking, now)) return "confirm";
-  if (event.startsAt.getTime() <= now.getTime()) return "refund_due";
-  return takenByOthers + booking.spots <= event.capacity ? "confirm" : "refund_due";
+  if (takenByOthers + booking.spots > event.capacity) return "refund_due";
+  if (!isLiveBooking(booking, now) && event.startsAt.getTime() <= now.getTime()) return "refund_due";
+  return "confirm";
 }

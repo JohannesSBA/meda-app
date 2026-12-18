@@ -69,6 +69,10 @@ describe("settlePaidBooking", () => {
     expect(settlePaidBooking({ booking: expired, event, ...paid, takenByOthers: 9, now })).toBe("refund_due");
     expect(settlePaidBooking({ booking: expired, event: { ...event, startsAt: now }, ...paid, takenByOthers: 0, now })).toBe("refund_due");
   });
+  it("owes the money back when a hold that still looks live no longer fits", () => {
+    // The hold lapsed while Chapa was verifying and another guest took the spots.
+    expect(settlePaidBooking({ booking: held, event, ...paid, takenByOthers: 9, now })).toBe("refund_due");
+  });
   it("owes the money back when the booking changed size since this checkout", () => {
     expect(settlePaidBooking({ booking: { ...held, spots: 6 }, event, ...paid, takenByOthers: 0, now })).toBe("refund_due");
   });

@@ -169,6 +169,21 @@ describe("startCheckout and confirmPayment", () => {
     expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0].status).toBe("pending");
   });
 
+  it("never overbooks when the hold lapses and the spots go to someone else while Chapa verifies", async () => {
+    const eventId = await heldBooking(2);
+    const gateway = fakeGateway();
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    if (!started.ok) throw new Error("expected a checkout");
+    const afterHold = new Date(now.getTime() + 20 * 60_000);
+    expect(await reserveSpots(db, { eventId, user: { id: "other", name: "Other" }, spots: 2, now: afterHold })).toMatchObject({ ok: true });
+
+    // Settlement read its clock before the hold ran out, so the hold still looks live to it.
+    const result = await confirmPayment(db, gateway, { txRef: started.txRef, now });
+
+    expect(result).toMatchObject({ outcome: "refund_due", settledNow: true });
+    expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0].status).toBe("pending");
+  });
+
   it("owes the money back when the guest rebooked more spots after an old checkout", async () => {
     const eventId = await heldBooking(1);
     const gateway = fakeGateway();
