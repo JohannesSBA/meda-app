@@ -10,6 +10,9 @@ import * as schema from "@/lib/db/schema";
 export const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL ?? "postgresql://meda:meda@localhost:5432/meda_e2e";
 
+/** The one admin the app under test knows (ADMIN_USER_IDS in playwright.config.ts). */
+export const E2E_ADMIN_ID = "e2e-admin";
+
 /** Refuses anything that looks like a real database, so a stray variable can't point the tests at Neon. */
 export function assertTestDatabase(url: string): void {
   const { hostname, pathname } = new URL(url);

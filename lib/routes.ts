@@ -21,6 +21,8 @@ export const SIGNED_IN_ROUTES = {
   tickets: "/tickets",
   /** Group invite links, one per group (issue #34). Needs an account, so joining knows who joins. */
   join: "/join",
+  /** Payments owed back, for admins only (issue #58); anyone else gets a 404. */
+  adminRefunds: "/admin/refunds",
 } as const;
 
 /** A group's own page. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chapaAmountToSantim, isTxRef, judgeTransaction, newTxRef, santimToChapaAmount, settlePaidBooking } from "@/lib/payments/rules";
+import { chapaAmountToSantim, isTxRef, judgeTransaction, newTxRef, santimToChapaAmount, parseRefundNotice, refundOutcome, settlePaidBooking } from "@/lib/payments/rules";
 
 describe("tx_ref", () => {
   it("makes a meda- prefixed 32-hex reference that isTxRef accepts", () => {
@@ -88,5 +88,25 @@ describe("settlePaidBooking", () => {
     expect(settlePaidBooking({ booking: confirmed, event, ...paid, alreadyPaid: true, takenByOthers: 0, now })).toBe(
       "refund_due",
     );
+  });
+});
+
+describe("refundOutcome", () => {
+  it("is done only when Chapa says refunded, owed again when reversed, and waits otherwise", () => {
+    expect(refundOutcome("refunded")).toBe("refunded");
+    expect(refundOutcome("reversed")).toBe("reversed");
+    expect(refundOutcome("initiated")).toBe("pending");
+    expect(refundOutcome("processing")).toBe("pending");
+    expect(refundOutcome(null)).toBe("pending");
+  });
+});
+
+describe("parseRefundNotice", () => {
+  it("accepts only known notices", () => {
+    expect(parseRefundNotice("sent")).toBe("sent");
+    expect(parseRefundNotice("owed-again")).toBe("owed-again");
+    expect(parseRefundNotice("<script>")).toBeNull();
+    expect(parseRefundNotice(["sent"])).toBeNull();
+    expect(parseRefundNotice(undefined)).toBeNull();
   });
 });

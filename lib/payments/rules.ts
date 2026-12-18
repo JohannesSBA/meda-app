@@ -5,13 +5,16 @@ import { isLiveBooking, type BookingState } from "@/lib/bookings/rules";
  * Meda has verified the transaction with Chapa itself (AGENTS.md §10, Payments).
  */
 
-export const PAYMENT_STATUSES = ["initialized", "paid", "failed", "refund_due"] as const;
+export const PAYMENT_STATUSES = ["initialized", "paid", "failed", "refund_due", "refund_pending", "refunded"] as const;
 /**
  * - `initialized`: checkout started, nothing verified yet.
  * - `paid`: Chapa verified it and the booking is confirmed.
  * - `failed`: Chapa says it failed (or its amount didn't match); the person can try again.
- * - `refund_due`: Chapa verified the money, but the hold had run out and the spots were gone, so
- *   the booking couldn't be confirmed. The owner is alerted; refunds are a follow-up.
+ * - `refund_due`: Chapa verified the money but Meda owes it back (the spots were gone, the guest
+ *   cancelled, or the host cancelled the event). The owner is alerted and it shows on the admin
+ *   refunds page (issue #58).
+ * - `refund_pending`: an admin asked Chapa to refund it; Chapa hasn't said it's done yet.
+ * - `refunded`: the money went back, through Chapa or by hand (`refund_method`).
  */
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
@@ -42,6 +45,32 @@ export function chapaAmountToSantim(amount: unknown): number | null {
   const value = typeof amount === "number" ? amount : typeof amount === "string" ? Number(amount) : Number.NaN;
   if (!Number.isFinite(value) || value < 0) return null;
   return Math.round(value * 100);
+}
+
+/** Payments an admin still has to act on: owed, or sent to Chapa and not yet done. */
+export const OPEN_REFUND_STATUSES = ["refund_due", "refund_pending"] as const satisfies readonly PaymentStatus[];
+
+export const REFUND_METHODS = ["chapa", "manual"] as const;
+export type RefundMethod = (typeof REFUND_METHODS)[number];
+
+/**
+ * Chapa's refund statuses (https://developer.chapa.co/refund) reduced to what Meda does next:
+ * `refunded` is done, `reversed` means the money went back to Meda's Chapa balance instead of to
+ * the guest (so it is owed again), and anything else (`initiated`, `processing`, unknown) waits.
+ */
+export function refundOutcome(chapaStatus: unknown): "refunded" | "reversed" | "pending" {
+  if (chapaStatus === "refunded") return "refunded";
+  if (chapaStatus === "reversed") return "reversed";
+  return "pending";
+}
+
+/** What an admin's refund action led to, for the refunds page to say (lib/admin-refunds-copy.ts). */
+export const REFUND_NOTICES = ["sent", "refunded", "waiting", "owed-again", "not-owed", "chapa-refused", "payments-off"] as const;
+export type RefundNotice = (typeof REFUND_NOTICES)[number];
+
+/** The notice named in the page's `?notice=`, or null for anything else. */
+export function parseRefundNotice(value: unknown): RefundNotice | null {
+  return (REFUND_NOTICES as readonly unknown[]).includes(value) ? (value as RefundNotice) : null;
 }
 
 /** What Chapa's verify endpoint told us, reduced to what Meda needs. */

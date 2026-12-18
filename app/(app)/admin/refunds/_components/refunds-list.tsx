@@ -1,0 +1,129 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { checkRefundAction, markRefundedAction, refundWithChapaAction } from "@/app/(app)/admin/refunds/actions";
+import { ActionButton } from "@/components/ui/action-button";
+import { Pager } from "@/components/ui/pager";
+import { isAdmin } from "@/lib/admin/rules";
+import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { getDb } from "@/lib/db/client";
+import { withErrorReporting } from "@/lib/errors";
+import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortDate, formatTime } from "@/lib/format";
+import { getLocale } from "@/lib/i18n/server";
+import type { Locale } from "@/lib/i18n/locales";
+import { parsePage } from "@/lib/pagination";
+import { listOpenRefunds, type OpenRefund } from "@/lib/payments/refunds";
+import { parseRefundNotice } from "@/lib/payments/rules";
+import { SIGNED_IN_ROUTES } from "@/lib/routes";
+
+type RefundsCopy = (typeof ADMIN_REFUNDS_COPY)[Locale];
+
+const LINK =
+  "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+function hrefFor(page: number): string {
+  return page > 1 ? `${SIGNED_IN_ROUTES.adminRefunds}?page=${page}` : SIGNED_IN_ROUTES.adminRefunds;
+}
+
+const findOpenRefunds = withErrorReporting(
+  (_db: Parameters<typeof listOpenRefunds>[0], { page }: Parameters<typeof listOpenRefunds>[1]) => ({ operation: "admin.refunds_list", details: { page } }),
+  listOpenRefunds,
+);
+
+function when(date: Date, locale: Locale): string {
+  const iso = date.toISOString();
+  return `${formatShortDate(iso, locale)}, ${formatTime(iso, locale)} ${ADDIS_ABABA_ZONE_LABEL}`;
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid min-w-0 gap-0.5">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="text-base break-words">{children}</dd>
+    </div>
+  );
+}
+
+function Refund({ item, copy, locale }: { item: OpenRefund; copy: RefundsCopy; locale: Locale }) {
+  const guest = item.guestName ?? item.payerEmail ?? copy.unknownGuest;
+  const waiting = item.status === "refund_pending";
+  return (
+    <article aria-label={`${guest}, ${formatEtb(item.amountSantim, locale)}`} className="grid gap-4 py-5 md:grid-cols-[1fr_auto] md:items-start md:px-2">
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <p className="text-2xl font-semibold tabular-nums">{formatEtb(item.amountSantim, locale)}</p>
+          <p className="text-lg">{guest}</p>
+        </div>
+        <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          <Fact label={copy.event}>{item.eventTitle ?? copy.unknownEvent}</Fact>
+          <Fact label={copy.paidOn}>
+            <time dateTime={item.paidAt.toISOString()}>{when(item.paidAt, locale)}</time>
+          </Fact>
+          <Fact label={copy.chapaReference}>
+            <span className="font-mono text-sm">{item.chapaReference ?? copy.noReference}</span>
+          </Fact>
+          <Fact label={copy.txRef}>
+            <span className="font-mono text-sm break-all">{item.txRef}</span>
+          </Fact>
+        </dl>
+        {waiting && item.refundRequestedAt ? <p className="text-base text-muted">{copy.waiting(when(item.refundRequestedAt, locale))}</p> : null}
+      </div>
+      <div className="flex flex-wrap gap-2 md:grid md:justify-items-end">
+        <form action={waiting ? checkRefundAction : refundWithChapaAction}>
+          <input type="hidden" name="paymentId" value={item.id} />
+          <ActionButton type="submit">{waiting ? copy.checkWithChapa : copy.refundWithChapa}</ActionButton>
+        </form>
+        <form action={markRefundedAction}>
+          <input type="hidden" name="paymentId" value={item.id} />
+          <ActionButton type="submit" variant="quiet">
+            {copy.markRefunded}
+          </ActionButton>
+        </form>
+      </div>
+    </article>
+  );
+}
+
+/** The open refunds, oldest first, a page at a time, each with ways to refund it. Admins only. */
+export async function RefundsList({ searchParams }: { searchParams: PageProps<"/admin/refunds">["searchParams"] }) {
+  const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
+  const copy = ADMIN_REFUNDS_COPY[locale];
+  if (!user) redirect(SIGN_IN_PATH);
+  if (!isAdmin(user.id)) notFound();
+
+  const notice = parseRefundNotice(params.notice);
+  const page = await findOpenRefunds(getDb(), { page: parsePage(params.page) });
+  return (
+    <section aria-label={copy.listLabel} className="grid gap-4">
+      {notice ? (
+        <p role="status" className="rounded-md border border-rule bg-paper px-4 py-3 text-base">
+          {copy.notices[notice]}
+        </p>
+      ) : null}
+      {page.items.length === 0 ? (
+        <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
+          <h2 className="text-xl font-semibold">{page.page > 1 ? copy.pastEnd.title(page.page) : copy.empty.title}</h2>
+          {page.page > 1 ? (
+            <Link href={hrefFor(1)} className={LINK}>
+              {copy.pastEnd.firstPage}
+            </Link>
+          ) : (
+            <p className="text-base text-muted">{copy.empty.body}</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-muted">{copy.markRefundedHint}</p>
+          <ul className="divide-y divide-rule border-y border-rule">
+            {page.items.map((item) => (
+              <li key={item.id}>
+                <Refund item={item} copy={copy} locale={locale} />
+              </li>
+            ))}
+          </ul>
+          <Pager page={page} hrefFor={hrefFor} locale={locale} />
+        </>
+      )}
+    </section>
+  );
+}
