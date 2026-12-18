@@ -13,15 +13,18 @@ function base64url(value: string | Buffer): string {
  * the app's cookie secret (HS256 JWT) as long as a session_token cookie is present, so the
  * test mints both. Nothing here reaches the network.
  */
-export async function signInAs(context: BrowserContext, user: { name: string; email: string }) {
+export async function signInAs(
+  context: BrowserContext,
+  { id = "e2e-user", ...user }: { id?: string; name: string; email: string; image?: string | null },
+) {
   const now = new Date();
   const expires = new Date(now.getTime() + 5 * 60 * 1000);
   const payload = {
-    session: { id: "e2e-session", userId: "e2e-user", token: "e2e", expiresAt: expires, createdAt: now, updatedAt: now },
-    user: { id: "e2e-user", ...user, emailVerified: true, createdAt: now, updatedAt: now },
+    session: { id: "e2e-session", userId: id, token: "e2e", expiresAt: expires, createdAt: now, updatedAt: now },
+    user: { id, image: null, ...user, emailVerified: true, createdAt: now, updatedAt: now },
     iat: Math.floor(now.getTime() / 1000),
     exp: Math.floor(expires.getTime() / 1000),
-    sub: "e2e-user",
+    sub: id,
   };
   const unsigned = `${base64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${base64url(JSON.stringify(payload))}`;
   const signature = createHmac("sha256", COOKIE_SECRET).update(unsigned).digest("base64url");
