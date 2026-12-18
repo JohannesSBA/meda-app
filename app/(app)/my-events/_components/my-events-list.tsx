@@ -11,7 +11,7 @@ import { MY_EVENTS_COPY as copy } from "@/lib/my-events-copy";
 import type { MyEvent } from "@/lib/events/rules";
 import { listMyEvents } from "@/lib/events/queries";
 import { parsePage } from "@/lib/pagination";
-import { EVENT_SEARCH_PATH, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { EVENT_SEARCH_PATH, eventPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 function hrefFor(page: number): string {
   return page > 1 ? `${SIGNED_IN_ROUTES.myEvents}?page=${page}` : SIGNED_IN_ROUTES.myEvents;
@@ -25,7 +25,11 @@ function EventGroup({ title, items }: { title: string; items: MyEvent[] }) {
       <ul className="divide-y divide-rule border-y border-rule">
         {items.map((item) => (
           <li key={item.event.id}>
-            <EventSummary event={item.event} note={copy.role(item.role)} href={eventPath(item.event.id)} />
+            <EventSummary
+              event={item.event}
+              note={copy.role(item.role)}
+              href={item.role.kind === "hosting" ? managePath(item.event.id) : eventPath(item.event.id)}
+            />
           </li>
         ))}
       </ul>

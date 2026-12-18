@@ -27,3 +27,8 @@ export function addisAbabaToUtc(date: string, time: string): Date | null {
 export function addisAbabaDate(at: Date): string {
   return new Date(at.getTime() + ADDIS_ABABA_UTC_OFFSET_HOURS * 3_600_000).toISOString().slice(0, 10);
 }
+
+/** The Addis Ababa wall-clock time ("16:00") of an instant, for time inputs. */
+export function addisAbabaTime(at: Date): string {
+  return new Date(at.getTime() + ADDIS_ABABA_UTC_OFFSET_HOURS * 3_600_000).toISOString().slice(11, 16);
+}

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import { namesFor, rememberPerson } from "@/lib/people/queries";
+import { contactsFor, namesFor, rememberPerson } from "@/lib/people/queries";
 
 describe("people", () => {
   let db: Database;
@@ -54,5 +54,15 @@ describe("people", () => {
       ["u2", "Tirunesh"],
     ]);
     expect(await namesFor(db, [])).toEqual(new Map());
+  });
+
+  it("remembers an email when one is given, and keeps it when a later action has none", async () => {
+    await rememberPerson(db, { userId: "e1", name: "Abebe", email: "abebe@example.com", now: new Date() });
+    await rememberPerson(db, { userId: "e1", name: "Abebe B", now: new Date() });
+    expect(await contactsFor(db, ["e1", "nobody"])).toEqual([{ userId: "e1", name: "Abebe B", email: "abebe@example.com" }]);
+
+    await rememberPerson(db, { userId: "e1", name: "Abebe B", email: "new@example.com", now: new Date() });
+    expect((await contactsFor(db, ["e1"]))[0].email).toBe("new@example.com");
+    expect(await contactsFor(db, [])).toEqual([]);
   });
 });

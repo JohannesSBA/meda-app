@@ -48,6 +48,7 @@ describe("listEventsInArea", () => {
         at("Sooner in Piassa", 9.03, 38.75),
         at("In Hawassa", 7.06, 38.47),
         at("Finished in Bole", 8.99, 38.78, { startsAt: new Date("2026-12-17T10:00:00Z") }),
+        at("Cancelled in Bole", 8.99, 38.78, { cancelledAt: new Date("2026-12-17T10:00:00Z") }),
       ])
       .returning({ id: events.id });
     await db.insert(bookings).values({ eventId: later.id, userId: "a", spots: 4, status: "confirmed" });

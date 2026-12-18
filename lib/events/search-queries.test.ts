@@ -57,6 +57,14 @@ describe("searchEvents", () => {
     expect(await titles("kirkos bole")).toEqual([]);
   });
 
+  it("leaves out cancelled events", async () => {
+    await db.insert(events).values([
+      sampleEvent({ title: "Cancelled kickabout", cancelledAt: NOW }),
+      sampleEvent({ title: "Live kickabout" }),
+    ]);
+    expect((await searchEvents(db, { query: "kickabout", page: 1, now: NOW })).items.map((event) => event.title)).toEqual(["Live kickabout"]);
+  });
+
   it("treats % and _ as plain characters", async () => {
     await db.insert(events).values([sampleEvent({ title: "Half price" }), sampleEvent({ title: "50% off" })]);
     const { items } = await searchEvents(db, { query: "%", page: 1, now: NOW });

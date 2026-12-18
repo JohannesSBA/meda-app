@@ -1,0 +1,104 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { cancelEventAction, editEventAction, messageGuestsAction } from "@/app/(app)/events/[eventId]/manage/actions";
+import { AttendeeList } from "@/app/(app)/events/[eventId]/manage/_components/attendee-list";
+import { CancelEventForm } from "@/app/(app)/events/[eventId]/manage/_components/cancel-event-form";
+import { MessageGuestsForm } from "@/app/(app)/events/[eventId]/manage/_components/message-guests-form";
+import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
+import { actionClassName } from "@/components/ui/action-styles";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { isLiveBooking } from "@/lib/bookings/rules";
+import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
+import { eventFormValues } from "@/lib/events/manage-rules";
+import { hasStarted } from "@/lib/events/rules";
+import { loadManageView } from "@/lib/events/service";
+import { MANAGE_COPY as copy } from "@/lib/manage-copy";
+import { checkInPath, eventPath } from "@/lib/routes";
+import { addisAbabaDate } from "@/lib/time";
+
+const BACK =
+  "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+/** Loads the event for its host; anyone else gets the not-found screen. */
+export async function ManageScreen({ params }: { params: PageProps<"/events/[eventId]/manage">["params"] }) {
+  const { eventId } = await params;
+  const user = await getSignedInUser();
+  if (!user) redirect(SIGN_IN_PATH);
+  const now = new Date();
+  const view = await loadManageView({ eventId, hostId: user.id, now });
+  if (!view) notFound();
+
+  const { event, attendees, spotsTaken } = view;
+  const editable = !event.cancelledAt && !hasStarted(event, now);
+  const hasGuests = attendees.some((row) => isLiveBooking(row, now));
+
+  return (
+    <>
+      <div className="grid gap-1">
+        <Link href={eventPath(eventId)} className={BACK}>
+          {copy.back}
+        </Link>
+        <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
+        <p className="text-lg text-muted">{event.title}</p>
+        {event.cancelledAt ? (
+          <p role="status" className="mt-2 rounded-lg bg-clay/10 px-4 py-3 text-lg font-medium">
+            {copy.cancelledNotice}
+          </p>
+        ) : null}
+      </div>
+
+      <section aria-labelledby="attendees-title" className="grid gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="grid gap-1">
+            <h2 id="attendees-title" className="text-2xl font-semibold">
+              {copy.attendeesTitle}
+            </h2>
+            <p className="text-base text-muted tabular-nums">{copy.attendeesCount(spotsTaken, event.capacity)}</p>
+          </div>
+          {event.cancelledAt ? null : (
+            <Link href={checkInPath(eventId)} className={actionClassName("quiet")}>
+              {copy.checkIn}
+            </Link>
+          )}
+        </div>
+        <AttendeeList attendees={attendees} now={now} />
+      </section>
+
+      {editable && hasGuests ? (
+        <section aria-labelledby="message-title" className="grid gap-3">
+          <h2 id="message-title" className="text-2xl font-semibold">
+            {copy.messageTitle}
+          </h2>
+          <MessageGuestsForm action={messageGuestsAction.bind(null, eventId)} max={HOST_MESSAGE_MAX} />
+        </section>
+      ) : null}
+
+      {editable ? (
+        <section aria-labelledby="edit-title" className="grid gap-4">
+          <div className="grid gap-1">
+            <h2 id="edit-title" className="text-2xl font-semibold">
+              {copy.editTitle}
+            </h2>
+            <p className="text-base text-muted">{copy.editNote}</p>
+          </div>
+          <NewEventForm
+            action={editEventAction.bind(null, eventId)}
+            minDate={addisAbabaDate(now)}
+            initial={eventFormValues(event)}
+            submitLabels={copy.save}
+          />
+        </section>
+      ) : null}
+
+      {editable ? (
+        <section aria-labelledby="cancel-title" className="grid gap-3 border-t border-rule pt-8">
+          <h2 id="cancel-title" className="text-2xl font-semibold">
+            {copy.cancelTitle}
+          </h2>
+          <p className="max-w-prose text-base text-muted">{copy.cancelBody}</p>
+          <CancelEventForm action={cancelEventAction.bind(null, eventId)} />
+        </section>
+      ) : null}
+    </>
+  );
+}

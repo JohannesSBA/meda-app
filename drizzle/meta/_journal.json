@@ -64,6 +64,13 @@
       "when": 1797572470476,
       "tag": "0008_add_booking_check_in",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797573079349,
+      "tag": "0009_add_event_cancellation",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,83 @@
+import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
+import type { EventRow } from "@/lib/db/schema";
+import { hasStarted } from "@/lib/events/rules";
+import type { NewEventField, NewEventInput } from "@/lib/events/new-event";
+import { addisAbabaDate, addisAbabaTime } from "@/lib/time";
+
+/**
+ * Rules for a host changing or cancelling their event (issue #32). Pure: the service reads the
+ * event and its bookings under a row lock and writes what these decide.
+ */
+
+type Editable = Pick<
+  EventRow,
+  "title" | "kind" | "venue" | "area" | "latitude" | "longitude" | "startsAt" | "durationMinutes" | "priceSantim" | "capacity" | "cancelledAt"
+>;
+
+/** The event as the edit form's starting values (the same fields the "Host an event" form has). */
+export function eventFormValues(event: Editable): Record<NewEventField, string> {
+  const price = event.priceSantim % 100 === 0 ? String(event.priceSantim / 100) : (event.priceSantim / 100).toFixed(2);
+  return {
+    title: event.title,
+    kind: event.kind,
+    venue: event.venue,
+    area: event.area,
+    latitude: String(event.latitude),
+    longitude: String(event.longitude),
+    date: addisAbabaDate(event.startsAt),
+    time: addisAbabaTime(event.startsAt),
+    durationMinutes: String(event.durationMinutes),
+    priceEtb: price,
+    capacity: String(event.capacity),
+  };
+}
+
+export type EditRefusal = "started" | "cancelled";
+
+export type EditDecision =
+  | { ok: true; notifyGuests: boolean }
+  | { ok: false; reason: EditRefusal }
+  | { ok: false; errors: Partial<Record<NewEventField, string>> };
+
+/**
+ * Whether the host may save `input` over `current`. Once people have booked: capacity can't drop
+ * below the spots they hold, and the price can't change (they agreed to, and may have paid, the
+ * old one). Guests are told when the time or the place changes.
+ */
+export function decideEventEdit({
+  current,
+  input,
+  heldSpots,
+  hasBookings,
+  now,
+}: {
+  current: Editable;
+  input: NewEventInput;
+  heldSpots: number;
+  hasBookings: boolean;
+  now: Date;
+}): EditDecision {
+  if (current.cancelledAt) return { ok: false, reason: "cancelled" };
+  if (hasStarted(current, now)) return { ok: false, reason: "started" };
+  const say = EVENT_FORM_COPY.errors;
+  const errors: Partial<Record<NewEventField, string>> = {};
+  if (input.capacity < heldSpots) errors.capacity = say.belowBooked(heldSpots);
+  if (hasBookings && input.priceSantim !== current.priceSantim) errors.priceEtb = say.priceLocked;
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const moved =
+    input.startsAt.getTime() !== current.startsAt.getTime() ||
+    input.durationMinutes !== current.durationMinutes ||
+    input.venue !== current.venue ||
+    input.area !== current.area ||
+    input.latitude !== current.latitude ||
+    input.longitude !== current.longitude;
+  return { ok: true, notifyGuests: moved && hasBookings };
+}
+
+/** A host can cancel their event until it starts, once. */
+export function decideEventCancel(current: Pick<EventRow, "startsAt" | "cancelledAt">, now: Date): { ok: true } | { ok: false; reason: EditRefusal } {
+  if (current.cancelledAt) return { ok: false, reason: "cancelled" };
+  if (hasStarted(current, now)) return { ok: false, reason: "started" };
+  return { ok: true };
+}

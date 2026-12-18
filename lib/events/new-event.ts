@@ -59,6 +59,8 @@ export type NewEventField = (typeof NEW_EVENT_FIELDS)[number];
 export type NewEventFormState = {
   errors: Partial<Record<NewEventField, string>>;
   values: Record<NewEventField, string>;
+  /** A problem with the whole form rather than one field (an event that has started, say). */
+  formError?: string;
 } | null;
 
 export type NewEventParse = { ok: true; input: NewEventInput } | { ok: false; state: NonNullable<NewEventFormState> };

@@ -47,6 +47,8 @@ export const events = pgTable(
      * events created before hosts were recorded.
      */
     organizerId: text("organizer_id"),
+    /** When the host cancelled it (issue #32). Cancelled events leave search and the map; their bookings are cancelled too. */
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
@@ -283,7 +285,7 @@ export type NotificationRow = typeof notifications.$inferSelect;
  * The name each person goes by, so other people can see who hosts an event or who booked.
  * Neon Auth keeps users in its own `neon_auth` schema, which local Postgres doesn't have, so
  * Meda keeps its own copy: written whenever someone acts (hosts, books, joins, renames) through
- * `rememberPerson` in lib/people/queries.ts. One row per person.
+ * `rememberPerson` in lib/people/queries.ts. One row per person. Deleted with their account.
  */
 export const userProfiles = pgTable(
   "user_profiles",
@@ -291,6 +293,8 @@ export const userProfiles = pgTable(
     /** Neon Auth user id. */
     userId: text("user_id").primaryKey(),
     name: text("name").notNull(),
+    /** Where to email them about events they booked (changes, cancellations); null until they book. */
+    email: text("email"),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),

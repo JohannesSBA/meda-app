@@ -26,6 +26,11 @@ export function ticketPath(bookingId: string): string {
   return `${SIGNED_IN_ROUTES.tickets}/${encodeURIComponent(bookingId)}`;
 }
 
+/** The host's screen for editing, cancelling and seeing who's coming (issue #32). Needs an account. */
+export function managePath(eventId: string): string {
+  return `/events/${encodeURIComponent(eventId)}/manage`;
+}
+
 /** The host's check-in screen for an event (issue #31). Needs an account, like SIGNED_IN_ROUTES. */
 export function checkInPath(eventId: string): string {
   return `/events/${encodeURIComponent(eventId)}/check-in`;
