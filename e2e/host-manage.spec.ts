@@ -48,6 +48,12 @@ test.describe("host manages an event", () => {
     await expect(page.getByText("3 of 10 spots taken")).toBeVisible();
     await expect(page.getByRole("main").getByText("Derartu Tulu")).toBeVisible();
 
+    // Message everyone booked. E2E runs with email off (EMAIL_PROVIDER=none), so nobody is emailed,
+    // but the form posts to the action and shows its result.
+    await page.getByLabel("Message", { exact: true }).fill("Bring water and studs. See you at 6.");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByText("Sent to 0 people.")).toBeVisible();
+
     // Capacity can't drop below the 3 spots already held.
     await page.getByLabel("Spots", { exact: true }).fill("2");
     await page.getByRole("button", { name: "Save changes" }).click();
