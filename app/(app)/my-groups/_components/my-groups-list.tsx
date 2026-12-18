@@ -26,7 +26,8 @@ const findMyGroups = withErrorReporting(
 
 /** The signed-in person's groups, a page at a time, each linking to its own page. */
 export async function MyGroupsList({ searchParams }: { searchParams: PageProps<"/my-groups">["searchParams"] }) {
-  const copy = GROUPS_COPY[await getLocale()];
+  const locale = await getLocale();
+  const copy = GROUPS_COPY[locale];
   const [params, user] = await Promise.all([searchParams, getSignedInUser()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
@@ -77,7 +78,7 @@ export async function MyGroupsList({ searchParams }: { searchParams: PageProps<"
           </li>
         ))}
       </ul>
-      <Pager page={page} hrefFor={hrefFor} />
+      <Pager page={page} hrefFor={hrefFor} locale={locale} />
     </section>
   );
 }

@@ -1,10 +1,11 @@
-import { and, asc, between, eq, gt, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { bookings, events, groups, userProfiles, type EventRow } from "@/lib/db/schema";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
 import { myEventRole, type MyEvent } from "@/lib/events/rules";
 import { isUuid } from "@/lib/uuid";
 import type { NewEventInput } from "@/lib/events/new-event";
+import { kindsNamed } from "@/lib/events/categories";
 import { escapeLike, searchWords } from "@/lib/events/search";
 import type { MapBounds } from "@/lib/maps/bounds";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
@@ -25,11 +26,13 @@ export function finishedSql(now: Date): SQL<boolean> {
 /** A word matches when it appears anywhere in the event's name, kind (sport), venue or area. */
 function wordMatches(word: string): SQL {
   const pattern = `%${escapeLike(word)}%`;
+  const translatedKinds = kindsNamed(word);
   return or(
     ilike(events.title, pattern),
     ilike(events.kind, pattern),
     ilike(events.venue, pattern),
     ilike(events.area, pattern),
+    translatedKinds.length > 0 ? inArray(events.kind, translatedKinds) : undefined,
   ) as SQL;
 }
 

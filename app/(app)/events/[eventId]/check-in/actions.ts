@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
-import { CHECK_IN_COPY as copy } from "@/lib/ticket-copy";
+import { getLocale } from "@/lib/i18n/server";
+import { CHECK_IN_COPY } from "@/lib/ticket-copy";
 import { checkInGuest } from "@/lib/tickets/service";
 
 /** What the check-in screen shows after a try: who came in, or why not. */
@@ -25,8 +26,10 @@ export const checkInAction = withErrorReporting(
 
     const result = await checkInGuest({ hostId: user.id, eventId, ticket, now: new Date() });
     refresh();
+    const locale = await getLocale();
+    const copy = CHECK_IN_COPY[locale];
     if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
-    if (result.alreadyAt) return { tone: "warn", message: copy.already(result.name, formatTime(result.alreadyAt.toISOString())) };
+    if (result.alreadyAt) return { tone: "warn", message: copy.already(result.name, formatTime(result.alreadyAt.toISOString(), locale)) };
     return { tone: "ok", message: copy.welcome(result.name, result.spots) };
   },
 );

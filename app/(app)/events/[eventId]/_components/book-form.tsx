@@ -3,8 +3,9 @@
 import { useActionState, useState } from "react";
 import { bookSpotsAction, type BookingFormState } from "@/app/(app)/events/[eventId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
-import { BOOKING_COPY as copy } from "@/lib/booking-copy";
 import { bookingTotalSantim, clampSpots } from "@/lib/events/rules";
+import { useLocale } from "@/lib/i18n/locale-context";
+import { BOOKING_COPY } from "@/lib/booking-copy";
 
 const STEP =
   "grid size-12 place-items-center rounded-lg text-2xl ring-1 ring-rule ring-inset hover:bg-rule/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40 disabled:hover:bg-transparent";
@@ -13,6 +14,7 @@ const initialState: BookingFormState = { error: null };
 
 /** Choose how many spots and book them (issue #29). The server checks everything again. */
 export function BookForm({ eventId, priceSantim, spotsLeft }: { eventId: string; priceSantim: number; spotsLeft: number }) {
+  const copy = BOOKING_COPY[useLocale()];
   const [state, action, pending] = useActionState(bookSpotsAction, initialState);
   const [spots, setSpots] = useState(() => clampSpots(1, spotsLeft));
   const max = clampSpots(Number.POSITIVE_INFINITY, spotsLeft);

@@ -3,7 +3,8 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { checkInAction, type CheckInState } from "@/app/(app)/events/[eventId]/check-in/actions";
 import { ActionButton } from "@/components/ui/action-button";
-import { CHECK_IN_COPY as copy, TICKET_COPY } from "@/lib/ticket-copy";
+import { useLocale } from "@/lib/i18n/locale-context";
+import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
 
 export type DeskGuest = { bookingId: string; name: string | null; spots: number; checkedIn: boolean };
 
@@ -20,12 +21,14 @@ type BarcodeDetectorClass = new (options: { formats: string[] }) => BarcodeDetec
 const initialState: CheckInState = { tone: "idle", message: null };
 const TONE = { idle: "", ok: "bg-pitch/10 text-ink", warn: "bg-clay/10 text-ink", error: "bg-clay/15 text-clay" } as const;
 
-
 /**
  * The check-in desk: a camera scanner where the browser can read QR codes (BarcodeDetector, no
  * library to download), a box to type a code, and the guest list with a search.
  */
 export function CheckInDesk({ eventId, guests }: { eventId: string; guests: DeskGuest[] }) {
+  const locale = useLocale();
+  const copy = CHECK_IN_COPY[locale];
+  const cameraBlocked = copy.cameraBlocked;
   const [state, action, pending] = useActionState(checkInAction, initialState);
   const [query, setQuery] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -74,7 +77,7 @@ export function CheckInDesk({ eventId, guests }: { eventId: string; guests: Desk
         void look();
       })
       .catch(() => {
-        setCameraProblem(copy.cameraBlocked);
+        setCameraProblem(cameraBlocked);
         setScanning(false);
       });
 
@@ -83,7 +86,7 @@ export function CheckInDesk({ eventId, guests }: { eventId: string; guests: Desk
       clearTimeout(timer);
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [scanning]);
+  }, [scanning, cameraBlocked]);
 
   return (
     <div className="grid gap-6">
@@ -158,7 +161,7 @@ export function CheckInDesk({ eventId, guests }: { eventId: string; guests: Desk
             <li key={guest.bookingId} className="flex items-center justify-between gap-3 py-3">
               <span className="grid">
                 <span className="text-lg font-medium">{guest.name ?? copy.unknownName}</span>
-                <span className="text-base text-muted tabular-nums">{TICKET_COPY.spots(guest.spots)}</span>
+                <span className="text-base text-muted tabular-nums">{TICKET_COPY[locale].spots(guest.spots)}</span>
               </span>
               {guest.checkedIn ? (
                 <span className="text-base font-medium text-pitch">{copy.checkedIn}</span>

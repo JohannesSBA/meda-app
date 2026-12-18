@@ -43,7 +43,7 @@ describe("times in Addis Ababa", () => {
   });
 
   it("can format in another zone", () => {
-    expect(formatTime(saturdayAfternoon, "UTC")).toBe("1:00 PM");
+    expect(formatTime(saturdayAfternoon, "en", "UTC")).toBe("1:00 PM");
   });
 
   it("formats a range", () => {
@@ -69,5 +69,24 @@ describe("times in Addis Ababa", () => {
   it("names the month and year, on the Addis side of midnight", () => {
     expect(formatMonthYear(saturdayAfternoon)).toBe("December 2026");
     expect(formatMonthYear("2026-12-31T22:00:00Z")).toBe("January 2027");
+  });
+});
+
+describe("in Amharic", () => {
+  const saturdayAfternoon = "2026-12-19T13:00:00Z";
+
+  it("writes prices in birr, and free as ነጻ", () => {
+    expect(formatEtb(0, "am")).toBe("ነጻ");
+    expect(formatEtb(15000, "am")).toBe("150 ብር");
+    expect(formatEtb(15050, "am")).toBe("150.50 ብር");
+  });
+
+  it("writes dates and times in Ethiopic script, on the same Addis Ababa clock", () => {
+    expect(formatTime(saturdayAfternoon, "am")).toBe("4:00 ከሰዓት");
+    expect(formatTimeRange(saturdayAfternoon, 90, "am")).toBe("4:00 – 5:30 ከሰዓት");
+    expect(formatShortDate(saturdayAfternoon, "am")).toBe("ቅዳሜ፣ ዲሴም 19");
+    expect(formatWeekday(saturdayAfternoon, "am")).toBe("ቅዳሜ");
+    expect(formatShortWeekday(saturdayAfternoon, "am")).toBe("ቅዳሜ");
+    expect(formatMonthYear(saturdayAfternoon, "am")).toBe("ዲሴምበር 2026");
   });
 });

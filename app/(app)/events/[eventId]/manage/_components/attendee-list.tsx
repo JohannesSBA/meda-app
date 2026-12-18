@@ -1,10 +1,12 @@
 import { isLiveBooking } from "@/lib/bookings/rules";
 import type { Attendee } from "@/lib/events/manage";
-import { MANAGE_COPY as copy } from "@/lib/manage-copy";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
+import { MANAGE_COPY } from "@/lib/manage-copy";
 import { TICKET_COPY } from "@/lib/ticket-copy";
 
 /** Everyone who booked: name, spots, where their booking stands, paid, checked in. */
-export function AttendeeList({ attendees, now }: { attendees: Attendee[]; now: Date }) {
+export function AttendeeList({ attendees, now, locale = DEFAULT_LOCALE }: { attendees: Attendee[]; now: Date; locale?: Locale }) {
+  const copy = MANAGE_COPY[locale];
   if (attendees.length === 0) return <p className="text-base text-muted">{copy.attendeesEmpty}</p>;
   return (
     <ul className="grid divide-y divide-rule border-y border-rule">
@@ -15,7 +17,7 @@ export function AttendeeList({ attendees, now }: { attendees: Attendee[]; now: D
           <li key={row.bookingId} className={`flex flex-wrap items-center justify-between gap-2 py-3 ${status === "cancelled" ? "text-muted" : ""}`}>
             <span className="grid">
               <span className="text-lg font-medium">{row.name ?? copy.unknownName}</span>
-              <span className="text-base text-muted tabular-nums">{TICKET_COPY.spots(row.spots)}</span>
+              <span className="text-base text-muted tabular-nums">{TICKET_COPY[locale].spots(row.spots)}</span>
             </span>
             <span className="flex flex-wrap gap-2 text-sm font-medium">
               <span className="rounded-full px-3 py-1 ring-1 ring-rule">{copy.status[status]}</span>

@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { EVENT_SEARCH_PATH, EVENT_VIEW_PARAM, type EventView } from "@/lib/routes";
 
-const copy = EVENT_SEARCH_COPY.views;
-
 /** List / Map switch. Plain links, so it works before JavaScript loads and keeps the URL shareable. */
-export function ViewToggle({ current, query }: { current: EventView; query: string }) {
+export function ViewToggle({ current, query, locale = DEFAULT_LOCALE }: { current: EventView; query: string; locale?: Locale }) {
+  const copy = EVENT_SEARCH_COPY[locale].views;
   const href = (view: EventView) => {
     const params = new URLSearchParams();
     if (query && view === "list") params.set("q", query);

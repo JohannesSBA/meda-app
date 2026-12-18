@@ -246,6 +246,7 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - Server components and actions call `await getLocale()` (`lib/i18n/server.ts`) and index the copy: `SETTINGS_COPY[locale].name`. Client components call `useLocale()`; the `(app)` layout's `LocaleFrame` provides it and sets `lang`. Rules in `lib/` that return messages take a `locale` argument (default English).
 - Reading the cookie makes a screen render per request, so it must sit under `<Suspense>`; the `(app)` layout wraps everything in one, with the header's frame as the fallback. Pages export `generateMetadata` (not a `metadata` constant) so titles translate.
 - An Amharic version must have exactly the English keys: `Translation<T>` enforces it at compile time and `lib/i18n/copy.test.ts` checks every translated area (add new areas to its list). Amharic copy is a draft until a native speaker reviews it.
+- Dates, prices and event types translate too: pass the locale to `formatEtb`/`formatShortDate`/… (`lib/format.ts`) and use `kindName`/`categoryName` (`lib/events/categories.ts`). Shared sync components (`EventSummary`, `Pager`) and small helpers take a `locale` prop instead of becoming async. Emails stay English for now.
 - Tests render in English: `vitest.setup.ts` mocks `getLocale`; set `vi.mocked(getLocale).mockResolvedValue("am")` or wrap a client component in `<LocaleProvider locale="am">` to test Amharic.
 
 **Auth and routing**

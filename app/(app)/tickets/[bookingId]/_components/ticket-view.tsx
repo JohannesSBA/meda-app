@@ -4,11 +4,14 @@ import { actionClassName } from "@/components/ui/action-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
-import { TICKET_COPY as copy } from "@/lib/ticket-copy";
+import { getLocale } from "@/lib/i18n/server";
+import { TICKET_COPY } from "@/lib/ticket-copy";
 import { loadTicket } from "@/lib/tickets/service";
 
 /** The ticket: what, when, where, how many, and the QR code the host scans. */
 export async function TicketView({ params }: { params: PageProps<"/tickets/[bookingId]">["params"] }) {
+  const locale = await getLocale();
+  const copy = TICKET_COPY[locale];
   const { bookingId } = await params;
   const user = await getSignedInUser();
   if (!user) redirect(SIGN_IN_PATH);
@@ -40,7 +43,7 @@ export async function TicketView({ params }: { params: PageProps<"/tickets/[book
           <dt className="sr-only">When</dt>
           <dd className="font-medium">
             <time dateTime={iso}>
-              {formatShortDate(iso)}, {formatTimeRange(iso, ticket.event.durationMinutes)} {ADDIS_ABABA_ZONE_LABEL}
+              {formatShortDate(iso, locale)}, {formatTimeRange(iso, ticket.event.durationMinutes, locale)} {ADDIS_ABABA_ZONE_LABEL}
             </time>
           </dd>
         </div>
@@ -73,7 +76,7 @@ export async function TicketView({ params }: { params: PageProps<"/tickets/[book
       </figure>
 
       {ticket.checkedInAt ? (
-        <p className="text-lg font-medium">{copy.checkedIn(formatTime(ticket.checkedInAt.toISOString()))}</p>
+        <p className="text-lg font-medium">{copy.checkedIn(formatTime(ticket.checkedInAt.toISOString(), locale))}</p>
       ) : null}
       <Link href={eventPath(ticket.event.id)} className={actionClassName("quiet", "justify-self-start")}>
         {copy.toEvent}

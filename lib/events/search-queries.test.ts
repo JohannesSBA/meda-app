@@ -57,6 +57,20 @@ describe("searchEvents", () => {
     expect(await titles("kirkos bole")).toEqual([]);
   });
 
+  it("finds an event by its type's Amharic name, the way Amharic readers see it", async () => {
+    await db.insert(events).values([
+      sampleEvent({ title: "Morning flow", kind: "Yoga", area: "Bole" }),
+      sampleEvent({ title: "Sunday long run", kind: "Long run", area: "Kirkos" }),
+    ]);
+
+    const titles = async (query: string) =>
+      (await searchEvents(db, { query, page: 1, now: NOW })).items.map((event) => event.title);
+
+    expect(await titles("ዮጋ")).toEqual(["Morning flow"]);
+    expect(await titles("ሩጫ kirkos")).toEqual(["Sunday long run"]);
+    expect(await titles("ዮጋ kirkos")).toEqual([]);
+  });
+
   it("leaves out cancelled events", async () => {
     await db.insert(events).values([
       sampleEvent({ title: "Cancelled kickabout", cancelledAt: NOW }),

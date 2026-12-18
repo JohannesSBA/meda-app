@@ -47,7 +47,7 @@ describe("editEventAction", () => {
   it("saves a valid edit for the signed-in host and refreshes the page", async () => {
     saveEventEdit.mockResolvedValue({ ok: true, notifiedGuestIds: [] });
     expect(await editEventAction("e1", null, form(event))).toBeNull();
-    expect(saveEventEdit).toHaveBeenCalledWith({ eventId: "e1", hostId: "host", input: expect.objectContaining({ venue: "Bole community pitch" }), now: expect.any(Date) });
+    expect(saveEventEdit).toHaveBeenCalledWith({ eventId: "e1", hostId: "host", input: expect.objectContaining({ venue: "Bole community pitch" }), now: expect.any(Date), locale: "en" });
     expect(refresh).toHaveBeenCalled();
   });
 

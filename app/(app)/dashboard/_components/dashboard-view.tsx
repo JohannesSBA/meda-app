@@ -64,7 +64,7 @@ export async function DashboardView() {
                 <ul className="divide-y divide-rule border-y border-rule">
                   {view.nextUp.map((item) => (
                     <li key={item.event.id}>
-                      <EventSummary event={item.event} note={MY_EVENTS_COPY[locale].role(item.role)} href={nextUpHref(item)} />
+                      <EventSummary event={item.event} note={MY_EVENTS_COPY[locale].role(item.role)} href={nextUpHref(item)} locale={locale} />
                     </li>
                   ))}
                 </ul>
@@ -89,6 +89,7 @@ export async function DashboardView() {
                       event={event}
                       note={copy.soon.spotsLeft(spotsLeft(event.capacity, spotsTaken))}
                       href={eventPath(event.id)}
+                      locale={locale}
                     />
                   </li>
                 ))}

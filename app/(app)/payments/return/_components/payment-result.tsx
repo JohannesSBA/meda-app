@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { actionClassName } from "@/components/ui/action-styles";
-import { PAYMENT_RETURN_COPY as copy } from "@/lib/payment-copy";
+import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
 import { isTxRef } from "@/lib/payments/rules";
 import { settlePayment } from "@/lib/payments/service";
 import { eventPath, paymentReturnPath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { getLocale } from "@/lib/i18n/server";
 
 /** Asks Chapa (through settlePayment) what happened, and says so. */
 export async function PaymentResult({ searchParams }: { searchParams: PageProps<"/payments/return">["searchParams"] }) {
+  const copy = PAYMENT_RETURN_COPY[await getLocale()];
   const value = (await searchParams).tx_ref;
   const txRef = Array.isArray(value) ? value[0] : value;
   const result = isTxRef(txRef) ? await settlePayment({ txRef, now: new Date() }) : { outcome: "unknown" as const };

@@ -1,18 +1,35 @@
 import { describe, expect, it } from "vitest";
+import { BOOKING_COPY } from "@/lib/booking-copy";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
+import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
+import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
+import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import type { Copies } from "@/lib/i18n/copy";
+import { MANAGE_COPY } from "@/lib/manage-copy";
 import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
+import { PAGER_COPY } from "@/lib/pagination";
+import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
+import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
 
 /** Every area translated so far. Add an area here when its copy file gets an Amharic version. */
 const TRANSLATED: Record<string, Copies<unknown>> = {
+  BOOKING_COPY,
+  CHECK_IN_COPY,
   DASHBOARD_COPY,
+  EVENT_FORM_COPY,
+  EVENT_PAGE_COPY,
+  EVENT_SEARCH_COPY,
   GROUPS_COPY,
+  MANAGE_COPY,
   MY_EVENTS_COPY,
   NOTIFICATIONS_COPY,
+  PAGER_COPY,
+  PAYMENT_RETURN_COPY,
   SETTINGS_COPY,
+  TICKET_COPY,
 };
 
 const ETHIOPIC = /[\u1200-\u137F]/;

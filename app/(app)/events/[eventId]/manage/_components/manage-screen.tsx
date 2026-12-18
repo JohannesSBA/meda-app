@@ -12,7 +12,8 @@ import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { eventFormValues } from "@/lib/events/manage-rules";
 import { hasStarted } from "@/lib/events/rules";
 import { loadManageView } from "@/lib/events/service";
-import { MANAGE_COPY as copy } from "@/lib/manage-copy";
+import { getLocale } from "@/lib/i18n/server";
+import { MANAGE_COPY } from "@/lib/manage-copy";
 import { checkInPath, eventPath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 
@@ -29,6 +30,8 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
   if (!view) notFound();
 
   const { event, attendees, spotsTaken } = view;
+  const locale = await getLocale();
+  const copy = MANAGE_COPY[locale];
   const editable = !event.cancelledAt && !hasStarted(event, now);
   const hasGuests = attendees.some((row) => isLiveBooking(row, now));
 
@@ -61,7 +64,7 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
             </Link>
           )}
         </div>
-        <AttendeeList attendees={attendees} now={now} />
+        <AttendeeList attendees={attendees} now={now} locale={locale} />
       </section>
 
       {editable && hasGuests ? (

@@ -7,7 +7,8 @@ import { withErrorReporting } from "@/lib/errors";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { parseNewEvent, type NewEventFormState } from "@/lib/events/new-event";
 import { cancelEvent, messageGuests, saveEventEdit } from "@/lib/events/service";
-import { MANAGE_COPY as copy } from "@/lib/manage-copy";
+import { getLocale } from "@/lib/i18n/server";
+import { MANAGE_COPY } from "@/lib/manage-copy";
 
 /** A message under a form: what happened, or what went wrong. */
 export type ManageNotice = { tone: "idle" | "ok" | "error"; message: string | null };
@@ -24,10 +25,12 @@ export const editEventAction = withErrorReporting(
   async (eventId: string, _previous: NewEventFormState, formData: FormData): Promise<NewEventFormState> => {
     const user = await requireHost();
     const now = new Date();
-    const parsed = parseNewEvent(formData, now, { editing: true });
+    const locale = await getLocale();
+    const copy = MANAGE_COPY[locale];
+    const parsed = parseNewEvent(formData, now, { editing: true, locale });
     if (!parsed.ok) return parsed.state;
 
-    const result = await saveEventEdit({ eventId, hostId: user.id, input: parsed.input, now });
+    const result = await saveEventEdit({ eventId, hostId: user.id, input: parsed.input, now, locale });
     const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
     if (!result.ok) {
       return "errors" in result ? { errors: result.errors, values } : { errors: {}, values, formError: copy.refusals[result.reason] };
@@ -40,6 +43,7 @@ export const editEventAction = withErrorReporting(
 export const messageGuestsAction = withErrorReporting(
   (...[eventId]: [string, ManageNotice, FormData]) => ({ operation: "events.message_action", details: { eventId } }),
   async (eventId: string, _previous: ManageNotice, formData: FormData): Promise<ManageNotice> => {
+    const copy = MANAGE_COPY[await getLocale()];
     const user = await requireHost();
     const note = String(formData.get("note") ?? "");
     const result = await messageGuests({ eventId, hostId: user.id, note, now: new Date() });
@@ -51,6 +55,7 @@ export const messageGuestsAction = withErrorReporting(
 export const cancelEventAction = withErrorReporting(
   (...[eventId]: [string, ManageNotice, FormData]) => ({ operation: "events.cancel_action", details: { eventId } }),
   async (eventId: string, _previous: ManageNotice, formData: FormData): Promise<ManageNotice> => {
+    const copy = MANAGE_COPY[await getLocale()];
     const user = await requireHost();
     if (formData.get("confirm") !== "yes") return { tone: "error", message: copy.cancelConfirm };
     const result = await cancelEvent({ eventId, hostId: user.id, now: new Date() });

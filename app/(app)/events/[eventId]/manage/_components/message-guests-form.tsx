@@ -4,12 +4,14 @@ import { useActionState } from "react";
 import type { ManageNotice } from "@/app/(app)/events/[eventId]/manage/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
-import { MANAGE_COPY as copy } from "@/lib/manage-copy";
+import { useLocale } from "@/lib/i18n/locale-context";
+import { MANAGE_COPY } from "@/lib/manage-copy";
 
 const idle: ManageNotice = { tone: "idle", message: null };
 
 /** A short note emailed to everyone holding spots ("bring a dark shirt"). */
 export function MessageGuestsForm({ action, max }: { action: (previous: ManageNotice, formData: FormData) => Promise<ManageNotice>; max: number }) {
+  const copy = MANAGE_COPY[useLocale()];
   const [state, formAction, pending] = useActionState(action, idle);
   return (
     <form action={formAction} className="grid gap-2">

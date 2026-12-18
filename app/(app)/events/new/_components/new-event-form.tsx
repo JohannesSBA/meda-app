@@ -5,10 +5,10 @@ import { LocationPicker } from "@/app/(app)/events/new/_components/location-pick
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
-import { EVENT_CATEGORIES } from "@/lib/events/categories";
+import { categoryName, EVENT_CATEGORIES, kindName } from "@/lib/events/categories";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { NEW_EVENT_LIMITS, type NewEventField, type NewEventFormState } from "@/lib/events/new-event";
 
-const copy = EVENT_FORM_COPY;
 const ERROR = "text-sm font-medium text-clay";
 
 type NewEventFormProps = {
@@ -53,6 +53,8 @@ function FieldMessage({ field, state, hint }: { field: NewEventField; state: New
  * server. Also the host's edit form, started from `initial`.
  */
 export function NewEventForm({ action, minDate, initial, submitLabels, group }: NewEventFormProps) {
+  const locale = useLocale();
+  const copy = EVENT_FORM_COPY[locale];
   const [state, formAction, isPending] = useActionState(action, null);
   const value = (field: NewEventField) => state?.values[field] ?? initial?.[field];
   const fields = copy.fields;
@@ -84,10 +86,10 @@ export function NewEventForm({ action, minDate, initial, submitLabels, group }: 
               {fields.kind.placeholder}
             </option>
             {EVENT_CATEGORIES.map((category) => (
-              <optgroup key={category.id} label={category.label}>
+              <optgroup key={category.id} label={categoryName(category, locale)}>
                 {category.kinds.map((kind) => (
                   <option key={kind} value={kind}>
-                    {kind}
+                    {kindName(kind, locale)}
                   </option>
                 ))}
               </optgroup>
