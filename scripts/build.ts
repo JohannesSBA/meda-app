@@ -4,6 +4,7 @@
  * react-server condition so the app's `server-only` modules load outside Next.
  */
 import { execFileSync, spawn } from "node:child_process";
+import { loadEnvConfig } from "@next/env";
 import { buildReportEmail, createOutputTail, shouldEmailBuild } from "@/lib/build-report";
 import { logger } from "@/lib/errors/logger";
 import { notifyOwner } from "@/lib/notify-owner";
@@ -18,6 +19,9 @@ function currentCommit(): string | undefined {
 }
 
 async function main() {
+  // Read .env, .env.production, .env.local the way `next build` does, so the email settings
+  // there (EMAIL_PROVIDER, MAILPIT_URL, ERROR_ALERT_EMAIL_TO, ...) apply to the build email too.
+  loadEnvConfig(process.cwd(), false);
   const started = Date.now();
   const tail = createOutputTail();
   const child = spawn("next", ["build", ...process.argv.slice(2)], {
