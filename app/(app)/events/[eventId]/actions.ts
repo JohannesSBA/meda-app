@@ -1,0 +1,53 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { BOOKING_COPY as copy } from "@/lib/booking-copy";
+import { bookSpots, cancelMyBooking } from "@/lib/bookings/service";
+import { withErrorReporting } from "@/lib/errors";
+
+/** What the booking form shows after a try: nothing, or why it didn't work. */
+export type BookingFormState = { error: string | null };
+
+function readEventId(formData: FormData): string {
+  const value = formData.get("eventId");
+  return typeof value === "string" ? value : "";
+}
+
+/** Books the chosen spots for the signed-in person, then re-renders the event page. */
+export const bookSpotsAction = withErrorReporting(
+  { operation: "bookings.book_action" },
+  async (_previous: BookingFormState, formData: FormData): Promise<BookingFormState> => {
+    const user = await getSignedInUser();
+    if (!user) redirect(SIGN_IN_PATH);
+
+    const spots = Number(formData.get("spots"));
+    const result = await bookSpots({
+      guest: { id: user.id, name: user.name, email: user.email },
+      eventId: readEventId(formData),
+      spots,
+      now: new Date(),
+    });
+    if (!result.ok) {
+      const reason = copy.refusals[result.reason];
+      return { error: result.spotsLeft === undefined ? reason : `${reason} ${copy.spotsLeftNow(result.spotsLeft)}` };
+    }
+    refresh();
+    return { error: null };
+  },
+);
+
+/** Cancels the signed-in person's booking, then re-renders the event page. */
+export const cancelBookingAction = withErrorReporting(
+  { operation: "bookings.cancel_action" },
+  async (_previous: BookingFormState, formData: FormData): Promise<BookingFormState> => {
+    const user = await getSignedInUser();
+    if (!user) redirect(SIGN_IN_PATH);
+
+    const result = await cancelMyBooking({ userId: user.id, eventId: readEventId(formData), now: new Date() });
+    if (!result.ok) return { error: copy.refusals[result.reason] };
+    refresh();
+    return { error: null };
+  },
+);

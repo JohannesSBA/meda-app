@@ -1,0 +1,104 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { eq, inArray } from "drizzle-orm";
+import { Pool } from "pg";
+import type { Database } from "@/lib/db/client";
+import * as schema from "@/lib/db/schema";
+import { reserveSpots } from "@/lib/bookings/reserve";
+import { assertTestDatabase, E2E_DATABASE_URL, openTestDatabase } from "./database";
+import { signInAs } from "./session";
+
+const baseEvent = {
+  kind: "5-a-side",
+  venue: "Bole community pitch",
+  area: "Bole",
+  latitude: 8.9935,
+  longitude: 38.7861,
+  startsAt: new Date(Date.UTC(2099, 0, 9, 15)),
+  durationMinutes: 90,
+  organizerId: "host-booking-e2e",
+};
+
+test.describe("booking spots", () => {
+  const database = openTestDatabase();
+  const eventIds: string[] = [];
+
+  async function addEvent(values: { title: string; priceSantim: number; capacity: number }): Promise<string> {
+    const [row] = await database.db
+      .insert(database.schema.events)
+      .values({ ...baseEvent, ...values })
+      .returning({ id: database.schema.events.id });
+    eventIds.push(row.id);
+    return row.id;
+  }
+
+  test.afterAll(async () => {
+    if (eventIds.length) await database.db.delete(database.schema.events).where(inArray(database.schema.events.id, eventIds));
+    await database.close();
+  });
+
+  test("books a free event, shows the booking, cancels it and frees the spots", async ({ context, page }) => {
+    const guest = `guest-${randomUUID()}`;
+    const eventId = await addEvent({ title: `Free ${randomUUID().slice(0, 8)} kickabout`, priceSantim: 0, capacity: 5 });
+    await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
+
+    await page.goto(`/events/${eventId}`);
+    await expect(page.getByText("5 of 5 left")).toBeVisible();
+    await page.getByRole("button", { name: "One spot more" }).click();
+    await expect(page.getByTestId("booking-total")).toHaveText("Free");
+    await page.getByRole("button", { name: "Book 2 spots" }).click();
+
+    await expect(page.getByText("You've booked 2 spots.")).toBeVisible();
+    await expect(page.getByText("3 of 5 left")).toBeVisible();
+    const [row] = await database.db.select().from(database.schema.bookings).where(eq(database.schema.bookings.eventId, eventId));
+    expect(row).toMatchObject({ userId: guest, spots: 2, status: "confirmed" });
+
+    await page.getByRole("button", { name: "Cancel booking" }).click();
+    await expect(page.getByRole("button", { name: "Book 1 spot" })).toBeVisible();
+    await expect(page.getByText("5 of 5 left")).toBeVisible();
+
+    await database.db.delete(database.schema.notifications).where(eq(database.schema.notifications.userId, guest));
+    await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, guest));
+  });
+
+  test("holds spots on a paid event while the guest pays", async ({ context, page }) => {
+    const guest = `guest-${randomUUID()}`;
+    const eventId = await addEvent({ title: `Paid ${randomUUID().slice(0, 8)} game`, priceSantim: 15000, capacity: 10 });
+    await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
+
+    await page.goto(`/events/${eventId}`);
+    await expect(page.getByTestId("booking-total")).toHaveText("150 ETB");
+    await page.getByRole("button", { name: "Book 1 spot" }).click();
+
+    await expect(page.getByText("1 spot held for you.")).toBeVisible();
+    await expect(page.getByText(/Waiting for payment\. The hold ends at/)).toBeVisible();
+    await expect(page.getByText("9 of 10 left")).toBeVisible();
+    await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, guest));
+  });
+
+  test("never lets two people take the last spot", async () => {
+    const eventId = await addEvent({ title: `Last ${randomUUID().slice(0, 8)} spot`, priceSantim: 0, capacity: 1 });
+    assertTestDatabase(E2E_DATABASE_URL);
+    // Separate connections, so the bookings really race in Postgres.
+    const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 8 });
+    const db = drizzle({ client: pool, schema }) as unknown as Database;
+    const guests = Array.from({ length: 8 }, (_, i) => ({ id: `racer-${i}-${randomUUID()}`, name: `Racer ${i}` }));
+    try {
+      const now = new Date();
+      const results = await Promise.all(guests.map((user) => reserveSpots(db, { eventId, user, spots: 1, now })));
+
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.filter((result) => !result.ok).map((result) => (result.ok ? null : result.reason))).toEqual(
+        Array(7).fill("not-enough-spots"),
+      );
+      const rows = await database.db.select().from(database.schema.bookings).where(eq(database.schema.bookings.eventId, eventId));
+      expect(rows).toHaveLength(1);
+    } finally {
+      const ids = guests.map((guest) => guest.id);
+      await database.db.delete(database.schema.notifications).where(inArray(database.schema.notifications.userId, ids));
+      await database.db.delete(database.schema.userProfiles).where(inArray(database.schema.userProfiles.userId, ids));
+      await pool.end();
+    }
+  });
+});

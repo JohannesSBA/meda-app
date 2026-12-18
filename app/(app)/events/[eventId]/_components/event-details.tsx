@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
+import { BookingPanel } from "@/app/(app)/events/[eventId]/_components/booking-panel";
 import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-action";
 import { getSignedInUser } from "@/lib/auth/server";
+import { isLiveBooking } from "@/lib/bookings/rules";
+import { loadMyBooking } from "@/lib/bookings/service";
 import { EVENT_PAGE_COPY as copy } from "@/lib/event-page-copy";
 import { eventViewerRole, hasFinished, spotsLeft } from "@/lib/events/rules";
 import { loadEventDetails } from "@/lib/events/service";
@@ -17,9 +20,13 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   if (!details) notFound();
 
   const { event, spotsTaken, hostName } = details;
+  const now = new Date();
   const iso = event.startsAt.toISOString();
   const left = spotsLeft(event.capacity, spotsTaken);
-  const state = { role: eventViewerRole(event, user?.id ?? null), isFinished: hasFinished(event, new Date()), spotsLeft: left };
+  const role = eventViewerRole(event, user?.id ?? null);
+  const saved = user && role === "guest" ? await loadMyBooking(event.id, user.id) : null;
+  const booking = saved && isLiveBooking(saved, now) ? saved : null;
+  const state = { role, isFinished: hasFinished(event, now), spotsLeft: left, hasBooking: booking !== null };
 
   return (
     <article className="grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
@@ -61,7 +68,10 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
         </dl>
 
         <div className="grid gap-3">
-          <EventAction state={state} />
+          <EventAction
+            state={state}
+            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} />}
+          />
         </div>
       </div>
 

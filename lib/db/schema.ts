@@ -85,7 +85,16 @@ export const bookings = pgTable(
     userId: text("user_id").notNull(),
     spots: integer("spots").notNull(),
     status: text("status", { enum: BOOKING_STATUSES }).notNull().default("pending"),
+    /**
+     * Until when a `pending` booking holds its spots while the person pays (lib/bookings/rules.ts).
+     * After it, the spots are free again. Null on older pending rows, which keep holding.
+     */
+    holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true, mode: "date" }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
   },

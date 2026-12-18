@@ -1,0 +1,78 @@
+import type { BookingStatus, EventRow } from "@/lib/db/schema";
+import { MAX_SPOTS_PER_BOOKING } from "@/lib/events/rules";
+
+/**
+ * Booking rules (issue #29). Pure: the transaction in lib/bookings/reserve.ts feeds them what it
+ * read under the event's row lock and writes what they decide.
+ */
+
+/** How long a paid booking holds its spots while the person pays with Chapa. */
+export const PENDING_HOLD_MINUTES = 15;
+
+export type BookingState = { status: BookingStatus; holdExpiresAt: Date | null };
+
+/**
+ * True when the booking holds spots at `now`: confirmed, or pending and still inside its hold.
+ * Pending rows from before holds existed (no expiry) keep holding. `liveBookingSql` in
+ * lib/bookings/queries.ts is the SQL twin; a test checks they agree.
+ */
+export function isLiveBooking(booking: BookingState, now: Date): boolean {
+  if (booking.status === "confirmed") return true;
+  if (booking.status !== "pending") return false;
+  return booking.holdExpiresAt === null || booking.holdExpiresAt.getTime() > now.getTime();
+}
+
+export type BookingRefusal = "not-found" | "started" | "host" | "already-booked" | "invalid-spots" | "not-enough-spots";
+
+export type BookingDecision =
+  | { ok: true; status: "confirmed" | "pending"; holdExpiresAt: Date | null }
+  | { ok: false; reason: BookingRefusal; spotsLeft?: number };
+
+/**
+ * Whether `userId` may take `spots` at the event, and in what state. `taken` is the spots other
+ * people's live bookings hold (read under the event's row lock). Free events confirm at once;
+ * paid ones hold the spots for PENDING_HOLD_MINUTES while the person pays.
+ */
+export function decideBooking({
+  event,
+  taken,
+  existing,
+  userId,
+  spots,
+  now,
+}: {
+  event: Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity"> | null;
+  taken: number;
+  existing: BookingState | null;
+  userId: string;
+  spots: number;
+  now: Date;
+}): BookingDecision {
+  if (!userId) throw new Error("decideBooking needs the person's id");
+  if (!event) return { ok: false, reason: "not-found" };
+  if (event.startsAt.getTime() <= now.getTime()) return { ok: false, reason: "started" };
+  if (event.organizerId === userId) return { ok: false, reason: "host" };
+  if (existing && isLiveBooking(existing, now)) return { ok: false, reason: "already-booked" };
+  if (!Number.isInteger(spots) || spots < 1 || spots > MAX_SPOTS_PER_BOOKING) return { ok: false, reason: "invalid-spots" };
+  const left = Math.max(0, event.capacity - taken);
+  if (spots > left) return { ok: false, reason: "not-enough-spots", spotsLeft: left };
+  if (event.priceSantim === 0) return { ok: true, status: "confirmed", holdExpiresAt: null };
+  return { ok: true, status: "pending", holdExpiresAt: new Date(now.getTime() + PENDING_HOLD_MINUTES * 60_000) };
+}
+
+export type CancelRefusal = "no-booking" | "started";
+
+/** A live booking can be cancelled until the event starts; its spots go back. */
+export function decideCancel({
+  booking,
+  event,
+  now,
+}: {
+  booking: BookingState | null;
+  event: Pick<EventRow, "startsAt">;
+  now: Date;
+}): { ok: true } | { ok: false; reason: CancelRefusal } {
+  if (!booking || !isLiveBooking(booking, now)) return { ok: false, reason: "no-booking" };
+  if (event.startsAt.getTime() <= now.getTime()) return { ok: false, reason: "started" };
+  return { ok: true };
+}

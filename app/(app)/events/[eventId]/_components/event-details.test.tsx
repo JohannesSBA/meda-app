@@ -11,6 +11,7 @@ const signedInUser = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+vi.mock("@/app/(app)/events/[eventId]/actions", () => ({ bookSpotsAction: vi.fn(), cancelBookingAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NOT_FOUND");
@@ -97,6 +98,46 @@ describe("EventDetails", () => {
       .returning({ id: events.id });
     await show(pastId);
     expect(screen.getByText("This event has finished.")).toBeInTheDocument();
+  });
+
+  it("offers a signed-in guest the spot picker and a book button", async () => {
+    const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
+    signedInUser.mockResolvedValue({ id: "guest", name: "Tirunesh", email: "t@example.com" });
+    await show(id);
+    expect(screen.getByRole("button", { name: "Book 1 spot" })).toBeInTheDocument();
+    expect(screen.getByTestId("booking-total")).toHaveTextContent("150 ETB");
+    expect(screen.getByText(/pay with Chapa next/)).toBeInTheDocument();
+  });
+
+  it("shows a guest their booking with a way to cancel, even when the event is full", async () => {
+    const [{ id }] = await db.insert(events).values({ ...game, capacity: 2 }).returning({ id: events.id });
+    await db.insert(bookings).values({ eventId: id, userId: "guest", spots: 2, status: "confirmed" });
+    signedInUser.mockResolvedValue({ id: "guest", name: "Tirunesh", email: "t@example.com" });
+    await show(id);
+    expect(screen.getByText("You've booked 2 spots.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel booking" })).toBeInTheDocument();
+    expect(screen.queryByText("This event is full.")).not.toBeInTheDocument();
+  });
+
+  it("shows a held paid booking as waiting for payment, and ignores an expired hold", async () => {
+    const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
+    await db.insert(bookings).values({
+      eventId: id,
+      userId: "guest",
+      spots: 1,
+      status: "pending",
+      holdExpiresAt: new Date(Date.now() + 10 * 60_000),
+    });
+    signedInUser.mockResolvedValue({ id: "guest", name: "Tirunesh", email: "t@example.com" });
+    await show(id);
+    expect(screen.getByText("1 spot held for you.")).toBeInTheDocument();
+    expect(screen.getByText(/Waiting for payment\. The hold ends at/)).toBeInTheDocument();
+
+    await db.update(bookings).set({ holdExpiresAt: new Date(Date.now() - 60_000) });
+    document.body.innerHTML = "";
+    await show(id);
+    expect(screen.getByRole("button", { name: "Book 1 spot" })).toBeInTheDocument();
+    expect(screen.getByText("10 of 10 left")).toBeInTheDocument();
   });
 
   it("is a 404 for an unknown or malformed id", async () => {

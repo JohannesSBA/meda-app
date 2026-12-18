@@ -11,11 +11,13 @@ export type EventActionState = {
   role: EventViewerRole;
   isFinished: boolean;
   spotsLeft: number;
+  /** The viewer holds a live booking, so they see it (and can cancel) even when the event is full. */
+  hasBooking?: boolean;
 };
 
 /**
  * The event page's main action for whoever is looking: the host sees their events, visitors are
- * asked to sign in, and a finished or full event says so. Booking (issue #29) plugs in for guests.
+ * asked to sign in, and a finished or full event says so. Guests get `booking` (issue #29).
  */
 export function EventAction({ state, booking }: { state: EventActionState; booking?: React.ReactNode }) {
   if (state.isFinished) return <p className="text-lg font-medium">{copy.finished}</p>;
@@ -29,6 +31,7 @@ export function EventAction({ state, booking }: { state: EventActionState; booki
       </div>
     );
   }
+  if (state.role === "guest" && state.hasBooking) return booking ?? null;
   if (state.spotsLeft === 0) return <p className="text-lg font-medium">{copy.full}</p>;
   if (state.role === "visitor") {
     return (

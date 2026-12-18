@@ -1,0 +1,156 @@
+// @vitest-environment node
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Database } from "@/lib/db/client";
+import { bookings, events, notifications, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { createTestDb } from "@/lib/db/test-db";
+import { isLiveBooking, PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
+import { liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
+import { cancelSpots, reserveSpots } from "@/lib/bookings/reserve";
+
+const now = new Date("2026-12-18T10:00:00Z");
+const game: NewEventRow = {
+  title: "Saturday 5-a-side",
+  kind: "5-a-side",
+  venue: "Bole community pitch",
+  area: "Bole",
+  latitude: 8.9935,
+  longitude: 38.7861,
+  startsAt: new Date("2026-12-19T13:00:00Z"),
+  durationMinutes: 90,
+  priceSantim: 0,
+  capacity: 4,
+  organizerId: "host",
+};
+const guest = { id: "guest", name: "Tirunesh Dibaba" };
+
+describe("reserveSpots and cancelSpots", () => {
+  let db: Database;
+  let close: () => Promise<void>;
+
+  beforeAll(async () => {
+    ({ db, close } = await createTestDb());
+  });
+  beforeEach(async () => {
+    await db.delete(notifications);
+    await db.delete(bookings);
+    await db.delete(events);
+    await db.delete(userProfiles);
+  });
+  afterAll(async () => {
+    await close();
+  });
+
+  async function addEvent(overrides: Partial<NewEventRow> = {}): Promise<string> {
+    const [{ id }] = await db.insert(events).values({ ...game, ...overrides }).returning({ id: events.id });
+    return id;
+  }
+
+  it("confirms a free booking, remembers the guest and notifies them", async () => {
+    const eventId = await addEvent();
+
+    const result = await reserveSpots(db, { eventId, user: guest, spots: 2, now });
+
+    expect(result).toMatchObject({ ok: true, status: "confirmed", holdExpiresAt: null, totalSantim: 0 });
+    const [row] = await db.select().from(bookings).where(eq(bookings.eventId, eventId));
+    expect(row).toMatchObject({ userId: "guest", spots: 2, status: "confirmed" });
+    expect(await db.select({ name: userProfiles.name }).from(userProfiles)).toEqual([{ name: "Tirunesh Dibaba" }]);
+    expect(await db.select({ kind: notifications.kind, userId: notifications.userId }).from(notifications)).toEqual([
+      { kind: "booking_confirmed", userId: "guest" },
+    ]);
+  });
+
+  it("holds paid spots as pending for the hold window, without a notification yet", async () => {
+    const eventId = await addEvent({ priceSantim: 15000 });
+
+    const result = await reserveSpots(db, { eventId, user: guest, spots: 3, now });
+
+    expect(result).toMatchObject({
+      ok: true,
+      status: "pending",
+      holdExpiresAt: new Date(now.getTime() + PENDING_HOLD_MINUTES * 60_000),
+      totalSantim: 45000,
+    });
+    expect(await db.select().from(notifications)).toEqual([]);
+  });
+
+  it("refuses more spots than are left, counting other people's live bookings only", async () => {
+    const eventId = await addEvent();
+    await db.insert(bookings).values([
+      { eventId, userId: "a", spots: 2, status: "confirmed" },
+      { eventId, userId: "b", spots: 1, status: "cancelled" },
+      { eventId, userId: "c", spots: 1, status: "pending", holdExpiresAt: new Date(now.getTime() - 1) },
+    ]);
+
+    expect(await reserveSpots(db, { eventId, user: guest, spots: 3, now })).toEqual({
+      ok: false,
+      reason: "not-enough-spots",
+      spotsLeft: 2,
+    });
+    expect(await reserveSpots(db, { eventId, user: guest, spots: 2, now })).toMatchObject({ ok: true });
+  });
+
+  it("refuses a second live booking, the host, a started event and unknown ids", async () => {
+    const eventId = await addEvent();
+    await reserveSpots(db, { eventId, user: guest, spots: 1, now });
+
+    expect(await reserveSpots(db, { eventId, user: guest, spots: 1, now })).toEqual({ ok: false, reason: "already-booked" });
+    expect(await reserveSpots(db, { eventId, user: { id: "host", name: "Host" }, spots: 1, now })).toEqual({
+      ok: false,
+      reason: "host",
+    });
+    expect(await reserveSpots(db, { eventId, user: guest, spots: 1, now: game.startsAt as Date })).toMatchObject({
+      ok: false,
+    });
+    expect(await reserveSpots(db, { eventId: "not-an-id", user: guest, spots: 1, now })).toEqual({ ok: false, reason: "not-found" });
+    expect(
+      await reserveSpots(db, { eventId: "00000000-0000-4000-8000-000000000000", user: guest, spots: 1, now }),
+    ).toEqual({ ok: false, reason: "not-found" });
+  });
+
+  it("cancels a booking, frees its spots and lets the person book again", async () => {
+    const eventId = await addEvent();
+    await reserveSpots(db, { eventId, user: guest, spots: 4, now });
+
+    expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: true });
+    const [row] = await db.select().from(bookings).where(and(eq(bookings.eventId, eventId), eq(bookings.userId, "guest")));
+    expect(row).toMatchObject({ status: "cancelled", cancelledAt: now });
+    expect(await liveSpotsTaken(db, { eventId, exceptUserId: "nobody", now })).toBe(0);
+
+    expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: false, reason: "no-booking" });
+    expect(await reserveSpots(db, { eventId, user: guest, spots: 1, now })).toMatchObject({ ok: true, status: "confirmed" });
+    expect(await db.select().from(bookings)).toHaveLength(1);
+  });
+
+  it("refuses to cancel once the event has started", async () => {
+    const eventId = await addEvent();
+    await reserveSpots(db, { eventId, user: guest, spots: 1, now });
+
+    expect(await cancelSpots(db, { eventId, userId: "guest", now: game.startsAt as Date })).toEqual({
+      ok: false,
+      reason: "started",
+    });
+  });
+
+  it("liveBookingSql agrees with isLiveBooking", async () => {
+    const eventId = await addEvent({ capacity: 50 });
+    const cases = [
+      { userId: "confirmed", status: "confirmed", holdExpiresAt: null },
+      { userId: "cancelled", status: "cancelled", holdExpiresAt: null },
+      { userId: "pending-open", status: "pending", holdExpiresAt: new Date(now.getTime() + 60_000) },
+      { userId: "pending-expired", status: "pending", holdExpiresAt: new Date(now.getTime() - 60_000) },
+      { userId: "pending-exact", status: "pending", holdExpiresAt: now },
+      { userId: "pending-legacy", status: "pending", holdExpiresAt: null },
+    ] as const;
+    await db.insert(bookings).values(cases.map((c) => ({ ...c, eventId, spots: 1 })));
+
+    const rows = await db
+      .select({ userId: bookings.userId, live: liveBookingSql("bookings", now) })
+      .from(bookings)
+      .where(eq(bookings.eventId, eventId));
+
+    for (const c of cases) {
+      expect(rows.find((row) => row.userId === c.userId)?.live, c.userId).toBe(isLiveBooking(c, now));
+    }
+  });
+});
