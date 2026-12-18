@@ -17,7 +17,7 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 | Install | `npm ci` |
 | Dev server | `npm run dev` |
 | Lint | `npm run lint` |
-| Build (also type-checks) | `npm run build` |
+| Build (also type-checks) | `npm run build` (runs `scripts/build.ts`: `next build`, then emails whether it passed) |
 | Unit and integration tests | `npm test` (Vitest; `npm run test:watch` while working) |
 | End-to-end tests | `npm run build && npm run test:e2e` (Playwright, runs against the production build) |
 | New migration after editing `lib/db/schema.ts` | `npm run db:generate` (commit the files it writes in `drizzle/`) |
@@ -108,7 +108,8 @@ public/         static assets
 - Fetch data in Server Components or in `lib/` functions they call. No client-side fetching for initial page data.
 - Mutations go through **Server Actions** (or `route.ts` handlers for external callers). Re-validate auth and input inside every action.
 - **Backend errors are reported, never swallowed.** Wrap every Server Action, `route.ts` handler and risky `lib/` function in `withErrorReporting({ operation: "area.action" }, fn)` from `@/lib/errors`; where you catch an error and recover, call `reportError(error, { operation, userId, details })`. Each report is logged as JSON with an incident id and emailed to `ERROR_ALERT_EMAIL_TO` (see `.env.example`). Anything that slips through is caught by `onRequestError` in `instrumentation.ts`. Use `logger` from `@/lib/errors` instead of `console.*` in server code.
-- **Email goes through `lib/email`.** Build a sender with `createEmailSender(readEmailProvider(), { from })` from `@/lib/email/email-provider`; never call Resend or Mailpit directly. On a developer's machine (anything not on Vercel) every email goes to the local Mailpit at `MAILPIT_URL` (default http://localhost:8025), so no real inbox is written to; on Vercel it goes to Resend. `EMAIL_PROVIDER` (`mailpit`, `resend` or `none`) overrides that. Pass inputs in `details` freely: passwords, tokens and keys are redacted.
+- **Email goes through `lib/email`.** Build a sender with `createEmailSender(readEmailProvider(), { from })` from `@/lib/email/email-provider`; never call Resend or Mailpit directly. On a developer's machine (anything not on Vercel) every email goes to the local Mailpit at `MAILPIT_URL` (default http://localhost:8025), so no real inbox is written to; on Vercel it goes to Resend. `EMAIL_PROVIDER` (`mailpit`, `resend` or `none`) overrides that.
+- **Ops emails.** Each build (`npm run build`, locally and on Vercel) emails whether it succeeded, with the end of the output when it failed. Each local start (`npm run dev`, `npm start`) emails that the app started; Vercel doesn't, because every cold start runs `register()`. GitHub Actions sends neither. Both go to `ERROR_ALERT_EMAIL_TO` through `notifyOwner` in `@/lib/notify-owner`, and a failed send is logged, never fatal. Pass inputs in `details` freely: passwords, tokens and keys are redacted.
 - With `cacheComponents` on, wrap dynamic parts in `<Suspense>` and use `"use cache"` deliberately; read the caching guide first.
 - Give every route segment that loads data a `loading.tsx` or a `<Suspense>` fallback, and an `error.tsx` where failure is possible.
 - Use `next/image` for images, `next/link` for internal links, `next/font` for fonts.

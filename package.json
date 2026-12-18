@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "tsx --conditions=react-server scripts/build.ts",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -36,6 +36,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "4.23.16",
     "drizzle-kit": "0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",

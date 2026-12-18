@@ -46,6 +46,31 @@ describe("onRequestError", () => {
     });
   });
 
+  it("emails the local Mailpit when the app starts on a developer's machine", async () => {
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("GITHUB_ACTIONS", "");
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    fetchMock.mockImplementation(async () => Response.json({ ID: "mailpit_1" }));
+    const { register } = await import("@/instrumentation");
+
+    register();
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://localhost:8025/api/v1/send");
+    expect(JSON.parse(String(init?.body)).Subject).toMatch(/App started/);
+  });
+
+  it("does not email on Vercel, where every cold start runs register", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const { register } = await import("@/instrumentation");
+
+    register();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("logs uncaught server errors and emails the default address through Resend", async () => {
     const { onRequestError } = await import("@/instrumentation");
 
