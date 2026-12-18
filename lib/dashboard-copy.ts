@@ -51,4 +51,10 @@ export const DASHBOARD_COPY = {
     signOut: "Log out",
     signingOut: "Logging out…",
   },
+  error: {
+    title: "We couldn't load your dashboard",
+    body: "Your bookings and events are safe. Try again in a moment.",
+    retry: "Try again",
+    findEvents: "Find an event",
+  },
 } as const;

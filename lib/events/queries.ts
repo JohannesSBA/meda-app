@@ -59,7 +59,18 @@ export async function searchEvents(
  */
 export async function listMyEvents(
   db: Database,
-  { userId, page, now }: { userId: string; page: number; now: Date },
+  {
+    userId,
+    page,
+    now,
+    upcomingOnly = false,
+  }: {
+    userId: string;
+    page: number;
+    now: Date;
+    /** Leave out finished and cancelled events, before paging (the dashboard's "Next up"). */
+    upcomingOnly?: boolean;
+  },
 ): Promise<Page<MyEvent>> {
   if (!userId) throw new Error("listMyEvents needs the signed-in person's id");
 
@@ -72,7 +83,12 @@ export async function listMyEvents(
       bookings,
       and(eq(bookings.eventId, events.id), eq(bookings.userId, userId), liveBookingSql("bookings", now)),
     )
-    .where(or(eq(events.organizerId, userId), isNotNull(bookings.id)))
+    .where(
+      and(
+        or(eq(events.organizerId, userId), isNotNull(bookings.id)),
+        upcomingOnly ? and(sql`not ${isFinished}`, isNull(events.cancelledAt)) : undefined,
+      ),
+    )
     .orderBy(
       isFinished,
       sql`case when ${isFinished} then null else ${events.startsAt} end asc`,

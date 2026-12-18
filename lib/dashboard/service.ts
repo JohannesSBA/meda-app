@@ -16,14 +16,14 @@ export type DashboardView = {
 
 /**
  * Everything the dashboard shows for `userId` at `now`, read in parallel. "Next up" comes from the
- * first page of listMyEvents, which puts upcoming events first, so it always holds the soonest ones.
+ * first page of the person's upcoming, not-cancelled events, soonest first.
  */
 export const loadDashboard = withErrorReporting(
   ({ userId }: { userId: string; now: Date }) => ({ operation: "dashboard.load", userId }),
   async ({ userId, now }: { userId: string; now: Date }): Promise<DashboardView> => {
     const db = getDb();
     const [mine, soon, groups] = await Promise.all([
-      listMyEvents(db, { userId, page: 1, now }),
+      listMyEvents(db, { userId, page: 1, now, upcomingOnly: true }),
       listHappeningSoon(db, { userId, now, limit: HAPPENING_SOON_LIMIT }),
       listMyGroups(db, { userId, page: 1 }),
     ]);
