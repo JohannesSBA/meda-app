@@ -219,3 +219,24 @@ export const notifications = pgTable(
 );
 
 export type NotificationRow = typeof notifications.$inferSelect;
+
+/**
+ * The name each person goes by, so other people can see who hosts an event or who booked.
+ * Neon Auth keeps users in its own `neon_auth` schema, which local Postgres doesn't have, so
+ * Meda keeps its own copy: written whenever someone acts (hosts, books, joins, renames) through
+ * `rememberPerson` in lib/people/queries.ts. One row per person.
+ */
+export const userProfiles = pgTable(
+  "user_profiles",
+  {
+    /** Neon Auth user id. */
+    userId: text("user_id").primaryKey(),
+    name: text("name").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [check("user_profiles_name_not_blank", sql`length(trim(${table.name})) > 0`)],
+);
+
+export type UserProfileRow = typeof userProfiles.$inferSelect;

@@ -28,4 +28,9 @@ export const PUBLIC_ROUTES = {
 } as const;
 
 export const EVENT_SEARCH_PATH = PUBLIC_ROUTES.eventSearch;
+
+/** An event's own public page (issue #27). */
+export function eventPath(eventId: string): string {
+  return `${PUBLIC_ROUTES.eventSearch}/${encodeURIComponent(eventId)}`;
+}
 export const EVENT_SEARCH_PARAM = "q";

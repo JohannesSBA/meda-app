@@ -36,6 +36,13 @@
       "when": 1797565716502,
       "tag": "0004_add_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797569167400,
+      "tag": "0005_add_user_profiles",
+      "breakpoints": true
     }
   ]
 }

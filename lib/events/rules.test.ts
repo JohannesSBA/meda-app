@@ -3,12 +3,14 @@ import {
   bookingTotalSantim,
   clampSpots,
   eventEndsAt,
+  eventViewerRole,
   groupEventsByDay,
   hasFinished,
   isSoldOut,
   MAX_SPOTS_PER_BOOKING,
   myEventRole,
   sortByStart,
+  spotsLeft,
   type EventListing,
 } from "@/lib/events/rules";
 
@@ -131,5 +133,26 @@ describe("myEventRole", () => {
   it("throws for a row with neither role", () => {
     expect(() => myEventRole({ event, spots: null, status: null }, "player")).toThrow(/without a hosting role/);
     expect(() => myEventRole({ event, spots: 1, status: "cancelled" }, "player")).toThrow(/without a hosting role/);
+  });
+});
+
+describe("spotsLeft", () => {
+  it("is capacity minus taken, never below zero", () => {
+    expect(spotsLeft(10, 3)).toBe(7);
+    expect(spotsLeft(10, 10)).toBe(0);
+    expect(spotsLeft(10, 12)).toBe(0);
+  });
+
+  it("refuses impossible numbers", () => {
+    expect(() => spotsLeft(0, 0)).toThrow(RangeError);
+    expect(() => spotsLeft(10, -1)).toThrow(RangeError);
+  });
+});
+
+describe("eventViewerRole", () => {
+  it("tells the host, a signed-in guest and a visitor apart", () => {
+    expect(eventViewerRole({ organizerId: "host" }, "host")).toBe("host");
+    expect(eventViewerRole({ organizerId: "host" }, "player")).toBe("guest");
+    expect(eventViewerRole({ organizerId: "host" }, null)).toBe("visitor");
   });
 });

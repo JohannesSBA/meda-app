@@ -9,6 +9,7 @@ import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDel
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
+import { rememberPerson } from "@/lib/people/queries";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 
 /** What a settings form shows after a submit. `values` keeps what was typed (never passwords). */
@@ -55,6 +56,8 @@ export const updateNameAction = withErrorReporting(
     if (!change.ok) {
       return { error: await explainFailure(change, "update_name", userId), values: { name: parsed.input.name } };
     }
+    // Others see this name on events the person hosts and books (lib/people/queries.ts).
+    await rememberPerson(getDb(), { userId, name: parsed.input.name, now: new Date() });
     refresh();
     return { notice: SETTINGS_COPY.name.saved };
   },
