@@ -187,6 +187,8 @@ npm run test:e2e         # starts that build on its own port; Chapa is faked
 
 ## 11. Vercel (when you deploy)
 
+The full, ordered list is in [deploy-checklist.md](deploy-checklist.md). In short:
+
 Set these in Vercel → Project → Settings → Environment Variables (Production), using the **main** branch values:
 `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (a new value), `NEON_API_KEY`, `NEON_PROJECT_ID`,
 `NEON_BRANCH_ID=br-shy-bread-aiz5zdpu`, `RESEND_API_KEY`, the three `*_EMAIL_FROM` senders, `APP_URL`,
