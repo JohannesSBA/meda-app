@@ -74,7 +74,7 @@ describe("EventDetails", () => {
   it("asks signed-out visitors to sign in to book", async () => {
     const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
     await show(id);
-    expect(screen.getByRole("link", { name: "Sign in to book" })).toHaveAttribute("href", "/auth/sign-in");
+    expect(screen.getByRole("link", { name: "Sign in to book" })).toHaveAttribute("href", `/auth/sign-in?next=${encodeURIComponent(`/events/${id}`)}`);
   });
 
   it("tells the host they're hosting instead of offering to book", async () => {

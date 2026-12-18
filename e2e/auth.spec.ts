@@ -13,7 +13,7 @@ test.describe("accounts", () => {
 
   test("sends signed-out visitors from the old account address to sign in", async ({ page }) => {
     await page.goto("/account");
-    await expect(page).toHaveURL(/\/auth\/sign-in$/);
+    await expect(page).toHaveURL(/\/auth\/sign-in\?next=%2Fprofile$/);
   });
 
   test("moves between sign in and create account", async ({ page }) => {
@@ -103,4 +103,25 @@ test.describe("staying signed in", () => {
       await expect(page.getByRole("button", { name: "Open your account menu" })).toBeVisible();
     });
   }
+});
+
+test.describe("returning after sign-in", () => {
+  test("remembers the page a signed-out visitor was trying to open", async ({ context, page }) => {
+    await page.goto("/my-events?page=2");
+    await expect(page).toHaveURL(/\/auth\/sign-in\?next=%2Fmy-events%3Fpage%3D2$/);
+    const cookie = (await context.cookies()).find((entry) => entry.name === "meda-return-to");
+    expect(cookie && decodeURIComponent(cookie.value)).toBe("/my-events?page=2");
+    expect(cookie?.httpOnly).toBe(true);
+  });
+
+  test("keeps the return path when switching to sign-up, and never takes another site", async ({ context, page }) => {
+    await page.goto("/auth/sign-up?next=https%3A%2F%2Fevil.example%2F");
+    expect((await context.cookies()).find((entry) => entry.name === "meda-return-to")).toBeUndefined();
+
+    await page.goto("/auth/sign-in?next=%2Fevents%2Fnew");
+    await page.getByRole("link", { name: "Create an account" }).click();
+    await expect(page).toHaveURL(/\/auth\/sign-up/);
+    const cookie = (await context.cookies()).find((entry) => entry.name === "meda-return-to");
+    expect(cookie && decodeURIComponent(cookie.value)).toBe("/events/new");
+  });
 });

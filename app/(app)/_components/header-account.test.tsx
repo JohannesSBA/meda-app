@@ -6,6 +6,7 @@ const signedInUser = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/auth/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/events/abc",
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT ${path}`);
   }),
@@ -32,7 +33,7 @@ describe("HeaderAccount", () => {
 
     const html = renderToStaticMarkup(await HeaderAccount());
 
-    expect(html).toContain('href="/auth/sign-in"');
+    expect(html).toContain('href="/auth/sign-in?next=%2Fevents%2Fabc"');
     expect(html).toContain("Sign in");
     expect(html).not.toContain("Open your account menu");
   });

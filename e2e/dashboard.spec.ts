@@ -6,7 +6,7 @@ import { signInAs } from "./session";
 
 test("sends signed-out visitors from the dashboard to sign in", async ({ page }) => {
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/auth\/sign-in$/);
+  await expect(page).toHaveURL(/\/auth\/sign-in\?next=%2Fdashboard$/);
 });
 
 test.describe("signed-in header", () => {

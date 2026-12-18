@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { actionClassName } from "@/components/ui/action-styles";
+import { signInPathFor } from "@/lib/auth/return-path";
 import { SIGN_IN_PATH } from "@/lib/auth/server";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import type { EventViewerRole } from "@/lib/events/rules";
-import { checkInPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { checkInPath, eventPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 const copy = EVENT_PAGE_COPY.actions;
 
@@ -49,7 +50,7 @@ export function EventAction({ state, booking }: { state: EventActionState; booki
   if (state.spotsLeft === 0) return <p className="text-lg font-medium">{copy.full}</p>;
   if (state.role === "visitor") {
     return (
-      <Link href={SIGN_IN_PATH} className={actionClassName("primary", "justify-self-start")}>
+      <Link href={signInPathFor(SIGN_IN_PATH, eventPath(state.eventId))} className={actionClassName("primary", "justify-self-start")}>
         {copy.signInToBook}
       </Link>
     );
