@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import Link from "next/link";
 import { actionClassName } from "@/components/ui/action-styles";
 import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
@@ -11,6 +12,9 @@ export async function PaymentResult({ searchParams }: { searchParams: PageProps<
   const copy = PAYMENT_RETURN_COPY[await getLocale()];
   const value = (await searchParams).tx_ref;
   const txRef = Array.isArray(value) ? value[0] : value;
+  // Settling reads the clock: mark it per request, or a prefetch that already knows the search
+  // params would read it while prerendering (AGENTS.md §17).
+  await io();
   const result = isTxRef(txRef) ? await settlePayment({ txRef, now: new Date() }) : { outcome: "unknown" as const };
   const words = copy[result.outcome];
   const eventId = "eventId" in result ? result.eventId : null;
