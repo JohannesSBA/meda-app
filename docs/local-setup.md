@@ -193,7 +193,9 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 `CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`, `CRON_SECRET`.
 Vercel's Neon integration may have set `DATABASE_URL` to the old `neondb` database: switch it to `meda_app`.
 Then add the production domain as a trusted origin in Neon Auth, and run the migrations against main (step 3).
-Schedule `GET <APP_URL>/api/cron/end-lapsed-holds` every 5 minutes with `Authorization: Bearer $CRON_SECRET` (§8).
+The workflow `.github/workflows/end-lapsed-holds.yml` calls `<APP_URL>/api/cron/end-lapsed-holds` every 5 minutes
+(§8). Add the repository secrets `APP_URL` (production address) and `CRON_SECRET` (same value as in Vercel) under
+GitHub → Settings → Secrets and variables → Actions; until both exist each run skips.
 
 ## Troubleshooting
 
