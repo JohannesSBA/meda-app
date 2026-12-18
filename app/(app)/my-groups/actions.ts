@@ -7,6 +7,7 @@ import { withErrorReporting } from "@/lib/errors";
 import { createGroup as insertGroup } from "@/lib/groups/queries";
 import { parseNewGroup, type NewGroupFormState } from "@/lib/groups/rules";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { getLocale } from "@/lib/i18n/server";
 
 function typed(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -30,7 +31,7 @@ export const createGroupAction = withErrorReporting(
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
 
-    const parsed = parseNewGroup(formData);
+    const parsed = parseNewGroup(formData, await getLocale());
     if (!parsed.ok) {
       return { error: parsed.error, values: { name: typed(formData, "name"), kind: typed(formData, "kind"), area: typed(formData, "area") } };
     }

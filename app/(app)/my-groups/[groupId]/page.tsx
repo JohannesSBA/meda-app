@@ -2,13 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GroupDetails } from "@/app/(app)/my-groups/[groupId]/_components/group-details";
-import { GROUPS_COPY as copy } from "@/lib/groups-copy";
+import { GROUPS_COPY } from "@/lib/groups-copy";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { getLocale } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: copy.detail.metaTitle };
+export async function generateMetadata(): Promise<Metadata> {
+  const copy = GROUPS_COPY[await getLocale()];
+  return { title: copy.detail.metaTitle };
+}
 
 /** A group's own page, opened from "Your groups". */
-export default function GroupPage({ params }: PageProps<"/my-groups/[groupId]">) {
+export default async function GroupPage({ params }: PageProps<"/my-groups/[groupId]">) {
+  const copy = GROUPS_COPY[await getLocale()];
   return (
     <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-6 px-4 py-8 md:px-8 md:py-12">
       <Link

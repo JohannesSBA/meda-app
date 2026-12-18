@@ -5,7 +5,9 @@ import { DeleteAccountForm } from "@/app/(app)/settings/_components/delete-accou
 import { NameForm } from "@/app/(app)/settings/_components/name-form";
 import { PasswordForm } from "@/app/(app)/settings/_components/password-form";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
-import { SETTINGS_COPY as copy } from "@/lib/settings-copy";
+import { SETTINGS_COPY } from "@/lib/settings-copy";
+import { getLocale } from "@/lib/i18n/server";
+import { LanguageChoice } from "@/app/_components/language-switch";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -20,9 +22,10 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 /** Every account setting the signed-in person can change, one section each. */
 export async function SettingsSections() {
-  const user = await getSignedInUser();
+  const [user, locale] = await Promise.all([getSignedInUser(), getLocale()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
+  const copy = SETTINGS_COPY[locale];
 
   return (
     <div className="grid gap-8">
@@ -35,6 +38,10 @@ export async function SettingsSections() {
       </Section>
       <Section id="settings-password-title" title={copy.password.title}>
         <PasswordForm action={changePasswordAction} />
+      </Section>
+      <Section id="settings-language-title" title={copy.language.title}>
+        <LanguageChoice locale={locale} label={copy.language.label} />
+        <p className="text-base text-muted">{copy.language.body}</p>
       </Section>
       <Section id="settings-notifications-title" title={copy.notifications.title}>
         <p className="text-base text-muted">{copy.notifications.body}</p>

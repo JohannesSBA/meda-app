@@ -2,6 +2,7 @@ import { SignInLink } from "@/app/(app)/_components/sign-in-link";
 import { UserMenu } from "@/app/(app)/_components/user-menu";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
+import { getLocale } from "@/lib/i18n/server";
 
 /**
  * Reads the session, so render it inside <Suspense>; the rest of the header stays static.
@@ -11,7 +12,7 @@ import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 export async function HeaderAccount() {
   const user = await getSignedInUser();
   if (!user) {
-    return <SignInLink signInPath={SIGN_IN_PATH} label={DASHBOARD_COPY.header.signIn} />;
+    return <SignInLink signInPath={SIGN_IN_PATH} label={DASHBOARD_COPY[await getLocale()].header.signIn} />;
   }
   return <UserMenu user={{ name: user.name, email: user.email, image: user.image }} />;
 }

@@ -3,13 +3,17 @@ import { Suspense } from "react";
 import { createGroupAction } from "@/app/(app)/my-groups/actions";
 import { MyGroupsList } from "@/app/(app)/my-groups/_components/my-groups-list";
 import { NewGroupForm } from "@/app/(app)/my-groups/_components/new-group-form";
-import { GROUPS_COPY as copy } from "@/lib/groups-copy";
+import { GROUPS_COPY } from "@/lib/groups-copy";
+import { getLocale } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: copy.metaTitle };
+export async function generateMetadata(): Promise<Metadata> {
+  const copy = GROUPS_COPY[await getLocale()];
+  return { title: copy.metaTitle };
+}
 
-function ListPlaceholder() {
+function ListPlaceholder({ label }: { label: string }) {
   return (
-    <div role="status" aria-label={copy.loading} className="grid gap-3">
+    <div role="status" aria-label={label} className="grid gap-3">
       {[0, 1].map((row) => (
         <span key={row} className="h-16 animate-pulse rounded-md bg-rule/60 motion-reduce:animate-none" />
       ))}
@@ -18,7 +22,8 @@ function ListPlaceholder() {
 }
 
 /** The groups the signed-in person belongs to, and a form to start one. */
-export default function MyGroupsPage({ searchParams }: PageProps<"/my-groups">) {
+export default async function MyGroupsPage({ searchParams }: PageProps<"/my-groups">) {
+  const copy = GROUPS_COPY[await getLocale()];
   return (
     <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-10 px-4 py-8 md:px-8 md:py-12">
       <div className="grid gap-6">
@@ -26,7 +31,7 @@ export default function MyGroupsPage({ searchParams }: PageProps<"/my-groups">) 
           <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
           <p className="text-base text-muted">{copy.intro}</p>
         </div>
-        <Suspense fallback={<ListPlaceholder />}>
+        <Suspense fallback={<ListPlaceholder label={copy.loading} />}>
           <MyGroupsList searchParams={searchParams} />
         </Suspense>
       </div>

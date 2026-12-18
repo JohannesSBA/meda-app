@@ -1,7 +1,8 @@
 import type { GroupKind, GroupRole } from "@/lib/groups/rules";
+import { defineCopies } from "@/lib/i18n/copy";
 
 /** Words on the groups pages, in one place so they can be translated later. */
-export const GROUPS_COPY = {
+const en = {
   metaTitle: "Your groups · Meda",
   title: "Your groups",
   intro: "Teams, clubs and regular meetups you join or organize.",
@@ -26,9 +27,9 @@ export const GROUPS_COPY = {
   form: {
     title: "Start a group",
     name: "Group name",
-    namePlaceholder: "Bole Tuesday futsal",
+    namePlaceholder: "Bole Tuesday run club",
     kind: "What kind of group is it?",
-    area: "Where do you usually play? (optional)",
+    area: "Where do you usually meet? (optional)",
     areaPlaceholder: "Bole",
     submit: "Start the group",
     submitting: "Starting…",
@@ -42,7 +43,7 @@ export const GROUPS_COPY = {
   detail: {
     metaTitle: "Group · Meda",
     back: "All your groups",
-    playsIn: (area: string) => `Plays in ${area}`,
+    playsIn: (area: string) => `Meets in ${area}`,
     loading: "Loading the group",
     games: {
       title: "Events",
@@ -116,3 +117,120 @@ export const GROUPS_COPY = {
     retry: "Try again",
   },
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const GROUPS_COPY = defineCopies(en, {
+  metaTitle: "ቡድኖችዎ · Meda",
+  title: "ቡድኖችዎ",
+  intro: "የሚቀላቀሏቸው ወይም የሚያስተባብሯቸው ቡድኖች፣ ክለቦች እና መደበኛ ስብሰባዎች።",
+  listLabel: "ቡድኖችዎ",
+  loading: "ቡድኖችዎ እየተጫኑ ነው",
+  kinds: {
+    team: { label: "ቡድን", hint: "በአንድ ስም አብሮ የሚጫወት" },
+    pickup: { label: "መደበኛ ስብሰባ", hint: "በተደጋጋሚ የሚገናኝ ክፍት ፕሮግራም" },
+    club: { label: "ክለብ", hint: "በርካታ ቡድኖችን ወይም እንቅስቃሴዎችን የሚያካሂድ" },
+  },
+  roles: { organizer: "ይህን ቡድን እርስዎ ያስተባብራሉ", member: "አባል" },
+  members: (count: number) => (count === 1 ? "1 አባል" : `${count} አባላት`),
+  empty: {
+    title: "እስካሁን ቡድን ውስጥ የሉም",
+    body: "ቡድን ማለት በተደጋጋሚ የሚያገኟቸው ሰዎች ናቸው፦ ቡድንዎ፣ የሩጫ ክለብዎ ወይም የማክሰኞ ምሽት ክፍልዎ። ከታች አንዱን ይጀምሩ፤ እርስዎ ያስተባብሩታል። የሌላ ሰውን ለመቀላቀል አስተባባሪውን እንዲጨምርዎ ይጠይቁ።",
+  },
+  pastEnd: {
+    title: (page: number) => `በገጽ ${page} ላይ ምንም የለም`,
+    body: "የቡድኖችዎ ዝርዝር አሁን ከዚያ ያነሰ ነው።",
+    firstPage: "ወደ መጀመሪያው ገጽ ይመለሱ",
+  },
+  form: {
+    title: "ቡድን ይጀምሩ",
+    name: "የቡድኑ ስም",
+    namePlaceholder: "የቦሌ ማክሰኞ ሩጫ ክለብ",
+    kind: "ምን ዓይነት ቡድን ነው?",
+    area: "ብዙ ጊዜ የት ትገናኛላችሁ? (አማራጭ)",
+    areaPlaceholder: "ቦሌ",
+    submit: "ቡድኑን ጀምር",
+    submitting: "በመጀመር ላይ…",
+    errors: {
+      nameRequired: "ለቡድኑ ስም ይስጡት።",
+      nameTooLong: "ስሙ ከ60 ቁምፊዎች መብለጥ የለበትም።",
+      kindRequired: "ምን ዓይነት ቡድን እንደሆነ ይምረጡ።",
+      areaTooLong: "አካባቢው ከ60 ቁምፊዎች መብለጥ የለበትም።",
+    },
+  },
+  detail: {
+    metaTitle: "ቡድን · Meda",
+    back: "ሁሉም ቡድኖችዎ",
+    playsIn: (area: string) => `የሚገናኙት በ${area}`,
+    loading: "ቡድኑ እየተጫነ ነው",
+    games: {
+      title: "ዝግጅቶች",
+      schedule: "ዝግጅት ያቅዱ",
+      empty: "የሚመጣ ዝግጅት የለም።",
+      emptyOrganizer: "የሚመጣ ዝግጅት የለም። አንዱን ያቅዱ፤ ሁሉም አባላት ይነገራቸዋል።",
+      membersOnly: "ለአባላት ብቻ",
+      spotsLeft: (left: number) => (left === 1 ? "1 ቦታ ቀርቷል" : `${left} ቦታዎች ቀርተዋል`),
+    },
+    members: {
+      title: "አባላት",
+      unknownName: "አንድ ሰው",
+      you: "(እርስዎ)",
+      roles: { organizer: "አስተባባሪ", member: "አባል" },
+      promote: "አስተባባሪ አድርግ",
+      promoteLabel: (name: string) => `${name}ን አስተባባሪ አድርግ`,
+      remove: "አስወግድ",
+      removeLabel: (name: string) => `${name}ን ከቡድኑ አስወግድ`,
+    },
+    invite: {
+      title: "ሰዎችን ይጋብዙ",
+      body: "ይህን ሊንክ በቴሌግራም፣ በዋትስአፕ ወይም በማንኛውም ቦታ ያጋሩ። የMeda መለያ ያለው ማንኛውም ሰው ሲከፍተው መቀላቀል ይችላል።",
+      label: "የግብዣ ሊንክ",
+      copy: "ሊንኩን ቅዳ",
+      copied: "ተቀድቷል",
+      reset: "አዲስ ሊንክ ፍጠር",
+      resetHint: "የድሮው ሊንክ መሥራት ያቆማል።",
+      resetDone: "አዲሱ ሊንክ ዝግጁ ነው። የድሮው ከእንግዲህ አይሠራም።",
+    },
+    edit: {
+      title: "ቡድኑን ያስተካክሉ",
+      submit: "ለውጦቹን አስቀምጥ",
+      submitting: "በማስቀመጥ ላይ…",
+      saved: "ተቀምጧል።",
+    },
+    leave: {
+      title: "ከቡድኑ ይውጡ",
+      body: "በግብዣ ሊንክ እንደገና መቀላቀል ይችላሉ።",
+      lastBody: "ብቸኛው አባል እርስዎ ነዎት፤ ከወጡ ቡድኑ ይሰረዛል።",
+      submit: "ከቡድኑ ውጣ",
+    },
+    remove: {
+      title: "ቡድኑን ይሰርዙ",
+      body: "ሁሉም ሰው ይወገዳል፤ የግብዣ ሊንኩም መሥራት ያቆማል። አስቀድመው የታቀዱ ዝግጅቶች ይቀራሉ፤ ነገር ግን ለአባላት ብቻ የሆኑት አዲስ ቦታ ማስያዝ አይቀበሉም።",
+      confirm: "ተረድቻለሁ፦ ይህን ቡድን ለሁሉም ሰርዝ",
+      submit: "ቡድኑን ሰርዝ",
+      confirmNeeded: "ለማረጋገጥ ሳጥኑን ምልክት ያድርጉ።",
+    },
+    refusals: {
+      "no-group": "ይህ ቡድን ከእንግዲህ የለም።",
+      "not-member": "ያ ሰው ከእንግዲህ በቡድኑ ውስጥ የለም።",
+      "not-organizer": "ይህን ማድረግ የሚችሉት አስተባባሪዎች ብቻ ናቸው።",
+      self: "ለመውጣት ከታች ያለውን “ከቡድኑ ውጣ” ይጠቀሙ።",
+      organizer: "አስተባባሪዎችን ማስወገድ አይቻልም። ራሳቸው መውጣት ይችላሉ።",
+      "last-organizer": "ከመውጣትዎ በፊት ሌላ ሰው አስተባባሪ ያድርጉ።",
+    },
+  },
+  join: {
+    metaTitle: "ቡድን ይቀላቀሉ · Meda",
+    title: (name: string) => `${name}ን ይቀላቀሉ`,
+    already: "አስቀድመው በዚህ ቡድን ውስጥ ነዎት።",
+    open: "ቡድኑን ክፈት",
+    submit: "ቡድኑን ተቀላቀል",
+    submitting: "በመቀላቀል ላይ…",
+    invalidTitle: "ይህ የግብዣ ሊንክ አይሠራም",
+    invalidBody: "በአዲስ ተተክቶ ሊሆን ይችላል። የቡድኑን አስተባባሪ የአሁኑን ሊንክ ይጠይቁ።",
+  },
+  error: {
+    title: "ቡድኖችዎ አልተጫኑም",
+    body: "በእኛ በኩል ችግር ተፈጥሯል፤ ለቡድናችን ተነግሯል። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    retry: "እንደገና ይሞክሩ",
+  },
+});

@@ -1,4 +1,5 @@
 import { GROUPS_COPY } from "@/lib/groups-copy";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
  * Group rules shared by the database schema, the server and the "Start a group" form.
@@ -37,9 +38,9 @@ function text(formData: FormData, key: string): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
 
-/** Validates the "Start a group" form. */
-export function parseNewGroup(formData: FormData): Parsed<NewGroupInput> {
-  const errors = GROUPS_COPY.form.errors;
+/** Validates the "Start a group" form, with errors in the reader's language. */
+export function parseNewGroup(formData: FormData, locale: Locale = DEFAULT_LOCALE): Parsed<NewGroupInput> {
+  const errors = GROUPS_COPY[locale].form.errors;
   const name = text(formData, "name");
   const kind = text(formData, "kind");
   const area = text(formData, "area");

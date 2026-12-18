@@ -16,11 +16,10 @@ import { NoticeForm } from "@/app/(app)/my-groups/[groupId]/_components/notice-f
 import { actionClassName } from "@/components/ui/action-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { spotsLeft } from "@/lib/events/rules";
-import { GROUPS_COPY as copy } from "@/lib/groups-copy";
+import { GROUPS_COPY } from "@/lib/groups-copy";
 import { loadGroupPage } from "@/lib/groups/service";
 import { eventPath, newGroupGamePath } from "@/lib/routes";
-
-const detail = copy.detail;
+import { getLocale } from "@/lib/i18n/server";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -33,7 +32,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 /** One group, for its members only: anyone else gets a 404, so ids don't reveal that a group exists. */
 export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[groupId]">["params"] }) {
-  const [{ groupId }, user] = await Promise.all([params, getSignedInUser()]);
+  const [{ groupId }, user, locale] = await Promise.all([params, getSignedInUser(), getLocale()]);
+  const copy = GROUPS_COPY[locale];
+  const detail = copy.detail;
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
 
@@ -136,7 +137,7 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
       {isOrganizer ? (
         <Section title={detail.edit.title}>
           <NoticeForm action={editGroupAction.bind(null, group.id)} submit={detail.edit.submit} pending={detail.edit.submitting} className="max-w-xl gap-5">
-            <EditGroupFields name={group.name} kind={group.kind} area={group.area} />
+            <EditGroupFields name={group.name} kind={group.kind} area={group.area} locale={locale} />
           </NoticeForm>
         </Section>
       ) : null}

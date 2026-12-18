@@ -11,7 +11,7 @@ describe("NewGroupForm", () => {
 
     await userEvent.type(screen.getByRole("textbox", { name: "Group name" }), "Bole Lions");
     await userEvent.click(screen.getByRole("radio", { name: /Team/ }));
-    await userEvent.type(screen.getByRole("textbox", { name: /Where do you usually play/ }), "Bole");
+    await userEvent.type(screen.getByRole("textbox", { name: /Where do you usually meet/ }), "Bole");
     await userEvent.click(screen.getByRole("button", { name: "Start the group" }));
 
     const formData = action.mock.calls[0][1];

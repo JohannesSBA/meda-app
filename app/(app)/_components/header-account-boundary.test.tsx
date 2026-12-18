@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HeaderAccountBoundary } from "@/app/(app)/_components/header-account-boundary";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 
-const copy = DASHBOARD_COPY.header;
+const copy = DASHBOARD_COPY.en.header;
 let shouldFail = true;
 
 function Account() {

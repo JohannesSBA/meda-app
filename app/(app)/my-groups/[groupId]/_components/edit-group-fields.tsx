@@ -1,11 +1,13 @@
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { GROUP_AREA_MAX_LENGTH, GROUP_KINDS, GROUP_NAME_MAX_LENGTH, type GroupKind } from "@/lib/groups/rules";
+import type { Locale } from "@/lib/i18n/locales";
 
-const copy = GROUPS_COPY.form;
 
 /** The group's name, kind and area, filled in for an organizer to change. */
-export function EditGroupFields({ name, kind, area }: { name: string; kind: GroupKind; area: string }) {
+export function EditGroupFields({ name, kind, area, locale }: { name: string; kind: GroupKind; area: string; locale: Locale }) {
+  const groups = GROUPS_COPY[locale];
+  const copy = groups.form;
   return (
     <>
       <div className="grid gap-2">
@@ -20,8 +22,8 @@ export function EditGroupFields({ name, kind, area }: { name: string; kind: Grou
           <label key={option} className="flex items-start gap-3 text-base">
             <input type="radio" name="kind" value={option} defaultChecked={option === kind} className="mt-1 size-5 accent-clay" />
             <span className="grid">
-              <span className="font-medium">{GROUPS_COPY.kinds[option].label}</span>
-              <span className="text-sm text-muted">{GROUPS_COPY.kinds[option].hint}</span>
+              <span className="font-medium">{groups.kinds[option].label}</span>
+              <span className="text-sm text-muted">{groups.kinds[option].hint}</span>
             </span>
           </label>
         ))}

@@ -9,3 +9,8 @@ vi.mock("server-only", () => ({}));
 afterEach(() => {
   cleanup();
 });
+
+// Server components read the reader's language from the request's cookie and headers, which tests
+// don't have. They render in English unless a test sets another: vi.mocked(getLocale).mockResolvedValue("am").
+// `lib/i18n/server.test.ts` unmocks it to test the real lookup.
+vi.mock("@/lib/i18n/server", () => ({ getLocale: vi.fn(async () => "en") }));

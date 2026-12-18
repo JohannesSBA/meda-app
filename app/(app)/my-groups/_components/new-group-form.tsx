@@ -6,15 +6,16 @@ import { ActionButton } from "@/components/ui/action-button";
 import { GROUP_AREA_MAX_LENGTH, GROUP_KINDS, GROUP_NAME_MAX_LENGTH } from "@/lib/groups/rules";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import type { NewGroupFormState } from "@/lib/groups/rules";
-
-const copy = GROUPS_COPY.form;
+import { useLocale } from "@/lib/i18n/locale-context";
 
 type NewGroupFormProps = {
   action: (previous: NewGroupFormState, formData: FormData) => Promise<NewGroupFormState>;
 };
 
-/** "Start a group": a name, what kind of group it is, and where it usually plays. */
+/** "Start a group": a name, what kind of group it is, and where it usually meets. */
 export function NewGroupForm({ action }: NewGroupFormProps) {
+  const groups = GROUPS_COPY[useLocale()];
+  const copy = groups.form;
   const [state, formAction, isPending] = useActionState(action, null);
 
   return (
@@ -51,8 +52,8 @@ export function NewGroupForm({ action }: NewGroupFormProps) {
                 defaultChecked={state?.values.kind === kind}
                 className="mt-1 size-4 accent-clay focus-visible:outline-none"
               />
-              <span className="font-medium">{GROUPS_COPY.kinds[kind].label}</span>
-              <span className="col-start-2 text-sm text-muted">{GROUPS_COPY.kinds[kind].hint}</span>
+              <span className="font-medium">{groups.kinds[kind].label}</span>
+              <span className="col-start-2 text-sm text-muted">{groups.kinds[kind].hint}</span>
             </label>
           ))}
         </div>

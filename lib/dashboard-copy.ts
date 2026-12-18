@@ -1,5 +1,6 @@
+import { defineCopies } from "@/lib/i18n/copy";
 /** Every word the signed-in header and dashboard show, in one place so it can be translated later. */
-export const DASHBOARD_COPY = {
+const en = {
   metaTitle: "Dashboard · Meda",
   title: "Dashboard",
   greeting: (name: string) => {
@@ -33,7 +34,7 @@ export const DASHBOARD_COPY = {
     homeLabel: "Meda home",
     signIn: "Sign in",
     searchLabel: "Search events",
-    searchPlaceholder: "Search events",
+    searchPlaceholder: "Search",
     searchSubmit: "Search",
     openMenu: "Open your account menu",
     closeMenu: "Close your account menu",
@@ -41,6 +42,7 @@ export const DASHBOARD_COPY = {
     loadingAccount: "Loading your account",
     accountFailedLabel: "We couldn't load your account. Try again",
     accountFailedRetry: "Retry",
+    language: (language: string) => `Switch language to ${language}`,
   },
   menu: {
     hostEvent: "Host an event",
@@ -58,3 +60,65 @@ export const DASHBOARD_COPY = {
     findEvents: "Find an event",
   },
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const DASHBOARD_COPY = defineCopies(en, {
+  metaTitle: "ዳሽቦርድ · Meda",
+  title: "ዳሽቦርድ",
+  greeting: (name: string) => {
+    const first = name.trim().split(/\s+/)[0];
+    return first ? `እንኳን ደህና መጡ፣ ${first}` : "እንኳን ደህና መጡ";
+  },
+  intro: "ቀጣይ ዝግጅቶችዎ፣ በቅርቡ የሚካሄዱ ዝግጅቶች እና ቡድኖችዎ።",
+  loading: "ዳሽቦርድዎ እየተጫነ ነው",
+  shortcuts: { label: "አቋራጮች", host: "ዝግጅት ያዘጋጁ", find: "ዝግጅት ይፈልጉ" },
+  nextUp: {
+    title: "ቀጣይ",
+    seeAll: "ሁሉንም ዝግጅቶችዎን ይመልከቱ",
+    emptyTitle: "እስካሁን ምንም ቦታ አልያዙም",
+    emptyBody: "ከታች ካሉት በአንዱ ቦታ ይያዙ፣ ወይም የራስዎን ዝግጅት አዘጋጅተው ሊንኩን ያጋሩ።",
+  },
+  soon: {
+    title: "በቅርቡ የሚካሄዱ",
+    hint: "ቀድሞ የሚጀምረው መጀመሪያ፣ ክፍት ቦታ ያላቸው ብቻ።",
+    seeAll: "ሁሉንም ዝግጅቶች ያስሱ",
+    spotsLeft: (left: number) => (left === 1 ? "1 ቦታ ቀርቷል" : `${left} ቦታዎች ቀርተዋል`),
+    emptyTitle: "አሁን ክፍት ዝግጅት የለም",
+    emptyBody: "በቅርቡ ክፍት ቦታ ያለው ዝግጅት የለም። የመጀመሪያውን እርስዎ ያዘጋጁ።",
+  },
+  groups: {
+    title: "ቡድኖችዎ",
+    seeAll: "ሁሉንም ቡድኖችዎን ይመልከቱ",
+    emptyBody: "ቡድኖች ቋሚ ተሳታፊዎችዎን አንድ ላይ ያቆያሉ፦ ቡድን፣ የሩጫ ክለብ፣ ሳምንታዊ ትምህርት።",
+    start: "ቡድን ይጀምሩ",
+  },
+  header: {
+    homeLabel: "የMeda መነሻ ገጽ",
+    signIn: "ይግቡ",
+    searchLabel: "ዝግጅቶችን ይፈልጉ",
+    searchPlaceholder: "ፈልግ",
+    searchSubmit: "ፈልግ",
+    openMenu: "የመለያ ምናሌዎን ይክፈቱ",
+    closeMenu: "የመለያ ምናሌዎን ይዝጉ",
+    menuLabel: "መለያዎ",
+    loadingAccount: "መለያዎ እየተጫነ ነው",
+    accountFailedLabel: "መለያዎን መጫን አልቻልንም። እንደገና ይሞክሩ",
+    accountFailedRetry: "እንደገና ሞክር",
+    language: (language: string) => `ቋንቋውን ወደ ${language} ቀይር`,
+  },
+  menu: {
+    hostEvent: "ዝግጅት ያዘጋጁ",
+    myEvents: "ዝግጅቶችዎ",
+    myGroups: "ቡድኖችዎ",
+    profile: "መገለጫ ይመልከቱ",
+    settings: "ቅንብሮች",
+    signOut: "ይውጡ",
+    signingOut: "በመውጣት ላይ…",
+  },
+  error: {
+    title: "ዳሽቦርድዎን መጫን አልቻልንም",
+    body: "ቦታ ማስያዣዎችዎ እና ዝግጅቶችዎ ደህና ናቸው። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    retry: "እንደገና ይሞክሩ",
+    findEvents: "ዝግጅት ይፈልጉ",
+  },
+});

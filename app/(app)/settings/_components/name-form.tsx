@@ -7,8 +7,7 @@ import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { NAME_MAX_LENGTH } from "@/lib/auth/forms";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
-
-const copy = SETTINGS_COPY.name;
+import { useLocale } from "@/lib/i18n/locale-context";
 
 type NameFormProps = {
   name: string;
@@ -16,6 +15,7 @@ type NameFormProps = {
 };
 
 export function NameForm({ name, action }: NameFormProps) {
+  const copy = SETTINGS_COPY[useLocale()].name;
   const [state, formAction, isPending] = useActionState(action, null);
   const typedName = state && "values" in state ? state.values?.name : undefined;
 

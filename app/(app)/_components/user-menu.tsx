@@ -7,15 +7,14 @@ import { UserAvatar, type AvatarUser } from "@/app/(app)/_components/user-avatar
 import { signOutAction } from "@/app/auth/actions";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
-
-const copy = DASHBOARD_COPY;
+import { useLocale } from "@/lib/i18n/locale-context";
 
 const MENU_LINKS = [
-  { href: SIGNED_IN_ROUTES.newEvent, label: copy.menu.hostEvent },
-  { href: SIGNED_IN_ROUTES.myEvents, label: copy.menu.myEvents },
-  { href: SIGNED_IN_ROUTES.myGroups, label: copy.menu.myGroups },
-  { href: SIGNED_IN_ROUTES.profile, label: copy.menu.profile },
-  { href: SIGNED_IN_ROUTES.settings, label: copy.menu.settings },
+  { href: SIGNED_IN_ROUTES.newEvent, name: "hostEvent" },
+  { href: SIGNED_IN_ROUTES.myEvents, name: "myEvents" },
+  { href: SIGNED_IN_ROUTES.myGroups, name: "myGroups" },
+  { href: SIGNED_IN_ROUTES.profile, name: "profile" },
+  { href: SIGNED_IN_ROUTES.settings, name: "settings" },
 ] as const;
 
 const ITEM =
@@ -27,6 +26,7 @@ const ITEM =
  * on a click outside, and when a link is followed.
  */
 export function UserMenu({ user }: { user: AvatarUser }) {
+  const copy = DASHBOARD_COPY[useLocale()];
   const [isOpen, setIsOpen] = useState(false);
   const [signOutState, signOut, isSigningOut] = useActionState(signOutAction, null);
   const panelId = useId();
@@ -81,10 +81,10 @@ export function UserMenu({ user }: { user: AvatarUser }) {
         </div>
         <nav aria-label={copy.header.menuLabel} className="border-t border-rule pt-2">
           <ul className="grid gap-0.5">
-            {MENU_LINKS.map(({ href, label }) => (
+            {MENU_LINKS.map(({ href, name }) => (
               <li key={href}>
                 <Link href={href} onClick={() => setIsOpen(false)} className={ITEM}>
-                  {label}
+                  {copy.menu[name]}
                 </Link>
               </li>
             ))}

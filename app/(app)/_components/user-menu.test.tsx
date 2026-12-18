@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
+import { LocaleProvider } from "@/lib/i18n/locale-context";
 
 // The Server Action is faked at its module; nothing here reaches Neon Auth.
 const signOutAction = vi.hoisted(() => vi.fn());
@@ -10,7 +11,7 @@ vi.mock("@/app/auth/actions", () => ({ signOutAction }));
 const { UserMenu } = await import("@/app/(app)/_components/user-menu");
 
 const user = { name: "Abebe Bikila", email: "abebe@example.com" };
-const { header, menu } = DASHBOARD_COPY;
+const { header, menu } = DASHBOARD_COPY.en;
 
 function openButton() {
   return screen.getByRole("button", { name: header.openMenu });
@@ -92,5 +93,18 @@ describe("UserMenu", () => {
 
     expect(signOutAction).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't sign you out.");
+  });
+
+  it("speaks the reader's language from the page's locale", async () => {
+    const am = DASHBOARD_COPY.am;
+    render(
+      <LocaleProvider locale="am">
+        <UserMenu user={user} />
+      </LocaleProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: am.header.openMenu }));
+    const nav = screen.getByRole("navigation", { name: am.header.menuLabel });
+    expect(within(nav).getByRole("link", { name: am.menu.settings })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("button", { name: am.menu.signOut })).toBeInTheDocument();
   });
 });

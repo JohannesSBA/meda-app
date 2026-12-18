@@ -1,5 +1,6 @@
+import { defineCopies } from "@/lib/i18n/copy";
 /** Words on the settings page, in one place so they can be translated later. */
-export const SETTINGS_COPY = {
+const en = {
   metaTitle: "Settings · Meda",
   title: "Settings",
   loading: "Loading your settings",
@@ -24,6 +25,11 @@ export const SETTINGS_COPY = {
     pending: "Changing…",
     saved: "Password changed. Your other devices are signed out.",
   },
+  language: {
+    title: "Language",
+    label: "Language Meda is shown in",
+    body: "Your choice is remembered on this browser. The translation is still in progress, so some screens are still in English.",
+  },
   notifications: {
     title: "Notifications",
     body: "Choices about which notifications you get will appear here once notifications arrive.",
@@ -43,3 +49,54 @@ export const SETTINGS_COPY = {
     retry: "Try again",
   },
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const SETTINGS_COPY = defineCopies(en, {
+  metaTitle: "ቅንብሮች · Meda",
+  title: "ቅንብሮች",
+  loading: "ቅንብሮችዎ እየተጫኑ ነው",
+  name: {
+    title: "ስም",
+    label: "ስምዎ",
+    hint: "ለአዘጋጆች እና በመገለጫዎ ላይ ይታያል።",
+    submit: "ስሙን አስቀምጥ",
+    pending: "በማስቀመጥ ላይ…",
+    saved: "ስምዎ ተቀምጧል።",
+  },
+  email: {
+    title: "ኢሜይል",
+    body: "በዚህ አድራሻ ይገባሉ። እስካሁን መቀየር አይቻልም።",
+  },
+  password: {
+    title: "የይለፍ ቃል",
+    current: "የአሁኑ የይለፍ ቃል",
+    next: "አዲስ የይለፍ ቃል",
+    hint: "ቢያንስ 8 ቁምፊዎች። ሲቀይሩት በሌሎች መሣሪያዎችዎ ላይ ይወጣሉ።",
+    submit: "የይለፍ ቃል ቀይር",
+    pending: "በመቀየር ላይ…",
+    saved: "የይለፍ ቃልዎ ተቀይሯል። ከሌሎች መሣሪያዎችዎ ወጥተዋል።",
+  },
+  language: {
+    title: "ቋንቋ",
+    label: "Meda የሚታይበት ቋንቋ",
+    body: "ምርጫዎ በዚህ አሳሽ ላይ ይታወሳል። ትርጉሙ ገና በሂደት ላይ ነው፤ አንዳንድ ገጾች አሁንም በእንግሊዝኛ ናቸው።",
+  },
+  notifications: {
+    title: "ማሳወቂያዎች",
+    body: "የትኞቹን ማሳወቂያዎች እንደሚያገኙ የሚመርጡበት ቦታ ማሳወቂያዎች ሲጀምሩ እዚህ ይታያል።",
+  },
+  delete: {
+    title: "መለያዎን ይሰርዙ",
+    body: "ይህ መለያዎን ያጠፋል፤ ከሁሉም ቦታ ያስወጣዎታል። መልሶ ማግኘት አይቻልም።",
+    password: "የይለፍ ቃልዎ",
+    confirm: "መለያዬ ለዘለቄታው እንደሚሰረዝ ተረድቻለሁ",
+    submit: "መለያዬን ሰርዝ",
+    pending: "በመሰረዝ ላይ…",
+    failed: "መለያዎን መሰረዝ አልቻልንም፤ ምንም አልተወገደም። ለቡድናችን ተነግሯል። ቆይተው እንደገና ይሞክሩ።",
+  },
+  error: {
+    title: "ቅንብሮችዎ አልተጫኑም",
+    body: "በእኛ በኩል ችግር ተፈጥሯል፤ ለቡድናችን ተነግሯል። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    retry: "እንደገና ይሞክሩ",
+  },
+});

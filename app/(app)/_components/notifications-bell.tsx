@@ -4,12 +4,15 @@ import { BellIcon } from "@/app/(app)/_components/icons";
 import { getSignedInUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { reportError } from "@/lib/errors";
-import { NOTIFICATIONS_COPY as copy } from "@/lib/notifications-copy";
+import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
 import { countUnread } from "@/lib/notifications/queries";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
+import { getLocale } from "@/lib/i18n/server";
 
 /** The bell link, with a count when something is unread. Also the fallback while the count loads. */
-export function BellLink({ unread = 0 }: { unread?: number }) {
+export function BellLink({ unread = 0, locale = DEFAULT_LOCALE }: { unread?: number; locale?: Locale }) {
+  const copy = NOTIFICATIONS_COPY[locale];
   return (
     <Link
       href={SIGNED_IN_ROUTES.notifications}
@@ -35,6 +38,7 @@ export function BellLink({ unread = 0 }: { unread?: number }) {
  * layout) never breaks over a badge.
  */
 export async function NotificationsBell() {
+  const locale = await getLocale();
   let unread = 0;
   let userId: string | undefined;
   try {
@@ -46,9 +50,9 @@ export async function NotificationsBell() {
     unstable_rethrow(error);
     await reportError(error, { operation: "notifications.count_unread", userId });
     // The lookup failed, so we can't tell who this is: show the plain bell rather than nothing.
-    return <BellLink />;
+    return <BellLink locale={locale} />;
   }
   // Public screens (event browsing) use this header too; signed-out visitors have no notifications.
   if (!userId) return null;
-  return <BellLink unread={unread} />;
+  return <BellLink unread={unread} locale={locale} />;
 }

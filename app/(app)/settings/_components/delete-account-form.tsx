@@ -6,8 +6,7 @@ import { FormStatus } from "@/app/(app)/settings/_components/form-status";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
-
-const copy = SETTINGS_COPY.delete;
+import { useLocale } from "@/lib/i18n/locale-context";
 
 type DeleteAccountFormProps = {
   action: (previous: SettingsFormState, formData: FormData) => Promise<SettingsFormState>;
@@ -15,6 +14,7 @@ type DeleteAccountFormProps = {
 
 /** Needs the password and a ticked box, so an account is never deleted by a stray tap. */
 export function DeleteAccountForm({ action }: DeleteAccountFormProps) {
+  const copy = SETTINGS_COPY[useLocale()].delete;
   const [state, formAction, isPending] = useActionState(action, null);
 
   return (
