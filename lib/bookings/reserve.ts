@@ -1,6 +1,7 @@
 import type { Database } from "@/lib/db/client";
 import { decideBooking, decideCancel, type BookingRefusal, type CancelRefusal } from "@/lib/bookings/rules";
 import { type BookableEvent, findBooking, liveSpotsTaken, lockEventForBooking, markBookingCancelled, saveBooking } from "@/lib/bookings/queries";
+import { isMemberOf } from "@/lib/groups/queries";
 import { notify } from "@/lib/notifications/queries";
 import { markRefundDue } from "@/lib/payments/queries";
 import { rememberPerson } from "@/lib/people/queries";
@@ -30,7 +31,8 @@ export async function reserveSpots(
           findBooking(tx, { eventId, userId: user.id }),
         ])
       : [0, null];
-    const decision = decideBooking({ event, taken, existing, userId: user.id, spots, now });
+    const isGroupMember = event?.membersOnly && event.groupId ? await isMemberOf(tx, { groupId: event.groupId, userId: user.id }) : false;
+    const decision = decideBooking({ event, taken, existing, userId: user.id, isGroupMember, spots, now });
     if (!decision.ok) return decision;
     if (!event) throw new Error("decideBooking accepted a booking for a missing event");
 

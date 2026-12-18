@@ -2,7 +2,8 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, groupMembers, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { createGroup } from "@/lib/groups/queries";
 import { createTestDb } from "@/lib/db/test-db";
 import { isLiveBooking, PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
 import { liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
@@ -107,6 +108,17 @@ describe("reserveSpots and cancelSpots", () => {
     expect(
       await reserveSpots(db, { eventId: "00000000-0000-4000-8000-000000000000", user: guest, spots: 1, now }),
     ).toEqual({ ok: false, reason: "not-found" });
+  });
+
+  it("refuses cancelled events, and lets only group members book a members-only game", async () => {
+    const cancelled = await addEvent({ priceSantim: 0, cancelledAt: now });
+    expect(await reserveSpots(db, { eventId: cancelled, user: guest, spots: 1, now })).toEqual({ ok: false, reason: "cancelled" });
+
+    const groupId = await createGroup(db, { userId: "host", input: { name: "Bole Lions", kind: "team", area: "" } });
+    const game = await addEvent({ priceSantim: 0, groupId, membersOnly: true });
+    expect(await reserveSpots(db, { eventId: game, user: guest, spots: 1, now })).toEqual({ ok: false, reason: "members-only" });
+    await db.insert(groupMembers).values({ groupId, userId: guest.id });
+    expect(await reserveSpots(db, { eventId: game, user: guest, spots: 1, now })).toMatchObject({ ok: true, status: "confirmed" });
   });
 
   it("cancels a booking, frees its spots and lets the person book again", async () => {

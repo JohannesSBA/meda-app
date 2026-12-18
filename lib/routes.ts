@@ -19,7 +19,24 @@ export const SIGNED_IN_ROUTES = {
   newEvent: "/events/new",
   /** A guest's tickets, one page each under it (issue #31). */
   tickets: "/tickets",
+  /** Group invite links, one per group (issue #34). Needs an account, so joining knows who joins. */
+  join: "/join",
 } as const;
+
+/** A group's own page. */
+export function groupPath(groupId: string): string {
+  return `${SIGNED_IN_ROUTES.myGroups}/${encodeURIComponent(groupId)}`;
+}
+
+/** A group's invite link (issue #34). */
+export function joinPath(inviteCode: string): string {
+  return `${SIGNED_IN_ROUTES.join}/${encodeURIComponent(inviteCode)}`;
+}
+
+/** "Host an event", set up to schedule a game for the group (issue #34). */
+export function newGroupGamePath(groupId: string): string {
+  return `${SIGNED_IN_ROUTES.newEvent}?${new URLSearchParams({ group: groupId })}`;
+}
 
 /** A guest's ticket for one booking. */
 export function ticketPath(bookingId: string): string {

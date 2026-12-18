@@ -8,6 +8,7 @@ const event = {
   priceSantim: 15000,
   capacity: 10,
   cancelledAt: null,
+  membersOnly: false,
 };
 const base = { event, taken: 0, existing: null, userId: "player", spots: 2, now: NOW };
 
@@ -44,6 +45,12 @@ describe("decideBooking", () => {
 
   it("refuses cancelled events", () => {
     expect(decideBooking({ ...base, event: { ...event, cancelledAt: NOW } })).toEqual({ ok: false, reason: "cancelled" });
+  });
+
+  it("lets only group members book a members-only game", () => {
+    const game = { ...event, membersOnly: true };
+    expect(decideBooking({ ...base, event: game })).toEqual({ ok: false, reason: "members-only" });
+    expect(decideBooking({ ...base, event: game, isGroupMember: true }).ok).toBe(true);
   });
 
   it("refuses unknown, started and own events, double bookings and bad spot counts", () => {

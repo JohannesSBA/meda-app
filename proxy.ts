@@ -74,5 +74,6 @@ export const config = {
     "/events/:eventId/check-in",
     "/events/:eventId/manage",
     "/tickets/:path*",
+    "/join/:path*",
   ],
 };

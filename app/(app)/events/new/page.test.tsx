@@ -5,8 +5,17 @@ const signedInUser = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/(app)/events/new/actions", () => ({ createEventAction: vi.fn() }));
 vi.mock("@/app/(app)/events/new/_components/new-event-form", () => ({
-  NewEventForm: ({ minDate }: { minDate: string }) => <p>form from {minDate}</p>,
+  NewEventForm: ({ minDate, group }: { minDate: string; group?: { name: string } }) => (
+    <p>
+      form from {minDate}
+      {group ? ` for ${group.name}` : ""}
+    </p>
+  ),
 }));
+const groupForMember = vi.fn();
+vi.mock("@/lib/db/client", () => ({ getDb: () => ({}) }));
+vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
+vi.mock("@/lib/groups/queries", () => ({ getGroupForMember: (_db: unknown, input: unknown) => groupForMember(input) }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);
@@ -16,10 +25,10 @@ vi.mock("next/navigation", () => ({
 const { default: NewEventPage } = await import("@/app/(app)/events/new/page");
 
 /** Renders the page and awaits its async part, the way the Suspense boundary would. */
-async function renderPage() {
-  const page = NewEventPage();
+async function renderPage(params: Record<string, string> = {}) {
+  const page = NewEventPage({ searchParams: Promise.resolve(params), params: Promise.resolve({}) } as PageProps<"/events/new">);
   const suspense = page.props.children[1];
-  render(await suspense.props.children.type());
+  render(await suspense.props.children.type(suspense.props.children.props));
 }
 
 beforeEach(() => {
@@ -35,6 +44,21 @@ describe("NewEventPage", () => {
     signedInUser.mockResolvedValue({ id: "u1", name: "Abebe", email: "a@example.com" });
     await renderPage();
     // 22:00 UTC is already the 19th in Addis Ababa.
+    expect(screen.getByText("form from 2026-12-19")).toBeInTheDocument();
+  });
+
+  it("sets the form up for a group game when an organizer schedules one", async () => {
+    signedInUser.mockResolvedValue({ id: "u1", name: "Abebe", email: "a@example.com" });
+    groupForMember.mockResolvedValue({ id: "g1", name: "Bole Lions", role: "organizer" });
+    await renderPage({ group: "g1" });
+    expect(groupForMember).toHaveBeenCalledWith({ groupId: "g1", userId: "u1" });
+    expect(screen.getByText("form from 2026-12-19 for Bole Lions")).toBeInTheDocument();
+  });
+
+  it("leaves the group out for a member who isn't an organizer", async () => {
+    signedInUser.mockResolvedValue({ id: "u1", name: "Abebe", email: "a@example.com" });
+    groupForMember.mockResolvedValue({ id: "g1", name: "Bole Lions", role: "member" });
+    await renderPage({ group: "g1" });
     expect(screen.getByText("form from 2026-12-19")).toBeInTheDocument();
   });
 

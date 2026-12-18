@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
+import { events, groupMembers, userProfiles } from "@/lib/db/schema";
 import { createGroup } from "@/lib/groups/queries";
 
 let db: Database;
@@ -21,6 +22,15 @@ const notFound = vi.fn(() => {
   throw new Error("not found");
 });
 vi.mock("next/navigation", () => ({ notFound, redirect: vi.fn(), unstable_rethrow: () => {} }));
+vi.mock("next/cache", () => ({ io: async () => {}, refresh: vi.fn() }));
+vi.mock("@/app/(app)/my-groups/[groupId]/actions", () => ({
+  deleteGroupAction: vi.fn(),
+  editGroupAction: vi.fn(),
+  leaveGroupAction: vi.fn(),
+  promoteMemberAction: vi.fn(),
+  removeMemberAction: vi.fn(),
+  resetInviteAction: vi.fn(),
+}));
 
 const { GroupDetails } = await import("@/app/(app)/my-groups/[groupId]/_components/group-details");
 
@@ -40,10 +50,63 @@ describe("GroupDetails", () => {
     render(await GroupDetails({ params: Promise.resolve({ groupId }) }));
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Bole Lions");
-    expect(screen.getByText("Club")).toBeInTheDocument();
+    expect(screen.getAllByText("Club")[0]).toBeInTheDocument();
     expect(screen.getByText("Plays in Bole")).toBeInTheDocument();
     expect(screen.getByText("1 member")).toBeInTheDocument();
     expect(screen.getByText("You organize this group")).toBeInTheDocument();
+    expect((screen.getByLabelText("Invite link") as HTMLInputElement).value).toMatch(/\/join\/[0-9a-f]{32}$/);
+    expect(screen.getByRole("link", { name: "Schedule a game" })).toHaveAttribute("href", `/events/new?group=${groupId}`);
+    expect(screen.getByRole("button", { name: "Delete group" })).toBeInTheDocument();
+  });
+
+  it("lists members with names, upcoming games, and member-only controls for organizers", async () => {
+    signedInUser.mockResolvedValue({ id: "org" });
+    const groupId = await createGroup(db, { userId: "org", input: { name: "Kazanchis 7s", kind: "team", area: "" } });
+    await db.insert(groupMembers).values({ groupId, userId: "abebe" });
+    await db.insert(userProfiles).values([
+      { userId: "org", name: "Organizer One", updatedAt: new Date() },
+      { userId: "abebe", name: "Abebe Bikila", updatedAt: new Date() },
+    ]);
+    await db.insert(events).values({
+      title: "Tuesday 7s",
+      kind: "7-a-side",
+      venue: "Kazanchis turf",
+      area: "Kazanchis",
+      latitude: 9.0,
+      longitude: 38.7,
+      startsAt: new Date("2099-01-01T15:00:00Z"),
+      durationMinutes: 90,
+      priceSantim: 0,
+      capacity: 14,
+      organizerId: "org",
+      groupId,
+      membersOnly: true,
+    });
+
+    render(await GroupDetails({ params: Promise.resolve({ groupId }) }));
+
+    const members = screen.getByRole("region", { name: "Members" });
+    expect(members).toHaveTextContent("Organizer One (you)");
+    expect(members).toHaveTextContent("Abebe Bikila");
+    expect(screen.getByRole("button", { name: "Make Abebe Bikila an organizer" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Abebe Bikila from the group" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tuesday 7s" })).toBeInTheDocument();
+    expect(screen.getByText("Members only · 14 spots left")).toBeInTheDocument();
+    // The only organizer, with others in the group, is asked to hand over before leaving.
+    expect(screen.getByText("Make someone else an organizer before you leave.")).toBeInTheDocument();
+  });
+
+  it("shows members no organizer controls and no invite link", async () => {
+    const groupId = await createGroup(db, { userId: "boss", input: { name: "Piassa runners", kind: "club", area: "" } });
+    await db.insert(groupMembers).values({ groupId, userId: "member-me" });
+    signedInUser.mockResolvedValue({ id: "member-me" });
+
+    render(await GroupDetails({ params: Promise.resolve({ groupId }) }));
+
+    expect(screen.queryByLabelText("Invite link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Schedule a game" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leave group" })).toBeInTheDocument();
   });
 
   it("is a 404 for anyone outside the group", async () => {
@@ -57,7 +120,7 @@ describe("GroupDetails", () => {
     brokenDb = true;
     const groupId = "6f1c9a52-4d7e-4b8a-9c3f-2a1b0c9d8e7f";
     await expect(GroupDetails({ params: Promise.resolve({ groupId }) })).rejects.toThrow("database down");
-    expect(report).toHaveBeenCalledWith(expect.any(Error), { operation: "groups.details", userId: "user-me", details: { groupId } });
+    expect(report).toHaveBeenCalledWith(expect.any(Error), { operation: "groups.page", userId: "user-me", details: { groupId } });
     brokenDb = false;
   });
 });

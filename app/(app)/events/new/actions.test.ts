@@ -37,7 +37,7 @@ function form(overrides: Record<string, string> = {}): FormData {
 beforeEach(() => {
   vi.clearAllMocks();
   signedInUser.mockResolvedValue({ id: "host-1", name: "Abebe Bikila", email: "abebe@example.com" });
-  hostEvent.mockResolvedValue("3f2b8c1e-9d4a-4b6e-8f00-1234567890ab");
+  hostEvent.mockResolvedValue({ ok: true, eventId: "3f2b8c1e-9d4a-4b6e-8f00-1234567890ab" });
 });
 
 describe("createEventAction", () => {
@@ -47,7 +47,21 @@ describe("createEventAction", () => {
       host: { id: "host-1", name: "Abebe Bikila" },
       input: expect.objectContaining({ title: "Friday night 5-a-side", priceSantim: 15000, startsAt: new Date("2099-12-19T13:00:00Z") }),
       now: expect.any(Date),
+      group: undefined,
     });
+  });
+
+  it("schedules a game for the group in the form, and explains when the host can't", async () => {
+    const groupId = "6b1d2c3e-4f50-4a61-8b72-93a4b5c6d7e8";
+    const data = form();
+    data.set("groupId", groupId);
+    data.set("membersOnly", "yes");
+    await expect(createEventAction(null, data)).rejects.toThrow("redirect:/events/");
+    expect(hostEvent).toHaveBeenCalledWith(expect.objectContaining({ group: { id: groupId, membersOnly: true } }));
+
+    hostEvent.mockResolvedValue({ ok: false, reason: "not-organizer" });
+    const state = await createEventAction(null, data);
+    expect(state?.formError).toBe("Only the group's organizers can schedule its games.");
   });
 
   it("returns the errors and stores nothing when the form is wrong", async () => {

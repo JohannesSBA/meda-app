@@ -16,6 +16,8 @@ export const EVENT_PAGE_COPY = {
   spots: "Spots",
   host: "Host",
   unknownHost: "A Meda host",
+  group: "Group",
+  membersOnlyGame: (group: string) => `${group} (members only)`,
   pricePerSpot: (santim: number) => (santim === 0 ? "Free" : `${formatEtb(santim)} a spot`),
   spotsLeft: (left: number, capacity: number) =>
     left === 0 ? `Full · all ${capacity} taken` : `${left} of ${capacity} left`,

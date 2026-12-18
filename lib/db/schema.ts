@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   customType,
   doublePrecision,
@@ -11,6 +12,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
@@ -49,12 +51,20 @@ export const events = pgTable(
     organizerId: text("organizer_id"),
     /** When the host cancelled it (issue #32). Cancelled events leave search and the map; their bookings are cancelled too. */
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
+    /** The group this is a game of (issue #34), if any. Deleting the group keeps the event. */
+    groupId: uuid("group_id").references((): AnyPgColumn => groups.id, { onDelete: "set null" }),
+    /**
+     * Only members of `groupId` can book. Such events stay out of search, the map and the dashboard.
+     * If the group is deleted, nobody can book any more spots.
+     */
+    membersOnly: boolean("members_only").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
   },
   (table) => [
     index("events_starts_at_idx").on(table.startsAt),
+    index("events_group_idx").on(table.groupId, table.startsAt),
     index("events_location_idx").on(table.latitude, table.longitude),
     index("events_organizer_idx").on(table.organizerId, table.startsAt),
     check("events_title_not_blank", sql`length(trim(${table.title})) > 0`),
@@ -175,11 +185,19 @@ export const groups = pgTable(
     area: text("area").notNull().default(""),
     /** Neon Auth user id of whoever started the group (users live in the `neon_auth` schema). */
     createdBy: text("created_by").notNull(),
+    /**
+     * The secret in the group's invite link (/join/<code>, issue #34): 32 random hex characters.
+     * Organizers can replace it, which stops the old link working.
+     */
+    inviteCode: text("invite_code")
+      .notNull()
+      .default(sql`replace(gen_random_uuid()::text, '-', '')`),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
   },
   (table) => [
+    uniqueIndex("groups_invite_code_idx").on(table.inviteCode),
     check("groups_name_not_blank", sql`length(trim(${table.name})) > 0`),
     check("groups_kind_known", sql`${table.kind} in (${sql.raw(GROUP_KINDS.map((kind) => `'${kind}'`).join(", "))})`),
   ],

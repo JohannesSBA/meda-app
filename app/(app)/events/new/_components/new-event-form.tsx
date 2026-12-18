@@ -18,6 +18,8 @@ type NewEventFormProps = {
   initial?: Record<NewEventField, string>;
   /** Button words; "Publish event" by default. */
   submitLabels?: { idle: string; pending: string };
+  /** The group this is a game of, when an organizer schedules one from the group's page (issue #34). */
+  group?: { id: string; name: string };
 };
 
 /** Props an input needs to show its label, hint and error together. */
@@ -49,7 +51,7 @@ function FieldMessage({ field, state, hint }: { field: NewEventField; state: New
  * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
  * server. Also the host's edit form, started from `initial`.
  */
-export function NewEventForm({ action, minDate, initial, submitLabels }: NewEventFormProps) {
+export function NewEventForm({ action, minDate, initial, submitLabels, group }: NewEventFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
   const value = (field: NewEventField) => state?.values[field] ?? initial?.[field];
   const fields = copy.fields;
@@ -171,6 +173,25 @@ export function NewEventForm({ action, minDate, initial, submitLabels }: NewEven
           <FieldMessage field="capacity" state={state} hint={fields.capacity.hint} />
         </div>
       </section>
+
+      {group ? (
+        <fieldset className="grid gap-3 border-t border-rule pt-6">
+          <legend className="text-lg font-semibold">{copy.group.legend(group.name)}</legend>
+          <input type="hidden" name="groupId" value={group.id} />
+          <label className="flex items-start gap-3 text-base">
+            <input
+              type="checkbox"
+              name="membersOnly"
+              value="yes"
+              className="mt-1 size-5 accent-clay"
+            />
+            <span className="grid gap-0.5">
+              <span className="font-medium">{copy.group.membersOnly}</span>
+              <span className="text-sm text-muted">{copy.group.membersOnlyHint}</span>
+            </span>
+          </label>
+        </fieldset>
+      ) : null}
 
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? (submitLabels?.pending ?? copy.submitting) : (submitLabels?.idle ?? copy.submit)}

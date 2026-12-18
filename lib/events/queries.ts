@@ -1,5 +1,5 @@
 import { and, asc, between, eq, gt, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
-import { bookings, events, userProfiles, type EventRow } from "@/lib/db/schema";
+import { bookings, events, groups, userProfiles, type EventRow } from "@/lib/db/schema";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
 import { myEventRole, type MyEvent } from "@/lib/events/rules";
@@ -45,7 +45,14 @@ export async function searchEvents(
   const rows = await db
     .select()
     .from(events)
-    .where(and(sql`not ${finishedSql(now)}`, isNull(events.cancelledAt), ...searchWords(query).map(wordMatches)))
+    .where(
+      and(
+        sql`not ${finishedSql(now)}`,
+        isNull(events.cancelledAt),
+        eq(events.membersOnly, false),
+        ...searchWords(query).map(wordMatches),
+      ),
+    )
     .orderBy(asc(events.startsAt), asc(events.id))
     .limit(limit)
     .offset(offset);
@@ -122,25 +129,35 @@ export type EventDetails = {
   spotsTaken: number;
   /** The host's name, or null when Meda doesn't know it (an older event, or a deleted account). */
   hostName: string | null;
+  /** The name of the group this is a game of, if any (issue #34). */
+  groupName: string | null;
 };
 
 /** The event with this id, or null when there is none (a malformed id included). */
 export async function getEventDetails(db: Database, eventId: string, now: Date): Promise<EventDetails | null> {
   if (!isUuid(eventId)) return null;
   const [row] = await db
-    .select({ event: events, spotsTaken: spotsTakenSql(now), hostName: userProfiles.name })
+    .select({ event: events, spotsTaken: spotsTakenSql(now), hostName: userProfiles.name, groupName: groups.name })
     .from(events)
     .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
+    .leftJoin(groups, eq(groups.id, events.groupId))
     .where(eq(events.id, eventId));
   return row ?? null;
 }
 
 /** Stores a new event hosted by `organizerId`. Returns its id. */
-export async function insertEvent(db: Database, { organizerId, input }: { organizerId: string; input: NewEventInput }): Promise<string> {
+export async function insertEvent(
+  db: Database,
+  {
+    organizerId,
+    input,
+    group,
+  }: { organizerId: string; input: NewEventInput; group?: { id: string; membersOnly: boolean } },
+): Promise<string> {
   if (!organizerId) throw new Error("insertEvent needs the host's id");
   const [row] = await db
     .insert(events)
-    .values({ ...input, organizerId })
+    .values({ ...input, organizerId, groupId: group?.id ?? null, membersOnly: group?.membersOnly ?? false })
     .returning({ id: events.id });
   return row.id;
 }
@@ -182,6 +199,7 @@ export async function listEventsInArea(
         between(events.longitude, bounds.west, bounds.east),
         sql`not ${finishedSql(now)}`,
         isNull(events.cancelledAt),
+        eq(events.membersOnly, false),
       ),
     )
     .orderBy(asc(events.startsAt), asc(events.id))
@@ -210,6 +228,7 @@ export async function listHappeningSoon(
       and(
         gt(events.startsAt, now),
         isNull(events.cancelledAt),
+        eq(events.membersOnly, false),
         or(isNull(events.organizerId), ne(events.organizerId, userId)),
         sql`${taken} < ${events.capacity}`,
         sql`not exists (
@@ -218,6 +237,19 @@ export async function listHappeningSoon(
         )`,
       ),
     )
+    .orderBy(asc(events.startsAt), asc(events.id))
+    .limit(limit);
+}
+
+/** The group's games that haven't finished or been cancelled, soonest first, at most `limit`. */
+export async function listGroupGames(
+  db: Database,
+  { groupId, now, limit }: { groupId: string; now: Date; limit: number },
+): Promise<OpenEvent[]> {
+  return db
+    .select({ event: events, spotsTaken: spotsTakenSql(now) })
+    .from(events)
+    .where(and(eq(events.groupId, groupId), isNull(events.cancelledAt), sql`not ${finishedSql(now)}`))
     .orderBy(asc(events.startsAt), asc(events.id))
     .limit(limit);
 }
