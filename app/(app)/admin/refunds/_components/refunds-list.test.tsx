@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
 // The forms post to server actions; only their wiring matters here.
 vi.mock("@/app/(app)/admin/refunds/actions", () => ({
   refundWithChapaAction: vi.fn(),
+  retryRefundAction: vi.fn(),
   checkRefundAction: vi.fn(),
   markRefundedAction: vi.fn(),
 }));
@@ -90,6 +91,17 @@ async function seed() {
       createdAt: new Date("2026-12-11T08:00:00Z"),
     },
     { txRef: "meda-00000000000000000000000000000003", eventId, userId: "guest", amountSantim: 15000, spots: 1, status: "paid" },
+    {
+      txRef: "meda-00000000000000000000000000000005",
+      payerEmail: "lost@example.com",
+      amountSantim: 7000,
+      spots: 1,
+      chapaReference: "APx85",
+      status: "refund_pending",
+      refundMethod: "chapa",
+      refundRequestedAt: new Date("2026-12-13T09:00:00Z"),
+      createdAt: new Date("2026-12-13T08:00:00Z"),
+    },
     { txRef: "meda-00000000000000000000000000000004", payerEmail: "noref@example.com", amountSantim: 5000, spots: 1, status: "refund_due", createdAt: new Date("2026-12-12T08:00:00Z") },
   ]);
 }
@@ -119,7 +131,13 @@ describe("RefundsList", () => {
     expect(within(noReference).queryByRole("button", { name: "Refund with Chapa" })).not.toBeInTheDocument();
     expect(within(noReference).getByRole("button", { name: "Mark refunded" })).toBeInTheDocument();
 
-    expect(screen.getAllByRole("article")).toHaveLength(3);
+    // Sent, but Chapa's answer was lost: offer a retry, not a check.
+    const lost = screen.getByRole("article", { name: "lost@example.com, 70 ETB" });
+    expect(within(lost).getByText(/^Sent to Chapa .+, but Chapa didn't confirm it\.$/)).toBeInTheDocument();
+    expect(within(lost).getByRole("button", { name: "Try again with Chapa" })).toBeInTheDocument();
+    expect(within(lost).queryByRole("button", { name: "Check with Chapa" })).not.toBeInTheDocument();
+
+    expect(screen.getAllByRole("article")).toHaveLength(4);
   });
 
   it("says what the last action did, ignoring notices it doesn't know", async () => {

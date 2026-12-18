@@ -90,9 +90,9 @@ export const addPayoutAccount = withErrorReporting(
 /** An event's earnings for its host's manage screen. Call only after checking they host it. */
 export const loadHostEarnings = withErrorReporting(
   ({ eventId, hostId }: { eventId: string; hostId: string }) => ({ operation: "payouts.earnings", userId: hostId, details: { eventId } }),
-  async ({ eventId, hostId }: { eventId: string; hostId: string }): Promise<{ earnings: Earnings; hasPayoutAccount: boolean; feeBasisPoints: number }> => {
+  async ({ eventId, hostId }: { eventId: string; hostId: string }): Promise<{ earnings: Earnings; hasPayoutAccount: boolean }> => {
     const db = getDb();
     const [earnings, account] = await Promise.all([eventEarnings(db, eventId), findPayoutAccount(db, hostId)]);
-    return { earnings, hasPayoutAccount: account !== null, feeBasisPoints: readFeeBasisPoints() };
+    return { earnings, hasPayoutAccount: account !== null };
   },
 );

@@ -20,6 +20,8 @@ const en = {
   waiting: (since: string) => `Sent to Chapa ${since}. Waiting for Chapa to finish.`,
   refundWithChapa: "Refund with Chapa",
   checkWithChapa: "Check with Chapa",
+  retryWithChapa: "Try again with Chapa",
+  unconfirmedSince: (since: string) => `Sent to Chapa ${since}, but Chapa didn't confirm it.`,
   markRefunded: "Mark refunded",
   markRefundedHint: "Use Mark refunded after refunding it yourself in Chapa's dashboard.",
   notices: {
@@ -30,6 +32,8 @@ const en = {
     "not-owed": "That payment isn't owed any more. Someone may have refunded it already.",
     "no-reference": "Chapa never gave us its reference for that payment, so refund it in Chapa's dashboard and mark it refunded.",
     "chapa-refused": "Chapa refused that refund. We've been told; try again, or refund it in Chapa's dashboard.",
+    unconfirmed: "Chapa didn't answer clearly, so the refund may have started. Try again: Chapa won't refund twice.",
+    "retry-refused": "Chapa refused again. It may already have this refund: check Chapa's dashboard, refund it there if it isn't, and mark it refunded.",
     "payments-off": "Chapa isn't set up here, so refund it in Chapa's dashboard and mark it refunded.",
   } satisfies Record<RefundNotice, string>,
   empty: {
@@ -66,6 +70,8 @@ export const ADMIN_REFUNDS_COPY = defineCopies(en, {
   waiting: (since: string) => `${since} ወደ ቻፓ ተልኳል። ቻፓ እስኪጨርስ በመጠበቅ ላይ።`,
   refundWithChapa: "በቻፓ መልስ",
   checkWithChapa: "ቻፓን ጠይቅ",
+  retryWithChapa: "በቻፓ እንደገና ሞክር",
+  unconfirmedSince: (since: string) => `${since} ወደ ቻፓ ተልኳል፤ ቻፓ ግን አላረጋገጠም።`,
   markRefunded: "እንደተመለሰ ምልክት አድርግ",
   markRefundedHint: "በቻፓ ዳሽቦርድ ራስዎ ከመለሱ በኋላ እንደተመለሰ ምልክት ያድርጉ።",
   notices: {
@@ -76,6 +82,8 @@ export const ADMIN_REFUNDS_COPY = defineCopies(en, {
     "not-owed": "ያ ክፍያ ከእንግዲህ የሚመለስ አይደለም። ሌላ ሰው ቀድሞ መልሶት ሊሆን ይችላል።",
     "no-reference": "ቻፓ ለዚያ ክፍያ መለያ ቁጥሩን አልሰጠንም፤ ስለዚህ በቻፓ ዳሽቦርድ መልሰው እንደተመለሰ ምልክት ያድርጉ።",
     "chapa-refused": "ቻፓ ያንን ተመላሽ አልተቀበለም። ተነግሮናል፤ እንደገና ይሞክሩ ወይም በቻፓ ዳሽቦርድ ይመልሱት።",
+    unconfirmed: "ቻፓ ግልጽ መልስ አልሰጠም፤ ተመላሹ ተጀምሮ ሊሆን ይችላል። እንደገና ይሞክሩ፤ ቻፓ ሁለት ጊዜ አይመልስም።",
+    "retry-refused": "ቻፓ በድጋሚ አልተቀበለም። ተመላሹ ቀድሞ ሊኖረው ይችላል፤ የቻፓን ዳሽቦርድ ይመልከቱ፣ ካልተመለሰ እዚያ ይመልሱት፣ ከዚያ እንደተመለሰ ምልክት ያድርጉ።",
     "payments-off": "ቻፓ እዚህ አልተዘጋጀም፤ በቻፓ ዳሽቦርድ መልሰው እንደተመለሰ ምልክት ያድርጉ።",
   },
   empty: {

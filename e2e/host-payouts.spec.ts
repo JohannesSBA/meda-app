@@ -28,14 +28,13 @@ test.describe("host payouts", () => {
       .returning({ id: database.schema.events.id });
     eventId = row.id;
     // A payment from a host who isn't approved for split payouts: all of it reached Meda.
-    await database.db.insert(database.schema.payments).values({
-      txRef: `meda-${randomUUID().replaceAll("-", "")}`,
-      eventId,
-      amountSantim: 15000,
-      spots: 1,
-      status: "paid",
-      medaFeeSantim: 750,
-    });
+    // Plus one refund still owed and one already made, which earn nobody anything.
+    const payment = () => ({ txRef: `meda-${randomUUID().replaceAll("-", "")}`, eventId, amountSantim: 15000, spots: 1, medaFeeSantim: 750 });
+    await database.db.insert(database.schema.payments).values([
+      { ...payment(), status: "paid" },
+      { ...payment(), status: "refund_due" },
+      { ...payment(), status: "refunded" },
+    ]);
   });
 
   test.afterAll(async () => {
@@ -51,8 +50,10 @@ test.describe("host payouts", () => {
     await page.goto(`/events/${eventId}/manage`);
     const money = page.getByRole("region", { name: "Money" });
     await expect(money).toContainText("Paid by guests150 ETB");
-    await expect(money).toContainText("Meda's fee (5%)7.50 ETB");
+    await expect(money).toContainText("Meda's fee7.50 ETB");
     await expect(money).toContainText("Your share142.50 ETB");
+    await expect(money).toContainText("Owed back to guests150 ETB");
+    await expect(money).toContainText("Refunded to guests150 ETB");
     await expect(money).toContainText("Meda is holding 142.50 ETB of your share and sends it to your bank account after the event.");
     await money.getByRole("link", { name: "Add a bank account" }).click();
 

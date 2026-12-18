@@ -17,7 +17,6 @@ import { MANAGE_COPY } from "@/lib/manage-copy";
 import { checkInPath, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { formatEtb } from "@/lib/format";
 import { loadHostEarnings } from "@/lib/payouts/service";
-import { formatFeePercent } from "@/lib/payouts/rules";
 import { addisAbabaDate } from "@/lib/time";
 
 const BACK =
@@ -70,17 +69,19 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
         <AttendeeList attendees={attendees} now={now} locale={locale} />
       </section>
 
-      {event.priceSantim > 0 || money.earnings.paidSantim > 0 || money.earnings.refundsSantim > 0 ? (
+      {event.priceSantim > 0 || money.earnings.paidSantim > 0 || money.earnings.refundsSantim > 0 || money.earnings.refundedSantim > 0 ? (
         <section aria-labelledby="earnings-title" className="grid gap-4">
           <h2 id="earnings-title" className="text-2xl font-semibold">
             {copy.earnings.title}
           </h2>
           <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 md:grid-cols-4">
+            {/* The fee is what was recorded at each checkout, so it carries no rate: the rate may have changed since. */}
             {[
               [copy.earnings.paid, money.earnings.paidSantim],
-              [copy.earnings.fee(formatFeePercent(money.feeBasisPoints)), money.earnings.feeSantim],
+              [copy.earnings.fee, money.earnings.feeSantim],
               [copy.earnings.yours, money.earnings.hostSantim],
               [copy.earnings.refunds, money.earnings.refundsSantim],
+              ...(money.earnings.refundedSantim > 0 ? [[copy.earnings.refunded, money.earnings.refundedSantim] as const] : []),
             ].map(([label, santim]) => (
               <div key={label} className="grid gap-0.5">
                 <dt className="text-sm text-muted">{label}</dt>

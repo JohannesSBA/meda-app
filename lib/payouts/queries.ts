@@ -1,6 +1,7 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { hostPayoutAccounts, payments, type HostPayoutAccountRow } from "@/lib/db/schema";
+import { OPEN_REFUND_STATUSES } from "@/lib/payments/rules";
 import type { Earnings } from "@/lib/payouts/rules";
 
 /** Host payout accounts and earnings (issue #59). */
@@ -34,7 +35,8 @@ export async function eventEarnings(db: Database, eventId: string): Promise<Earn
       paidSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${payments.status} = 'paid'), 0)::int`,
       feeSantim: sql<number>`coalesce(sum(${payments.medaFeeSantim}) filter (where ${payments.status} = 'paid'), 0)::int`,
       owedByMedaSantim: sql<number>`coalesce(sum(${payments.amountSantim} - ${payments.medaFeeSantim}) filter (where ${payments.status} = 'paid' and ${payments.payoutSubaccountId} is null), 0)::int`,
-      refundsSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${payments.status} in ('refund_due', 'refund_pending', 'refunded')), 0)::int`,
+      refundsSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${inArray(payments.status, [...OPEN_REFUND_STATUSES])}), 0)::int`,
+      refundedSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${payments.status} = 'refunded'), 0)::int`,
     })
     .from(payments)
     .where(eq(payments.eventId, eventId));
@@ -46,5 +48,6 @@ export async function eventEarnings(db: Database, eventId: string): Promise<Earn
     hostSantim: paidSantim - feeSantim,
     owedByMedaSantim: Number(row?.owedByMedaSantim ?? 0),
     refundsSantim: Number(row?.refundsSantim ?? 0),
+    refundedSantim: Number(row?.refundedSantim ?? 0),
   };
 }
