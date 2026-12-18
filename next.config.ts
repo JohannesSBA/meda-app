@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SIGNED_IN_ROUTES } from "./lib/routes";
 
 /**
  * Screens that show or take account details: never framed by another site (clickjacking),
@@ -18,6 +19,11 @@ const nextConfig: NextConfig = {
       { source: "/auth/:path*", headers: ACCOUNT_SCREEN_HEADERS },
       { source: "/account/:path*", headers: ACCOUNT_SCREEN_HEADERS },
       { source: "/account", headers: ACCOUNT_SCREEN_HEADERS },
+      // Every signed-in screen shows the person's name and picture in its header.
+      ...Object.values(SIGNED_IN_ROUTES).flatMap((path) => [
+        { source: path, headers: ACCOUNT_SCREEN_HEADERS },
+        { source: `${path}/:path*`, headers: ACCOUNT_SCREEN_HEADERS },
+      ]),
     ];
   },
   /* config options here */

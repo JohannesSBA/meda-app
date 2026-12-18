@@ -3,11 +3,12 @@ import { createNeonAuth } from "@neon/auth/next/server";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { readAuthConfig } from "@/lib/auth/config";
+import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** Where signed-out visitors are sent when they open a page that needs an account. */
 export const SIGN_IN_PATH = "/auth/sign-in";
 /** Where people land after signing in or creating an account. */
-export const AFTER_SIGN_IN_PATH = "/account";
+export const AFTER_SIGN_IN_PATH = SIGNED_IN_ROUTES.dashboard;
 export const SIGN_UP_PATH = "/auth/sign-up";
 export const VERIFY_EMAIL_PATH = "/auth/verify-email";
 export const FORGOT_PASSWORD_PATH = "/auth/forgot-password";
