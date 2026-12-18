@@ -65,3 +65,21 @@ describe("readContactEmail", () => {
     expect(() => readContactEmail({ MEDA_CONTACT_EMAIL: "help at meda" })).toThrow(/MEDA_CONTACT_EMAIL/);
   });
 });
+
+describe("claims that must match the code", () => {
+  const text = (slug: (typeof LEGAL_SLUGS)[number], status: "live" | "building") =>
+    LEGAL_DOCUMENTS[slug].sections
+      .filter((section) => section.status === status)
+      .flatMap((section) => section.blocks.flatMap((block) => (block.kind === "list" ? block.items : [block.text])))
+      .join(" ");
+
+  it("keeps admin safeguards (audit log, impersonation limits) out of live sections until the admin page ships (#80)", () => {
+    for (const slug of LEGAL_SLUGS) expect(text(slug, "live")).not.toMatch(/every admin action is recorded|viewing Meda as you/i);
+    expect(text("security", "building")).toMatch(/every admin action will be recorded/);
+  });
+
+  it("doesn't promise that a copied ticket code won't scan: only the first check-in is stopped from repeating", () => {
+    for (const slug of LEGAL_SLUGS) expect(text(slug, "live")).not.toMatch(/copied (or edited )?code won't scan/i);
+    expect(text("security", "live")).toMatch(/copy of a valid code works until the ticket is first checked in/);
+  });
+});

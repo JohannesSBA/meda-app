@@ -45,7 +45,7 @@ export const SECURITY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "Ticket QR codes are signed by Meda. A code that was edited or made up won't scan, a ticket for a different event is refused, and scanning a ticket a second time shows when it was first checked in.",
+          text: "Ticket QR codes are signed by Meda. A code that was edited or made up won't scan, and a ticket for a different event is refused. Signing doesn't stop copying: a copy of a valid code works until the ticket is first checked in, and after that every scan shows when it was checked in. Don't share your ticket.",
         },
       ],
     },
@@ -62,9 +62,16 @@ export const SECURITY: LegalDocument = {
             "Every action is checked on Meda's server, not only in your browser.",
           ],
         },
+      ],
+    },
+    {
+      id: "admin-safeguards",
+      heading: "Admin safeguards",
+      status: "building",
+      blocks: [
         {
           kind: "p",
-          text: "Admin tools are open only to a short list of Meda staff, and every admin action is recorded. Admins viewing Meda as you can't pay, delete your account or change your password.",
+          text: "Admin tools will be open only to a short list of Meda staff, and every admin action will be recorded. An admin viewing Meda as you won't be able to pay, delete your account or change your password.",
         },
       ],
     },

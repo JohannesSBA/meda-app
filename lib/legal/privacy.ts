@@ -68,7 +68,7 @@ export const PRIVACY: LegalDocument = {
             "Anyone can see public events, including the host's name, the venue and how many spots are left.",
             "A host sees the names of people who booked their event, how many spots each booked, whether they paid and whether they were checked in. Hosts don't see guests' email addresses.",
             "Group members see the group's other members.",
-            "Meda's team can see account and payment records to help with support, refunds and safety. Admin tools record who looked at or changed what.",
+            "Meda's team can see account and payment records to help with support, refunds and safety. Admin tools that record every admin action are being built (see How Meda works).",
           ],
         },
       ],

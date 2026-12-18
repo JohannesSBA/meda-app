@@ -64,7 +64,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "A free booking is confirmed straight away.",
             "A paid booking holds your spots for 15 minutes while you pay. If you don't finish paying in time, the spots go back on sale.",
             "Two people can never take the last spot: each booking checks and takes its spots in one step.",
-            "Each confirmed booking has a ticket with a QR code. The code is signed by Meda, so a copied or edited code won't scan.",
+            "Each confirmed booking has a ticket with a QR code. The code is signed by Meda, so an edited or made-up code won't scan. A copy of your code works until the ticket is first checked in, so don't share it.",
             "You can cancel a booking any time before the event starts, unless the host has already checked you in.",
           ],
         },
