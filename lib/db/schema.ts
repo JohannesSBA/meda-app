@@ -18,6 +18,7 @@ import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { PAYMENT_STATUSES, REFUND_METHODS } from "@/lib/payments/rules";
+import { GALLERY_PICTURE_MAX_BYTES, GALLERY_PICTURE_TYPES } from "@/lib/pictures/rules";
 import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile/picture-rules";
 
 /**
@@ -316,6 +317,65 @@ export const profilePictures = pgTable(
 );
 
 export type ProfilePictureRow = typeof profilePictures.$inferSelect;
+
+/**
+ * Pictures in an event's or a group's gallery (issue #78): up to GALLERY_MAX each, one of them
+ * the cover. The file itself is in picture storage (lib/pictures/store.ts) under `storage_key`.
+ *
+ * When the event or group is deleted the row stays with no owner, so the cleanup job
+ * (sweepOrphanPictures) can delete the stored file before the row: a cascade would lose the key.
+ */
+export const galleryPictures = pgTable(
+  "gallery_pictures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
+    groupId: uuid("group_id").references(() => groups.id, { onDelete: "set null" }),
+    storageKey: text("storage_key").notNull(),
+    contentType: text("content_type").notNull(),
+    isCover: boolean("is_cover").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("gallery_pictures_storage_key_idx").on(table.storageKey),
+    index("gallery_pictures_event_idx").on(table.eventId),
+    index("gallery_pictures_group_idx").on(table.groupId),
+    /** One cover per event and per group. */
+    uniqueIndex("gallery_pictures_event_cover_idx").on(table.eventId).where(sql`${table.isCover}`),
+    uniqueIndex("gallery_pictures_group_cover_idx").on(table.groupId).where(sql`${table.isCover}`),
+    check("gallery_pictures_one_owner", sql`num_nonnulls(${table.eventId}, ${table.groupId}) <= 1`),
+    check(
+      "gallery_pictures_type_known",
+      sql`${table.contentType} in (${sql.raw(GALLERY_PICTURE_TYPES.map((type) => `'${type}'`).join(", "))})`,
+    ),
+  ],
+);
+
+export type GalleryPictureRow = typeof galleryPictures.$inferSelect;
+
+/**
+ * Picture files kept in Postgres, for local development and tests only (PICTURE_STORAGE=database,
+ * lib/pictures/store.ts). Deployed apps keep them in Neon object storage instead.
+ */
+export const storedPictureFiles = pgTable(
+  "stored_picture_files",
+  {
+    key: text("key").primaryKey(),
+    contentType: text("content_type").notNull(),
+    data: bytes("data").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "stored_picture_files_size_limit",
+      sql`octet_length(${table.data}) between 1 and ${sql.raw(String(GALLERY_PICTURE_MAX_BYTES))}`,
+    ),
+  ],
+);
 
 /**
  * A note a host sent everyone booked on their event (issue #60). Guests get it by email and as a

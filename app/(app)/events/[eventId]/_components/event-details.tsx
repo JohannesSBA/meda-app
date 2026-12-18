@@ -2,6 +2,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { BookingPanel } from "@/app/(app)/events/[eventId]/_components/booking-panel";
 import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-action";
+import { GalleryView } from "@/app/(app)/_components/gallery-view";
 import { getSignedInUser } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { loadMyBooking } from "@/lib/bookings/service";
@@ -13,6 +14,8 @@ import { loadEventDetails, loadHostMessages } from "@/lib/events/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
 import { GEOAPIFY_API_KEY, TILE_REFERRER_POLICY } from "@/lib/maps/tiles";
+import { PICTURES_COPY } from "@/lib/pictures-copy";
+import { loadPictures } from "@/lib/pictures/service";
 
 const LINK =
   "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -35,12 +38,16 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const booking = saved && isLiveBooking(saved, now) ? saved : null;
   const started = hasStarted(event, now);
   // The host's notes are for the people coming (issue #60), not for anyone browsing.
-  const messages = role === "host" || booking ? await loadHostMessages(event.id) : [];
+  const [messages, pictures] = await Promise.all([
+    role === "host" || booking ? loadHostMessages(event.id) : Promise.resolve([]),
+    loadPictures({ kind: "event", id: event.id }),
+  ]);
   const state = { role, eventId: event.id, isCancelled: event.cancelledAt !== null, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null };
 
   return (
     <article className="grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
       <div className="grid content-start gap-6">
+        <GalleryView pictures={pictures} title={event.title} copy={PICTURES_COPY[locale]} />
         <div className="grid gap-2">
           <p className="text-base font-medium text-muted">{kindName(event.kind, locale)}</p>
           <h1 className="font-title text-4xl break-words md:text-6xl">{event.title}</h1>

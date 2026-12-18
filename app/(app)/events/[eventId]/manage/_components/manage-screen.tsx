@@ -5,6 +5,8 @@ import { AttendeeList } from "@/app/(app)/events/[eventId]/manage/_components/at
 import { CancelEventForm } from "@/app/(app)/events/[eventId]/manage/_components/cancel-event-form";
 import { MessageGuestsForm } from "@/app/(app)/events/[eventId]/manage/_components/message-guests-form";
 import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
+import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app/(app)/_actions/pictures";
+import { GalleryEditor } from "@/app/(app)/_components/gallery-editor";
 import { actionClassName } from "@/components/ui/action-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
@@ -18,6 +20,9 @@ import { checkInPath, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { formatEtb } from "@/lib/format";
 import { loadHostEarnings } from "@/lib/payouts/service";
 import { addisAbabaDate } from "@/lib/time";
+import { PICTURES_COPY } from "@/lib/pictures-copy";
+import type { PictureOwner } from "@/lib/pictures/rules";
+import { loadPictures, picturesEnabled } from "@/lib/pictures/service";
 
 const BACK =
   "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -32,7 +37,8 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
   if (!view) notFound();
 
   const { event, attendees, spotsTaken } = view;
-  const [locale, money] = await Promise.all([getLocale(), loadHostEarnings({ eventId, hostId: user.id })]);
+  const owner: PictureOwner = { kind: "event", id: event.id };
+  const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ eventId, hostId: user.id }), loadPictures(owner)]);
   const copy = MANAGE_COPY[locale];
   const editable = !event.cancelledAt && !hasStarted(event, now);
   const hasGuests = attendees.some((row) => isLiveBooking(row, now));
@@ -111,6 +117,22 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
           <MessageGuestsForm action={messageGuestsAction.bind(null, eventId)} max={HOST_MESSAGE_MAX} />
         </section>
       ) : null}
+
+      {event.cancelledAt ? null : (
+        <section aria-labelledby="pictures-title" className="grid gap-3">
+          <h2 id="pictures-title" className="text-2xl font-semibold">
+            {PICTURES_COPY[locale].title}
+          </h2>
+          <GalleryEditor
+            pictures={pictures}
+            enabled={picturesEnabled()}
+            hint={PICTURES_COPY[locale].eventHint}
+            uploadAction={uploadPictureAction.bind(null, owner)}
+            removeAction={removePictureAction.bind(null, owner)}
+            coverAction={makeCoverAction.bind(null, owner)}
+          />
+        </section>
+      )}
 
       {editable ? (
         <section aria-labelledby="edit-title" className="grid gap-4">

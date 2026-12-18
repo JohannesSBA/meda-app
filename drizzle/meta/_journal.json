@@ -113,6 +113,13 @@
       "when": 1797626015035,
       "tag": "0015_unique_group_names",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797627367999,
+      "tag": "0016_add_gallery_pictures",
+      "breakpoints": true
     }
   ]
 }

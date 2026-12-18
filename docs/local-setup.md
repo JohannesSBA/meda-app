@@ -167,7 +167,7 @@ time. Run it by hand locally:
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/end-lapsed-holds
 ```
 
-In production it runs on a schedule (see §11). Spots free up when the hold ends whether or not it runs;
+In production it runs on a schedule (see §12). Spots free up when the hold ends whether or not it runs;
 the job only tidies the booking and tells the guest.
 
 ## 9. Maps
@@ -187,7 +187,26 @@ outgrows that.
 To use another tile server instead, set `NEXT_PUBLIC_MAP_TILE_URL` (it wins over the Geoapify key) and
 `NEXT_PUBLIC_MAP_TILE_ATTRIBUTION`.
 
-## 10. Tests
+## 10. Pictures (Neon object storage)
+
+Events and groups can have up to 6 pictures each (issue #78). They are kept in Neon object storage, which is
+S3-compatible and has its own buckets per Neon branch.
+
+1. In the Neon Console, open the `meda` project, branch **dev**, then **Storage**. Create a bucket named
+   `meda-pictures` with access **public read** (the access can't be changed later).
+2. Create storage keys for that branch. Neon shows them as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+   `AWS_ENDPOINT_URL_S3`. Put them in `.env` under Meda's own names:
+   `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY`, `PICTURE_S3_ENDPOINT`, plus `PICTURE_BUCKET=meda-pictures`.
+3. Restart `npm run dev`, open one of your events' **Manage event** page and add a picture.
+
+No bucket yet? Set `PICTURE_STORAGE=database` instead: pictures go into the `stored_picture_files` table and are
+served from `/api/pictures/...`. E2E tests run that way. Production must use a bucket.
+
+Removing a picture deletes its file at once. Files left behind (a failed delete, or a deleted group) are
+cleaned up by `/api/cron/sweep-pictures`, which `.github/workflows/sweep-pictures.yml` calls hourly with
+`CRON_SECRET`.
+
+## 11. Tests
 
 ```bash
 npm run lint
@@ -198,14 +217,15 @@ npm run build            # e2e runs against the production build
 npm run test:e2e         # starts that build on its own port; Chapa is faked
 ```
 
-## 11. Vercel (when you deploy)
+## 12. Vercel (when you deploy)
 
 The full, ordered list is in [deploy-checklist.md](deploy-checklist.md). In short:
 
 Set these in Vercel → Project → Settings → Environment Variables (Production), using the **main** branch values:
 `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (a new value), `NEON_API_KEY`, `NEON_PROJECT_ID`,
 `NEON_BRANCH_ID=br-shy-bread-aiz5zdpu`, `RESEND_API_KEY`, the three `*_EMAIL_FROM` senders, `APP_URL`,
-`CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`, `CRON_SECRET`.
+`CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`, `CRON_SECRET`,
+and the picture storage settings for a bucket on the **main** branch (§10).
 Vercel's Neon integration may have set `DATABASE_URL` to the old `neondb` database: switch it to `meda_app`.
 Then add the production domain as a trusted origin in Neon Auth, and run the migrations against main (step 3).
 The workflow `.github/workflows/end-lapsed-holds.yml` calls `<APP_URL>/api/cron/end-lapsed-holds` every 5 minutes

@@ -14,12 +14,13 @@ import { parsePage } from "@/lib/pagination";
 import { EVENT_SEARCH_PATH, eventPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
+import { loadCovers } from "@/lib/pictures/service";
 
 function hrefFor(page: number): string {
   return page > 1 ? `${SIGNED_IN_ROUTES.myEvents}?page=${page}` : SIGNED_IN_ROUTES.myEvents;
 }
 
-function EventGroup({ title, items, locale }: { title: string; items: MyEvent[]; locale: Locale }) {
+function EventGroup({ title, items, covers, locale }: { title: string; items: MyEvent[]; covers: Map<string, string>; locale: Locale }) {
   const copy = MY_EVENTS_COPY[locale];
   if (items.length === 0) return null;
   return (
@@ -31,6 +32,7 @@ function EventGroup({ title, items, locale }: { title: string; items: MyEvent[];
             <EventSummary
               event={item.event}
               note={copy.role(item.role)}
+              cover={covers.get(item.event.id) ?? null}
               href={item.role.kind === "hosting" ? managePath(item.event.id) : eventPath(item.event.id)}
               locale={locale}
             />
@@ -96,10 +98,11 @@ export async function MyEventsList({ searchParams }: { searchParams: PageProps<"
     );
   }
 
+  const covers = await loadCovers({ kind: "event", ids: page.items.map((item) => item.event.id) });
   return (
     <div className="grid gap-8">
-      <EventGroup title={copy.upcoming} items={page.items.filter((item) => !item.isFinished)} locale={locale} />
-      <EventGroup title={copy.finished} items={page.items.filter((item) => item.isFinished)} locale={locale} />
+      <EventGroup title={copy.upcoming} items={page.items.filter((item) => !item.isFinished)} covers={covers} locale={locale} />
+      <EventGroup title={copy.finished} items={page.items.filter((item) => item.isFinished)} covers={covers} locale={locale} />
       <Pager page={page} hrefFor={hrefFor} locale={locale} />
     </div>
   );

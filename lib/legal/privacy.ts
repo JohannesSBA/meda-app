@@ -22,8 +22,8 @@ export const PRIVACY: LegalDocument = {
             "Your picture, if you upload one, made small in your browser before it reaches us.",
             "Your bookings: which events, how many spots, when you booked, cancelled or were checked in.",
             "Payments: amount, Chapa's reference, the email the receipt went to, and whether it was paid or refunded. When you pay, you enter your card, bank or mobile money details on Chapa's page; Meda never receives them.",
-            "Events you host, including the venue and its place on the map, and messages you send to guests.",
-            "Your groups and your role in them, and your notifications.",
+            "Events you host, including the venue and its place on the map, pictures you add, and messages you send to guests.",
+            "Your groups and your role in them, pictures you add to a group as an organizer, and your notifications.",
             "Your language choice.",
           ],
         },
@@ -92,7 +92,7 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Neon stores Meda's database and runs sign-in. Its servers are in the United States.",
+            "Neon stores Meda's database, runs sign-in, and stores event and group pictures. Its servers are in the United States. Pictures are stored at public addresses, so anyone with a picture's address can open it.",
             "Chapa handles payments, refunds and host payouts.",
             "Resend sends Meda's emails.",
             "Maps, on the events map and on each event page, come from Geoapify, a map service built on OpenStreetMap data. Test copies of Meda that aren't set up with Geoapify use OpenStreetMap's own servers instead. When you open a map, your browser asks that service for it, so it sees your internet address and the place you're looking at. The Directions link opens Google Maps.",

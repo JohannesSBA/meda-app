@@ -1,7 +1,10 @@
 import { io } from "next/cache";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app/(app)/_actions/pictures";
 import { EventSummary } from "@/app/(app)/_components/event-summary";
+import { GalleryEditor } from "@/app/(app)/_components/gallery-editor";
+import { GalleryView } from "@/app/(app)/_components/gallery-view";
 import {
   deleteGroupAction,
   editGroupAction,
@@ -20,6 +23,9 @@ import { GROUPS_COPY } from "@/lib/groups-copy";
 import { loadGroupPage } from "@/lib/groups/service";
 import { eventPath, newGroupGamePath } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
+import { PICTURES_COPY } from "@/lib/pictures-copy";
+import type { PictureOwner } from "@/lib/pictures/rules";
+import { loadCovers, loadPictures, picturesEnabled } from "@/lib/pictures/service";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -45,10 +51,14 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
   const { group, members, games, inviteUrl } = view;
   const isOrganizer = group.role === "organizer";
   const organizers = members.filter((member) => member.role === "organizer").length;
+  const owner: PictureOwner = { kind: "group", id: group.id };
+  const [pictures, covers] = await Promise.all([loadPictures(owner), loadCovers({ kind: "event", ids: games.map(({ event }) => event.id) })]);
+  const picturesCopy = PICTURES_COPY[locale];
 
   return (
     <article className="grid gap-8">
       <div className="grid gap-4">
+        <GalleryView pictures={pictures} title={group.name} copy={picturesCopy} />
         <div className="grid gap-2">
           <p className="text-base font-medium text-muted">{copy.kinds[group.kind].label}</p>
           <h1 className="font-title text-4xl break-words md:text-5xl">{group.name}</h1>
@@ -67,6 +77,7 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
               <li key={event.id}>
                 <EventSummary
                   event={event}
+                  cover={covers.get(event.id) ?? null}
                   href={eventPath(event.id)}
                   locale={locale}
                   note={[event.membersOnly ? detail.games.membersOnly : null, detail.games.spotsLeft(spotsLeft(event.capacity, spotsTaken))]
@@ -132,6 +143,19 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
           <NoticeForm action={resetInviteAction.bind(null, group.id)} submit={detail.invite.reset} variant="quiet">
             <p className="text-sm text-muted">{detail.invite.resetHint}</p>
           </NoticeForm>
+        </Section>
+      ) : null}
+
+      {isOrganizer ? (
+        <Section title={picturesCopy.title}>
+          <GalleryEditor
+            pictures={pictures}
+            enabled={picturesEnabled()}
+            hint={picturesCopy.groupHint}
+            uploadAction={uploadPictureAction.bind(null, owner)}
+            removeAction={removePictureAction.bind(null, owner)}
+            coverAction={makeCoverAction.bind(null, owner)}
+          />
         </Section>
       ) : null}
 
