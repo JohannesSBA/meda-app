@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chapaAmountToSantim, isTxRef, judgeTransaction, newTxRef, santimToChapaAmount, parseRefundNotice, refundOutcome, settlePaidBooking } from "@/lib/payments/rules";
+import { chapaAmountToSantim, isTxRef, judgeTransaction, newTxRef, santimToChapaAmount, isSettled, parseRefundNotice, refundOutcome, settledOutcome, settlePaidBooking } from "@/lib/payments/rules";
 
 describe("tx_ref", () => {
   it("makes a meda- prefixed 32-hex reference that isTxRef accepts", () => {
@@ -108,5 +108,15 @@ describe("parseRefundNotice", () => {
     expect(parseRefundNotice("<script>")).toBeNull();
     expect(parseRefundNotice(["sent"])).toBeNull();
     expect(parseRefundNotice(undefined)).toBeNull();
+  });
+});
+
+describe("settled payments", () => {
+  it("treats every status but initialized and failed as settled, and reads refunds as money back", () => {
+    expect(["initialized", "failed"].map((status) => isSettled(status as never))).toEqual([false, false]);
+    expect(["paid", "refund_due", "refund_pending", "refunded"].map((status) => isSettled(status as never))).toEqual([true, true, true, true]);
+    expect(settledOutcome("paid")).toBe("paid");
+    expect(settledOutcome("refunded")).toBe("refund_due");
+    expect(() => settledOutcome("failed")).toThrow("isn't settled");
   });
 });
