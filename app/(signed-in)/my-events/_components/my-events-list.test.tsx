@@ -2,18 +2,26 @@ import { render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bookings, events, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 
 // A real (in-memory) database with every migration applied, and a signed-in person.
-let db: Db;
+let db: Database;
 let close: () => Promise<void>;
 const signedInUser = vi.fn();
-vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+let brokenDb = false;
+vi.mock("@/lib/db/client", () => ({
+  getDb: () => (brokenDb ? { select: () => { throw new Error("database down"); } } : db),
+}));
+const report = vi.hoisted(() => vi.fn<(error: unknown, context: unknown) => Promise<void>>(async () => {}));
+vi.mock("@/lib/errors", async () => {
+  const { createWithErrorReporting } = await import("@/lib/errors/with-error-reporting");
+  return { withErrorReporting: createWithErrorReporting(report as never) };
+});
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 const redirect = vi.fn(() => {
   throw new Error("redirected");
 });
-vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/navigation", () => ({ redirect, unstable_rethrow: () => {} }));
 
 const { MyEventsList } = await import("@/app/(signed-in)/my-events/_components/my-events-list");
 
@@ -46,6 +54,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  brokenDb = false;
+  report.mockClear();
   await db.delete(bookings);
   await db.delete(events);
   signedInUser.mockResolvedValue({ id: ME, name: "Abebe Bikila", email: "abebe@example.com" });
@@ -96,5 +106,22 @@ describe("MyEventsList", () => {
     signedInUser.mockResolvedValue(null);
     await expect(renderList()).rejects.toThrow("redirected");
     expect(redirect).toHaveBeenCalledWith("/auth/sign-in");
+  });
+
+  it("says a page past the end is empty and links to the first page", async () => {
+    await db.insert(events).values(sampleEvent({ organizerId: ME }));
+    await renderList({ page: "4" });
+    expect(screen.getByRole("heading", { name: "Nothing on page 4" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to the first page" })).toHaveAttribute("href", "/my-events");
+  });
+
+  it("reports a failed load with whose list it was, then rethrows", async () => {
+    brokenDb = true;
+    await expect(renderList({ page: "2" })).rejects.toThrow("database down");
+    expect(report).toHaveBeenCalledWith(expect.any(Error), {
+      operation: "my_events.list",
+      userId: ME,
+      details: { page: 2 },
+    });
   });
 });

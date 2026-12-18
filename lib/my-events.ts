@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import { bookings, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 /** The person's part in an event: they host it, or they have a booking for it. */
@@ -19,7 +19,7 @@ export type MyEvent = {
  * Hosting wins when someone has also booked their own event.
  */
 export async function listMyEvents(
-  db: Db,
+  db: Database,
   { userId, page, now }: { userId: string; page: number; now: Date },
 ): Promise<Page<MyEvent>> {
   if (!userId) throw new Error("listMyEvents needs the signed-in person's id");

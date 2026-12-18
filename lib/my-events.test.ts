@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bookings, events, type NewBookingRow, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { listMyEvents } from "@/lib/my-events";
 import { PAGE_SIZE } from "@/lib/pagination";
 
@@ -28,7 +28,7 @@ function sampleEvent(overrides: Partial<NewEventRow> = {}): NewEventRow {
 }
 
 describe("listMyEvents", () => {
-  let db: Db;
+  let db: Database;
   let close: () => Promise<void>;
 
   async function addEvent(overrides: Partial<NewEventRow> = {}): Promise<string> {
@@ -124,7 +124,7 @@ describe("listMyEvents", () => {
 });
 
 describe("bookings table", () => {
-  let db: Db;
+  let db: Database;
   let close: () => Promise<void>;
 
   beforeAll(async () => {

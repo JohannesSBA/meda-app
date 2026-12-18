@@ -18,6 +18,11 @@ export const MY_EVENTS_COPY = {
     body: "When you book a spot or host an event, it shows up here.",
     browse: "Find an event",
   },
+  pastEnd: {
+    title: (page: number) => `Nothing on page ${page}`,
+    body: "Your list is shorter than that now.",
+    firstPage: "Back to the first page",
+  },
   error: {
     title: "Your events didn't load",
     body: "Something went wrong on our side and we've been told about it. Try again in a moment.",

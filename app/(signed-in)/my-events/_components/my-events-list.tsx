@@ -5,6 +5,7 @@ import { actionClassName } from "@/components/ui/action-styles";
 import { Pager } from "@/components/ui/pager";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
+import { withErrorReporting } from "@/lib/errors";
 import { MY_EVENTS_COPY as copy } from "@/lib/my-events-copy";
 import { listMyEvents, type MyEvent } from "@/lib/my-events";
 import { parsePage } from "@/lib/pagination";
@@ -30,13 +31,23 @@ function EventGroup({ title, items }: { title: string; items: MyEvent[] }) {
   );
 }
 
+/** The list query, with any database failure reported along with whose list and which page. */
+const findMyEvents = withErrorReporting(
+  (_db: Parameters<typeof listMyEvents>[0], { userId, page }: Parameters<typeof listMyEvents>[1]) => ({
+    operation: "my_events.list",
+    userId,
+    details: { page },
+  }),
+  listMyEvents,
+);
+
 /** The signed-in person's events, a page at a time: coming up first, then finished. */
 export async function MyEventsList({ searchParams }: { searchParams: PageProps<"/my-events">["searchParams"] }) {
   const [params, user] = await Promise.all([searchParams, getSignedInUser()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
 
-  const page = await listMyEvents(getDb(), { userId: user.id, page: parsePage(params.page), now: new Date() });
+  const page = await findMyEvents(getDb(), { userId: user.id, page: parsePage(params.page), now: new Date() });
 
   if (page.items.length === 0 && page.page === 1) {
     return (
@@ -48,6 +59,21 @@ export async function MyEventsList({ searchParams }: { searchParams: PageProps<"
           className={actionClassName("primary", "justify-self-start")}
         >
           {copy.empty.browse}
+        </Link>
+      </div>
+    );
+  }
+
+  if (page.items.length === 0) {
+    return (
+      <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
+        <h2 className="text-xl font-semibold">{copy.pastEnd.title(page.page)}</h2>
+        <p className="text-base text-muted">{copy.pastEnd.body}</p>
+        <Link
+          href={hrefFor(1)}
+          className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          {copy.pastEnd.firstPage}
         </Link>
       </div>
     );
