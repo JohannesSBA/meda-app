@@ -81,6 +81,17 @@ describe("tickets service", () => {
     expect(await loadCheckInList({ hostId: "host", eventId, now })).toMatchObject({ booked: 2, arrived: 2 });
   });
 
+  it("admits a ticket once when two devices scan it at the same moment", async () => {
+    const later = new Date(now.getTime() + 1_000);
+    const results = await Promise.all([
+      checkInGuest({ hostId: "host", eventId, ticket: { code: ticketCode(bookingId) }, now }),
+      checkInGuest({ hostId: "host", eventId, ticket: { bookingId }, now: later }),
+    ]);
+    const admitted = results.filter((result) => result.ok && result.alreadyAt === null);
+    expect(admitted).toHaveLength(1);
+    expect(results.filter((result) => result.ok && result.alreadyAt !== null)).toHaveLength(1);
+  });
+
   it("refuses non-hosts, forged codes, other events' tickets and unconfirmed bookings", async () => {
     expect(await checkInGuest({ hostId: "guest", eventId, ticket: { bookingId }, now })).toEqual({ ok: false, reason: "not-host" });
     expect(await checkInGuest({ hostId: "host", eventId, ticket: { code: "T1.nope" }, now })).toEqual({ ok: false, reason: "bad-code" });

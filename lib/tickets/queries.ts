@@ -59,9 +59,15 @@ export async function findForCheckIn(db: Database, bookingId: string) {
 }
 
 /** Marks the booking checked in, unless it already was (the first time is kept). */
-export async function markCheckedIn(db: Database, { bookingId, now }: { bookingId: string; now: Date }): Promise<void> {
-  await db
+/**
+ * Records the arrival unless one is already recorded. Returns true only for the call that set it,
+ * so two hosts scanning the same ticket at once can't both admit it.
+ */
+export async function markCheckedIn(db: Database, { bookingId, now }: { bookingId: string; now: Date }): Promise<boolean> {
+  const updated = await db
     .update(bookings)
     .set({ checkedInAt: now, updatedAt: now })
-    .where(and(eq(bookings.id, bookingId), isNull(bookings.checkedInAt)));
+    .where(and(eq(bookings.id, bookingId), isNull(bookings.checkedInAt)))
+    .returning({ id: bookings.id });
+  return updated.length > 0;
 }

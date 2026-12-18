@@ -65,8 +65,8 @@ describe("ticket queries", () => {
   });
 
   it("lists confirmed guests by name, and checks in once", async () => {
-    await markCheckedIn(db, { bookingId: ids.tirunesh, now: first });
-    await markCheckedIn(db, { bookingId: ids.tirunesh, now: new Date("2026-12-19T13:30:00Z") });
+    expect(await markCheckedIn(db, { bookingId: ids.tirunesh, now: first })).toBe(true);
+    expect(await markCheckedIn(db, { bookingId: ids.tirunesh, now: new Date("2026-12-19T13:30:00Z") })).toBe(false);
 
     expect(await listGuests(db, eventId)).toEqual([
       { bookingId: ids.abebe, name: "Abebe Bikila", spots: 2, checkedInAt: null },

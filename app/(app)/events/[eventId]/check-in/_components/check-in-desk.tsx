@@ -64,7 +64,11 @@ export function CheckInDesk({ eventId, guests }: { eventId: string; guests: Desk
       .getUserMedia({ video: { facingMode: "environment" } })
       .then(async (media) => {
         stream = media;
-        if (stopped || !video.current) return;
+        if (stopped || !video.current) {
+          // Scanning stopped while the browser was asking for the camera: let it go again.
+          media.getTracks().forEach((track) => track.stop());
+          return;
+        }
         video.current.srcObject = media;
         await video.current.play();
         void look();
