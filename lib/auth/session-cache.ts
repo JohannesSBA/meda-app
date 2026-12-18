@@ -1,0 +1,19 @@
+import "server-only";
+import { cookies } from "next/headers";
+
+/** Neon Auth caches the signed-in user in `__Secure-neon-auth.local.session_data`; match its end in case the prefix changes. */
+const SESSION_DATA_COOKIE_SUFFIX = "neon-auth.local.session_data";
+
+/**
+ * Drops Neon Auth's cached copy of the signed-in user after their account changes (name,
+ * picture), so the next request reads the fresh account instead of the old copy. The session
+ * itself stays: proxy.ts mints a new cache from the session token on the next page.
+ */
+export async function forgetCachedSession(): Promise<void> {
+  const jar = await cookies();
+  for (const { name } of jar.getAll()) {
+    if (name.endsWith(SESSION_DATA_COOKIE_SUFFIX)) {
+      jar.set(name, "", { maxAge: 0, path: "/", secure: true, httpOnly: true, sameSite: "lax" });
+    }
+  }
+}

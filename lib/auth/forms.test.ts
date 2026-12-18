@@ -6,7 +6,10 @@ import {
   maskEmail,
   messageForAuthError,
   messageForCodeError,
+  parseChangePassword,
   parseCode,
+  parseDeleteAccount,
+  parseName,
   parseEmailOnly,
   parseResetPassword,
   parseSignIn,
@@ -174,5 +177,38 @@ describe("isExpectedAuthError", () => {
   it("flags what nobody can fix by retyping", () => {
     expect(isExpectedAuthError(undefined)).toBe(false);
     expect(isExpectedAuthError("something_new")).toBe(false);
+  });
+});
+
+describe("account settings forms", () => {
+  it("tidies a name and refuses an empty or very long one", () => {
+    expect(parseName(form({ name: "  Abebe   Bikila " }))).toEqual({ ok: true, input: { name: "Abebe Bikila" } });
+    expect(parseName(form({ name: "  " }))).toEqual({ ok: false, error: AUTH_COPY.errors.nameRequired });
+    expect(parseName(form({ name: "a".repeat(81) }))).toEqual({ ok: false, error: AUTH_COPY.errors.nameTooLong });
+  });
+
+  it("needs the current password and a different, valid new one", () => {
+    expect(parseChangePassword(form({ currentPassword: "old-secret", newPassword: "new-secret" }))).toEqual({
+      ok: true,
+      input: { currentPassword: "old-secret", newPassword: "new-secret" },
+    });
+    expect(parseChangePassword(form({ newPassword: "new-secret" }))).toEqual({
+      ok: false,
+      error: AUTH_COPY.errors.currentPasswordRequired,
+    });
+    expect(parseChangePassword(form({ currentPassword: "old-secret", newPassword: "short" }))).toEqual({
+      ok: false,
+      error: AUTH_COPY.errors.passwordTooShort,
+    });
+    expect(parseChangePassword(form({ currentPassword: "same-secret", newPassword: "same-secret" }))).toEqual({
+      ok: false,
+      error: AUTH_COPY.errors.passwordUnchanged,
+    });
+  });
+
+  it("deletes only with the box ticked and a password", () => {
+    expect(parseDeleteAccount(form({ confirm: "yes", password: "secret" }))).toEqual({ ok: true, input: { password: "secret" } });
+    expect(parseDeleteAccount(form({ password: "secret" }))).toEqual({ ok: false, error: AUTH_COPY.errors.confirmDelete });
+    expect(parseDeleteAccount(form({ confirm: "yes" }))).toEqual({ ok: false, error: AUTH_COPY.errors.passwordRequired });
   });
 });
