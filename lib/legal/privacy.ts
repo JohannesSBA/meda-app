@@ -84,7 +84,7 @@ export const PRIVACY: LegalDocument = {
             "Neon stores Meda's database and runs sign-in. Its servers are in the United States.",
             "Chapa handles payments, refunds and host payouts.",
             "Resend sends Meda's emails.",
-            "Map pictures come from OpenStreetMap. When you open a map, your browser asks OpenStreetMap's servers for them, so they see your internet address.",
+            "Map pictures come from Geoapify, a map service built on OpenStreetMap data (or from OpenStreetMap's own servers on test copies of Meda). When you open a map, your browser asks that service for them, so it sees your internet address and the part of the map you're looking at.",
           ],
         },
         { kind: "pending", text: "Where Meda will be hosted when it launches (Vercel is planned)." },
