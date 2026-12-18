@@ -15,6 +15,8 @@ export const SIGNED_IN_ROUTES = {
   settings: "/settings",
   /** Built in issue #19. */
   notifications: "/notifications",
+  /** The "Host an event" form (issue #26). The event pages beside it are public. */
+  newEvent: "/events/new",
 } as const;
 
 /**

@@ -1,0 +1,150 @@
+import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
+import { addisAbabaToUtc } from "@/lib/time";
+
+/**
+ * Rules for creating an event (issue #26): what the form accepts and how it becomes a row.
+ * Pure, so the form (client) and the Server Action share it.
+ */
+
+/** Formats people pick from. Football first (owner's focus); "Other" covers everything else. */
+export const EVENT_KINDS = ["5-a-side", "7-a-side", "11-a-side", "Pickup game", "Training", "Tournament", "Other"] as const;
+export type NewEventKind = (typeof EVENT_KINDS)[number];
+
+export const NEW_EVENT_LIMITS = {
+  titleMax: 80,
+  venueMax: 80,
+  areaMax: 40,
+  /** Durations offered, in minutes. */
+  durations: [30, 45, 60, 90, 120, 180, 240, 360, 480],
+  capacityMin: 2,
+  capacityMax: 500,
+  /** Highest price per spot, in ETB. */
+  priceMaxEtb: 100_000,
+  /** How soon an event may start: not in the past, with a little slack for slow typing. */
+  earliestStartMinutes: 15,
+} as const;
+
+/** Addis Ababa city centre, where the location picker opens. */
+export const DEFAULT_MAP_CENTER = { latitude: 9.0108, longitude: 38.7613 } as const;
+
+export type NewEventInput = {
+  title: string;
+  kind: NewEventKind;
+  venue: string;
+  area: string;
+  latitude: number;
+  longitude: number;
+  startsAt: Date;
+  durationMinutes: number;
+  priceSantim: number;
+  capacity: number;
+};
+
+export const NEW_EVENT_FIELDS = [
+  "title",
+  "kind",
+  "venue",
+  "area",
+  "latitude",
+  "longitude",
+  "date",
+  "time",
+  "durationMinutes",
+  "priceEtb",
+  "capacity",
+] as const;
+export type NewEventField = (typeof NEW_EVENT_FIELDS)[number];
+
+/** What the form shows after a failed submit: an error per field, and what was typed. */
+export type NewEventFormState = {
+  errors: Partial<Record<NewEventField, string>>;
+  values: Record<NewEventField, string>;
+} | null;
+
+export type NewEventParse = { ok: true; input: NewEventInput } | { ok: false; state: NonNullable<NewEventFormState> };
+
+function text(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
+function isKind(value: string): value is NewEventKind {
+  return (EVENT_KINDS as readonly string[]).includes(value);
+}
+
+/** "150", "150.5" or "150.50" ETB to santim; null for anything else (negative, 3 decimals, text). */
+export function etbToSantim(value: string): number | null {
+  const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(value);
+  if (!match) return null;
+  return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+}
+
+function wholeNumber(value: string): number | null {
+  return /^\d{1,6}$/.test(value) ? Number(value) : null;
+}
+
+function coordinate(value: string, limit: number): number | null {
+  if (!/^-?\d{1,3}(\.\d{1,10})?$/.test(value)) return null;
+  const number = Number(value);
+  return Math.abs(number) <= limit ? number : null;
+}
+
+/** Validates the "Host an event" form against the rules above. `now` decides what's in the past. */
+export function parseNewEvent(formData: FormData, now: Date): NewEventParse {
+  const values = Object.fromEntries(NEW_EVENT_FIELDS.map((field) => [field, text(formData, field)])) as Record<NewEventField, string>;
+  const errors: Partial<Record<NewEventField, string>> = {};
+  const say = EVENT_FORM_COPY.errors;
+  const limits = NEW_EVENT_LIMITS;
+
+  if (!values.title) errors.title = say.titleRequired;
+  else if (values.title.length > limits.titleMax) errors.title = say.tooLong(limits.titleMax);
+  if (!isKind(values.kind)) errors.kind = say.kindRequired;
+  if (!values.venue) errors.venue = say.venueRequired;
+  else if (values.venue.length > limits.venueMax) errors.venue = say.tooLong(limits.venueMax);
+  if (!values.area) errors.area = say.areaRequired;
+  else if (values.area.length > limits.areaMax) errors.area = say.tooLong(limits.areaMax);
+
+  const latitude = coordinate(values.latitude, 90);
+  const longitude = coordinate(values.longitude, 180);
+  if (latitude === null || longitude === null) errors.latitude = say.pinRequired;
+
+  const startsAt = addisAbabaToUtc(values.date, values.time);
+  if (!startsAt) {
+    if (!values.date) errors.date = say.dateRequired;
+    else if (!values.time) errors.time = say.timeRequired;
+    else errors.date = say.dateInvalid;
+  } else if (startsAt.getTime() < now.getTime() + limits.earliestStartMinutes * 60_000) {
+    errors.date = say.inThePast;
+  }
+
+  const durationMinutes = wholeNumber(values.durationMinutes);
+  if (durationMinutes === null || !(limits.durations as readonly number[]).includes(durationMinutes)) {
+    errors.durationMinutes = say.durationRequired;
+  }
+
+  const priceSantim = etbToSantim(values.priceEtb === "" ? "0" : values.priceEtb);
+  if (priceSantim === null) errors.priceEtb = say.priceInvalid;
+  else if (priceSantim > limits.priceMaxEtb * 100) errors.priceEtb = say.priceTooHigh(limits.priceMaxEtb);
+
+  const capacity = wholeNumber(values.capacity);
+  if (capacity === null || capacity < limits.capacityMin || capacity > limits.capacityMax) {
+    errors.capacity = say.capacityRange(limits.capacityMin, limits.capacityMax);
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, state: { errors, values } };
+  return {
+    ok: true,
+    input: {
+      title: values.title,
+      kind: values.kind as NewEventKind,
+      venue: values.venue,
+      area: values.area,
+      latitude: latitude as number,
+      longitude: longitude as number,
+      startsAt: startsAt as Date,
+      durationMinutes: durationMinutes as number,
+      priceSantim: priceSantim as number,
+      capacity: capacity as number,
+    },
+  };
+}

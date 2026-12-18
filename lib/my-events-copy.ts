@@ -17,6 +17,7 @@ export const MY_EVENTS_COPY = {
     title: "No events yet",
     body: "When you book a spot or host an event, it shows up here.",
     browse: "Find an event",
+    host: "Host an event",
   },
   pastEnd: {
     title: (page: number) => `Nothing on page ${page}`,

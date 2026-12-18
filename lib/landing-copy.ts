@@ -89,8 +89,8 @@ export const LANDING_COPY = {
   host: {
     heading: "Have a pitch booked? Fill it.",
     body: "List your game, league or tournament with a time, place, price and spot count. Players find it by day or on the map.",
-    action: { href: "#schedule", label: "See how listings look" },
-    note: "Organizer accounts open soon.",
+    action: { href: "/events/new", label: "Host an event" },
+    note: "Free to list. Sign in to publish.",
     previewLabel: "Your listing",
     previewFields: ["Name", "Day and time", "Place", "Spots", "Price in ETB"],
   },

@@ -3,6 +3,7 @@ import { bookings, events, userProfiles, type EventRow } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/client";
 import { LIVE_BOOKING_STATUSES, myEventRole, type MyEvent } from "@/lib/events/rules";
 import { isUuid } from "@/lib/uuid";
+import type { NewEventInput } from "@/lib/events/new-event";
 import { escapeLike, searchWords } from "@/lib/events/search";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
@@ -110,4 +111,14 @@ export async function getEventDetails(db: Database, eventId: string): Promise<Ev
     .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
     .where(eq(events.id, eventId));
   return row ?? null;
+}
+
+/** Stores a new event hosted by `organizerId`. Returns its id. */
+export async function insertEvent(db: Database, { organizerId, input }: { organizerId: string; input: NewEventInput }): Promise<string> {
+  if (!organizerId) throw new Error("insertEvent needs the host's id");
+  const [row] = await db
+    .insert(events)
+    .values({ ...input, organizerId })
+    .returning({ id: events.id });
+  return row.id;
 }

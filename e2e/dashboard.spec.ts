@@ -31,6 +31,7 @@ test.describe("signed-in header", () => {
     await page.getByRole("button", { name: "Open your account menu" }).click();
     const nav = page.getByRole("navigation", { name: "Your account" });
     for (const [name, href] of [
+      ["Host an event", "/events/new"],
       ["Your events", "/my-events"],
       ["Your groups", "/my-groups"],
       ["View profile", "/profile"],
