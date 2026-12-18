@@ -168,7 +168,8 @@ npm run lint
 npm test                 # Vitest, uses PGlite (in-memory Postgres): no database needed
 npm run db:up            # e2e needs local Postgres (it creates and migrates `meda_e2e`)
 npx playwright install chromium   # once
-npm run test:e2e         # builds and runs the app; Chapa is faked
+npm run build            # e2e runs against the production build
+npm run test:e2e         # starts that build on its own port; Chapa is faked
 ```
 
 ## 11. Vercel (when you deploy)
