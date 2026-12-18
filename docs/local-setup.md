@@ -1,0 +1,190 @@
+# Run Meda on your own machine
+
+Everything you need to run Meda locally, from a fresh clone to paying for a ticket with Chapa's test mode.
+Written for macOS (the owner's MacBook); Linux works the same with `apt` instead of `brew`.
+
+Every key the app reads is listed in [`.env.example`](../.env.example) with where to get it. This guide
+walks through them in the order you need them.
+
+## 1. Tools
+
+| Tool | Why | Install |
+|---|---|---|
+| Node.js 22+ and npm | Runs the app | `brew install node` |
+| Docker Desktop | Local Postgres (optional, see step 3) | [docker.com](https://www.docker.com/products/docker-desktop/) |
+| Mailpit | Catches every email the app sends locally | `brew install mailpit` |
+| cloudflared | Optional: sign-up codes in Mailpit (step 6) | `brew install cloudflared` |
+
+```bash
+git clone https://github.com/JohannesSBA/meda-app.git
+cd meda-app
+npm ci
+cp .env.example .env
+```
+
+`.env` is ignored by git. Never commit it (AGENTS.md §12).
+
+## 2. Neon Auth (sign-in)
+
+Sign-in always uses Neon Auth, even with a local database, because Neon Auth can't run in Docker.
+Locally you use the Neon **dev** branch; **main** is production and refuses sign-ins from localhost.
+
+1. Neon Console → project **meda** → branch **dev** → **Auth** → **Settings**. Copy the auth URL (it ends in
+   `/meda_app/auth`) into `NEON_AUTH_BASE_URL`.
+2. Generate a cookie secret and put it in `NEON_AUTH_COOKIE_SECRET`:
+   ```bash
+   openssl rand -base64 32
+   ```
+3. Account deletion needs the Neon management API (Neon Auth won't let people delete themselves):
+   Neon Console → **Organization settings** → **API keys** → create a **project-scoped** key for project
+   **meda**. Put it in `NEON_API_KEY`. `NEON_PROJECT_ID` and `NEON_BRANCH_ID` are already filled in for dev.
+
+## 3. Database
+
+Pick one. Both use the same migrations.
+
+**A. Local Postgres in Docker (works offline, your own data)**
+
+```bash
+npm run db:up        # starts postgres:17 on 127.0.0.1:5432 (set POSTGRES_PORT if 5432 is taken)
+npm run db:migrate   # applies every migration in drizzle/
+```
+
+Keep the default `DATABASE_URL=postgresql://meda:meda@localhost:5432/meda_app`.
+`npm run db:reset` wipes it and starts empty (run `db:migrate` again afterwards).
+
+**B. Neon dev branch (shared with your Neon Auth users)**
+
+Neon Console → project **meda** → branch **dev** → **Connect** → database **meda_app** → copy the
+connection string into `DATABASE_URL`, then:
+
+```bash
+npm run db:migrate
+```
+
+### Migrations you need to apply
+
+Run `npm run db:migrate` against **every** database you use: local Docker, Neon **dev**, and Neon **main**
+(production) before deploying. It only applies what's missing. Everything after `0004` arrived on 2026-12-18 (`0001`–`0004` were already on main the night before; check whether yours has them):
+
+| Migration | What it adds |
+|---|---|
+| `0005_add_user_profiles` | Names of hosts and guests (`user_profiles`, #27) |
+| `0006_add_booking_holds` | Booking holds for paid events (#29) |
+| `0007_add_payments` | `payments` table for Chapa (#30) |
+| `0008_add_booking_check_in` | `bookings.checked_in_at` (#31) |
+| `0009_add_event_cancellation` | `events.cancelled_at`, `user_profiles.email` (#32) |
+| `0010_add_group_invites_and_games` | Group invite codes, group games, members-only events (#34) |
+
+To apply them to production, point `DATABASE_URL` at the **main** branch's `meda_app` connection string for
+one command, then switch it back:
+
+```bash
+DATABASE_URL='postgresql://…main…/meda_app?sslmode=require' npm run db:migrate
+```
+
+`npm run db:studio` opens Drizzle Studio to look at the data.
+
+## 4. Email: Mailpit
+
+Locally, every email the app sends (booking confirmations, receipts, host messages, error alerts) goes to
+Mailpit, never to a real inbox.
+
+```bash
+mailpit            # leave it running
+open http://localhost:8025
+```
+
+Leave `EMAIL_PROVIDER` and `MAILPIT_URL` empty for the defaults. `EMAIL_PROVIDER=none` turns email off.
+
+On Vercel, email goes through Resend: create a key at [resend.com/api-keys](https://resend.com/api-keys) and set
+`RESEND_API_KEY`. The default sender (`onboarding@resend.dev`) only delivers to the Resend account's own
+address, so verify a domain and set `AUTH_EMAIL_FROM`, `APP_EMAIL_FROM` and `ERROR_ALERT_EMAIL_FROM` before real users.
+
+## 5. Run it
+
+```bash
+npm run dev
+open http://localhost:3000
+```
+
+Sign up with an email you can read (see step 6), enter the 6-digit code, and you land on the dashboard.
+
+## 6. Sign-up codes and password resets in Mailpit (optional)
+
+By default Neon sends sign-up codes and password-reset codes from its own mail server to the real inbox.
+To catch them in Mailpit instead:
+
+```bash
+npm run dev              # in one terminal
+npm run dev:auth-emails  # in another; needs cloudflared and NEON_API_KEY
+```
+
+It opens a cloudflared tunnel to your laptop and points the **dev** branch's auth webhooks at
+`/api/webhooks/neon-auth`. Ctrl+C turns the webhooks off again. If you have your own tunnel (an ngrok static
+domain), set `AUTH_EMAILS_PUBLIC_URL` instead.
+
+## 7. Chapa payments (test mode)
+
+Free events work without Chapa. Paid events hold spots for 15 minutes while the guest pays.
+
+1. Create an account at [dashboard.chapa.co](https://dashboard.chapa.co). New accounts start in **test mode**.
+2. Dashboard → **Settings** → **API** → copy the **test secret key** (`CHASECK_TEST-…`) into `CHAPA_SECRET_KEY`.
+   Never use the live key locally.
+3. Dashboard → **Settings** → **Webhooks**: set a secret hash and put the same value in `CHAPA_WEBHOOK_SECRET`.
+   The webhook URL is `<APP_URL>/api/payments/chapa/webhook`. Chapa can't reach `localhost`, so locally
+   payments settle through the return page and the callback, which both verify with Chapa. The webhook matters
+   in production (it settles payments even if the guest closes the tab).
+4. Keep `APP_URL=http://localhost:3000` locally. In production set it to the real domain: it's used for Chapa's
+   return and callback URLs and for links in emails.
+5. Pay with Chapa's [test mobile numbers](https://developer.chapa.co/docs/testing-mobile): `0900123456`,
+   `0900112233` or `0900881111` for telebirr, CBEBirr, Awash or Amole (OTP `12345` where asked); `0700123456`
+   for M-Pesa. Any other number fails, which is handy for testing failures. Chapa's docs also list test cards.
+
+Refunds aren't automated yet: when a paid booking is cancelled (by the guest or because the host cancelled the
+event), the payment is marked `refund_due` and an alert email goes to `ERROR_ALERT_EMAIL_TO`. Refund it from the
+Chapa dashboard.
+
+## 8. Tickets and check-in
+
+`TICKET_SIGNING_SECRET` signs ticket QR codes. Generate one with `openssl rand -base64 32`. It's optional
+locally (it falls back to `NEON_AUTH_COOKIE_SECRET`), but set its own value in production. Changing it makes
+every existing ticket code invalid.
+
+Camera scanning on the check-in screen needs a browser with `BarcodeDetector` (Chrome on Android, Chrome and
+Edge on desktop) and HTTPS or `localhost`. iPhones don't have it: use the typed code or the name search.
+
+## 9. Maps
+
+Maps use OpenStreetMap tiles by default, with no key. For production traffic, use a tile provider (OSM's own
+servers aren't meant for apps at scale) and set `NEXT_PUBLIC_MAP_TILE_URL` and `NEXT_PUBLIC_MAP_TILE_ATTRIBUTION`.
+
+## 10. Tests
+
+```bash
+npm run lint
+npm test                 # Vitest, uses PGlite (in-memory Postgres): no database needed
+npm run db:up            # e2e needs local Postgres (it creates and migrates `meda_e2e`)
+npx playwright install chromium   # once
+npm run test:e2e         # builds and runs the app; Chapa is faked
+```
+
+## 11. Vercel (when you deploy)
+
+Set these in Vercel → Project → Settings → Environment Variables (Production), using the **main** branch values:
+`DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (a new value), `NEON_API_KEY`, `NEON_PROJECT_ID`,
+`NEON_BRANCH_ID=br-shy-bread-aiz5zdpu`, `RESEND_API_KEY`, the three `*_EMAIL_FROM` senders, `APP_URL`,
+`CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`.
+Vercel's Neon integration may have set `DATABASE_URL` to the old `neondb` database: switch it to `meda_app`.
+Then add the production domain as a trusted origin in Neon Auth, and run the migrations against main (step 3).
+
+## Troubleshooting
+
+| You see | Fix |
+|---|---|
+| `connect ECONNREFUSED 127.0.0.1:5432` | `npm run db:up`, or point `DATABASE_URL` at Neon |
+| `relation "payments" does not exist` (or any table) | `npm run db:migrate` |
+| Sign-in says the request was refused | You're using the main branch's auth URL locally. Use dev's |
+| "Payments are off" on a paid event | Set `CHAPA_SECRET_KEY` and restart `npm run dev` |
+| No emails in Mailpit | Is `mailpit` running? Is `EMAIL_PROVIDER` empty or `mailpit`? |
+| "Delete my account" shows an error | Set `NEON_API_KEY`, `NEON_PROJECT_ID`, `NEON_BRANCH_ID` |
