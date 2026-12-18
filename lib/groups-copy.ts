@@ -4,19 +4,19 @@ import type { GroupKind, GroupRole } from "@/lib/groups/rules";
 export const GROUPS_COPY = {
   metaTitle: "Your groups · Meda",
   title: "Your groups",
-  intro: "Teams, clubs and regular games you play or organize with.",
+  intro: "Teams, clubs and regular meetups you join or organize.",
   listLabel: "Your groups",
   loading: "Loading your groups",
   kinds: {
     team: { label: "Team", hint: "Plays together under one name" },
-    pickup: { label: "Regular game", hint: "An open game that meets again and again" },
+    pickup: { label: "Regular meetup", hint: "An open session that meets again and again" },
     club: { label: "Club", hint: "Runs several teams or activities" },
   } satisfies Record<GroupKind, { label: string; hint: string }>,
   roles: { organizer: "You organize this group", member: "Member" } satisfies Record<GroupRole, string>,
   members: (count: number) => (count === 1 ? "1 member" : `${count} members`),
   empty: {
     title: "You're not in a group yet",
-    body: "A group is the people you play with again and again: your team, your club, or the Tuesday night game. Start one below and you'll organize it. To join someone else's, ask its organizer to add you.",
+    body: "A group is the people you meet again and again: your team, your run club, or the Tuesday night class. Start one below and you'll organize it. To join someone else's, ask its organizer to add you.",
   },
   pastEnd: {
     title: (page: number) => `Nothing on page ${page}`,
@@ -45,10 +45,10 @@ export const GROUPS_COPY = {
     playsIn: (area: string) => `Plays in ${area}`,
     loading: "Loading the group",
     games: {
-      title: "Games",
-      schedule: "Schedule a game",
-      empty: "No games coming up.",
-      emptyOrganizer: "No games coming up. Schedule one and every member hears about it.",
+      title: "Events",
+      schedule: "Schedule an event",
+      empty: "No events coming up.",
+      emptyOrganizer: "No events coming up. Schedule one and every member hears about it.",
       membersOnly: "Members only",
       spotsLeft: (left: number) => (left === 1 ? "1 spot left" : `${left} spots left`),
     },
@@ -86,7 +86,7 @@ export const GROUPS_COPY = {
     },
     remove: {
       title: "Delete the group",
-      body: "Everyone is removed and the invite link stops working. Games already scheduled stay, but members-only games can't take new bookings.",
+      body: "Everyone is removed and the invite link stops working. Events already scheduled stay, but members-only events can't take new bookings.",
       confirm: "I understand: delete this group for everyone",
       submit: "Delete group",
       confirmNeeded: "Tick the box to confirm.",

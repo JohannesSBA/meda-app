@@ -3,7 +3,7 @@ export const EVENT_SEARCH_COPY = {
   metaTitle: "Events · Meda",
   allTitle: "Upcoming events",
   resultsTitle: (query: string) => `Events matching “${query}”`,
-  matchHint: "Searches event names, sports, venues and areas.",
+  matchHint: "Searches event names, types, venues and areas.",
   resultsLabel: "Events",
   loading: "Loading events",
   empty: {

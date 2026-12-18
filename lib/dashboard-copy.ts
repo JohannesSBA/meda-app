@@ -26,7 +26,7 @@ export const DASHBOARD_COPY = {
   groups: {
     title: "Your groups",
     seeAll: "See all your groups",
-    emptyBody: "Groups keep your regulars together: a team, a weekly game, a club.",
+    emptyBody: "Groups keep your regulars together: a team, a run club, a weekly class.",
     start: "Start a group",
   },
   header: {

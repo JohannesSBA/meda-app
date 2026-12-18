@@ -61,7 +61,7 @@ describe("createEventAction", () => {
 
     hostEvent.mockResolvedValue({ ok: false, reason: "not-organizer" });
     const state = await createEventAction(null, data);
-    expect(state?.formError).toBe("Only the group's organizers can schedule its games.");
+    expect(state?.formError).toBe("Only the group's organizers can schedule its events.");
   });
 
   it("returns the errors and stores nothing when the form is wrong", async () => {

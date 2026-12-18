@@ -1,4 +1,5 @@
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
+import { isEventKind, type EventKindName } from "@/lib/events/categories";
 import { addisAbabaToUtc } from "@/lib/time";
 
 /**
@@ -6,9 +7,8 @@ import { addisAbabaToUtc } from "@/lib/time";
  * Pure, so the form (client) and the Server Action share it.
  */
 
-/** Formats people pick from. Football first (owner's focus); "Other" covers everything else. */
-export const EVENT_KINDS = ["5-a-side", "7-a-side", "11-a-side", "Pickup game", "Training", "Tournament", "Other"] as const;
-export type NewEventKind = (typeof EVENT_KINDS)[number];
+/** The types people pick from, grouped by category, live in lib/events/categories.ts. */
+export type NewEventKind = EventKindName;
 
 export const NEW_EVENT_LIMITS = {
   titleMax: 80,
@@ -72,10 +72,6 @@ function text(formData: FormData, key: string): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
 
-function isKind(value: string): value is NewEventKind {
-  return (EVENT_KINDS as readonly string[]).includes(value);
-}
-
 /** "150", "150.5" or "150.50" ETB to santim; null for anything else (negative, 3 decimals, text). */
 export function etbToSantim(value: string): number | null {
   const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(value);
@@ -106,7 +102,7 @@ export function parseNewEvent(formData: FormData, now: Date, { editing = false }
 
   if (!values.title) errors.title = say.titleRequired;
   else if (values.title.length > limits.titleMax) errors.title = say.tooLong(limits.titleMax);
-  if (!isKind(values.kind)) errors.kind = say.kindRequired;
+  if (!isEventKind(values.kind)) errors.kind = say.kindRequired;
   if (!values.venue) errors.venue = say.venueRequired;
   else if (values.venue.length > limits.venueMax) errors.venue = say.tooLong(limits.venueMax);
   if (!values.area) errors.area = say.areaRequired;

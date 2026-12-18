@@ -12,7 +12,7 @@ export const NOTIFICATIONS_COPY = {
     payment_received: "Someone paid for spots at your event",
     event_changed: "The time or place changed",
     event_cancelled: "This event was cancelled",
-    group_game: "Your group scheduled a game",
+    group_game: "Your group scheduled an event",
   } satisfies Record<NotificationKind, string>,
   unread: "New",
   sentAt: (when: string) => `Sent ${when}`,

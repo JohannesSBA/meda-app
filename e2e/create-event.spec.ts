@@ -32,10 +32,10 @@ test.describe("host an event", () => {
     // Submitting empty explains what's missing, beside each field.
     await page.getByRole("button", { name: "Publish event" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Fix the highlighted fields" })).toBeVisible();
-    await expect(page.getByText("Drop a pin on the map so players can find the venue.")).toBeVisible();
+    await expect(page.getByText("Drop a pin on the map so people can find the venue.")).toBeVisible();
 
     await page.getByLabel("Name", { exact: true }).fill(title);
-    await page.getByLabel("Format", { exact: true }).selectOption("7-a-side");
+    await page.getByLabel("Type", { exact: true }).selectOption("7-a-side");
     await page.getByLabel("Venue", { exact: true }).fill("Kazanchis turf");
     await page.getByLabel("Area", { exact: true }).fill("Kazanchis");
     // The map loads Leaflet; tapping it drops the pin.
