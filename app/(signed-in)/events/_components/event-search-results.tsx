@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import Link from "next/link";
 import { EventSummary } from "@/app/(signed-in)/_components/event-summary";
 import { Pager } from "@/components/ui/pager";
@@ -29,6 +30,8 @@ const findEvents = withErrorReporting(
 export async function EventSearchResults({ searchParams }: { searchParams: PageProps<"/events">["searchParams"] }) {
   const params = await searchParams;
   const query = parseSearchQuery(params[EVENT_SEARCH_PARAM]);
+  // Results depend on the current time: read it per request, never in a prerender.
+  await io();
   const page = await findEvents(getDb(), { query, page: parsePage(params.page), now: new Date() });
 
   return (
