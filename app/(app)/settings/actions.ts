@@ -7,6 +7,7 @@ import { changeAccountPassword, deleteAccount, renameAccount, type AccountChange
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDeleteAccount, parseName } from "@/lib/auth/forms";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { addPayoutAccount } from "@/lib/payouts/service";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { rememberPerson } from "@/lib/people/queries";
@@ -105,5 +106,26 @@ export const deleteAccountAction = withErrorReporting(
       await reportError(error, { operation: "settings.delete_account_data", userId });
     }
     redirect("/");
+  },
+);
+
+/** What the bank account form shows after a submit. The form keeps what was typed; the account number is never sent back. */
+export type PayoutFormState = { notice: string } | { error: string } | null;
+
+/** Registers the host's bank account with Chapa for their share of paid events (issue #59). */
+export const addPayoutAccountAction = withErrorReporting(
+  { operation: "settings.add_payout_account" },
+  async (_previous: PayoutFormState, formData: FormData): Promise<PayoutFormState> => {
+    const user = await getSignedInUser();
+    if (!user) redirect(SIGN_IN_PATH);
+    const copy = SETTINGS_COPY[await getLocale()].payouts;
+    const raw = { bankCode: formData.get("bankCode"), accountName: formData.get("accountName"), accountNumber: formData.get("accountNumber") };
+    const result = await addPayoutAccount({ host: { id: user.id, name: user.name }, raw, now: new Date() });
+    if (result.ok) {
+      refresh();
+      return { notice: copy.saved };
+    }
+    const error = result.reason === "invalid" ? result.fields.map((field) => copy.errors[field]).join(" ") : copy.errors[result.reason];
+    return { error };
   },
 );

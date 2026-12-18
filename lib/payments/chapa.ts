@@ -20,6 +20,8 @@ export type CheckoutRequest = {
   description: string;
   callbackUrl: string;
   returnUrl: string;
+  /** The host's subaccount and Meda's share (0 to 1) for a split payment (issue #59). */
+  split?: { subaccountId: string; medaShare: number };
 };
 
 export type PaymentGateway = {
@@ -38,6 +40,19 @@ export type RefundGateway = {
   refund(request: { txRef: string; reason: string; reference: string }): Promise<{ refId: string }>;
   /** Asks Chapa where a refund stands; `status` is Chapa's own word (see refundOutcome). */
   refundStatus(refId: string): Promise<{ status: string | null }>;
+};
+
+/** A bank (or mobile money provider) Chapa can pay out to. `code` is Chapa's id for it. */
+export type ChapaBank = { code: string; name: string };
+
+/** Host payouts (issue #59, https://developer.chapa.co/integrations/split-payment). */
+export type PayoutGateway = {
+  listBanks(): Promise<ChapaBank[]>;
+  /**
+   * Registers a host's bank account as a Chapa subaccount that keeps everything but `medaShare`
+   * (0 to 1) of each split payment. Returns Chapa's subaccount id. Throws ChapaError when refused.
+   */
+  createSubaccount(request: { bankCode: string; accountNumber: string; accountName: string; businessName: string; medaShare: number }): Promise<{ subaccountId: string }>;
 };
 
 export class ChapaError extends Error {
@@ -81,7 +96,7 @@ export function createChapaGateway({
   secretKey: string;
   apiUrl: string;
   fetchImpl?: typeof fetch;
-}): PaymentGateway & RefundGateway {
+}): PaymentGateway & RefundGateway & PayoutGateway {
   const headers = { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" };
   return {
     async startCheckout(request) {
@@ -98,6 +113,10 @@ export function createChapaGateway({
           callback_url: request.callbackUrl,
           return_url: request.returnUrl,
           customization: { title: chapaText(request.title, 16), description: chapaText(request.description, 50) },
+          // Name the split on every checkout, so a fee change applies without re-registering hosts.
+          ...(request.split
+            ? { subaccounts: { id: request.split.subaccountId, split_type: "percentage", split_value: request.split.medaShare } }
+            : {}),
         }),
         signal: AbortSignal.timeout(15_000),
       });
@@ -126,6 +145,44 @@ export function createChapaGateway({
         currency: typeof data.currency === "string" ? data.currency : null,
         reference: typeof data.reference === "string" ? data.reference : null,
       };
+    },
+
+    async listBanks() {
+      const response = await fetchImpl(`${apiUrl}/v1/banks`, { headers, signal: AbortSignal.timeout(15_000) });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body.data)) throw new ChapaError(`Chapa banks list failed: ${String(body.message ?? response.status)}`, response.status);
+      return body.data.flatMap((row: unknown) => {
+        const bank = (row ?? {}) as Record<string, unknown>;
+        const code = typeof bank.id === "number" || typeof bank.id === "string" ? String(bank.id) : null;
+        const name = typeof bank.name === "string" ? bank.name.trim() : "";
+        // Only birr accounts: Meda charges in ETB.
+        if (!code || !name || (typeof bank.currency === "string" && bank.currency !== "ETB")) return [];
+        return [{ code, name }];
+      });
+    },
+
+    async createSubaccount({ bankCode, accountNumber, accountName, businessName, medaShare }) {
+      const response = await fetchImpl(`${apiUrl}/v1/subaccount`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          business_name: chapaText(businessName, 100),
+          account_name: accountName,
+          bank_code: /^\d+$/.test(bankCode) ? Number(bankCode) : bankCode,
+          account_number: accountNumber,
+          split_type: "percentage",
+          split_value: medaShare,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const body = await readJson(response);
+      const data = (body.data ?? {}) as Record<string, unknown>;
+      // Chapa's docs say only that the subaccount id comes back; accept it as data.subaccount_id or data.id.
+      const id = [data.subaccount_id, data.id, body.subaccount_id].find((value) => typeof value === "string" && value.length > 0);
+      if (!response.ok || body.status !== "success" || typeof id !== "string") {
+        throw new ChapaError(`Chapa refused the bank account: ${String(body.message ?? response.statusText)}`, response.status);
+      }
+      return { subaccountId: id };
     },
 
     async refund({ txRef, reason, reference }) {

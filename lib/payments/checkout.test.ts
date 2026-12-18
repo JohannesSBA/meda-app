@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, hostPayoutAccounts, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { savePayoutAccount } from "@/lib/payouts/queries";
 import { createTestDb } from "@/lib/db/test-db";
 import type { PaymentGateway } from "@/lib/payments/chapa";
 import { cancelHostedEvent } from "@/lib/events/manage";
@@ -72,7 +73,7 @@ describe("startCheckout and confirmPayment", () => {
     const eventId = await heldBooking();
     const gateway = fakeGateway();
 
-    const result = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    const result = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
 
     expect(result).toMatchObject({ ok: true, checkoutUrl: expect.stringMatching(/^https:\/\/checkout\.test\/meda-/) });
     const [payment] = await db.select().from(payments);
@@ -82,31 +83,50 @@ describe("startCheckout and confirmPayment", () => {
     );
   });
 
+  it("splits the checkout to the host's subaccount when they have one, and records Meda's fee either way", async () => {
+    const eventId = await heldBooking();
+    const gateway = fakeGateway();
+    await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
+    expect(gateway.startCheckout.mock.calls[0][0]).not.toHaveProperty("split");
+    expect((await db.select().from(payments))[0]).toMatchObject({ payoutSubaccountId: null, medaFeeSantim: 1500 });
+
+    await db.delete(payments);
+    await db.delete(bookings);
+    await db.delete(events);
+    await savePayoutAccount(db, { userId: "host", chapaSubaccountId: "sub-host", bankCode: "128", bankName: "CBE", accountName: "Host", accountLast4: "6789", now });
+    const splitEventId = await heldBooking();
+    const splitting = fakeGateway();
+    await startCheckout(db, splitting, { payer, eventId: splitEventId, now, urls, feeBasisPoints: 750 });
+    expect(splitting.startCheckout).toHaveBeenCalledWith(expect.objectContaining({ split: { subaccountId: "sub-host", medaShare: 0.075 } }));
+    expect((await db.select().from(payments))[0]).toMatchObject({ payoutSubaccountId: "sub-host", medaFeeSantim: 2250 });
+    await db.delete(hostPayoutAccounts);
+  });
+
   it("reuses an open checkout instead of starting a second one", async () => {
     const eventId = await heldBooking();
     const gateway = fakeGateway();
-    const first = await startCheckout(db, gateway, { payer, eventId, now, urls });
-    const second = await startCheckout(db, gateway, { payer, eventId, now: later, urls });
+    const first = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
+    const second = await startCheckout(db, gateway, { payer, eventId, now: later, urls, feeBasisPoints: 500 });
     expect(second).toEqual(first);
     expect(gateway.startCheckout).toHaveBeenCalledTimes(1);
   });
 
   it("refuses without a held booking, and marks the payment failed when Chapa refuses", async () => {
     const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
-    expect(await startCheckout(db, fakeGateway(), { payer, eventId: id, now, urls })).toEqual({ ok: false, reason: "no-held-booking" });
-    expect(await startCheckout(db, fakeGateway(), { payer, eventId: "nope", now, urls })).toEqual({ ok: false, reason: "no-held-booking" });
+    expect(await startCheckout(db, fakeGateway(), { payer, eventId: id, now, urls, feeBasisPoints: 500 })).toEqual({ ok: false, reason: "no-held-booking" });
+    expect(await startCheckout(db, fakeGateway(), { payer, eventId: "nope", now, urls, feeBasisPoints: 500 })).toEqual({ ok: false, reason: "no-held-booking" });
 
     const eventId = await heldBooking();
     const broken = fakeGateway();
     broken.startCheckout.mockRejectedValue(new Error("Chapa is down"));
-    await expect(startCheckout(db, broken, { payer, eventId, now, urls })).rejects.toThrow("Chapa is down");
+    await expect(startCheckout(db, broken, { payer, eventId, now, urls, feeBasisPoints: 500 })).rejects.toThrow("Chapa is down");
     expect((await db.select().from(payments))[0].status).toBe("failed");
   });
 
   it("confirms the booking only after Chapa verifies it, notifying guest and host, once", async () => {
     const eventId = await heldBooking();
     const gateway = fakeGateway();
-    const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
 
     const first = await confirmPayment(db, gateway, { txRef: started.txRef, now: later });
@@ -132,7 +152,7 @@ describe("startCheckout and confirmPayment", () => {
   it("settles once when the webhook and the return page arrive together", async () => {
     const eventId = await heldBooking();
     const gateway = fakeGateway();
-    const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
 
     const results = await Promise.all([1, 2, 3].map(() => confirmPayment(db, gateway, { txRef: started.txRef, now: later })));
@@ -147,7 +167,7 @@ describe("startCheckout and confirmPayment", () => {
       await db.delete(events);
       const eventId = await heldBooking();
       const gateway = fakeGateway(verdict);
-      const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+      const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
       if (!started.ok) throw new Error("expected a checkout");
 
       const result = await confirmPayment(db, gateway, { txRef: started.txRef, now: later });
@@ -159,7 +179,7 @@ describe("startCheckout and confirmPayment", () => {
   it("owes the money back when the hold ran out and the spots went to someone else", async () => {
     const eventId = await heldBooking(2);
     const gateway = fakeGateway();
-    const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     const afterHold = new Date(now.getTime() + 20 * 60_000);
     await reserveSpots(db, { eventId, user: { id: "other", name: "Other" }, spots: 2, now: afterHold });
@@ -173,7 +193,7 @@ describe("startCheckout and confirmPayment", () => {
   it("never overbooks when the hold lapses and the spots go to someone else while Chapa verifies", async () => {
     const eventId = await heldBooking(2);
     const gateway = fakeGateway();
-    const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     const afterHold = new Date(now.getTime() + 20 * 60_000);
     expect(await reserveSpots(db, { eventId, user: { id: "other", name: "Other" }, spots: 2, now: afterHold })).toMatchObject({ ok: true });
@@ -188,7 +208,7 @@ describe("startCheckout and confirmPayment", () => {
   it("owes the money back, without reviving the booking, when the host cancelled while the guest paid", async () => {
     const eventId = await heldBooking(2);
     const gateway = fakeGateway();
-    const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     expect(await cancelHostedEvent(db, { eventId, hostId: game.organizerId as string, now })).toMatchObject({ ok: true });
 
@@ -201,7 +221,7 @@ describe("startCheckout and confirmPayment", () => {
   it("owes the money back when the guest rebooked more spots after an old checkout", async () => {
     const eventId = await heldBooking(1);
     const gateway = fakeGateway();
-    const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     const afterHold = new Date(now.getTime() + 20 * 60_000);
     expect(await reserveSpots(db, { eventId, user: payer, spots: 3, now: afterHold })).toMatchObject({ ok: true });
@@ -215,7 +235,7 @@ describe("startCheckout and confirmPayment", () => {
   it("owes a second payment for the same booking back instead of confirming it twice", async () => {
     const eventId = await heldBooking(2);
     const gateway = fakeGateway();
-    const first = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    const first = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!first.ok) throw new Error("expected a checkout");
     const [payment] = await db.select().from(payments);
     const secondRef = "meda-ffffffffffffffffffffffffffffffff";
@@ -229,7 +249,7 @@ describe("startCheckout and confirmPayment", () => {
 
   it("refuses to settle an unverified payment without Chapa", async () => {
     const eventId = await heldBooking();
-    const started = await startCheckout(db, fakeGateway(), { payer, eventId, now, urls });
+    const started = await startCheckout(db, fakeGateway(), { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     await expect(confirmPayment(db, null, { txRef: started.txRef, now })).rejects.toThrow(/CHAPA_SECRET_KEY/);
   });

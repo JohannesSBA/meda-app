@@ -167,6 +167,13 @@ export const payments = pgTable(
     refundedBy: text("refunded_by"),
     refundRequestedAt: timestamp("refund_requested_at", { withTimezone: true, mode: "date" }),
     refundedAt: timestamp("refunded_at", { withTimezone: true, mode: "date" }),
+    /**
+     * The host's Chapa subaccount this checkout split to (issue #59), or null when the host had no
+     * payout account yet: then all of it reached Meda, which owes the host their share.
+     */
+    payoutSubaccountId: text("payout_subaccount_id"),
+    /** Meda's fee on this payment, fixed when checkout starts so a later fee change can't rewrite it. */
+    medaFeeSantim: integer("meda_fee_santim").notNull().default(0),
   },
   (table) => [
     uniqueIndex("payments_tx_ref_idx").on(table.txRef),
@@ -185,6 +192,25 @@ export const payments = pgTable(
 );
 
 export type PaymentRow = typeof payments.$inferSelect;
+
+/**
+ * Where a host's share of their paid events goes (issue #59): their bank account, registered with
+ * Chapa as a subaccount. Meda keeps only Chapa's subaccount id, the bank, the name on the account
+ * and the account number's last four digits; the full number goes to Chapa and nowhere else.
+ */
+export const hostPayoutAccounts = pgTable("host_payout_accounts", {
+  /** Neon Auth user id of the host. One account per host; adding another replaces it. */
+  userId: text("user_id").primaryKey(),
+  chapaSubaccountId: text("chapa_subaccount_id").notNull(),
+  bankCode: text("bank_code").notNull(),
+  bankName: text("bank_name").notNull(),
+  accountName: text("account_name").notNull(),
+  accountLast4: text("account_last4").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export type HostPayoutAccountRow = typeof hostPayoutAccounts.$inferSelect;
 export type NewBookingRow = typeof bookings.$inferInsert;
 
 /** People who play or organize together again and again (kinds and roles: lib/group-rules.ts). */

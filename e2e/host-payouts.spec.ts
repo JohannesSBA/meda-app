@@ -1,0 +1,74 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { openTestDatabase } from "./database";
+import { signInAs } from "./session";
+
+test.describe("host payouts", () => {
+  const database = openTestDatabase();
+  const host = `host-${randomUUID()}`;
+  let eventId = "";
+
+  test.beforeAll(async () => {
+    const [row] = await database.db
+      .insert(database.schema.events)
+      .values({
+        title: `Paid ${randomUUID().slice(0, 8)} run`,
+        kind: "Run club",
+        venue: "Meskel Square",
+        area: "Kirkos",
+        latitude: 9.0107,
+        longitude: 38.7613,
+        startsAt: new Date(Date.UTC(2099, 0, 9, 4)),
+        durationMinutes: 90,
+        priceSantim: 15000,
+        capacity: 10,
+        organizerId: host,
+      })
+      .returning({ id: database.schema.events.id });
+    eventId = row.id;
+    // One payment from before the host added a bank account: all of it reached Meda.
+    await database.db.insert(database.schema.payments).values({
+      txRef: `meda-${randomUUID().replaceAll("-", "")}`,
+      eventId,
+      amountSantim: 15000,
+      spots: 1,
+      status: "paid",
+      medaFeeSantim: 750,
+    });
+  });
+
+  test.afterAll(async () => {
+    await database.db.delete(database.schema.payments).where(eq(database.schema.payments.eventId, eventId));
+    await database.db.delete(database.schema.events).where(eq(database.schema.events.id, eventId));
+    await database.db.delete(database.schema.hostPayoutAccounts).where(eq(database.schema.hostPayoutAccounts.userId, host));
+    await database.close();
+  });
+
+  test("shows a host their earnings, and takes their bank account", async ({ context, page }) => {
+    await signInAs(context, { id: host, name: "Abebe Bikila", email: "abebe@example.com" });
+
+    await page.goto(`/events/${eventId}/manage`);
+    const money = page.getByRole("region", { name: "Money" });
+    await expect(money).toContainText("Paid by guests150 ETB");
+    await expect(money).toContainText("Meda's fee (5%)7.50 ETB");
+    await expect(money).toContainText("Your share142.50 ETB");
+    await expect(money).toContainText("142.50 ETB of your share was paid before you added a bank account");
+    await money.getByRole("link", { name: "Add a bank account" }).click();
+
+    const section = page.getByRole("region", { name: "Getting paid" });
+    await expect(section).toContainText("Meda keeps 5% of each payment.");
+    await section.getByRole("combobox", { name: "Bank" }).selectOption({ label: "telebirr" });
+    await section.getByRole("textbox", { name: "Name on the account" }).fill("Abebe Bikila");
+    await section.getByRole("textbox", { name: "Account number" }).fill("12");
+    await section.getByRole("button", { name: "Save bank account" }).click();
+    await expect(section.getByRole("alert")).toHaveText("Enter the account number: 6 to 20 digits.");
+
+    await section.getByRole("textbox", { name: "Account number" }).fill("0911 234 567");
+    await section.getByRole("button", { name: "Save bank account" }).click();
+    await expect(section).toContainText("Paid to telebirr, account ending 4567");
+
+    const [saved] = await database.db.select().from(database.schema.hostPayoutAccounts).where(eq(database.schema.hostPayoutAccounts.userId, host));
+    expect(saved).toMatchObject({ bankCode: "855", accountLast4: "4567", accountName: "Abebe Bikila" });
+  });
+});

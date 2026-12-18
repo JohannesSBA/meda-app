@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, groupMembers, groups, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { bookings, groupMembers, groups, hostPayoutAccounts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 
 /**
  * Removes what Meda keeps about a person whose account was deleted: their bookings, group
- * memberships, notifications, profile picture and remembered name, and who made their payments, and any group that has no one left in it. Events they host stay, so other
+ * memberships, notifications, profile picture, payout account (their Chapa subaccount stays with Chapa) and remembered name, and who made their payments, and any group that has no one left in it. Events they host stay, so other
  * people's bookings survive.
  *
  * A group they were the only organizer of, with others still in it, gets its longest-standing
@@ -35,6 +35,9 @@ async function removeEverything(tx: Database, userId: string): Promise<void> {
     ),
     removed_notifications as (
       delete from ${notifications} where ${notifications.userId} = ${userId}
+    ),
+    removed_payout_account as (
+      delete from ${hostPayoutAccounts} where ${hostPayoutAccounts.userId} = ${userId}
     ),
     removed_picture as (
       delete from ${profilePictures} where ${profilePictures.userId} = ${userId}

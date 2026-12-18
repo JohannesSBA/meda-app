@@ -14,6 +14,8 @@ export async function insertPayment(
     payerEmail: string;
     amountSantim: number;
     spots: number;
+    payoutSubaccountId: string | null;
+    medaFeeSantim: number;
     now: Date;
   },
 ): Promise<PaymentRow> {

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getLocale } from "@/lib/i18n/server";
 
 const signedInUser = vi.fn();
@@ -8,7 +8,10 @@ vi.mock("@/app/(app)/settings/actions", () => ({
   updateNameAction: vi.fn(),
   changePasswordAction: vi.fn(),
   deleteAccountAction: vi.fn(),
+  addPayoutAccountAction: vi.fn(),
 }));
+const payoutSettings = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/payouts/service", () => ({ loadPayoutSettings: payoutSettings }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);
@@ -18,11 +21,15 @@ vi.mock("next/navigation", () => ({
 const { SettingsSections } = await import("@/app/(app)/settings/_components/settings-sections");
 
 describe("SettingsSections", () => {
+  beforeEach(() => {
+    payoutSettings.mockResolvedValue({ paymentsOn: false });
+  });
+
   it("has a section for each setting, filled in for the person", async () => {
     signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
     render(await SettingsSections());
 
-    for (const name of ["Name", "Email", "Password", "Language", "Notifications", "Delete your account"]) {
+    for (const name of ["Name", "Email", "Password", "Getting paid", "Language", "Notifications", "Delete your account"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue("Abebe Bikila");
@@ -52,5 +59,52 @@ describe("SettingsSections", () => {
   it("sends someone whose session expired to sign in", async () => {
     signedInUser.mockResolvedValue(null);
     await expect(SettingsSections()).rejects.toThrow("redirect:/auth/sign-in");
+  });
+
+  describe("Getting paid", () => {
+    const banks = [
+      { code: "128", name: "Commercial Bank of Ethiopia" },
+      { code: "855", name: "telebirr" },
+    ];
+    const region = () => screen.getByRole("region", { name: "Getting paid" });
+
+    it("says there's nothing to set up while payments are off", async () => {
+      signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+      render(await SettingsSections());
+      expect(region()).toHaveTextContent("Online payment isn't switched on yet");
+      expect(screen.queryByRole("combobox", { name: "Bank" })).not.toBeInTheDocument();
+    });
+
+    it("asks a host without an account for their bank details, with Meda's fee", async () => {
+      payoutSettings.mockResolvedValue({ paymentsOn: true, account: null, banks, feeBasisPoints: 750 });
+      signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+      render(await SettingsSections());
+      expect(region()).toHaveTextContent("Meda keeps 7.5% of each payment.");
+      expect(screen.getByRole("option", { name: "telebirr" })).toHaveValue("855");
+      expect(screen.getByRole("textbox", { name: "Name on the account" })).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Account number" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save bank account" })).toBeInTheDocument();
+    });
+
+    it("shows the saved account by bank and last four digits, with a way to change it", async () => {
+      payoutSettings.mockResolvedValue({
+        paymentsOn: true,
+        account: { bankName: "telebirr", accountLast4: "6789", accountName: "Abebe Bikila" },
+        banks,
+        feeBasisPoints: 500,
+      });
+      signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+      render(await SettingsSections());
+      expect(region()).toHaveTextContent("Paid to telebirr, account ending 6789");
+      expect(region()).toHaveTextContent("In the name of Abebe Bikila");
+      expect(screen.getByText("Use a different account")).toBeInTheDocument();
+    });
+
+    it("says so when Chapa's bank list couldn't be loaded", async () => {
+      payoutSettings.mockResolvedValue({ paymentsOn: true, account: null, banks: null, feeBasisPoints: 500 });
+      signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+      render(await SettingsSections());
+      expect(screen.getByRole("alert")).toHaveTextContent("We couldn't get the list of banks from Chapa");
+    });
   });
 });

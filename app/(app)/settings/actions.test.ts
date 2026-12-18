@@ -7,7 +7,9 @@ const reportError = vi.fn();
 const refresh = vi.fn();
 const deleteAccountData = vi.fn();
 const rememberPerson = vi.fn();
+const addPayoutAccount = vi.fn();
 vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
+vi.mock("@/lib/payouts/service", () => ({ addPayoutAccount }));
 vi.mock("@/lib/people/queries", () => ({ rememberPerson }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
@@ -20,7 +22,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { changePasswordAction, deleteAccountAction, updateNameAction } = await import("@/app/(app)/settings/actions");
+const { addPayoutAccountAction, changePasswordAction, deleteAccountAction, updateNameAction } = await import("@/app/(app)/settings/actions");
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -117,5 +119,35 @@ describe("deleteAccountAction", () => {
     });
     expect(reportError).toHaveBeenCalledWith(failure, { operation: "settings.delete_account", userId: "user-me" });
     expect(deleteAccountData).not.toHaveBeenCalled();
+  });
+});
+
+describe("addPayoutAccountAction", () => {
+  const details = { bankCode: "128", accountName: "Abebe Bikila", accountNumber: "1000123456789" };
+
+  it("registers the host's bank account and refreshes", async () => {
+    addPayoutAccount.mockResolvedValue({ ok: true });
+    expect(await addPayoutAccountAction(null, form(details))).toEqual({ notice: "Bank account saved. Your share of new payments goes there." });
+    expect(addPayoutAccount).toHaveBeenCalledWith({ host: { id: "user-me", name: "Abebe" }, raw: details, now: expect.any(Date) });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("explains each wrong field and never echoes the account number", async () => {
+    addPayoutAccount.mockResolvedValue({ ok: false, reason: "invalid", fields: ["bankCode", "accountNumber"] });
+    const state = await addPayoutAccountAction(null, form(details));
+    expect(state).toEqual({ error: "Choose your bank from the list. Enter the account number: 6 to 20 digits." });
+    expect(JSON.stringify(state)).not.toContain("1000123456789");
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("says when Chapa refused the account", async () => {
+    addPayoutAccount.mockResolvedValue({ ok: false, reason: "chapa-refused" });
+    expect(await addPayoutAccountAction(null, form(details))).toMatchObject({ error: expect.stringContaining("Chapa didn't accept that account") });
+  });
+
+  it("sends a signed-out visitor to sign in", async () => {
+    signedInUser.mockResolvedValue(null);
+    await expect(addPayoutAccountAction(null, form(details))).rejects.toThrow("redirect:/auth/sign-in");
+    expect(addPayoutAccount).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { changePasswordAction, deleteAccountAction, updateNameAction } from "@/app/(app)/settings/actions";
+import { addPayoutAccountAction, changePasswordAction, deleteAccountAction, updateNameAction } from "@/app/(app)/settings/actions";
+import { PayoutAccountForm } from "@/app/(app)/settings/_components/payout-account-form";
+import { loadPayoutSettings, type PayoutSettings } from "@/lib/payouts/service";
+import { formatFeePercent } from "@/lib/payouts/rules";
+import type { Locale } from "@/lib/i18n/locales";
 import { DeleteAccountForm } from "@/app/(app)/settings/_components/delete-account-form";
 import { NameForm } from "@/app/(app)/settings/_components/name-form";
 import { PasswordForm } from "@/app/(app)/settings/_components/password-form";
@@ -20,11 +24,46 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
+function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Locale }) {
+  const copy = SETTINGS_COPY[locale].payouts;
+  if (!settings.paymentsOn) return <p className="text-base text-muted">{copy.off}</p>;
+  const form = settings.banks ? (
+    <PayoutAccountForm banks={settings.banks} action={addPayoutAccountAction} />
+  ) : (
+    <p role="alert" className="text-base">
+      {copy.banksUnavailable}
+    </p>
+  );
+  return (
+    <>
+      <p className="text-base text-muted">{copy.intro(formatFeePercent(settings.feeBasisPoints))}</p>
+      {settings.account ? (
+        <>
+          <div className="grid gap-0.5">
+            <p className="text-lg font-medium">{copy.current(settings.account.bankName, settings.account.accountLast4)}</p>
+            <p className="text-base text-muted">{copy.currentName(settings.account.accountName)}</p>
+          </div>
+          <details className="group grid gap-4">
+            <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.change}</summary>
+            <div className="pt-3">{form}</div>
+          </details>
+        </>
+      ) : (
+        <>
+          <p className="text-base font-medium">{copy.none}</p>
+          {form}
+        </>
+      )}
+    </>
+  );
+}
+
 /** Every account setting the signed-in person can change, one section each. */
 export async function SettingsSections() {
   const [user, locale] = await Promise.all([getSignedInUser(), getLocale()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
+  const payouts = await loadPayoutSettings(user.id);
   const copy = SETTINGS_COPY[locale];
 
   return (
@@ -42,6 +81,9 @@ export async function SettingsSections() {
       <Section id="settings-language-title" title={copy.language.title}>
         <LanguageChoice locale={locale} label={copy.language.label} />
         <p className="text-base text-muted">{copy.language.body}</p>
+      </Section>
+      <Section id="settings-payouts-title" title={copy.payouts.title}>
+        <Payouts settings={payouts} locale={locale} />
       </Section>
       <Section id="settings-notifications-title" title={copy.notifications.title}>
         <p className="text-base text-muted">{copy.notifications.body}</p>
