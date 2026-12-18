@@ -1,7 +1,7 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import type { LayerGroup, Map as LeafletMap } from "leaflet";
+import type { LayerGroup, Map as LeafletMap, Marker } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import type { MapPin } from "@/lib/events/map-pins";
@@ -62,24 +62,42 @@ export function EventMap() {
       const openIcon = pinIcon("bg-clay");
       const fullIcon = pinIcon("bg-muted");
 
+      // Markers by event id, so a reload keeps the ones still in view (and any open popup) in place.
+      const markers = new Map<string, Marker>();
+
       const load = async () => {
         const area = created.getBounds();
         const bounds = { south: area.getSouth(), west: area.getWest(), north: area.getNorth(), east: area.getEast() };
+        // Whatever happens next, an older request is stale and must not draw its pins.
+        request?.abort();
         if (bounds.north - bounds.south > MAX_BOUNDS_SPAN_DEGREES || bounds.east - bounds.west > MAX_BOUNDS_SPAN_DEGREES) {
           pins.clearLayers();
+          markers.clear();
           return setStatus({ kind: "too-wide" });
         }
-        request?.abort();
         request = new AbortController();
         setStatus({ kind: "loading" });
         try {
           const response = await fetch(`${IN_AREA_URL}?bbox=${formatBounds(bounds)}`, { signal: request.signal });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const body = (await response.json()) as { events: MapPin[]; truncated: boolean };
-          pins.clearLayers();
+          const current = new Set(body.events.map((pin) => pin.id));
+          for (const [id, marker] of markers) {
+            // An open popup's pin stays even when its event is no longer returned, so the card the person is reading doesn't vanish.
+            if (!current.has(id) && !marker.isPopupOpen()) {
+              pins.removeLayer(marker);
+              markers.delete(id);
+            }
+          }
           for (const pin of body.events) {
+            const existing = markers.get(pin.id);
+            if (existing) {
+              existing.setIcon(pin.spotsLeft > 0 ? openIcon : fullIcon);
+              if (!existing.isPopupOpen()) existing.setPopupContent(pinCard(pin));
+              continue;
+            }
             // A focusable marker named after the event, so pins work by keyboard and screen reader too.
-            L.marker([pin.latitude, pin.longitude], {
+            const marker = L.marker([pin.latitude, pin.longitude], {
               icon: pin.spotsLeft > 0 ? openIcon : fullIcon,
               title: pin.title,
               alt: pin.title,
@@ -87,6 +105,7 @@ export function EventMap() {
             })
               .bindPopup(() => pinCard(pin))
               .addTo(pins);
+            markers.set(pin.id, marker);
           }
           setStatus({ kind: "ready", shown: body.events.length, truncated: body.truncated });
         } catch (error) {

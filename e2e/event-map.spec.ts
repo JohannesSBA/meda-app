@@ -47,7 +47,37 @@ test.describe("events on the map", () => {
     await page.getByRole("button", { name: title }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText(title)).toBeVisible();
+
+    // Moving the map reloads the area; the card being read stays open (and its pin stays).
+    const reloaded = page.waitForResponse((response) => response.url().includes("/api/events/in-area"));
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await reloaded;
+    await expect(page.locator(".leaflet-popup").getByText(title)).toBeVisible();
     await page.locator(".leaflet-popup").getByRole("link", { name: "Open event" }).click();
     await expect(page).toHaveURL(new RegExp(`/events/${eventId}$`));
+  });
+
+  test("stops loading pins when zoomed out too far, even with a request still on its way", async ({ context, page }) => {
+    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    // Hold the area requests, so zooming out happens while one is still pending.
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await context.route(/\/api\/events\/in-area/, async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    });
+    await page.goto("/events?view=map");
+    // Zoom out until the map says it's too wide. Leaflet ignores a click while a zoom is still
+    // animating, so keep clicking rather than counting clicks.
+    const tooWide = page.getByText("Zoom in to see events.");
+    await expect(async () => {
+      await page.getByRole("button", { name: "Zoom out" }).click();
+      await expect(tooWide).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
+    release();
+    // The stale answer must not draw pins or replace the message.
+    await page.waitForTimeout(500);
+    await expect(tooWide).toBeVisible();
+    await expect(page.getByRole("button", { name: title })).toHaveCount(0);
   });
 });
