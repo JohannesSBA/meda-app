@@ -6,7 +6,7 @@ import { AUTH_COPY } from "@/lib/auth/copy";
 const signedInUser = vi.hoisted(() => vi.fn());
 const sessionCookie = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/server", () => ({
-  AFTER_SIGN_IN_PATH: "/account",
+  AFTER_SIGN_IN_PATH: "/dashboard",
   getSignedInUser: signedInUser,
   hasSessionCookie: sessionCookie,
 }));
@@ -29,11 +29,11 @@ beforeEach(() => {
 });
 
 describe("RedirectIfSignedIn", () => {
-  it("sends someone already signed in to their account", async () => {
+  it("sends someone already signed in to their dashboard", async () => {
     sessionCookie.mockResolvedValue(true);
     signedInUser.mockResolvedValue({ id: "u1", name: "Abebe", email: "abebe@example.com" });
 
-    await expect(RedirectIfSignedIn()).rejects.toThrow("REDIRECT /account");
+    await expect(RedirectIfSignedIn()).rejects.toThrow("REDIRECT /dashboard");
   });
 
   it("lets someone with an expired session see the form", async () => {

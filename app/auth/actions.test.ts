@@ -11,7 +11,7 @@ const fakeAuth = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth/server", () => ({
-  AFTER_SIGN_IN_PATH: "/account",
+  AFTER_SIGN_IN_PATH: "/dashboard",
   SIGN_UP_PATH: "/auth/sign-up",
   VERIFY_EMAIL_PATH: "/auth/verify-email",
   FORGOT_PASSWORD_PATH: "/auth/forgot-password",
@@ -71,7 +71,7 @@ describe("signInAction", () => {
   it("signs in and goes to the account page", async () => {
     fakeAuth.signIn.email.mockResolvedValue({ data: {}, error: null });
 
-    await expect(signInAction(null, form({ email: "A@B.et", password: "secret" }))).rejects.toMatchObject(redirectTo("/account"));
+    await expect(signInAction(null, form({ email: "A@B.et", password: "secret" }))).rejects.toMatchObject(redirectTo("/dashboard"));
     expect(fakeAuth.signIn.email).toHaveBeenCalledWith({ email: "a@b.et", password: "secret" });
   });
 
@@ -130,7 +130,7 @@ describe("signUpAction", () => {
   it("goes straight to the account page when no confirmation is needed", async () => {
     fakeAuth.signUp.email.mockResolvedValue({ data: { user: { emailVerified: true } }, error: null });
 
-    await expect(signUpAction(null, form(valid))).rejects.toMatchObject(redirectTo("/account"));
+    await expect(signUpAction(null, form(valid))).rejects.toMatchObject(redirectTo("/dashboard"));
     expect(pending.size).toBe(0);
   });
 
@@ -175,7 +175,7 @@ describe("verifyEmailAction", () => {
     pending.set("verify-email", "abebe@example.com");
     fakeAuth.emailOtp.verifyEmail.mockResolvedValue({ data: {}, error: null });
 
-    await expect(verifyEmailAction(null, form({ code: "123 456" }))).rejects.toMatchObject(redirectTo("/account"));
+    await expect(verifyEmailAction(null, form({ code: "123 456" }))).rejects.toMatchObject(redirectTo("/dashboard"));
     expect(fakeAuth.emailOtp.verifyEmail).toHaveBeenCalledWith({ email: "abebe@example.com", otp: "123456" });
     expect(pending.has("verify-email")).toBe(false);
   });

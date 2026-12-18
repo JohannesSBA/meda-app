@@ -7,6 +7,8 @@ import { RolesSection } from "@/app/_components/roles-section";
 import { ScheduleSection } from "@/app/_components/schedule-section";
 import { SiteFooter } from "@/app/_components/site-footer";
 import { SiteOpening } from "@/app/_components/site-opening";
+import { RedirectIfSignedIn } from "@/app/auth/_components/redirect-if-signed-in";
+import { Suspense } from "react";
 import { getLandingEvents } from "@/lib/landing-events";
 
 export default function Home() {
@@ -14,6 +16,10 @@ export default function Home() {
 
   return (
     <>
+      {/* The landing page stays static; only this check runs per request. */}
+      <Suspense>
+        <RedirectIfSignedIn />
+      </Suspense>
       <SiteOpening next={next} later={later} />
       <main className="flex flex-col gap-[clamp(5rem,10vw,12rem)] pb-[clamp(5rem,10vw,12rem)]">
         <PitchScene />

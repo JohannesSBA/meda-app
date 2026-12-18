@@ -96,12 +96,11 @@ test.describe("staying signed in", () => {
     await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
   });
 
-  for (const path of ["/auth/sign-in", "/auth/sign-up", "/auth/forgot-password"]) {
+  for (const path of ["/", "/auth/sign-in", "/auth/sign-up", "/auth/forgot-password"]) {
     test(`skips ${path} for someone already signed in`, async ({ page }) => {
       await page.goto(path);
-      await expect(page).toHaveURL(/\/account$/);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your account");
-      await expect(page.getByText("Abebe Bikila")).toBeVisible();
+      await expect(page).toHaveURL(/\/dashboard$/);
+      await expect(page.getByRole("button", { name: "Open your account menu" })).toBeVisible();
     });
   }
 });

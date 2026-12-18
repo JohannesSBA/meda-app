@@ -1,6 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import Home from "@/app/page";
+import { describe, expect, it, vi } from "vitest";
+
+// The signed-in redirect reads the session; it has its own tests in server-parts.test.tsx.
+vi.mock("@/app/auth/_components/redirect-if-signed-in", () => ({ RedirectIfSignedIn: () => null }));
+
+const { default: Home } = await import("@/app/page");
 import { LANDING_COPY } from "@/lib/landing-copy";
 
 describe("landing page", () => {
