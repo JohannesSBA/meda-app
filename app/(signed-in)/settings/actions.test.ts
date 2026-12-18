@@ -5,6 +5,9 @@ const signedInUser = vi.fn();
 const account = { renameAccount: vi.fn(), changeAccountPassword: vi.fn(), deleteAccount: vi.fn() };
 const reportError = vi.fn();
 const refresh = vi.fn();
+const deleteAccountData = vi.fn();
+vi.mock("@/lib/account-data", () => ({ deleteAccountData }));
+vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/auth/account-settings", () => account);
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError }));
@@ -74,6 +77,20 @@ describe("deleteAccountAction", () => {
   it("deletes and goes to the home page", async () => {
     await expect(deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).rejects.toThrow("redirect:/");
     expect(account.deleteAccount).toHaveBeenCalledWith("secret");
+    expect(deleteAccountData).toHaveBeenCalledWith("db", "user-me");
+  });
+
+  it("keeps the person's data when the password is wrong", async () => {
+    account.deleteAccount.mockResolvedValue({ ok: false, code: "invalid_password", status: 400 });
+    await deleteAccountAction(null, form({ confirm: "yes", password: "wrong" }));
+    expect(deleteAccountData).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed data cleanup and still leaves, since the account is gone", async () => {
+    const failure = new Error("database down");
+    deleteAccountData.mockRejectedValue(failure);
+    await expect(deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).rejects.toThrow("redirect:/");
+    expect(reportError).toHaveBeenCalledWith(failure, { operation: "settings.delete_account_data", userId: "user-me" });
   });
 
   it("does nothing until the box is ticked", async () => {

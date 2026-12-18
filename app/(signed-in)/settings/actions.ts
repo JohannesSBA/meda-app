@@ -2,10 +2,12 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { deleteAccountData } from "@/lib/account-data";
 import { changeAccountPassword, deleteAccount, renameAccount, type AccountChange } from "@/lib/auth/account-settings";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDeleteAccount, parseName } from "@/lib/auth/forms";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 
@@ -80,6 +82,13 @@ export const deleteAccountAction = withErrorReporting(
 
     const change = await deleteAccount(parsed.input.password);
     if (!change.ok) return { error: await explainFailure(change, "delete_account", userId) };
+    // Only once the account is gone (the password was right). The account can't come back, so a
+    // failure here is reported for someone to clean up by hand, and the person still leaves.
+    try {
+      await deleteAccountData(getDb(), userId);
+    } catch (error) {
+      await reportError(error, { operation: "settings.delete_account_data", userId });
+    }
     redirect("/");
   },
 );
