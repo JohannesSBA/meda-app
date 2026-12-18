@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bookings, events, type NewBookingRow, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
-import { listMyEvents } from "@/lib/my-events";
+import { listMyEvents } from "@/lib/events/queries";
 import { PAGE_SIZE } from "@/lib/pagination";
 
 const NOW = new Date("2026-12-18T09:00:00Z");

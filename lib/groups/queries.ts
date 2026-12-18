@@ -2,42 +2,12 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { groupMembers, groups, type GroupRow } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/client";
-import { GROUP_AREA_MAX_LENGTH, GROUP_NAME_MAX_LENGTH, isGroupKind, type GroupKind, type GroupRole } from "@/lib/group-rules";
-import { GROUPS_COPY } from "@/lib/groups-copy";
+import type { GroupRole, NewGroupInput } from "@/lib/groups/rules";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
-
-export type NewGroupInput = { name: string; kind: GroupKind; area: string };
-
-/** What the "Start a group" form shows after a failed submit. */
-export type NewGroupFormState = {
-  error: string;
-  /** Echoed back so the form keeps what the person typed. */
-  values: { name: string; kind: string; area: string };
-} | null;
-
-type Parsed<T> = { ok: true; input: T } | { ok: false; error: string };
-
-function text(formData: FormData, key: string): string {
-  const value = formData.get(key);
-  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
-}
-
-/** Validates the "Start a group" form. */
-export function parseNewGroup(formData: FormData): Parsed<NewGroupInput> {
-  const errors = GROUPS_COPY.form.errors;
-  const name = text(formData, "name");
-  const kind = text(formData, "kind");
-  const area = text(formData, "area");
-  if (!name) return { ok: false, error: errors.nameRequired };
-  if (name.length > GROUP_NAME_MAX_LENGTH) return { ok: false, error: errors.nameTooLong };
-  if (!isGroupKind(kind)) return { ok: false, error: errors.kindRequired };
-  if (area.length > GROUP_AREA_MAX_LENGTH) return { ok: false, error: errors.areaTooLong };
-  return { ok: true, input: { name, kind, area } };
-}
 
 /**
  * Creates a group with `userId` as its organizer, in one statement so there is never a group
- * without its organizer (Neon's HTTP driver can't hold a transaction open). Returns the new id.
+ * without its organizer, and no transaction round trips. Returns the new id.
  */
 export async function createGroup(db: Database, { userId, input }: { userId: string; input: NewGroupInput }): Promise<string> {
   if (!userId) throw new Error("createGroup needs the signed-in person's id");

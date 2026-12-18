@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
-import { markRead } from "@/lib/notifications";
+import { markRead } from "@/lib/notifications/queries";
 
 async function requireUserId(): Promise<string> {
   const user = await getSignedInUser();

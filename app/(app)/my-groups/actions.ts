@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
-import { createGroup as insertGroup, parseNewGroup, type NewGroupFormState } from "@/lib/groups";
+import { createGroup as insertGroup } from "@/lib/groups/queries";
+import { parseNewGroup, type NewGroupFormState } from "@/lib/groups/rules";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 function typed(formData: FormData, key: string): string {

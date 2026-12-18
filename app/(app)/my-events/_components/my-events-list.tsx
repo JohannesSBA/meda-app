@@ -8,7 +8,8 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { MY_EVENTS_COPY as copy } from "@/lib/my-events-copy";
-import { listMyEvents, type MyEvent } from "@/lib/my-events";
+import type { MyEvent } from "@/lib/events/rules";
+import { listMyEvents } from "@/lib/events/queries";
 import { parsePage } from "@/lib/pagination";
 import { EVENT_SEARCH_PATH, SIGNED_IN_ROUTES } from "@/lib/routes";
 

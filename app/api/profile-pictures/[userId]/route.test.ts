@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
-import { saveProfilePicture } from "@/lib/profile-pictures";
+import { saveProfilePicture } from "@/lib/profile/picture-queries";
 
 let db: Database;
 let close: () => Promise<void>;

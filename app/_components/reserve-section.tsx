@@ -1,4 +1,4 @@
-import type { EventListing } from "@/lib/events";
+import type { EventListing } from "@/lib/events/rules";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatTime, formatWeekday } from "@/lib/format";
 import { LANDING_COPY } from "@/lib/landing-copy";
 import { SpotPicker } from "./spot-picker";

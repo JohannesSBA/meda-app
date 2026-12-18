@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { EventListing } from "@/lib/events";
+import type { EventListing } from "@/lib/events/rules";
 import { getLandingEvents } from "@/lib/landing-events";
 import { FEATURED_EVENT_ID, SAMPLE_EVENTS } from "@/lib/sample-events";
 

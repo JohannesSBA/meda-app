@@ -3,13 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { events, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
-import {
-  escapeLike,
-  MAX_SEARCH_LENGTH,
-  parseSearchQuery,
-  searchEvents,
-  searchWords,
-} from "@/lib/event-search";
+import { finishedSql, searchEvents } from "@/lib/events/queries";
+import { hasFinished } from "@/lib/events/rules";
 import { PAGE_SIZE } from "@/lib/pagination";
 
 const NOW = new Date("2026-12-18T09:00:00Z");
@@ -29,32 +24,6 @@ function sampleEvent(overrides: Partial<NewEventRow> = {}): NewEventRow {
     ...overrides,
   };
 }
-
-describe("parseSearchQuery", () => {
-  it("trims and collapses spaces", () => {
-    expect(parseSearchQuery("  5-a-side   Bole ")).toBe("5-a-side Bole");
-    expect(parseSearchQuery(["Kazanchis", "other"])).toBe("Kazanchis");
-    expect(parseSearchQuery(undefined)).toBe("");
-  });
-
-  it("cuts very long text", () => {
-    expect(parseSearchQuery("a".repeat(500))).toHaveLength(MAX_SEARCH_LENGTH);
-  });
-});
-
-describe("searchWords", () => {
-  it("lower-cases, removes repeats and keeps at most eight words", () => {
-    expect(searchWords("Bole bole Futsal")).toEqual(["bole", "futsal"]);
-    expect(searchWords("a b c d e f g h i j")).toHaveLength(8);
-    expect(searchWords("")).toEqual([]);
-  });
-});
-
-describe("escapeLike", () => {
-  it("escapes LIKE wildcards and the escape character", () => {
-    expect(escapeLike("100%_\\")).toBe("100\\%\\_\\\\");
-  });
-});
 
 describe("searchEvents", () => {
   let db: Database;
@@ -120,5 +89,29 @@ describe("searchEvents", () => {
     const second = await searchEvents(db, { query: "game", page: 2, now: NOW });
     expect(second.items.map((event) => event.title)).toEqual(["Game 20", "Game 21", "Game 22"]);
     expect(second.hasNextPage).toBe(false);
+  });
+});
+
+describe("finishedSql", () => {
+  let db: Database;
+  let close: () => Promise<void>;
+
+  beforeAll(async () => {
+    ({ db, close } = await createTestDb());
+  });
+
+  afterAll(async () => {
+    await close();
+  });
+
+  it("agrees with hasFinished at, just before and just after the end", async () => {
+    await db.delete(events);
+    const [row] = await db.insert(events).values(sampleEvent()).returning();
+    // The sample event runs 13:00–14:30 UTC.
+    for (const at of ["2026-12-19T12:00:00Z", "2026-12-19T14:29:59Z", "2026-12-19T14:30:00Z", "2026-12-19T15:00:00Z"]) {
+      const now = new Date(at);
+      const [{ finished }] = await db.select({ finished: finishedSql(now) }).from(events);
+      expect(finished, at).toBe(hasFinished(row, now));
+    }
   });
 });

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { groupMembers, groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
-import { createGroup } from "@/lib/groups";
+import { createGroup } from "@/lib/groups/queries";
 
 // A real (in-memory) database with every migration applied, and a signed-in person.
 let db: Database;

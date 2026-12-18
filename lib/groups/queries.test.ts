@@ -3,40 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { groupMembers, groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
-import { createGroup, getGroupForMember, listMyGroups, parseNewGroup } from "@/lib/groups";
+import { createGroup, getGroupForMember, listMyGroups } from "@/lib/groups/queries";
 import { PAGE_SIZE } from "@/lib/pagination";
 
 const ME = "user-me";
 const SOMEONE = "user-someone";
-
-function form(values: Record<string, string>): FormData {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(values)) data.set(key, value);
-  return data;
-}
-
-describe("parseNewGroup", () => {
-  it("accepts a name, a kind and an optional area, tidying spaces", () => {
-    expect(parseNewGroup(form({ name: "  Bole   Tuesday futsal ", kind: "pickup", area: " Bole " }))).toEqual({
-      ok: true,
-      input: { name: "Bole Tuesday futsal", kind: "pickup", area: "Bole" },
-    });
-    expect(parseNewGroup(form({ name: "Lions", kind: "team" }))).toEqual({
-      ok: true,
-      input: { name: "Lions", kind: "team", area: "" },
-    });
-  });
-
-  it("explains what's wrong", () => {
-    expect(parseNewGroup(form({ name: " ", kind: "team" }))).toEqual({ ok: false, error: "Give the group a name." });
-    expect(parseNewGroup(form({ name: "x".repeat(61), kind: "team" }))).toMatchObject({ ok: false });
-    expect(parseNewGroup(form({ name: "Lions", kind: "league" }))).toEqual({
-      ok: false,
-      error: "Choose what kind of group it is.",
-    });
-    expect(parseNewGroup(form({ name: "Lions", kind: "team", area: "y".repeat(61) }))).toMatchObject({ ok: false });
-  });
-});
 
 describe("groups in the database", () => {
   let db: Database;

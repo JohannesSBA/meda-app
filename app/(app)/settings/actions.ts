@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { deleteAccountData } from "@/lib/account-data";
+import { deleteAccountData } from "@/lib/account/queries";
 import { changeAccountPassword, deleteAccount, renameAccount, type AccountChange } from "@/lib/auth/account-settings";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDeleteAccount, parseName } from "@/lib/auth/forms";

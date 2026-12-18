@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { profilePictures, type ProfilePictureRow } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/client";
-import type { ProfilePictureType } from "@/lib/profile-picture";
+import type { ProfilePictureType } from "@/lib/profile/picture-rules";
 
 /** Stores `userId`'s picture, replacing any earlier one. Returns its version for the picture's URL. */
 export async function saveProfilePicture(

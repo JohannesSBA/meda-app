@@ -1,4 +1,4 @@
-import type { EventListing } from "@/lib/events";
+import type { EventListing } from "@/lib/events/rules";
 
 /**
  * Example listings for the landing page while Meda has no event data yet.

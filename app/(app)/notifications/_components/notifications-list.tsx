@@ -8,7 +8,7 @@ import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime } from "@/lib/format";
 import { NOTIFICATIONS_COPY as copy } from "@/lib/notifications-copy";
-import { listNotifications, type NotificationItem } from "@/lib/notifications";
+import { listNotifications, type NotificationItem } from "@/lib/notifications/queries";
 import { parsePage } from "@/lib/pagination";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 

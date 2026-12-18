@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   bookingTotalSantim,
   clampSpots,
+  eventEndsAt,
   groupEventsByDay,
+  hasFinished,
   isSoldOut,
   MAX_SPOTS_PER_BOOKING,
+  myEventRole,
   sortByStart,
   type EventListing,
-} from "@/lib/events";
+} from "@/lib/events/rules";
 
 function makeEvent(overrides: Partial<EventListing>): EventListing {
   return {
@@ -98,5 +101,35 @@ describe("bookingTotalSantim", () => {
 describe("clampSpots with bad input", () => {
   it("treats NaN as one spot", () => {
     expect(clampSpots(Number.NaN, 5)).toBe(1);
+  });
+});
+
+describe("eventEndsAt and hasFinished", () => {
+  const game = { startsAt: new Date("2026-12-19T13:00:00Z"), durationMinutes: 90 };
+
+  it("ends at the start plus the duration", () => {
+    expect(eventEndsAt(game).toISOString()).toBe("2026-12-19T14:30:00.000Z");
+  });
+
+  it("is finished from the end time on, not before", () => {
+    expect(hasFinished(game, new Date("2026-12-19T14:29:59Z"))).toBe(false);
+    expect(hasFinished(game, new Date("2026-12-19T14:30:00Z"))).toBe(true);
+  });
+});
+
+describe("myEventRole", () => {
+  const event = { id: "e1", organizerId: "host" };
+
+  it("says hosting for the host, even with a booking", () => {
+    expect(myEventRole({ event, spots: 2, status: "confirmed" }, "host")).toEqual({ kind: "hosting" });
+  });
+
+  it("says booked with the spots and status otherwise", () => {
+    expect(myEventRole({ event, spots: 2, status: "pending" }, "player")).toEqual({ kind: "booked", spots: 2, status: "pending" });
+  });
+
+  it("throws for a row with neither role", () => {
+    expect(() => myEventRole({ event, spots: null, status: null }, "player")).toThrow(/without a hosting role/);
+    expect(() => myEventRole({ event, spots: 1, status: "cancelled" }, "player")).toThrow(/without a hosting role/);
   });
 });

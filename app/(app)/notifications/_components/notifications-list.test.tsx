@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Database } from "@/lib/db/client";
 import { events, notifications, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import { notify } from "@/lib/notifications";
+import { notify } from "@/lib/notifications/queries";
 
 // A real (in-memory) database with every migration applied, and a signed-in person.
 let db: Database;

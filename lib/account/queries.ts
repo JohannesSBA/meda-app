@@ -5,7 +5,7 @@ import { bookings, groupMembers, groups, notifications, profilePictures } from "
 /**
  * Removes what Meda keeps about a person whose account was deleted: their bookings, group
  * memberships, notifications and profile picture, and any group that has no one left in it. Events they host stay, so other
- * people's bookings survive. One statement, because the Neon HTTP driver has no transactions.
+ * people's bookings survive. One statement, so it all happens or none of it does.
  * Every new table keyed by a user id should be added here.
  */
 export async function deleteAccountData(db: Database, userId: string): Promise<void> {

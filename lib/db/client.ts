@@ -1,7 +1,7 @@
 import "server-only";
-import { neon } from "@neondatabase/serverless";
+import { Pool as NeonPool } from "@neondatabase/serverless";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { drizzle as drizzleNeonHttp } from "drizzle-orm/neon-http";
+import { drizzle as drizzleNeonWebSocket } from "drizzle-orm/neon-serverless";
 import { drizzle as drizzleNodePostgres } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { chooseDatabaseDriver, readDatabaseUrl } from "@/lib/db/config";
@@ -14,16 +14,15 @@ import * as schema from "@/lib/db/schema";
 export type Database = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 /**
- * The app's only way to reach Postgres. Neon is reached over HTTP; any other
- * Postgres (the local one from `npm run db:up`) over TCP. See `chooseDatabaseDriver`.
- *
- * HTTP can't hold an interactive transaction open. Booking a seat needs one
- * (AGENTS.md §10, Capacity), so that work will add a WebSocket `Pool` helper here.
+ * The app's only way to reach Postgres. Neon is reached over WebSockets (Node 22's built-in
+ * WebSocket, no extra package); any other Postgres (the local one from `npm run db:up`) over TCP.
+ * Both pools support `db.transaction()`, so a seat can be checked and taken in one transaction
+ * (AGENTS.md §10, Capacity). See `chooseDatabaseDriver`.
  */
 function createDb(url: string): Database {
   switch (chooseDatabaseDriver(url)) {
-    case "neon-http":
-      return drizzleNeonHttp({ client: neon(url), schema });
+    case "neon-websocket":
+      return drizzleNeonWebSocket({ client: new NeonPool({ connectionString: url }), schema });
     case "node-postgres":
       return drizzleNodePostgres({ client: new Pool({ connectionString: url }), schema });
   }

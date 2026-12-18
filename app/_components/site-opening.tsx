@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ActionLink } from "@/components/ui/action-link";
-import type { EventListing } from "@/lib/events";
+import type { EventListing } from "@/lib/events/rules";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortWeekday, formatTime, formatWeekday } from "@/lib/format";
 import { LANDING_COPY } from "@/lib/landing-copy";
 

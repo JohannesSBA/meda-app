@@ -7,8 +7,8 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { PROFILE_COPY } from "@/lib/profile-copy";
-import { checkProfilePicture, profilePictureUrl } from "@/lib/profile-picture";
-import { deleteProfilePicture, saveProfilePicture } from "@/lib/profile-pictures";
+import { checkProfilePicture, profilePictureUrl } from "@/lib/profile/picture-rules";
+import { deleteProfilePicture, saveProfilePicture } from "@/lib/profile/picture-queries";
 
 const errors = PROFILE_COPY.picture.errors;
 

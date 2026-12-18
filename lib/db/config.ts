@@ -30,15 +30,16 @@ export function readDatabaseUrl(env: Readonly<Record<string, string | undefined>
 
 /**
  * Which driver reaches the database at `url`.
- * - `neon-http`: Neon's HTTP endpoint, fastest for one-off queries from serverless functions.
- *   It only exists on Neon, so it can't reach a plain Postgres.
+ * - `neon-websocket`: Neon's serverless driver over WebSockets (its `Pool`). Unlike Neon's HTTP
+ *   driver it holds interactive transactions, which booking and payments need (AGENTS.md §10,
+ *   Capacity; docs/adr/0001-separate-rules-from-data.md). It only exists on Neon.
  * - `node-postgres`: a normal TCP connection, for any other Postgres, such as the one
  *   `npm run db:up` starts in Docker.
  */
-export type DatabaseDriver = "neon-http" | "node-postgres";
+export type DatabaseDriver = "neon-websocket" | "node-postgres";
 
 const NEON_HOST_SUFFIX = ".neon.tech";
 
 export function chooseDatabaseDriver(url: string): DatabaseDriver {
-  return new URL(url).hostname.endsWith(NEON_HOST_SUFFIX) ? "neon-http" : "node-postgres";
+  return new URL(url).hostname.endsWith(NEON_HOST_SUFFIX) ? "neon-websocket" : "node-postgres";
 }

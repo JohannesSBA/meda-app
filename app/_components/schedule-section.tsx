@@ -1,4 +1,4 @@
-import type { EventDay } from "@/lib/events";
+import type { EventDay } from "@/lib/events/rules";
 import { LANDING_COPY } from "@/lib/landing-copy";
 import { DaySchedule } from "./day-schedule";
 

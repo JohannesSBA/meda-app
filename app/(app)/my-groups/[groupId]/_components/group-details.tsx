@@ -3,7 +3,7 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { GROUPS_COPY as copy } from "@/lib/groups-copy";
-import { getGroupForMember } from "@/lib/groups";
+import { getGroupForMember } from "@/lib/groups/queries";
 
 /** The group query, with any database failure reported along with the group and who asked. */
 const findGroup = withErrorReporting(

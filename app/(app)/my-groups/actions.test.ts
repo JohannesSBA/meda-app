@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
-import { getGroupForMember } from "@/lib/groups";
+import { getGroupForMember } from "@/lib/groups/queries";
 
 let db: Database;
 let close: () => Promise<void>;

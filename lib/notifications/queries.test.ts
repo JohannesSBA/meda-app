@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { events, notifications, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import { countUnread, listNotifications, markRead, notify } from "@/lib/notifications";
+import { countUnread, listNotifications, markRead, notify } from "@/lib/notifications/queries";
 import { PAGE_SIZE } from "@/lib/pagination";
 
 const ME = "user-me";
