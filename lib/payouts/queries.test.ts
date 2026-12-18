@@ -73,4 +73,30 @@ describe("eventEarnings", () => {
       refundedSantim: 15000,
     });
   });
+
+  it("adds up past what a 32-bit number holds, for a very large event", async () => {
+    const [{ id: eventId }] = await db
+      .insert(events)
+      .values({
+        title: "Stadium concert",
+        kind: "Concert",
+        venue: "Addis Ababa Stadium",
+        area: "Kirkos",
+        latitude: 9.0107,
+        longitude: 38.7613,
+        startsAt: new Date("2026-12-20T15:00:00Z"),
+        durationMinutes: 180,
+        priceSantim: 2_000_000_000,
+        capacity: 10,
+        organizerId: "host",
+      })
+      .returning({ id: events.id });
+    const base = { eventId, amountSantim: 2_000_000_000, spots: 1, medaFeeSantim: 100_000_000, status: "paid" as const };
+    await db.insert(payments).values([
+      { ...base, txRef: "meda-big-1" },
+      { ...base, txRef: "meda-big-2" },
+    ]);
+
+    expect(await eventEarnings(db, eventId)).toMatchObject({ paidSantim: 4_000_000_000, feeSantim: 200_000_000, hostSantim: 3_800_000_000, owedByMedaSantim: 3_800_000_000 });
+  });
 });

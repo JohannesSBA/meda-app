@@ -32,11 +32,11 @@ export async function savePayoutAccount(
 export async function eventEarnings(db: Database, eventId: string): Promise<Earnings> {
   const [row] = await db
     .select({
-      paidSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${payments.status} = 'paid'), 0)::int`,
-      feeSantim: sql<number>`coalesce(sum(${payments.medaFeeSantim}) filter (where ${payments.status} = 'paid'), 0)::int`,
-      owedByMedaSantim: sql<number>`coalesce(sum(${payments.amountSantim} - ${payments.medaFeeSantim}) filter (where ${payments.status} = 'paid' and ${payments.payoutSubaccountId} is null), 0)::int`,
-      refundsSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${inArray(payments.status, [...OPEN_REFUND_STATUSES])}), 0)::int`,
-      refundedSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${payments.status} = 'refunded'), 0)::int`,
+      paidSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${payments.status} = 'paid'), 0)::bigint`,
+      feeSantim: sql<number>`coalesce(sum(${payments.medaFeeSantim}) filter (where ${payments.status} = 'paid'), 0)::bigint`,
+      owedByMedaSantim: sql<number>`coalesce(sum(${payments.amountSantim} - ${payments.medaFeeSantim}) filter (where ${payments.status} = 'paid' and ${payments.payoutSubaccountId} is null), 0)::bigint`,
+      refundsSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${inArray(payments.status, [...OPEN_REFUND_STATUSES])}), 0)::bigint`,
+      refundedSantim: sql<number>`coalesce(sum(${payments.amountSantim}) filter (where ${payments.status} = 'refunded'), 0)::bigint`,
     })
     .from(payments)
     .where(eq(payments.eventId, eventId));
