@@ -1,0 +1,111 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const signedInUser = vi.fn();
+const saveEventEdit = vi.fn();
+const messageGuests = vi.fn();
+const cancelEvent = vi.fn();
+const refresh = vi.fn();
+vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+vi.mock("@/lib/events/service", () => ({ saveEventEdit, messageGuests, cancelEvent }));
+vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
+vi.mock("next/cache", () => ({ refresh }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`redirect:${url}`);
+  },
+}));
+
+const { cancelEventAction, editEventAction, messageGuestsAction } = await import("@/app/(app)/events/[eventId]/manage/actions");
+const idle = { tone: "idle" as const, message: null };
+
+function form(values: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+const event = {
+  title: "Friday 5-a-side",
+  kind: "5-a-side",
+  venue: "Bole community pitch",
+  area: "Bole",
+  latitude: "8.9935",
+  longitude: "38.7861",
+  date: "2030-12-19",
+  time: "16:00",
+  durationMinutes: "90",
+  priceEtb: "150",
+  capacity: "10",
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  signedInUser.mockResolvedValue({ id: "host", name: "Abebe", email: "a@example.com" });
+});
+
+describe("editEventAction", () => {
+  it("saves a valid edit for the signed-in host and refreshes the page", async () => {
+    saveEventEdit.mockResolvedValue({ ok: true, notifiedGuestIds: [] });
+    expect(await editEventAction("e1", null, form(event))).toBeNull();
+    expect(saveEventEdit).toHaveBeenCalledWith({ eventId: "e1", hostId: "host", input: expect.objectContaining({ venue: "Bole community pitch" }), now: expect.any(Date) });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("shows field errors without saving when the form is invalid", async () => {
+    const result = await editEventAction("e1", null, form({ ...event, title: "" }));
+    expect(result?.errors.title).toBeTruthy();
+    expect(saveEventEdit).not.toHaveBeenCalled();
+  });
+
+  it("shows the rule's field errors and refusals, keeping what was typed", async () => {
+    saveEventEdit.mockResolvedValue({ ok: false, errors: { capacity: "At least 4" } });
+    expect(await editEventAction("e1", null, form(event))).toMatchObject({ errors: { capacity: "At least 4" }, values: { venue: "Bole community pitch" } });
+    saveEventEdit.mockResolvedValue({ ok: false, reason: "started" });
+    expect(await editEventAction("e1", null, form(event))).toMatchObject({ formError: "This event has started, so it can't change any more." });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("sends signed-out people to sign in", async () => {
+    signedInUser.mockResolvedValue(null);
+    await expect(editEventAction("e1", null, form(event))).rejects.toThrow("redirect:/auth/sign-in");
+  });
+});
+
+describe("messageGuestsAction", () => {
+  it("sends the note and says how many people got it", async () => {
+    messageGuests.mockResolvedValue({ ok: true, sent: 3 });
+    expect(await messageGuestsAction("e1", idle, form({ note: "Bring water" }))).toEqual({ tone: "ok", message: "Sent to 3 people." });
+    expect(messageGuests).toHaveBeenCalledWith({ eventId: "e1", hostId: "host", note: "Bring water", now: expect.any(Date) });
+  });
+
+  it("explains an empty or too long note, and refuses non-hosts", async () => {
+    messageGuests.mockResolvedValue({ ok: false, reason: "empty" });
+    expect(await messageGuestsAction("e1", idle, form({ note: "" }))).toEqual({ tone: "error", message: "Write a message of up to 500 characters." });
+    messageGuests.mockResolvedValue({ ok: false, reason: "not-host" });
+    expect((await messageGuestsAction("e1", idle, form({ note: "Hi" }))).tone).toBe("error");
+  });
+
+  it("sends signed-out people to sign in", async () => {
+    signedInUser.mockResolvedValue(null);
+    await expect(messageGuestsAction("e1", idle, form({ note: "Hi" }))).rejects.toThrow("redirect:/auth/sign-in");
+  });
+});
+
+describe("cancelEventAction", () => {
+  it("refuses without the confirmation box, and cancels nothing", async () => {
+    expect(await cancelEventAction("e1", idle, form({}))).toEqual({ tone: "error", message: "I understand: cancel the event for everyone" });
+    expect(cancelEvent).not.toHaveBeenCalled();
+  });
+
+  it("cancels when confirmed, then refreshes", async () => {
+    cancelEvent.mockResolvedValue({ ok: true, cancelledGuestIds: ["g"], refundDue: [] });
+    expect(await cancelEventAction("e1", idle, form({ confirm: "yes" }))).toEqual({ tone: "ok", message: "This event is cancelled. Guests have been told." });
+    expect(cancelEvent).toHaveBeenCalledWith({ eventId: "e1", hostId: "host", now: expect.any(Date) });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("explains a refusal from the rules", async () => {
+    cancelEvent.mockResolvedValue({ ok: false, reason: "started" });
+    expect(await cancelEventAction("e1", idle, form({ confirm: "yes" }))).toEqual({ tone: "error", message: "This event has started, so it can't change any more." });
+  });
+});

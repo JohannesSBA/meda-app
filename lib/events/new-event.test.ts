@@ -66,6 +66,8 @@ describe("parseNewEvent", () => {
     expect(!soon.ok && soon.state.errors.date).toMatch(/15 minutes/);
     const fake = parseNewEvent(form({ date: "2026-02-30" }), NOW);
     expect(!fake.ok && fake.state.errors.date).toMatch(/doesn't exist/);
+    // Editing leaves the lead check to decideEventEdit, which knows the current start.
+    expect(parseNewEvent(form({ date: "2026-12-18", time: "12:10" }), NOW, { editing: true }).ok).toBe(true);
     const noTime = parseNewEvent(form({ time: "" }), NOW);
     expect(!noTime.ok && noTime.state.errors.time).toBeTruthy();
   });

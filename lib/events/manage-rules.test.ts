@@ -40,6 +40,12 @@ describe("decideEventEdit", () => {
     expect(result).toMatchObject({ ok: false, errors: { capacity: expect.stringContaining("4"), priceEtb: expect.any(String) } });
     expect(decideEventEdit({ current, input: { ...same, priceSantim: 100 }, heldSpots: 0, hasBookings: false, now })).toMatchObject({ ok: true });
   });
+  it("lets a host keep a start that is minutes away, but not move it there", () => {
+    const fiveMinutesBefore = new Date(current.startsAt.getTime() - 5 * 60_000);
+    expect(decideEventEdit({ current, input: { ...same, venue: "Other pitch" }, heldSpots: 0, hasBookings: false, now: fiveMinutesBefore })).toMatchObject({ ok: true });
+    const tooSoon = { ...same, startsAt: new Date(now.getTime() + 10 * 60_000) };
+    expect(decideEventEdit({ current, input: tooSoon, heldSpots: 0, hasBookings: false, now })).toMatchObject({ ok: false, errors: { date: expect.stringMatching(/15 minutes/) } });
+  });
   it("refuses once the event started or was cancelled", () => {
     expect(decideEventEdit({ current, input: same, heldSpots: 0, hasBookings: false, now: current.startsAt })).toEqual({ ok: false, reason: "started" });
     expect(decideEventEdit({ current: { ...current, cancelledAt: now }, input: same, heldSpots: 0, hasBookings: false, now })).toEqual({ ok: false, reason: "cancelled" });

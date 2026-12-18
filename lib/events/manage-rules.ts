@@ -1,7 +1,7 @@
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import type { EventRow } from "@/lib/db/schema";
 import { hasStarted } from "@/lib/events/rules";
-import type { NewEventField, NewEventInput } from "@/lib/events/new-event";
+import { NEW_EVENT_LIMITS, type NewEventField, type NewEventInput } from "@/lib/events/new-event";
 import { addisAbabaDate, addisAbabaTime } from "@/lib/time";
 
 /**
@@ -61,6 +61,11 @@ export function decideEventEdit({
   if (hasStarted(current, now)) return { ok: false, reason: "started" };
   const say = EVENT_FORM_COPY.errors;
   const errors: Partial<Record<NewEventField, string>> = {};
+  // A new start time needs the same lead as a new event; keeping the current one is always fine.
+  const startMoved = input.startsAt.getTime() !== current.startsAt.getTime();
+  if (startMoved && input.startsAt.getTime() < now.getTime() + NEW_EVENT_LIMITS.earliestStartMinutes * 60_000) {
+    errors.date = say.inThePast;
+  }
   if (input.capacity < heldSpots) errors.capacity = say.belowBooked(heldSpots);
   if (hasBookings && input.priceSantim !== current.priceSantim) errors.priceEtb = say.priceLocked;
   if (Object.keys(errors).length > 0) return { ok: false, errors };

@@ -24,7 +24,7 @@ export const editEventAction = withErrorReporting(
   async (eventId: string, _previous: NewEventFormState, formData: FormData): Promise<NewEventFormState> => {
     const user = await requireHost();
     const now = new Date();
-    const parsed = parseNewEvent(formData, now);
+    const parsed = parseNewEvent(formData, now, { editing: true });
     if (!parsed.ok) return parsed.state;
 
     const result = await saveEventEdit({ eventId, hostId: user.id, input: parsed.input, now });

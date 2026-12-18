@@ -91,8 +91,12 @@ function coordinate(value: string, limit: number): number | null {
   return Math.abs(number) <= limit ? number : null;
 }
 
-/** Validates the "Host an event" form against the rules above. `now` decides what's in the past. */
-export function parseNewEvent(formData: FormData, now: Date): NewEventParse {
+/**
+ * Validates the "Host an event" form against the rules above. `now` decides what's in the past.
+ * When editing an event, `editing` leaves the start-time lead check to `decideEventEdit`, which
+ * knows the event's current start: a host can keep it even inside the last 15 minutes.
+ */
+export function parseNewEvent(formData: FormData, now: Date, { editing = false }: { editing?: boolean } = {}): NewEventParse {
   const values = Object.fromEntries(NEW_EVENT_FIELDS.map((field) => [field, text(formData, field)])) as Record<NewEventField, string>;
   const errors: Partial<Record<NewEventField, string>> = {};
   const say = EVENT_FORM_COPY.errors;
@@ -115,7 +119,7 @@ export function parseNewEvent(formData: FormData, now: Date): NewEventParse {
     if (!values.date) errors.date = say.dateRequired;
     else if (!values.time) errors.time = say.timeRequired;
     else errors.date = say.dateInvalid;
-  } else if (startsAt.getTime() < now.getTime() + limits.earliestStartMinutes * 60_000) {
+  } else if (!editing && startsAt.getTime() < now.getTime() + limits.earliestStartMinutes * 60_000) {
     errors.date = say.inThePast;
   }
 
