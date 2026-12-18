@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dayKey,
   formatEtb,
+  formatLongDate,
   formatShortDate,
   formatMonthYear,
   formatShortWeekday,
@@ -70,6 +71,11 @@ describe("times in Addis Ababa", () => {
     expect(formatMonthYear(saturdayAfternoon)).toBe("December 2026");
     expect(formatMonthYear("2026-12-31T22:00:00Z")).toBe("January 2027");
   });
+
+  it("writes a full date, on the Addis side of midnight", () => {
+    expect(formatLongDate(saturdayAfternoon)).toBe("December 19, 2026");
+    expect(formatLongDate("2026-12-31T22:00:00Z")).toBe("January 1, 2027");
+  });
 });
 
 describe("in Amharic", () => {
@@ -88,5 +94,6 @@ describe("in Amharic", () => {
     expect(formatWeekday(saturdayAfternoon, "am")).toBe("ቅዳሜ");
     expect(formatShortWeekday(saturdayAfternoon, "am")).toBe("ቅዳሜ");
     expect(formatMonthYear(saturdayAfternoon, "am")).toBe("ዲሴምበር 2026");
+    expect(formatLongDate(saturdayAfternoon, "am")).toBe("19 ዲሴምበር 2026");
   });
 });

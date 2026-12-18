@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AuthShellFrame } from "@/app/auth/_components/auth-shell";
 import { LocaleFrame } from "@/app/_components/locale-frame";
+import { ReaderSiteFooter } from "@/app/_components/site-footer";
 
 /**
  * The account screens speak the reader's language (a cookie), so they render per request under
@@ -9,7 +10,10 @@ import { LocaleFrame } from "@/app/_components/locale-frame";
 export default function AuthLayout({ children }: LayoutProps<"/auth">) {
   return (
     <Suspense fallback={<AuthShellFrame />}>
-      <LocaleFrame>{children}</LocaleFrame>
+      <LocaleFrame>
+        {children}
+        <ReaderSiteFooter />
+      </LocaleFrame>
     </Suspense>
   );
 }

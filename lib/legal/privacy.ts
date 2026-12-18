@@ -1,0 +1,148 @@
+import type { LegalDocument } from "@/lib/legal/types";
+
+/**
+ * What Meda keeps about people, who sees it, who processes it and how to remove it. Keep it in step
+ * with lib/db/schema.ts, deleteAccountData (lib/account/queries.ts), the cookies Meda sets and
+ * the vendors in lib/ (Neon, Chapa, Resend, map tiles).
+ */
+export const PRIVACY: LegalDocument = {
+  slug: "privacy",
+  title: "Privacy policy",
+  summary: "What Meda keeps about you, why, who can see it, and how to remove it.",
+  sections: [
+    {
+      id: "what-we-keep",
+      heading: "What we keep",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Your account: name, email address, and your password, stored only as a scrambled form that can't be turned back into the password.",
+            "Your picture, if you upload one, made small in your browser before it reaches us.",
+            "Your bookings: which events, how many spots, when you booked, cancelled or were checked in.",
+            "Payments: amount, Chapa's reference, the email the receipt went to, and whether it was paid or refunded. We never receive your card, bank or mobile money details.",
+            "Events you host, including the venue and its place on the map, and messages you send to guests.",
+            "Your groups and your role in them, and your notifications.",
+            "Your language choice.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "hosts-data",
+      heading: "If you're paid as a host",
+      status: "building",
+      blocks: [
+        {
+          kind: "p",
+          text: "When you add a payout account, its full details go to Chapa, which checks it. Meda keeps only the bank's name, the account name and the last four digits. Host checks may also ask for a verified phone number.",
+        },
+      ],
+    },
+    {
+      id: "why",
+      heading: "Why we use it",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "To run your account, bookings, tickets and payments.",
+            "To tell you about events you booked or host, by notification and email.",
+            "To refund you when money is owed back.",
+            "To keep Meda safe: to spot fake events and abuse, and to fix errors.",
+          ],
+        },
+        { kind: "p", text: "We don't sell your information, show ads, or use tracking or advertising tools." },
+      ],
+    },
+    {
+      id: "who-sees-it",
+      heading: "Who can see what",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Anyone can see public events, including the host's name, the venue and how many spots are left.",
+            "A host sees the names of people who booked their event, how many spots each booked, whether they paid and whether they were checked in. Hosts don't see guests' email addresses.",
+            "Group members see the group's other members.",
+            "Meda's team can see account and payment records to help with support, refunds and safety. Admin tools that record every admin action are being built (see How Meda works).",
+          ],
+        },
+      ],
+    },
+    {
+      id: "services",
+      heading: "Services that handle your information",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Neon stores Meda's database and runs sign-in. Its servers are in the United States.",
+            "Chapa handles payments, refunds and host payouts.",
+            "Resend sends Meda's emails.",
+            "Map pictures come from OpenStreetMap. When you open a map, your browser asks OpenStreetMap's servers for them, so they see your internet address.",
+          ],
+        },
+        { kind: "pending", text: "Where Meda will be hosted when it launches (Vercel is planned)." },
+      ],
+    },
+    {
+      id: "errors",
+      heading: "Error reports",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "When something goes wrong, Meda records what happened so we can fix it. A report can include your account id and what you entered. Passwords, codes and keys are removed before it is written. Reports are emailed to Meda's team.",
+        },
+      ],
+    },
+    {
+      id: "cookies",
+      heading: "Cookies",
+      status: "live",
+      blocks: [
+        { kind: "p", text: "Meda uses only the cookies it needs to work:" },
+        {
+          kind: "list",
+          items: [
+            "Sign-in cookies that keep you signed in.",
+            "A language cookie that remembers English or Amharic, for a year.",
+            "Short-lived cookies while you sign up or sign in: the email waiting for its code (30 minutes) and the page to go back to (15 minutes).",
+          ],
+        },
+      ],
+    },
+    {
+      id: "keeping-and-deleting",
+      heading: "How long we keep it, and deleting it",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "We keep your information while you have an account. When you delete your account in Settings, your sign-in, name, picture, bookings, group memberships and notifications are deleted. Payment records stay as money records, with your name and email removed. Events you host stay up so guests keep their bookings.",
+        },
+        { kind: "pending", text: "How long payment records and error reports are kept." },
+      ],
+    },
+    {
+      id: "your-choices",
+      heading: "Your choices",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Change your name, picture and language in Settings.",
+            "Delete your account in Settings.",
+            "Ask us for a copy of what we keep about you, or to correct it, through the Contact page.",
+          ],
+        },
+      ],
+    },
+  ],
+};
