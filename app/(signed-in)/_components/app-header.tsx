@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { HeaderAccount, HeaderAccountPlaceholder } from "@/app/(signed-in)/_components/header-account";
 import { HeaderAccountBoundary } from "@/app/(signed-in)/_components/header-account-boundary";
-import { BellIcon, SearchIcon } from "@/app/(signed-in)/_components/icons";
+import { SearchIcon } from "@/app/(signed-in)/_components/icons";
+import { BellLink, NotificationsBell } from "@/app/(signed-in)/_components/notifications-bell";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { LANDING_COPY } from "@/lib/landing-copy";
 import { EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH, SIGNED_IN_ROUTES } from "@/lib/routes";
@@ -46,13 +47,9 @@ export function AppHeader() {
         </form>
 
         <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
-          <Link
-            href={SIGNED_IN_ROUTES.notifications}
-            aria-label={copy.notifications}
-            className={`grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-ink/6 ${FOCUS}`}
-          >
-            <BellIcon />
-          </Link>
+          <Suspense fallback={<BellLink />}>
+            <NotificationsBell />
+          </Suspense>
           {/* The layout has no error.tsx above it, so a failed session lookup is caught here. */}
           <HeaderAccountBoundary>
             <Suspense fallback={<HeaderAccountPlaceholder label={copy.loadingAccount} />}>

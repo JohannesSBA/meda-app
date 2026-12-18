@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/group-rules";
+import { NOTIFICATION_KINDS } from "@/lib/notification-kinds";
 import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile-picture";
 
 /**
@@ -187,3 +188,34 @@ export const profilePictures = pgTable(
 );
 
 export type ProfilePictureRow = typeof profilePictures.$inferSelect;
+
+/** Something that happened to one of a person's events, shown under the header's bell. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Neon Auth user id of the person being told (see events.organizerId). */
+    userId: text("user_id").notNull(),
+    kind: text("kind", { enum: NOTIFICATION_KINDS }).notNull(),
+    /** The event it's about. Notifications go with their event if the event is deleted. */
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    /** When the person read it; null while it's new. */
+    readAt: timestamp("read_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [
+    index("notifications_user_created_idx").on(table.userId, table.createdAt),
+    // Keeps the bell's unread count cheap however many old notifications someone has.
+    index("notifications_user_unread_idx").on(table.userId).where(sql`${table.readAt} is null`),
+    check(
+      "notifications_kind_known",
+      sql`${table.kind} in (${sql.raw(NOTIFICATION_KINDS.map((kind) => `'${kind}'`).join(", "))})`,
+    ),
+  ],
+);
+
+export type NotificationRow = typeof notifications.$inferSelect;

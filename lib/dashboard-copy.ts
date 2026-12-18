@@ -7,7 +7,6 @@ export const DASHBOARD_COPY = {
     searchLabel: "Search events",
     searchPlaceholder: "Search events",
     searchSubmit: "Search",
-    notifications: "Notifications",
     openMenu: "Open your account menu",
     closeMenu: "Close your account menu",
     menuLabel: "Your account",
