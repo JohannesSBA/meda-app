@@ -71,7 +71,7 @@ export async function cancelSpots(
     const booking = await findBooking(tx, { eventId, userId });
     const decision = decideCancel({ booking, event, now });
     if (!decision.ok) return decision;
-    await markBookingCancelled(tx, { eventId, userId, now });
+    if (!(await markBookingCancelled(tx, { eventId, userId, now }))) return { ok: false, reason: "checked-in" };
     // Paid spots given back are owed back; refunds themselves are a follow-up (issue #30).
     const refundDue = booking ? await markRefundDue(tx, { bookingId: booking.id, now }) : [];
     return { ok: true, refundDue };

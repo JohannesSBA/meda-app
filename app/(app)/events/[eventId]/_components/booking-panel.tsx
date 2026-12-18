@@ -1,3 +1,7 @@
+import Link from "next/link";
+import { actionClassName } from "@/components/ui/action-styles";
+import { ticketPath } from "@/lib/routes";
+import { TICKET_COPY } from "@/lib/ticket-copy";
 import { BookForm } from "@/app/(app)/events/[eventId]/_components/book-form";
 import { PayForm } from "@/app/(app)/events/[eventId]/_components/pay-form";
 import { CancelBookingForm } from "@/app/(app)/events/[eventId]/_components/cancel-booking-form";
@@ -35,7 +39,13 @@ export function BookingPanel({
             : copy.pendingNote(booking.holdExpiresAt ? formatTime(booking.holdExpiresAt.toISOString()) : null)}
         </p>
       </div>
-      {confirmed || locked ? null : <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />}
+      {confirmed ? (
+        <Link href={ticketPath(booking.id)} className={actionClassName("primary", "justify-self-start")}>
+          {TICKET_COPY.showTicket}
+        </Link>
+      ) : locked ? null : (
+        <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />
+      )}
       {locked ? null : <CancelBookingForm eventId={eventId} />}
     </div>
   );

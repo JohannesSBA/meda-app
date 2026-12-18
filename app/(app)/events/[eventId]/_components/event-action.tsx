@@ -3,7 +3,7 @@ import { actionClassName } from "@/components/ui/action-styles";
 import { SIGN_IN_PATH } from "@/lib/auth/server";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import type { EventViewerRole } from "@/lib/events/rules";
-import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { checkInPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 const copy = EVENT_PAGE_COPY.actions;
 
@@ -13,6 +13,7 @@ export type EventActionState = {
   /** Started but not finished: guests still see their booking, but nobody can book or cancel. */
   hasStarted: boolean;
   spotsLeft: number;
+  eventId: string;
   /** The viewer holds a live booking, so they see it (and can cancel) even when the event is full. */
   hasBooking?: boolean;
 };
@@ -27,9 +28,14 @@ export function EventAction({ state, booking }: { state: EventActionState; booki
     return (
       <div className="grid gap-3">
         <p className="text-lg font-medium">{copy.hosting}</p>
-        <Link href={SIGNED_IN_ROUTES.myEvents} className={actionClassName("quiet", "justify-self-start")}>
-          {copy.yourEvents}
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href={checkInPath(state.eventId)} className={actionClassName("primary")}>
+            {copy.checkIn}
+          </Link>
+          <Link href={SIGNED_IN_ROUTES.myEvents} className={actionClassName("quiet")}>
+            {copy.yourEvents}
+          </Link>
+        </div>
       </div>
     );
   }

@@ -1,4 +1,4 @@
-import { and, eq, ne, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import type { BookingState } from "@/lib/bookings/rules";
@@ -86,22 +86,28 @@ export async function saveBooking(
     .values({ eventId, userId, spots, status, holdExpiresAt, createdAt: now, updatedAt: now })
     .onConflictDoUpdate({
       target: [bookings.eventId, bookings.userId],
-      set: { spots, status, holdExpiresAt, cancelledAt: null, createdAt: now, updatedAt: now },
+      set: { spots, status, holdExpiresAt, cancelledAt: null, checkedInAt: null, createdAt: now, updatedAt: now },
     })
     .returning({ id: bookings.id });
   return row.id;
 }
 
-/** Marks the person's booking cancelled; its spots go back. */
+/**
+ * Marks the person's booking cancelled; its spots go back. A guest who has already been checked
+ * in can't cancel (their spots are in use and their ticket was used), so this returns false and
+ * changes nothing when the booking has an arrival recorded, even one recorded a moment ago.
+ */
 export async function markBookingCancelled(
   db: Database,
   { eventId, userId, now }: { eventId: string; userId: string; now: Date },
-): Promise<void> {
+): Promise<boolean> {
   if (!userId) throw new Error("markBookingCancelled needs the person's id");
-  await db
+  const updated = await db
     .update(bookings)
     .set({ status: "cancelled", holdExpiresAt: null, cancelledAt: now, updatedAt: now })
-    .where(and(eq(bookings.eventId, eventId), eq(bookings.userId, userId)));
+    .where(and(eq(bookings.eventId, eventId), eq(bookings.userId, userId), isNull(bookings.checkedInAt)))
+    .returning({ id: bookings.id });
+  return updated.length > 0;
 }
 
 export type BookingRecord = MyBooking & { eventId: string; userId: string };

@@ -6,7 +6,7 @@ import { reportError, withErrorReporting } from "@/lib/errors";
 import { createChapaGateway, readChapaConfig, type PaymentGateway } from "@/lib/payments/chapa";
 import { confirmPayment, startCheckout, type ConfirmResult, type Payer, type StartCheckoutResult } from "@/lib/payments/checkout";
 import { paymentReceiptEmail } from "@/lib/payments/emails";
-import { eventPath, paymentReturnPath } from "@/lib/routes";
+import { eventPath, paymentReturnPath, ticketPath } from "@/lib/routes";
 
 /** Chapa callback route: Chapa calls it (GET) when a payment finishes. */
 export const CHAPA_CALLBACK_PATH = "/api/payments/chapa/callback";
@@ -67,7 +67,7 @@ async function emailReceipt(result: Extract<ConfirmResult, { outcome: "paid" | "
         eventTitle: result.eventTitle ?? "your event",
         amountSantim: result.amountSantim,
         txRef: result.txRef,
-        link: appUrl(result.eventId ? eventPath(result.eventId) : "/"),
+        link: appUrl(result.bookingId ? ticketPath(result.bookingId) : result.eventId ? eventPath(result.eventId) : "/"),
       }),
     );
   } catch (error) {

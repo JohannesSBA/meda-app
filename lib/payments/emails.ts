@@ -26,7 +26,7 @@ export function paymentReceiptEmail({
       `We received ${formatEtb(amountSantim)} for ${eventTitle}. Your spots are confirmed.`,
       `Reference: ${txRef}`,
       "",
-      `See the event: ${link}`,
+      `Your ticket (show it at the event): ${link}`,
       "",
       "Meda",
     ].join("\n"),

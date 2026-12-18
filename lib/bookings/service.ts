@@ -7,7 +7,7 @@ import { cancelSpots, reserveSpots, type ReserveResult } from "@/lib/bookings/re
 import { getDb } from "@/lib/db/client";
 import { appEmailSender } from "@/lib/email/app-sender";
 import { reportError, withErrorReporting } from "@/lib/errors";
-import { eventPath } from "@/lib/routes";
+import { ticketPath } from "@/lib/routes";
 
 type Guest = { id: string; name: string; email: string };
 
@@ -68,7 +68,7 @@ async function emailConfirmation(guest: Guest, result: Extract<ReserveResult, { 
         event: result.event,
         spots,
         totalSantim: result.totalSantim,
-        link: appUrl(eventPath(result.event.id)),
+        link: appUrl(ticketPath(result.bookingId)),
       }),
     );
   } catch (error) {

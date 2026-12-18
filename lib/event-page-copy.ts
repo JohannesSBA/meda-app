@@ -31,6 +31,7 @@ export const EVENT_PAGE_COPY = {
     signInToBook: "Sign in to book",
     hosting: "You're hosting this event.",
     yourEvents: "See your events",
+    checkIn: "Check people in",
     finished: "This event has finished.",
     started: "This event has started, so booking is closed.",
     full: "This event is full.",
