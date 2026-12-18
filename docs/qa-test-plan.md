@@ -1,0 +1,175 @@
+# QA test plan: try to break Meda
+
+A checklist for testing Meda by hand, written to be attacked. Each area lists the normal path first, then
+the ways it should refuse to break. Mark each line pass or fail, and file every failure as a GitHub issue
+(title says what broke, body has the steps, what you expected and what happened).
+
+Set up first with [local-setup.md](local-setup.md). Use at least **three accounts** (a host, a guest and a
+stranger), two browsers (or one normal and one private window) so two people can act at once, and a phone
+(or Chrome's device toolbar at 390px).
+
+Legend: **Expect** is what should happen. Anything else is a bug.
+
+## 0. Before you start
+
+- [ ] `npm run db:migrate` reports nothing left to apply.
+- [ ] Mailpit is open at http://localhost:8025.
+- [ ] Chapa test key is set (`CHAPA_SECRET_KEY=CHASECK_TEST-…`) for the payment sections.
+
+## 1. Accounts and sign-in
+
+| # | Try | Expect |
+|---|---|---|
+| 1.1 | Sign up with a new email | A 6-digit code arrives (real inbox, or Mailpit with `npm run dev:auth-emails`). Entering it lands on the dashboard. |
+| 1.2 | Wrong code 5 times, then an expired code | A clear error each time, no crash, no sign-in. |
+| 1.3 | Sign up with an email that already has an account | "Already has an account" message, no second account. |
+| 1.4 | Sign in with a wrong password | Generic error. The password never appears in the page, URL or Mailpit alerts. |
+| 1.5 | Forgot password → code → new password | Old sessions are signed out; the new password works; the old one doesn't. |
+| 1.6 | Signed out, open `/my-events?page=2` | Sign-in page with `?next=`. After signing in you land on `/my-events?page=2`, not the dashboard. |
+| 1.7 | Same, but go to "Create an account" first and sign up with a code | You still land on `/my-events?page=2`. |
+| 1.8 | Edit the URL to `/auth/sign-in?next=https://evil.example` and sign in | You land on the dashboard. Also try `next=//evil.example`, `next=/\evil.example`, `next=javascript:alert(1)`. Never leave the site. |
+| 1.9 | Signed in, open `/auth/sign-in` | Straight to the dashboard. |
+| 1.10 | Log out, press Back | No signed-in page shows real data. |
+| 1.11 | Delete your account in Settings | Asks for the password. Afterwards you can't sign in, your bookings and memberships are gone, and payments stay but without your name or email. |
+
+## 2. Profile and settings
+
+| # | Try | Expect |
+|---|---|---|
+| 2.1 | Change your name | Header, menu and profile update without a reload. |
+| 2.2 | Upload a picture: a JPEG, a PNG, a 10 MB file, a `.txt` renamed to `.png` | Real images work; too big and fake images are refused with a message. |
+| 2.3 | Name of only spaces, or 500 characters | Refused with a clear message. |
+
+## 3. Browsing events (signed out and signed in)
+
+| # | Try | Expect |
+|---|---|---|
+| 3.1 | `/events` signed out | List works, paginated 20 per page, "Sign in" in the header. |
+| 3.2 | Search `bole`, `BOLE`, `5-a-side bole`, `%`, `_`, `'`, a 300-character string | Sensible results or "no matches", never an error page. `%` and `_` match literally. |
+| 3.3 | `?page=0`, `?page=-1`, `?page=abc`, `?page=999999` | First page, or a friendly "nothing on page N". |
+| 3.4 | Map view, pan and zoom | Pins load for the visible area only. Zoomed far out: "Zoom in to see events". |
+| 3.5 | Open a pin's card, then zoom in | The card stays open. |
+| 3.6 | Cancelled events, finished events, members-only group games | Never shown in search, the map or "Happening soon". |
+| 3.7 | `/events/not-a-uuid`, a random UUID | Not-found page. |
+
+## 4. Hosting an event
+
+| # | Try | Expect |
+|---|---|---|
+| 4.1 | Host an event with every field | Its page opens; it appears in search and on the map. |
+| 4.2 | Submit empty, past date, 0 spots, negative price, price `12.345`, 100-character venue | Each field shows its own error; nothing is saved. |
+| 4.3 | Drop a pin by tapping, by "Use my location", and by typing coordinates (try `91, 200`) | Valid ones save; out-of-range ones are refused. |
+| 4.4 | Check the time on the event page vs what you typed | Same time, shown as EAT, even if your computer is in another time zone. |
+
+## 5. Booking (free events)
+
+| # | Try | Expect |
+|---|---|---|
+| 5.1 | Guest books 2 spots | Confirmed at once, spots left drop by 2, a notification and a confirmation email (Mailpit) with a ticket link. |
+| 5.2 | Book again on the same event | Refused: already booked. |
+| 5.3 | Host tries to book their own event | Refused. |
+| 5.4 | Book more spots than are left | Refused with how many are left. |
+| 5.5 | **Race**: 2 browsers, last spot, press Book at the same moment | Exactly one gets it. Spots never go negative. |
+| 5.6 | Cancel, then book again | Works; spots go back then down again. |
+| 5.7 | Book after the event has started | Booking and cancelling are closed. |
+| 5.8 | Guest gets checked in, then tries to cancel | Refused: "You've been checked in, so this booking can't be cancelled." |
+
+## 6. Paying with Chapa (paid events)
+
+Use Chapa's test numbers (`0900123456`, OTP `12345`). Any other number fails.
+
+| # | Try | Expect |
+|---|---|---|
+| 6.1 | Book a paid event | Spots are held 15 minutes and you go to Chapa's checkout. |
+| 6.2 | Pay with a test number | Back on Meda: "Paid". Booking confirmed, receipt email, guest and host notified. |
+| 6.3 | Pay with a failing number | Not confirmed. You can try again from the event page (Pay button). |
+| 6.4 | Close Chapa's tab without paying, wait 15 minutes | The hold lapses; others can take the spots. |
+| 6.5 | Pay after the hold lapsed but spots are still free | Confirmed. |
+| 6.6 | Pay after the hold lapsed and someone else took the spots | Not confirmed; payment marked `refund_due`; owner gets an alert email. |
+| 6.7 | Open the return page twice, or refresh it | Settles once: one receipt, one notification. |
+| 6.8 | Edit the return URL's `tx_ref` to another value, or garbage | "We couldn't find that payment", nothing confirmed. |
+| 6.9 | Open checkout in two tabs and pay in both | One confirms; the second is `refund_due`. |
+| 6.10 | Book 1 spot, start checkout, cancel, book 3 spots, then pay the old checkout | Old payment is `refund_due`; the 3-spot booking stays unpaid. |
+| 6.11 | Cancel a paid booking | Cancelled; payment `refund_due`; owner alerted (refund by hand in Chapa's dashboard). |
+| 6.12 | POST to `/api/payments/chapa/webhook` with no or a wrong signature | 401, nothing changes. |
+| 6.13 | Remove `CHAPA_SECRET_KEY` and book a paid event | Spots held, a clear "payments are off" message, no crash. |
+| 6.14 | Start checkout, have the host cancel the event, then pay | Booking stays cancelled; payment `refund_due`; owner alerted. |
+
+## 7. Tickets and check-in
+
+| # | Try | Expect |
+|---|---|---|
+| 7.1 | Guest opens "Show ticket" | QR code, ticket code, event and spots. Works on a phone screen. |
+| 7.2 | Another account opens that ticket URL | Not found. |
+| 7.3 | Host opens "Check people in", types the guest's code | Checked in; counts update. |
+| 7.4 | Type the same code again | "Already checked in at …", not a second check-in. |
+| 7.5 | Change one character of the code; use a code from another event | Refused. |
+| 7.6 | Scan the QR with the camera (Android Chrome) | Checks in. On iPhone the camera button explains it isn't supported; typing works. |
+| 7.7 | Find a guest by name and check them in | Works; a cancelled booking can't be checked in. |
+| 7.8 | A guest (not the host) opens `/events/<id>/check-in` | Not found. |
+| 7.9 | Two devices scan the same ticket at the same moment | One says checked in; the other says "Already checked in". |
+
+## 8. Managing your event (host)
+
+| # | Try | Expect |
+|---|---|---|
+| 8.1 | Change the time or venue | Guests get an email and a notification. Changing only the name doesn't email them. |
+| 8.2 | Lower spots below what's booked | Refused. |
+| 8.3 | Change the price after someone booked | Refused: price is locked. |
+| 8.4 | Message everyone booked (try empty, and 501 characters) | Sent count shown; empty or too long refused. Emails in Mailpit. |
+| 8.5 | Cancel the event without ticking the box; then with it | Refused, then cancelled: bookings cancelled, guests told, paid ones `refund_due` and owner alerted. The event leaves search and the map. |
+| 8.6 | After cancelling, try to book it (also by posting the form from an old tab) | Refused: "This event was cancelled." |
+| 8.7 | Another account opens `/events/<id>/manage` | Not found. |
+
+## 9. Dashboard
+
+| # | Try | Expect |
+|---|---|---|
+| 9.1 | Brand-new account | "Nothing booked yet", ways to host or find, "Start a group". |
+| 9.2 | With bookings and hosted events | "Next up" shows the soonest 3; hosted rows open Manage, confirmed bookings open the ticket, held ones open the event. |
+| 9.3 | "Happening soon" | Only events you could book: not yours, not booked, not full, not started. |
+
+## 10. Groups
+
+| # | Try | Expect |
+|---|---|---|
+| 10.1 | Start a group | You're its organizer; it's in "Your groups". |
+| 10.2 | Copy the invite link and open it in a signed-out browser | Sign-in, then back to the invite. "Join" adds you. |
+| 10.3 | Open the invite again after joining | "You're already in this group." No duplicate. |
+| 10.4 | Organizer makes a new link; open the old one | "This invite link doesn't work". |
+| 10.5 | Change one character of an invite code | Same "doesn't work" page. |
+| 10.6 | Organizer makes a member organizer, removes another member | Both work. An organizer can't remove another organizer. |
+| 10.7 | The only organizer tries to leave a group with others in it | Told to make someone else an organizer first. |
+| 10.8 | The last member leaves | The group is deleted. |
+| 10.9 | A non-member opens `/my-groups/<id>` | Not found. |
+| 10.10 | Organizer schedules a members-only game | Members get a "Your group scheduled a game" notification. A member can book; a non-member opening the link is refused. The game isn't in search or on the map. |
+| 10.11 | Delete the group | Members lose it; its members-only games can't take new bookings. |
+
+## 11. Notifications
+
+| # | Try | Expect |
+|---|---|---|
+| 11.1 | Trigger a booking, payment, change, cancellation and group game | Each shows in the bell with an unread count. |
+| 11.2 | Mark one read, then all read | Count updates. |
+
+## 12. Everywhere
+
+| # | Try | Expect |
+|---|---|---|
+| 12.1 | Every screen at 390px wide | No sideways scrolling, nothing cut off, buttons at least thumb-sized. |
+| 12.2 | Keyboard only (Tab, Enter, Esc) | Everything reachable, focus visible, menus close with Esc. |
+| 12.3 | Chrome DevTools → Network → "Slow 3G" | Pages show placeholders, then content. No blank screens. |
+| 12.4 | Stop the database (`npm run db:down`) and click around | Friendly error pages with "Try again". An alert email for each error (throttled). |
+| 12.5 | Double-click every submit button | One action, not two. |
+| 12.6 | Two tabs, act in one, then the other (cancel then book, leave then edit) | The second tab gets a clear refusal, not a crash or stale success. |
+| 12.7 | View page source | No secret keys (`CHASECK`, `NEON_API_KEY`, cookie secret) anywhere. |
+
+## Not tested for real yet
+
+These were only tested against fakes overnight, so they need the most attention:
+
+- Chapa end to end (test keys, real checkout page, real webhook once deployed).
+- Neon Auth sign-up, codes and password reset against the real dev branch with the new return-path cookie.
+- Account deletion through the Neon API.
+- Camera scanning on a real phone.
+- Map tiles (blocked in the cloud sandbox, so screenshots show blank maps).

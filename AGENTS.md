@@ -153,7 +153,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 ## 10. Domain rules
 
 - **Payments (Chapa)**: all Chapa calls happen on the server; the secret key never reaches the client. A ticket or reservation counts as paid only after the server verifies the transaction with Chapa (verify endpoint or a signed webhook), never because the browser came back to a success URL. Every payment has a unique `tx_ref` stored before checkout starts, and handling the same webhook twice must be safe (idempotent).
-- **Money**: amounts are in ETB. [GUESS: store them as integer cents (santim) and format only for display.]
+- **Money**: amounts are in ETB, stored as integer santim and formatted only for display (§17).
 - **Capacity**: booking a reservation or ticket must check and take a seat in one database transaction so two people can't get the last spot.
 - **Time**: store times in UTC; show them in `Africa/Addis_Ababa` (EAT, UTC+3) unless the user picks another zone. [GUESS: Gregorian calendar only for now.]
 - **Lists and maps**: event lists are paginated on the server (never load all events to the client). Map views only ask for events inside the visible area.
@@ -222,6 +222,37 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - Don't delete or rewrite code unrelated to the task.
 - Ask before adding dependencies, changing the folder structure, or anything that can't be undone.
 - Leave the Next.js-managed blocks below as they are; `next dev` rewrites them.
+
+## 17. Patterns we've settled on (project memory)
+
+Agents start without memory of earlier work. These are the decisions and traps found while building Meda; follow them unless a PR changes them here.
+
+**Data and time**
+- Money is integer santim everywhere (`priceSantim`, `amountSantim`); format only for display.
+- A server component or loader that reads the clock during prerender calls `await io()` (or reads a request API) before `new Date()`, or `cacheComponents` fails the build.
+- In Drizzle subqueries, qualify columns by hand with an alias (`b`, `mine`, `m`): Drizzle doesn't qualify columns in raw `sql` fragments, and an unqualified `event_id` silently binds to the outer table.
+- Migrations: never edit one that is on `main`. Editing an unmerged one means patching its SQL **and** its snapshot JSON (plus later snapshots), then `npx drizzle-kit generate --name check` must say "No schema changes". Every new user-keyed table is added to `lib/account-data.ts` so account deletion removes it.
+
+**Bookings and payments**
+- A booking is *live* when it is `confirmed`, or `pending` with a hold that hasn't expired (`isLiveBooking` / `liveBookingSql`). Capacity counts live bookings only.
+- Booking, cancelling and settling a payment all lock the event row first (`for update`), then read the booking. Same order everywhere, or two of them can deadlock or overbook.
+- Payment settlement (`settlePaidBooking`) owes the money back (`refund_due`, plus an owner alert) instead of confirming when: the booking is already paid by another payment, the charged spots (`payments.spots`) differ from the booking's, the spots no longer fit, or the event has started. It always rechecks capacity, even for a booking that still looks held. Refunds are manual for now.
+- Rules that refuse an action (`decideBooking`, `decideCancel`, `decideCheckIn`, group `decide*`) return a reason string that maps to copy, never throw.
+- A "first time" result (first check-in, first join) comes from the conditional update's `returning`, not from a read before it, so two requests at once can't both win.
+- Members-only events (`events.members_only`) are hidden from every public list and map and can only be booked by members of their group. Group changes lock the group row.
+
+**Auth and routing**
+- Return-after-sign-in (`lib/auth/return-path.ts`): only `safeReturnPath` values are trusted. The proxy *sets* the return cookie from `?next=` and never clears it on plain visits (Link prefetches hit the auth pages); the sign-in action reads and deletes it.
+- New signed-in paths go in `lib/routes.ts` and the proxy matcher; `proxy.test.ts` checks they agree.
+
+**Tests**
+- Vendors (Chapa, Neon management API, email) are faked at their `lib/` wrapper; e2e runs with `EMAIL_PROVIDER=none` and a fake Chapa.
+- e2e: rebuild (`npm run build`) before running specs; each test uses its own user ids; Leaflet maps need `expect(...).toPass()` because tiles and markers load late.
+- Race fixes get a test that fails on the old code (PGlite interleaves `Promise.all` queries enough to show it).
+
+**Pull requests**
+- Codex reviews every PR on GitHub. Verify each finding, fix the real ones with a test, reply on the thread with the commit, resolve it, then comment `@codex review` until it reports no findings and CI is green. Only then merge (squash).
+- Stacked PRs: after the base squash-merges, `git rebase --onto origin/main <old-base-tip>` the next branch and force-push it.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
