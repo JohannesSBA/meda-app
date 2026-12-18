@@ -53,4 +53,11 @@ describe("GET /api/events/in-area", () => {
     const bad = await GET(new Request("http://localhost/api/events/in-area?bbox=nope"));
     expect(bad.status).toBe(400);
   });
+
+  it("applies the filters in the URL", async () => {
+    const free = await GET(new Request("http://localhost/api/events/in-area?bbox=8.9,38.6,9.1,38.9&price=free"));
+    expect((await free.json()).events).toEqual([]);
+    const football = await GET(new Request("http://localhost/api/events/in-area?bbox=8.9,38.6,9.1,38.9&kind=5-a-side&price=200"));
+    expect((await football.json()).events).toHaveLength(1);
+  });
 });

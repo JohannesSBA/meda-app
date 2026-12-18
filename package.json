@@ -23,6 +23,7 @@
     "@neon/auth": "0.9.0",
     "@neondatabase/serverless": "1.2.2",
     "drizzle-orm": "0.45.4",
+    "jsqr": "1.4.0",
     "leaflet": "1.9.4",
     "next": "16.5.3",
     "pg": "8.23.1",

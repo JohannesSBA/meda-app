@@ -5,30 +5,21 @@ import { checkInAction, type CheckInState } from "@/app/(app)/events/[eventId]/c
 import { ActionButton } from "@/components/ui/action-button";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
+import { canUseCamera, createQrReader, type QrReader } from "@/lib/tickets/qr-reader";
 
 export type DeskGuest = { bookingId: string; name: string | null; spots: number; checkedIn: boolean };
-
-/** The browser's QR reader, where it has one and a camera API (Chrome on Android does; Safari doesn't yet). */
-function barcodeDetector(): BarcodeDetectorClass | null {
-  const Detector = (globalThis as { BarcodeDetector?: BarcodeDetectorClass }).BarcodeDetector;
-  const hasCamera = typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
-  return Detector && hasCamera ? Detector : null;
-}
-
-type BarcodeDetectorLike = { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> };
-type BarcodeDetectorClass = new (options: { formats: string[] }) => BarcodeDetectorLike;
 
 const initialState: CheckInState = { tone: "idle", message: null };
 const TONE = { idle: "", ok: "bg-pitch/10 text-ink", warn: "bg-clay/10 text-ink", error: "bg-clay/15 text-clay" } as const;
 
 /**
- * The check-in desk: a camera scanner where the browser can read QR codes (BarcodeDetector, no
- * library to download), a box to type a code, and the guest list with a search.
+ * The check-in desk: a camera scanner (lib/tickets/qr-reader.ts: the browser's own QR reader, or
+ * jsQR on iPhone and other browsers without one), a box to type a code, and the guest list with a search.
  */
 export function CheckInDesk({ eventId, guests }: { eventId: string; guests: DeskGuest[] }) {
   const locale = useLocale();
   const copy = CHECK_IN_COPY[locale];
-  const cameraBlocked = copy.cameraBlocked;
+  const { cameraBlocked, noReader } = copy;
   const [state, action, pending] = useActionState(checkInAction, initialState);
   const [query, setQuery] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -43,18 +34,19 @@ export function CheckInDesk({ eventId, guests }: { eventId: string; guests: Desk
   }, [guests, query]);
 
   useEffect(() => {
-    const Detector = barcodeDetector();
-    if (!scanning || !Detector) return;
+    if (!scanning) return;
     let stream: MediaStream | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
-    const detector = new Detector({ formats: ["qr_code"] });
+    let reader: QrReader | undefined;
 
     const look = async () => {
-      if (stopped || !video.current) return;
-      const [found] = await detector.detect(video.current).catch(() => []);
-      if (found?.rawValue && codeInput.current && codeForm.current) {
-        codeInput.current.value = found.rawValue;
+      if (stopped || !video.current || !reader) return;
+      // A frame that can't be read (the video is still starting) is just "no code yet".
+      const found = await reader.read(video.current).catch(() => null);
+      if (stopped) return;
+      if (found && codeInput.current && codeForm.current) {
+        codeInput.current.value = found;
         codeForm.current.requestSubmit();
         // Give the host a moment to read the result before the next scan.
         timer = setTimeout(look, 1500);
@@ -63,6 +55,8 @@ export function CheckInDesk({ eventId, guests }: { eventId: string; guests: Desk
       timer = setTimeout(look, 250);
     };
 
+    // Fetch the reader (jsQR downloads only where it's needed) while the browser asks for the camera.
+    const loading = createQrReader();
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "environment" } })
       .then(async (media) => {
@@ -74,19 +68,32 @@ export function CheckInDesk({ eventId, guests }: { eventId: string; guests: Desk
         }
         video.current.srcObject = media;
         await video.current.play();
+        try {
+          reader = await loading;
+        } catch {
+          // The reader didn't load (offline, say): typing the code still works.
+          if (!stopped) {
+            setCameraProblem(noReader);
+            setScanning(false);
+          }
+          return;
+        }
         void look();
       })
       .catch(() => {
+        if (stopped) return;
         setCameraProblem(cameraBlocked);
         setScanning(false);
       });
+    // Never leave a failed download unhandled when the camera was refused first.
+    loading.catch(() => {});
 
     return () => {
       stopped = true;
       clearTimeout(timer);
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [scanning, cameraBlocked]);
+  }, [scanning, cameraBlocked, noReader]);
 
   return (
     <div className="grid gap-6">
@@ -101,7 +108,7 @@ export function CheckInDesk({ eventId, guests }: { eventId: string; guests: Desk
           variant={scanning ? "quiet" : "primary"}
           className="justify-self-start"
           onClick={() => {
-            if (!scanning && !barcodeDetector()) return setCameraProblem(copy.noCamera);
+            if (!scanning && !canUseCamera()) return setCameraProblem(copy.noCamera);
             setCameraProblem(null);
             setScanning((on) => !on);
           }}
