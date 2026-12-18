@@ -60,7 +60,7 @@ test.describe("event search", () => {
     await expect(page).toHaveURL(new RegExp(`/events\\?q=${word}$`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Events matching “${word}”`);
     await expect(page.getByRole("region", { name: "Events" }).getByRole("listitem")).toHaveCount(20);
-    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/sign-in");
+    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/sign-in?next=%2Fevents");
     await expect(page.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
   });
 

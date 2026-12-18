@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SignInLink } from "@/app/(app)/_components/sign-in-link";
 import { UserMenu } from "@/app/(app)/_components/user-menu";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
@@ -11,14 +11,7 @@ import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 export async function HeaderAccount() {
   const user = await getSignedInUser();
   if (!user) {
-    return (
-      <Link
-        href={SIGN_IN_PATH}
-        className="flex min-h-11 items-center rounded-full px-4 text-base font-semibold text-ink ring-[1.5px] ring-ink ring-inset transition-colors hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-      >
-        {DASHBOARD_COPY.header.signIn}
-      </Link>
-    );
+    return <SignInLink signInPath={SIGN_IN_PATH} label={DASHBOARD_COPY.header.signIn} />;
   }
   return <UserMenu user={{ name: user.name, email: user.email, image: user.image }} />;
 }

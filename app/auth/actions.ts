@@ -15,6 +15,7 @@ import {
   type AuthFormState,
 } from "@/lib/auth/forms";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
+import { takeReturnPath } from "@/lib/auth/return-cookie";
 import {
   AFTER_SIGN_IN_PATH,
   getAuth,
@@ -63,7 +64,7 @@ export const signInAction = withErrorReporting(
       return { error: messageForAuthError(error.code), values };
     }
 
-    redirect(AFTER_SIGN_IN_PATH);
+    redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
   },
 );
 
@@ -85,7 +86,7 @@ export const signUpAction = withErrorReporting(
       await rememberPendingEmail("verify-email", parsed.input.email);
       redirect(VERIFY_EMAIL_PATH);
     }
-    redirect(AFTER_SIGN_IN_PATH);
+    redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
   },
 );
 
@@ -106,7 +107,7 @@ export const verifyEmailAction = withErrorReporting(
     }
 
     await forgetPendingEmail("verify-email");
-    redirect(AFTER_SIGN_IN_PATH);
+    redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
   },
 );
 

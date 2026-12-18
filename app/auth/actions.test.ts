@@ -28,6 +28,16 @@ vi.mock("@/lib/auth/pending-email", () => ({
   forgetPendingEmail: vi.fn(async (purpose: string) => void pending.delete(purpose)),
 }));
 
+// The page remembered when the proxy sent someone to sign in (lib/auth/return-cookie.ts).
+const returnTo = vi.hoisted(() => ({ path: null as string | null }));
+vi.mock("@/lib/auth/return-cookie", () => ({
+  takeReturnPath: vi.fn(async (fallback: string) => {
+    const path = returnTo.path ?? fallback;
+    returnTo.path = null;
+    return path;
+  }),
+}));
+
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/errors", async () => {
   const { createWithErrorReporting } = await import("@/lib/errors/with-error-reporting");
@@ -65,6 +75,7 @@ function apiError(code: string, status = 400) {
 beforeEach(() => {
   vi.clearAllMocks();
   pending.clear();
+  returnTo.path = null;
 });
 
 describe("signInAction", () => {
@@ -73,6 +84,13 @@ describe("signInAction", () => {
 
     await expect(signInAction(null, form({ email: "A@B.et", password: "secret" }))).rejects.toMatchObject(redirectTo("/dashboard"));
     expect(fakeAuth.signIn.email).toHaveBeenCalledWith({ email: "a@b.et", password: "secret" });
+  });
+
+  it("goes back to the page the person was trying to open", async () => {
+    fakeAuth.signIn.email.mockResolvedValue({ data: {}, error: null });
+    returnTo.path = "/my-events";
+
+    await expect(signInAction(null, form({ email: "a@b.et", password: "secret" }))).rejects.toMatchObject(redirectTo("/my-events"));
   });
 
   it("stops before calling Neon Auth when the email is mistyped", async () => {
@@ -178,6 +196,14 @@ describe("verifyEmailAction", () => {
     await expect(verifyEmailAction(null, form({ code: "123 456" }))).rejects.toMatchObject(redirectTo("/dashboard"));
     expect(fakeAuth.emailOtp.verifyEmail).toHaveBeenCalledWith({ email: "abebe@example.com", otp: "123456" });
     expect(pending.has("verify-email")).toBe(false);
+  });
+
+  it("opens the page the person was trying to reach before signing up", async () => {
+    pending.set("verify-email", "abebe@example.com");
+    returnTo.path = "/events/abc";
+    fakeAuth.emailOtp.verifyEmail.mockResolvedValue({ data: {}, error: null });
+
+    await expect(verifyEmailAction(null, form({ code: "123456" }))).rejects.toMatchObject(redirectTo("/events/abc"));
   });
 
   it("asks again for a code that isn't 6 digits", async () => {
