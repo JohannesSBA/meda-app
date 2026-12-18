@@ -67,6 +67,10 @@ describe("createEventAction", () => {
   it("returns the errors and stores nothing when the form is wrong", async () => {
     const state = await createEventAction(null, form({ title: "", capacity: "0" }));
     expect(state?.errors).toMatchObject({ title: expect.any(String), capacity: expect.any(String) });
+    expect(state?.membersOnly).toBe(false);
+    const groupGame = form({ title: "" });
+    groupGame.set("membersOnly", "yes");
+    expect((await createEventAction(null, groupGame))?.membersOnly).toBe(true);
     expect(hostEvent).not.toHaveBeenCalled();
   });
 

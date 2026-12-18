@@ -183,6 +183,7 @@ export function NewEventForm({ action, minDate, initial, submitLabels, group }: 
               type="checkbox"
               name="membersOnly"
               value="yes"
+              defaultChecked={state?.membersOnly ?? false}
               className="mt-1 size-5 accent-clay"
             />
             <span className="grid gap-0.5">
