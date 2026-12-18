@@ -32,6 +32,20 @@ describe("onRequestError", () => {
     vi.restoreAllMocks();
   });
 
+  it("logs app.started once when the server starts", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const { register } = await import("@/instrumentation");
+
+    register();
+
+    expect(console.info).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(vi.mocked(console.info).mock.calls[0][0])).toMatchObject({
+      level: "info",
+      event: "app.started",
+      email: "resend",
+    });
+  });
+
   it("logs uncaught server errors and emails the default address through Resend", async () => {
     const { onRequestError } = await import("@/instrumentation");
 
