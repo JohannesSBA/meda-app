@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:auth-emails": "tsx --conditions=react-server scripts/auth-emails-tunnel.ts",
     "build": "tsx --conditions=react-server scripts/build.ts",
     "start": "next start",
     "lint": "eslint",
