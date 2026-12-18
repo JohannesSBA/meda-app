@@ -60,7 +60,7 @@ describe("host manage", () => {
       ])
       .returning({ id: bookings.id, userId: bookings.userId });
     paidBooking = rows.find((row) => row.userId === "paid")!.id;
-    await db.insert(payments).values({ txRef: "meda-paid", bookingId: paidBooking, eventId, userId: "paid", amountSantim: 30000, status: "paid" });
+    await db.insert(payments).values({ txRef: "meda-paid", bookingId: paidBooking, eventId, userId: "paid", amountSantim: 30000, spots: 2, status: "paid" });
     await db.insert(userProfiles).values([{ userId: "paid", name: "Abebe" }, { userId: "held", name: "Tirunesh" }]);
   });
   afterAll(async () => {

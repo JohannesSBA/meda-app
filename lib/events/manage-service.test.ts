@@ -58,7 +58,7 @@ describe("host manage service", () => {
         { eventId, userId: "no-email", spots: 1, status: "confirmed" },
       ])
       .returning({ id: bookings.id });
-    await db.insert(payments).values({ txRef: "meda-p", bookingId: paid.id, eventId, userId: "paid", amountSantim: 30000, status: "paid" });
+    await db.insert(payments).values({ txRef: "meda-p", bookingId: paid.id, eventId, userId: "paid", amountSantim: 30000, spots: 2, status: "paid" });
     await db.insert(userProfiles).values([
       { userId: "paid", name: "Abebe", email: "abebe@example.com" },
       { userId: "free", name: "Tirunesh", email: "tirunesh@example.com" },
