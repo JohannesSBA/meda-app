@@ -47,6 +47,21 @@ export function chapaAmountToSantim(amount: unknown): number | null {
   return Math.round(value * 100);
 }
 
+/**
+ * Statuses Chapa's answer can no longer change: the payment was confirmed, or its money is owed
+ * back or already on its way back. Callbacks, webhooks and the return page leave these alone, so
+ * a replay can't undo a refund or confirm a booking again.
+ */
+export function isSettled(status: PaymentStatus): boolean {
+  return status !== "initialized" && status !== "failed";
+}
+
+/** How a settled payment reads to the guest: confirmed, or money back (owed, on its way, or done). */
+export function settledOutcome(status: PaymentStatus): "paid" | "refund_due" {
+  if (!isSettled(status)) throw new Error(`Payment status ${status} isn't settled`);
+  return status === "paid" ? "paid" : "refund_due";
+}
+
 /** Payments an admin still has to act on: owed, or sent to Chapa and not yet done. */
 export const OPEN_REFUND_STATUSES = ["refund_due", "refund_pending"] as const satisfies readonly PaymentStatus[];
 

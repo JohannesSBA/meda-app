@@ -190,6 +190,21 @@ describe("startCheckout and confirmPayment", () => {
     expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0].status).toBe("pending");
   });
 
+  it.each(["refund_pending", "refunded"] as const)("leaves a %s payment alone when Chapa's callback or the return page comes again", async (status) => {
+    const eventId = await heldBooking(2);
+    const gateway = fakeGateway();
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
+    if (!started.ok) throw new Error("expected a checkout");
+    await db.update(payments).set({ status }).where(eq(payments.txRef, started.txRef));
+
+    const result = await confirmPayment(db, gateway, { txRef: started.txRef, now });
+
+    expect(result).toMatchObject({ outcome: "refund_due", settledNow: false });
+    expect(gateway.verify).not.toHaveBeenCalled();
+    expect((await db.select().from(payments))[0].status).toBe(status);
+    expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0].status).toBe("pending");
+  });
+
   it("never overbooks when the hold lapses and the spots go to someone else while Chapa verifies", async () => {
     const eventId = await heldBooking(2);
     const gateway = fakeGateway();
