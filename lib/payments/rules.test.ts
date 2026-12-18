@@ -53,10 +53,10 @@ describe("judgeTransaction", () => {
 
 describe("settlePaidBooking", () => {
   const now = new Date("2026-12-18T10:00:00Z");
-  const event = { capacity: 10, startsAt: new Date("2026-12-19T10:00:00Z"), cancelledAt: null };
+  const event = { capacity: 10, startsAt: new Date("2026-12-19T10:00:00Z"), cancelledAt: null, priceSantim: 15000 };
   const held = { status: "pending", holdExpiresAt: new Date(now.getTime() + 60_000), spots: 2 } as const;
   const expired = { ...held, holdExpiresAt: new Date(now.getTime() - 60_000) };
-  const paid = { chargedSpots: 2, alreadyPaid: false };
+  const paid = { chargedSpots: 2, chargedSantim: 30000, alreadyPaid: false };
 
   it("confirms a booking still held", () => {
     expect(settlePaidBooking({ booking: held, event, ...paid, takenByOthers: 8, now })).toBe("confirm");
@@ -73,6 +73,10 @@ describe("settlePaidBooking", () => {
     // The hold lapsed while Chapa was verifying and another guest took the spots.
     expect(settlePaidBooking({ booking: held, event, ...paid, takenByOthers: 9, now })).toBe("refund_due");
   });
+  it("owes the money back when the price went up after this checkout started", () => {
+    expect(settlePaidBooking({ booking: held, event: { ...event, priceSantim: 20000 }, ...paid, takenByOthers: 0, now })).toBe("refund_due");
+    expect(settlePaidBooking({ booking: held, event: { ...event, priceSantim: 10000 }, ...paid, takenByOthers: 0, now })).toBe("confirm");
+  });
   it("owes the money back when the host cancelled the event", () => {
     expect(settlePaidBooking({ booking: held, event: { ...event, cancelledAt: now }, ...paid, takenByOthers: 0, now })).toBe("refund_due");
   });
@@ -81,7 +85,7 @@ describe("settlePaidBooking", () => {
   });
   it("owes the money back when another payment already paid for the booking", () => {
     const confirmed = { status: "confirmed", holdExpiresAt: null, spots: 2 } as const;
-    expect(settlePaidBooking({ booking: confirmed, event, chargedSpots: 2, alreadyPaid: true, takenByOthers: 0, now })).toBe(
+    expect(settlePaidBooking({ booking: confirmed, event, ...paid, alreadyPaid: true, takenByOthers: 0, now })).toBe(
       "refund_due",
     );
   });

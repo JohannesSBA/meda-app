@@ -155,7 +155,7 @@ export async function confirmPayment(
         liveSpotsTaken(tx, { eventId: event.id, exceptUserId: booking.userId, now }),
         hasOtherPaidPayment(tx, { bookingId: booking.id, exceptTxRef: txRef }),
       ]);
-      const decision = settlePaidBooking({ booking, event, chargedSpots: payment.spots, alreadyPaid, takenByOthers, now });
+      const decision = settlePaidBooking({ booking, event, chargedSpots: payment.spots, chargedSantim: payment.amountSantim, alreadyPaid, takenByOthers, now });
       if (decision === "confirm") {
         await confirmPaidBooking(tx, { bookingId: booking.id, now });
         await notify(tx, { userId: booking.userId, kind: "booking_confirmed", eventId: event.id });
