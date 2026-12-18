@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
@@ -82,6 +83,33 @@ describe("deleteAccountData", () => {
     ]);
     // Their hosted event stays, with the other person's booking.
     expect(await db.select({ id: events.id }).from(events)).toHaveLength(1);
+  });
+
+  it("hands a group the person ran alone to its longest-standing member, and leaves groups with another organizer as they are", async () => {
+    const leader = "user-leader";
+    const [first, second, third, coLead] = ["user-first", "user-second", "user-third", "user-co-lead"];
+    const solo = await createGroup(db, { userId: leader, input: { name: "Run club", kind: "club", area: "Kazanchis" } });
+    await db.insert(groupMembers).values([
+      { groupId: solo, userId: second, joinedAt: new Date("2026-12-02T09:00:00Z") },
+      { groupId: solo, userId: first, joinedAt: new Date("2026-12-01T09:00:00Z") },
+      { groupId: solo, userId: third, joinedAt: new Date("2026-12-03T09:00:00Z") },
+    ]);
+    const coRun = await createGroup(db, { userId: leader, input: { name: "Yoga circle", kind: "club", area: "" } });
+    await db.insert(groupMembers).values([
+      { groupId: coRun, userId: coLead, role: "organizer", joinedAt: new Date("2026-12-05T09:00:00Z") },
+      { groupId: coRun, userId: first, joinedAt: new Date("2026-12-01T09:00:00Z") },
+    ]);
+
+    await deleteAccountData(db, leader);
+
+    const rolesIn = async (groupId: string) =>
+      Object.fromEntries(
+        (await db.select({ userId: groupMembers.userId, role: groupMembers.role }).from(groupMembers).where(eq(groupMembers.groupId, groupId))).map(
+          (row) => [row.userId, row.role],
+        ),
+      );
+    expect(await rolesIn(solo)).toEqual({ [first]: "organizer", [second]: "member", [third]: "member" });
+    expect(await rolesIn(coRun)).toEqual({ [coLead]: "organizer", [first]: "member" });
   });
 
   it("needs a person", async () => {
