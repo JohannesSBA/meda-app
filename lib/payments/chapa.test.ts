@@ -83,6 +83,34 @@ describe("createChapaGateway", () => {
   });
 });
 
+describe("createChapaGateway refunds", () => {
+  const gatewayFor = (fetchImpl: typeof fetch) => createChapaGateway({ secretKey: "secret", apiUrl: "https://api.chapa.co", fetchImpl });
+
+  it("asks Chapa to refund the whole transaction and returns its ref_id", async () => {
+    const fetchImpl = reply(200, { status: "success", message: "Refund initiated", data: { ref_id: "RF-123" } });
+    expect(await gatewayFor(fetchImpl).refund({ chapaReference: "APabc123", txRef: "meda-abc", reason: "Event cancelled!", reference: "meda-refund-1" })).toEqual({ refId: "RF-123" });
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe("https://api.chapa.co/v1/refund/APabc123");
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toMatchObject({ Authorization: "Bearer secret" });
+    expect(JSON.parse(String(init?.body))).toEqual({ reason: "Event cancelled", reference: "meda-refund-1", meta: { tx_ref: "meda-abc" } });
+  });
+
+  it("throws when Chapa refuses, or answers without a ref_id", async () => {
+    await expect(gatewayFor(reply(400, { status: "failed", message: "Insufficient balance" })).refund({ chapaReference: "APabc123", txRef: "meda-abc", reason: "x", reference: "r" })).rejects.toThrow(
+      new ChapaError("Chapa refused the refund: Insufficient balance", 400),
+    );
+    await expect(gatewayFor(reply(200, { status: "success", data: {} })).refund({ chapaReference: "APabc123", txRef: "meda-abc", reason: "x", reference: "r" })).rejects.toBeInstanceOf(ChapaError);
+  });
+
+  it("reads a refund's status, and throws when Chapa can't say", async () => {
+    const fetchImpl = reply(200, { status: "success", data: { ref_id: "RF-123", status: "refunded" } });
+    expect(await gatewayFor(fetchImpl).refundStatus("RF-123")).toEqual({ status: "refunded" });
+    expect(fetchImpl.mock.calls[0][0]).toBe("https://api.chapa.co/v1/refund/RF-123/verify");
+    await expect(gatewayFor(reply(500, {})).refundStatus("RF-123")).rejects.toBeInstanceOf(ChapaError);
+  });
+});
+
 describe("isValidChapaSignature", () => {
   const secret = "webhook-secret";
   const rawBody = JSON.stringify({ event: "charge.success", tx_ref: "meda-abc", status: "success" });

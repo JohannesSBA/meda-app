@@ -12,7 +12,7 @@ import {
   setPaymentStatus,
   confirmPaidBooking,
 } from "@/lib/payments/queries";
-import { isTxRef, judgeTransaction, newTxRef, settlePaidBooking } from "@/lib/payments/rules";
+import { isSettled, isTxRef, judgeTransaction, newTxRef, settledOutcome, settlePaidBooking } from "@/lib/payments/rules";
 import { isUuid } from "@/lib/uuid";
 
 export type Payer = { id: string; name: string; email: string };
@@ -118,7 +118,7 @@ export async function confirmPayment(
   const known = await findPaymentByTxRef(db, txRef);
   if (!known) return { outcome: "unknown" };
   const settled = (row: typeof known, settledNow: boolean, eventTitle: string | null = null): ConfirmResult => ({
-    outcome: row.status as "paid" | "refund_due",
+    outcome: settledOutcome(row.status),
     eventId: row.eventId,
     txRef: row.txRef,
     amountSantim: row.amountSantim,
@@ -128,7 +128,7 @@ export async function confirmPayment(
     eventTitle,
     settledNow,
   });
-  if (known.status === "paid" || known.status === "refund_due") return settled(known, false);
+  if (isSettled(known.status)) return settled(known, false);
 
   if (!gateway) throw new Error(`Payment ${txRef} needs verifying but Chapa isn't set up (CHAPA_SECRET_KEY)`);
   // Ask Chapa outside the transaction: never hold row locks over a network call.
@@ -138,7 +138,7 @@ export async function confirmPayment(
   return db.transaction(async (tx) => {
     const payment = await findPaymentByTxRef(tx, txRef, { lock: true });
     if (!payment) return { outcome: "unknown" };
-    if (payment.status === "paid" || payment.status === "refund_due") return settled(payment, false);
+    if (isSettled(payment.status)) return settled(payment, false);
     if (outcome === "pending") return { outcome: "pending", eventId: payment.eventId };
     if (outcome === "failed") {
       await setPaymentStatus(tx, { txRef, status: "failed", now });

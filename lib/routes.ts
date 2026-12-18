@@ -26,6 +26,15 @@ export const SIGNED_IN_ROUTES = {
   join: "/join",
 } as const;
 
+/**
+ * Admin-only screens. The proxy leaves them alone: anyone who isn't an admin, signed in or not,
+ * gets the same 404 as a page that doesn't exist, never a sign-in page that says they're there.
+ */
+export const ADMIN_ROUTES = {
+  /** Payments owed back (issue #58). */
+  refunds: "/admin/refunds",
+} as const;
+
 /** A group's own page. */
 export function groupPath(groupId: string): string {
   return `${SIGNED_IN_ROUTES.myGroups}/${encodeURIComponent(groupId)}`;

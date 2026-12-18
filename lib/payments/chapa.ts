@@ -29,6 +29,19 @@ export type PaymentGateway = {
   verify(txRef: string): Promise<VerifiedTransaction>;
 };
 
+/** Refunds (issue #58, https://developer.chapa.co/refund). Separate so checkout fakes needn't fake it. */
+export type RefundGateway = {
+  /**
+   * Asks Chapa to refund the whole transaction. Chapa names the transaction by its own reference
+   * (`chapaReference`, from verify), not Meda's tx_ref, which goes in `meta`. `reference` must be
+   * unique per refund in Meda's Chapa account. Returns Chapa's `ref_id` for the refund. Throws
+   * ChapaError when Chapa refuses.
+   */
+  refund(request: { chapaReference: string; txRef: string; reason: string; reference: string }): Promise<{ refId: string }>;
+  /** Asks Chapa where a refund stands; `status` is Chapa's own word (see refundOutcome). */
+  refundStatus(refId: string): Promise<{ status: string | null }>;
+};
+
 export class ChapaError extends Error {
   constructor(
     message: string,
@@ -70,7 +83,7 @@ export function createChapaGateway({
   secretKey: string;
   apiUrl: string;
   fetchImpl?: typeof fetch;
-}): PaymentGateway {
+}): PaymentGateway & RefundGateway {
   const headers = { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" };
   return {
     async startCheckout(request) {
@@ -115,6 +128,34 @@ export function createChapaGateway({
         currency: typeof data.currency === "string" ? data.currency : null,
         reference: typeof data.reference === "string" ? data.reference : null,
       };
+    },
+
+    async refund({ chapaReference, txRef, reason, reference }) {
+      const response = await fetchImpl(`${apiUrl}/v1/refund/${encodeURIComponent(chapaReference)}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ reason: chapaText(reason, 100), reference, meta: { tx_ref: txRef } }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const body = await readJson(response);
+      const data = (body.data ?? {}) as Record<string, unknown>;
+      // Chapa's docs name the refund's id `ref_id`; accept it at the top level too.
+      const refId = typeof data.ref_id === "string" ? data.ref_id : typeof body.ref_id === "string" ? body.ref_id : null;
+      if (!response.ok || body.status !== "success" || !refId) {
+        throw new ChapaError(`Chapa refused the refund: ${String(body.message ?? response.statusText)}`, response.status);
+      }
+      return { refId };
+    },
+
+    async refundStatus(refId) {
+      const response = await fetchImpl(`${apiUrl}/v1/refund/${encodeURIComponent(refId)}/verify`, {
+        headers,
+        signal: AbortSignal.timeout(15_000),
+      });
+      const body = await readJson(response);
+      if (!response.ok) throw new ChapaError(`Chapa refund check failed: ${String(body.message ?? response.status)}`, response.status);
+      const data = (body.data ?? {}) as Record<string, unknown>;
+      return { status: typeof data.status === "string" ? data.status : null };
     },
   };
 }

@@ -3,7 +3,8 @@ import { createServer, type Server } from "node:http";
 /**
  * A stand-in for Chapa's API (AGENTS.md §14: vendors are faked, never called from tests). The app
  * reaches it through CHAPA_API_URL. Opening its checkout page counts as paying: it marks the
- * transaction successful and sends the browser to the app's return URL, like Chapa does.
+ * transaction successful and sends the browser to the app's return URL, like Chapa does. Refunds
+ * are always accepted and done.
  */
 export const FAKE_CHAPA_PORT = Number(process.env.E2E_CHAPA_PORT ?? 3199);
 export const FAKE_CHAPA_URL = `http://localhost:${FAKE_CHAPA_PORT}`;
@@ -47,6 +48,17 @@ export function startFakeChapa(): Promise<Server> {
         message: "Payment details",
         data: { status: found.paid ? "success" : "pending", tx_ref: txRef, amount: Number(found.amount), currency: "ETB", reference: `AP${txRef.slice(-8)}` },
       });
+    }
+    // Refunds (issue #58): every refund is accepted, and reads back as done.
+    const refund = url.pathname.match(/^\/v1\/refund\/([^/]+)$/);
+    if (request.method === "POST" && refund) {
+      request.resume();
+      request.on("end", () => json(200, { status: "success", message: "Refund initiated", data: { ref_id: `RF-${refund[1].slice(-8)}` } }));
+      return;
+    }
+    const refundCheck = url.pathname.match(/^\/v1\/refund\/([^/]+)\/verify$/);
+    if (request.method === "GET" && refundCheck) {
+      return json(200, { status: "success", message: "Refund verified successfully", data: { ref_id: refundCheck[1], status: "refunded" } });
     }
     json(404, { status: "failed", message: "Not found" });
   });

@@ -105,7 +105,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         },
         {
           kind: "p",
-          text: "Meda's team is alerted about every refund owed and sends it back through Chapa to the way you paid. We are building an admin page that sends Chapa refunds in one step and records who refunded what and when.",
+          text: "Meda's team is alerted about every refund owed and sends it back through Chapa to the way you paid. Meda admins send Chapa refunds in one step from an admin page, which records who refunded what and when.",
         },
         {
           kind: "p",

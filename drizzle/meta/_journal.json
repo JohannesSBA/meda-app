@@ -78,6 +78,13 @@
       "when": 1797575163564,
       "tag": "0010_add_group_invites_and_games",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797604860737,
+      "tag": "0011_add_refunds",
+      "breakpoints": true
     }
   ]
 }

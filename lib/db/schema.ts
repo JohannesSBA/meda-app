@@ -16,7 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
-import { PAYMENT_STATUSES } from "@/lib/payments/rules";
+import { PAYMENT_STATUSES, REFUND_METHODS } from "@/lib/payments/rules";
 import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile/picture-rules";
 
 /**
@@ -159,9 +159,22 @@ export const payments = pgTable(
       .notNull()
       .defaultNow(),
     verifiedAt: timestamp("verified_at", { withTimezone: true, mode: "date" }),
+    /** Chapa's `ref_id` for the refund an admin asked for (issue #58). */
+    refundReference: text("refund_reference"),
+    /** How the money went back: through Chapa's refund API, or by hand in Chapa's dashboard. */
+    refundMethod: text("refund_method", { enum: REFUND_METHODS }),
+    /** Neon Auth user id of the admin who refunded it. */
+    refundedBy: text("refunded_by"),
+    refundRequestedAt: timestamp("refund_requested_at", { withTimezone: true, mode: "date" }),
+    refundedAt: timestamp("refunded_at", { withTimezone: true, mode: "date" }),
   },
   (table) => [
     uniqueIndex("payments_tx_ref_idx").on(table.txRef),
+    index("payments_status_idx").on(table.status),
+    check(
+      "payments_refund_method_known",
+      sql`${table.refundMethod} is null or ${table.refundMethod} in (${sql.raw(REFUND_METHODS.map((method) => `'${method}'`).join(", "))})`,
+    ),
     index("payments_booking_idx").on(table.bookingId),
     check("payments_amount_positive", sql`${table.amountSantim} > 0`),
     check(
