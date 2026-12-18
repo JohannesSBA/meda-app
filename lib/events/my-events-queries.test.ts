@@ -65,7 +65,7 @@ describe("listMyEvents", () => {
     const { items } = await list();
     expect(items.map((item) => [item.event.title, item.role])).toEqual([
       ["Mine", { kind: "hosting" }],
-      ["Booked", { kind: "booked", spots: 3, status: "confirmed" }],
+      ["Booked", expect.objectContaining({ kind: "booked", spots: 3, status: "confirmed" })],
     ]);
   });
 
@@ -76,7 +76,7 @@ describe("listMyEvents", () => {
 
     const { items } = await list();
     expect(items.map((item) => [item.event.title, item.role])).toEqual([
-      ["Pending", { kind: "booked", spots: 1, status: "pending" }],
+      ["Pending", expect.objectContaining({ kind: "booked", spots: 1, status: "pending" })],
     ]);
   });
 
@@ -121,6 +121,18 @@ describe("listMyEvents", () => {
 
   it("refuses to run without a person", async () => {
     await expect(listMyEvents(db, { userId: "", page: 1, now: NOW })).rejects.toThrow(/signed-in person/);
+  });
+
+  it("can leave out finished and cancelled events before paging, so upcoming ones aren't pushed off the page", async () => {
+    for (let index = 0; index < PAGE_SIZE; index += 1) {
+      await addEvent({ title: `Cancelled ${index}`, organizerId: ME, startsAt: new Date("2026-12-19T10:00:00Z"), cancelledAt: NOW });
+    }
+    await addEvent({ title: "Finished", organizerId: ME, startsAt: new Date("2026-12-01T10:00:00Z") });
+    await book(await addEvent({ title: "Booked later", startsAt: new Date("2026-12-25T13:00:00Z") }));
+
+    const upcoming = await listMyEvents(db, { userId: ME, page: 1, now: NOW, upcomingOnly: true });
+    expect(upcoming.items.map((item) => item.event.title)).toEqual(["Booked later"]);
+    expect((await list()).items.some((item) => item.event.title === "Booked later")).toBe(false);
   });
 });
 

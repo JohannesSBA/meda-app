@@ -1,4 +1,4 @@
-import { and, asc, between, eq, ilike, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, gt, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { bookings, events, userProfiles, type EventRow } from "@/lib/db/schema";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
@@ -59,20 +59,36 @@ export async function searchEvents(
  */
 export async function listMyEvents(
   db: Database,
-  { userId, page, now }: { userId: string; page: number; now: Date },
+  {
+    userId,
+    page,
+    now,
+    upcomingOnly = false,
+  }: {
+    userId: string;
+    page: number;
+    now: Date;
+    /** Leave out finished and cancelled events, before paging (the dashboard's "Next up"). */
+    upcomingOnly?: boolean;
+  },
 ): Promise<Page<MyEvent>> {
   if (!userId) throw new Error("listMyEvents needs the signed-in person's id");
 
   const isFinished = finishedSql(now);
   const { limit, offset } = pageWindow(page);
   const rows = await db
-    .select({ event: events, isFinished, spots: bookings.spots, status: bookings.status })
+    .select({ event: events, isFinished, bookingId: bookings.id, spots: bookings.spots, status: bookings.status })
     .from(events)
     .leftJoin(
       bookings,
       and(eq(bookings.eventId, events.id), eq(bookings.userId, userId), liveBookingSql("bookings", now)),
     )
-    .where(or(eq(events.organizerId, userId), isNotNull(bookings.id)))
+    .where(
+      and(
+        or(eq(events.organizerId, userId), isNotNull(bookings.id)),
+        upcomingOnly ? and(sql`not ${isFinished}`, isNull(events.cancelledAt)) : undefined,
+      ),
+    )
     .orderBy(
       isFinished,
       sql`case when ${isFinished} then null else ${events.startsAt} end asc`,
@@ -166,6 +182,40 @@ export async function listEventsInArea(
         between(events.longitude, bounds.west, bounds.east),
         sql`not ${finishedSql(now)}`,
         isNull(events.cancelledAt),
+      ),
+    )
+    .orderBy(asc(events.startsAt), asc(events.id))
+    .limit(limit);
+}
+
+/** An event someone could still book, with how many spots are left. */
+export type OpenEvent = { event: EventRow; spotsTaken: number };
+
+/**
+ * Events `userId` could book right now, soonest first, at most `limit`: not started, not cancelled,
+ * with spots left, not hosted by them and not already booked by them (a live booking).
+ * Meda doesn't know where people are yet, so "nearby" means "soonest" for now.
+ */
+export async function listHappeningSoon(
+  db: Database,
+  { userId, now, limit }: { userId: string; now: Date; limit: number },
+): Promise<OpenEvent[]> {
+  if (!userId) throw new Error("listHappeningSoon needs the signed-in person's id");
+  if (!(limit > 0)) throw new RangeError(`listHappeningSoon needs a positive limit, got ${limit}`);
+  const taken = spotsTakenSql(now);
+  return db
+    .select({ event: events, spotsTaken: taken })
+    .from(events)
+    .where(
+      and(
+        gt(events.startsAt, now),
+        isNull(events.cancelledAt),
+        or(isNull(events.organizerId), ne(events.organizerId, userId)),
+        sql`${taken} < ${events.capacity}`,
+        sql`not exists (
+          select 1 from ${bookings} as mine
+          where mine.event_id = ${events}.id and mine.user_id = ${userId} and ${liveBookingSql("mine", now)}
+        )`,
       ),
     )
     .orderBy(asc(events.startsAt), asc(events.id))

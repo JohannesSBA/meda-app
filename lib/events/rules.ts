@@ -79,7 +79,7 @@ export function hasStarted(event: Pick<EventRow, "startsAt">, now: Date): boolea
 }
 
 /** The person's part in an event: they host it, or they have a booking for it. */
-export type MyEventRole = { kind: "hosting" } | { kind: "booked"; spots: number; status: Exclude<BookingStatus, "cancelled"> };
+export type MyEventRole = { kind: "hosting" } | { kind: "booked"; bookingId: string; spots: number; status: Exclude<BookingStatus, "cancelled"> };
 
 export type MyEvent = {
   event: EventRow;
@@ -90,14 +90,14 @@ export type MyEvent = {
 
 /** Hosting wins when someone has also booked their own event. */
 export function myEventRole(
-  row: { event: Pick<EventRow, "id" | "organizerId">; spots: number | null; status: BookingStatus | null },
+  row: { event: Pick<EventRow, "id" | "organizerId">; bookingId: string | null; spots: number | null; status: BookingStatus | null },
   userId: string,
 ): MyEventRole {
   if (row.event.organizerId === userId) return { kind: "hosting" };
-  if (row.spots === null || row.status === null || row.status === "cancelled") {
+  if (row.bookingId === null || row.spots === null || row.status === null || row.status === "cancelled") {
     throw new Error(`Event ${row.event.id} matched without a hosting role or a live booking`);
   }
-  return { kind: "booked", spots: row.spots, status: row.status };
+  return { kind: "booked", bookingId: row.bookingId, spots: row.spots, status: row.status };
 }
 
 /** Spots still free at an event with `capacity` places when `taken` are held. Never below 0. */
