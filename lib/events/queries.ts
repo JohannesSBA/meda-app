@@ -1,4 +1,4 @@
-import { and, asc, between, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { bookings, events, groups, userProfiles, type EventRow } from "@/lib/db/schema";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
@@ -6,6 +6,7 @@ import { myEventRole, type MyEvent } from "@/lib/events/rules";
 import { isUuid } from "@/lib/uuid";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { kindsNamed } from "@/lib/events/categories";
+import { kindsFor, NO_FILTERS, whenRange, type EventFilters } from "@/lib/events/filters";
 import { escapeLike, searchWords } from "@/lib/events/search";
 import type { MapBounds } from "@/lib/maps/bounds";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
@@ -37,12 +38,28 @@ function wordMatches(word: string): SQL {
 }
 
 /**
- * Events that haven't finished (or been cancelled) and match every word of `query`, soonest first.
- * An empty query lists every event that hasn't finished.
+ * The browse filters (issue #63, lib/events/filters.ts) as SQL conditions, so the database does
+ * the filtering for both the list and the map. Unset filters add nothing.
+ */
+export function eventFiltersSql(filters: EventFilters, now: Date): SQL[] {
+  const conditions: SQL[] = [];
+  if (filters.kind) conditions.push(inArray(events.kind, [...kindsFor(filters.kind)]));
+  if (filters.when) {
+    const { from, to } = whenRange(filters.when, now);
+    conditions.push(gte(events.startsAt, from), lt(events.startsAt, to));
+  }
+  if (filters.price) conditions.push(lte(events.priceSantim, filters.price === "free" ? 0 : filters.price.maxEtb * 100));
+  if (filters.hasSpots) conditions.push(sql`${spotsTakenSql(now)} < ${events.capacity}`);
+  return conditions;
+}
+
+/**
+ * Events that haven't finished (or been cancelled), match every word of `query` and pass the
+ * filters, soonest first. An empty query and no filters list every event that hasn't finished.
  */
 export async function searchEvents(
   db: Database,
-  { query, page, now }: { query: string; page: number; now: Date },
+  { query, page, now, filters = NO_FILTERS }: { query: string; page: number; now: Date; filters?: EventFilters },
 ): Promise<Page<EventRow>> {
   const { limit, offset } = pageWindow(page);
   const rows = await db
@@ -54,6 +71,7 @@ export async function searchEvents(
         isNull(events.cancelledAt),
         eq(events.membersOnly, false),
         ...searchWords(query).map(wordMatches),
+        ...eventFiltersSql(filters, now),
       ),
     )
     .orderBy(asc(events.startsAt), asc(events.id))
@@ -177,7 +195,7 @@ export type MapEvent = Pick<
  */
 export async function listEventsInArea(
   db: Database,
-  { bounds, now, limit }: { bounds: MapBounds; now: Date; limit: number },
+  { bounds, now, limit, filters = NO_FILTERS }: { bounds: MapBounds; now: Date; limit: number; filters?: EventFilters },
 ): Promise<MapEvent[]> {
   if (!(limit > 0)) throw new RangeError(`listEventsInArea needs a positive limit, got ${limit}`);
   return db
@@ -203,6 +221,7 @@ export async function listEventsInArea(
         sql`not ${finishedSql(now)}`,
         isNull(events.cancelledAt),
         eq(events.membersOnly, false),
+        ...eventFiltersSql(filters, now),
       ),
     )
     .orderBy(asc(events.startsAt), asc(events.id))

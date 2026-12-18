@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EventMap } from "@/app/(app)/events/_components/event-map";
 import { EventSearchResults } from "@/app/(app)/events/_components/event-search-results";
+import { EventFiltersForm } from "@/app/(app)/events/_components/event-filters-form";
 import { ViewToggle } from "@/app/(app)/events/_components/view-toggle";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { getLocale } from "@/lib/i18n/server";
+import { parsePage } from "@/lib/pagination";
 import { parseEventView, EVENT_SEARCH_PARAM, EVENT_VIEW_PARAM } from "@/lib/routes";
+import { eventFilterParams, parseEventFilters } from "@/lib/events/filters";
 import { parseSearchQuery } from "@/lib/events/search";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -27,17 +30,26 @@ function ResultsPlaceholder({ label }: { label: string }) {
 async function EventsView({ searchParams }: { searchParams: PageProps<"/events">["searchParams"] }) {
   const [params, locale] = await Promise.all([searchParams, getLocale()]);
   const view = parseEventView(params[EVENT_VIEW_PARAM]);
+  const query = parseSearchQuery(params[EVENT_SEARCH_PARAM]);
+  const filters = parseEventFilters((name) => params[name]);
+  const filterQuery = new URLSearchParams(eventFilterParams(filters)).toString();
   return (
     <>
-      <ViewToggle current={view} query={parseSearchQuery(params[EVENT_SEARCH_PARAM])} locale={locale} />
-      {view === "map" ? <EventMap /> : <EventSearchResults searchParams={searchParams} />}
+      <ViewToggle current={view} query={query} filters={filters} locale={locale} />
+      {/* Keyed by what's applied: the controls keep what was picked otherwise, after client-side navigation (Clear filters, a shared link) changed the URL under them. */}
+      <EventFiltersForm key={filterQuery || "none"} filters={filters} query={query} view={view} locale={locale} />
+      {view === "map" ? (
+        <EventMap filterQuery={filterQuery} />
+      ) : (
+        <EventSearchResults query={query} filters={filters} page={parsePage(params.page)} />
+      )}
     </>
   );
 }
 
 /**
  * Browsing events: the header search's results, soonest first, a page at a time, or the same
- * upcoming events on a map (`?view=map`, issue #28).
+ * upcoming events on a map (`?view=map`, issue #28), both narrowed by the filters (issue #63).
  */
 export default async function EventSearchPage({ searchParams }: PageProps<"/events">) {
   const copy = EVENT_SEARCH_COPY[await getLocale()];

@@ -11,6 +11,12 @@ describe("ViewToggle", () => {
     expect(screen.getByRole("link", { name: "Map" })).toHaveAttribute("href", "/events?view=map");
     expect(screen.getByRole("link", { name: "Map" })).not.toHaveAttribute("aria-current");
   });
+
+  it("carries the filters to both views, but the search only to the list", () => {
+    render(<ViewToggle current="map" query="bole" filters={{ kind: { category: "running" }, when: "weekend", price: { maxEtb: 200 }, hasSpots: true }} />);
+    expect(screen.getByRole("link", { name: "List" })).toHaveAttribute("href", "/events?q=bole&kind=running&when=weekend&price=200&spots=1");
+    expect(screen.getByRole("link", { name: "Map" })).toHaveAttribute("href", "/events?view=map&kind=running&when=weekend&price=200&spots=1");
+  });
 });
 
 describe("parseEventView", () => {

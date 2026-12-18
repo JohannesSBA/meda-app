@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { NO_FILTERS } from "@/lib/events/filters";
 import { listEventsInArea } from "@/lib/events/queries";
 
 const NOW = new Date("2026-12-18T09:00:00Z");
@@ -64,5 +65,15 @@ describe("listEventsInArea", () => {
     await db.insert(events).values(Array.from({ length: 5 }, (_, index) => at(`Game ${index}`, 9, 38.75)));
     expect(await listEventsInArea(db, { bounds: ADDIS, now: NOW, limit: 3 })).toHaveLength(3);
     await expect(listEventsInArea(db, { bounds: ADDIS, now: NOW, limit: 0 })).rejects.toThrow(RangeError);
+  });
+
+  it("narrows the map by the same filters as the list", async () => {
+    await db.insert(events).values([
+      at("Free run", 9, 38.75, { kind: "Group run" }),
+      at("Paid run", 9, 38.75, { kind: "Group run", priceSantim: 30000 }),
+      at("Free game", 9, 38.75),
+    ]);
+    const found = await listEventsInArea(db, { bounds: ADDIS, now: NOW, limit: 50, filters: { ...NO_FILTERS, kind: { category: "running" }, price: "free" } });
+    expect(found.map((event) => event.title)).toEqual(["Free run"]);
   });
 });

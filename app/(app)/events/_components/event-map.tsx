@@ -41,9 +41,10 @@ function pinCard(pin: MapPin, locale: Locale): HTMLElement {
 
 /**
  * Upcoming events as pins on a map (issue #28). Loads only what's inside the visible area, again
- * each time the map settles after moving, and cancels a request the next move makes stale.
+ * each time the map settles after moving or the filters change (`filterQuery`, the browse filters
+ * as URL params, issue #63), and cancels a request the next one makes stale.
  */
-export function EventMap() {
+export function EventMap({ filterQuery = "" }: { filterQuery?: string }) {
   const locale = useLocale();
   const copy = EVENT_SEARCH_COPY[locale].map;
   // Pin cards read the language when they open, so switching language keeps the map where it is.
@@ -55,6 +56,14 @@ export function EventMap() {
   const map = useRef<LeafletMap | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [locating, setLocating] = useState<"idle" | "locating" | "failed">("idle");
+  // Read when loading, so new filters reload the pins without rebuilding the map or moving it.
+  const filters = useRef(filterQuery);
+  const reload = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (filters.current === filterQuery) return;
+    filters.current = filterQuery;
+    reload.current?.();
+  }, [filterQuery]);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,7 +96,7 @@ export function EventMap() {
         request = new AbortController();
         setStatus({ kind: "loading" });
         try {
-          const response = await fetch(`${IN_AREA_URL}?bbox=${formatBounds(bounds)}`, { signal: request.signal });
+          const response = await fetch(`${IN_AREA_URL}?bbox=${formatBounds(bounds)}${filters.current ? `&${filters.current}` : ""}`, { signal: request.signal });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const body = (await response.json()) as { events: MapPin[]; truncated: boolean };
           const current = new Set(body.events.map((pin) => pin.id));
@@ -129,6 +138,7 @@ export function EventMap() {
         timer = setTimeout(load, MOVE_SETTLE_MS);
       });
       map.current = created;
+      reload.current = () => void load();
       void load();
     });
 
@@ -138,6 +148,7 @@ export function EventMap() {
       request?.abort();
       map.current?.remove();
       map.current = null;
+      reload.current = null;
     };
   }, []);
 
