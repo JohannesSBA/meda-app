@@ -97,7 +97,8 @@ export const refundPayment = withErrorReporting(
     if (!chapa) return "payments-off";
     try {
       const result = await refundWithChapa(getDb(), chapa, { paymentId, adminId, now });
-      return result.ok ? "sent" : "not-owed";
+      if (result.ok) return "sent";
+      return result.reason === "no-chapa-reference" ? "no-reference" : "not-owed";
     } catch (error) {
       if (!(error instanceof ChapaError)) throw error;
       await reportError(error, { operation: "payments.refund", userId: adminId, details: { paymentId } });

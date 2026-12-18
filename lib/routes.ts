@@ -21,8 +21,15 @@ export const SIGNED_IN_ROUTES = {
   tickets: "/tickets",
   /** Group invite links, one per group (issue #34). Needs an account, so joining knows who joins. */
   join: "/join",
-  /** Payments owed back, for admins only (issue #58); anyone else gets a 404. */
-  adminRefunds: "/admin/refunds",
+} as const;
+
+/**
+ * Admin-only screens. The proxy leaves them alone: anyone who isn't an admin, signed in or not,
+ * gets the same 404 as a page that doesn't exist, never a sign-in page that says they're there.
+ */
+export const ADMIN_ROUTES = {
+  /** Payments owed back (issue #58). */
+  refunds: "/admin/refunds",
 } as const;
 
 /** A group's own page. */

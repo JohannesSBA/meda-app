@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { SIGNED_IN_ROUTES } from "./lib/routes";
+import { ADMIN_ROUTES, SIGNED_IN_ROUTES } from "./lib/routes";
 
 /**
  * Screens that show or take account details: never framed by another site (clickjacking),
@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/auth/:path*", headers: ACCOUNT_SCREEN_HEADERS },
       // Every signed-in screen shows the person's name and picture in its header.
-      ...Object.values(SIGNED_IN_ROUTES).flatMap((path) => [
+      ...[...Object.values(SIGNED_IN_ROUTES), ...Object.values(ADMIN_ROUTES)].flatMap((path) => [
         { source: path, headers: ACCOUNT_SCREEN_HEADERS },
         { source: `${path}/:path*`, headers: ACCOUNT_SCREEN_HEADERS },
       ]),

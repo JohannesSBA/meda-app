@@ -12,7 +12,7 @@ test.describe("admin refunds", () => {
     const txRef = `meda-${randomUUID().replaceAll("-", "")}`;
     const [row] = await database.db
       .insert(database.schema.payments)
-      .values({ txRef, amountSantim, spots: 1, status: "refund_due", payerEmail: "refund-guest@example.com", createdAt: new Date(Date.UTC(2020, 0, 1)) })
+      .values({ txRef, chapaReference: `AP${txRef.slice(-8)}`, amountSantim, spots: 1, status: "refund_due", payerEmail: "refund-guest@example.com", createdAt: new Date(Date.UTC(2020, 0, 1)) })
       .returning({ id: database.schema.payments.id });
     paymentIds.push(row.id);
     return { id: row.id, txRef };
@@ -47,5 +47,11 @@ test.describe("admin refunds", () => {
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
     await expect(page.getByText("This page could not be found.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Refund with Chapa" })).toHaveCount(0);
+  });
+
+  test("is a 404 for a signed-out visitor too, not a sign-in page", async ({ page }) => {
+    await page.goto("/admin/refunds");
+    await expect(page).toHaveURL(/\/admin\/refunds$/);
+    await expect(page.getByText("This page could not be found.")).toBeVisible();
   });
 });
