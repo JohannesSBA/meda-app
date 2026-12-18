@@ -6,6 +6,7 @@ import type { PaymentGateway } from "@/lib/payments/chapa";
 import {
   findOpenCheckout,
   findPaymentByTxRef,
+  hasOtherPaidPayment,
   insertPayment,
   saveCheckoutUrl,
   setPaymentStatus,
@@ -56,6 +57,7 @@ export async function startCheckout(
       userId: payer.id,
       payerEmail: payer.email,
       amountSantim,
+      spots: booking.spots,
       now,
     });
     return { kind: "new" as const, txRef: payment.txRef, amountSantim, event, spots: booking.spots };
@@ -141,12 +143,18 @@ export async function confirmPayment(
       return { outcome: "failed", eventId: payment.eventId };
     }
 
-    const booking = payment.bookingId ? await findBookingById(tx, payment.bookingId) : null;
-    const event = booking ? await lockEventForBooking(tx, booking.eventId) : null;
+    // Lock the event before reading the booking, like booking and cancelling do, so a cancel or
+    // another guest's booking can't change the spots between this read and the confirm.
+    const event = payment.eventId ? await lockEventForBooking(tx, payment.eventId) : null;
+    const booking = event && payment.bookingId ? await findBookingById(tx, payment.bookingId) : null;
     let status: "paid" | "refund_due" = "refund_due";
-    if (booking && event) {
-      const takenByOthers = await liveSpotsTaken(tx, { eventId: event.id, exceptUserId: booking.userId, now });
-      if (settlePaidBooking({ booking, event, takenByOthers, now }) === "confirm") {
+    if (booking && event && booking.eventId === event.id) {
+      const [takenByOthers, alreadyPaid] = await Promise.all([
+        liveSpotsTaken(tx, { eventId: event.id, exceptUserId: booking.userId, now }),
+        hasOtherPaidPayment(tx, { bookingId: booking.id, exceptTxRef: txRef }),
+      ]);
+      const decision = settlePaidBooking({ booking, event, chargedSpots: payment.spots, alreadyPaid, takenByOthers, now });
+      if (decision === "confirm") {
         await confirmPaidBooking(tx, { bookingId: booking.id, now });
         await notify(tx, { userId: booking.userId, kind: "booking_confirmed", eventId: event.id });
         if (event.organizerId) await notify(tx, { userId: event.organizerId, kind: "payment_received", eventId: event.id });

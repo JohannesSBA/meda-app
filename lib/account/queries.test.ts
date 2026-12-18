@@ -46,8 +46,8 @@ describe("deleteAccountData", () => {
       ])
       .returning({ id: bookings.id });
     await db.insert(payments).values([
-      { txRef: "meda-mine", bookingId: myBooking.id, eventId: event.id, userId: ME, payerEmail: "me@example.com", amountSantim: 15000, status: "paid" },
-      { txRef: "meda-theirs", eventId: event.id, userId: SOMEONE, payerEmail: "s@example.com", amountSantim: 30000 },
+      { txRef: "meda-mine", bookingId: myBooking.id, eventId: event.id, userId: ME, payerEmail: "me@example.com", amountSantim: 15000, spots: 1, status: "paid" },
+      { txRef: "meda-theirs", eventId: event.id, userId: SOMEONE, payerEmail: "s@example.com", amountSantim: 30000, spots: 2 },
     ]);
     const mine = await createGroup(db, { userId: ME, input: { name: "Just me", kind: "team", area: "" } });
     const shared = await createGroup(db, { userId: ME, input: { name: "Bole Lions", kind: "club", area: "Bole" } });

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { bookings, payments, type PaymentRow } from "@/lib/db/schema";
 import type { PaymentStatus } from "@/lib/payments/rules";
@@ -6,7 +6,16 @@ import type { PaymentStatus } from "@/lib/payments/rules";
 /** Stores a payment before its checkout starts, so Chapa's answers can always be matched. */
 export async function insertPayment(
   db: Database,
-  values: { txRef: string; bookingId: string; eventId: string; userId: string; payerEmail: string; amountSantim: number; now: Date },
+  values: {
+    txRef: string;
+    bookingId: string;
+    eventId: string;
+    userId: string;
+    payerEmail: string;
+    amountSantim: number;
+    spots: number;
+    now: Date;
+  },
 ): Promise<PaymentRow> {
   const { now, ...rest } = values;
   const [row] = await db
@@ -83,4 +92,17 @@ export async function confirmPaidBooking(db: Database, { bookingId, now }: { boo
     .update(bookings)
     .set({ status: "confirmed", holdExpiresAt: null, cancelledAt: null, updatedAt: now })
     .where(and(eq(bookings.id, bookingId), inArray(bookings.status, ["pending", "cancelled"])));
+}
+
+/** True when a payment other than `exceptTxRef` already paid for the booking. Call under the event lock. */
+export async function hasOtherPaidPayment(
+  db: Database,
+  { bookingId, exceptTxRef }: { bookingId: string; exceptTxRef: string },
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: payments.id })
+    .from(payments)
+    .where(and(eq(payments.bookingId, bookingId), eq(payments.status, "paid"), ne(payments.txRef, exceptTxRef)))
+    .limit(1);
+  return row !== undefined;
 }

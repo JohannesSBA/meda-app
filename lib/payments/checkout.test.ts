@@ -169,6 +169,35 @@ describe("startCheckout and confirmPayment", () => {
     expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0].status).toBe("pending");
   });
 
+  it("owes the money back when the guest rebooked more spots after an old checkout", async () => {
+    const eventId = await heldBooking(1);
+    const gateway = fakeGateway();
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    if (!started.ok) throw new Error("expected a checkout");
+    const afterHold = new Date(now.getTime() + 20 * 60_000);
+    expect(await reserveSpots(db, { eventId, user: payer, spots: 3, now: afterHold })).toMatchObject({ ok: true });
+
+    const result = await confirmPayment(db, gateway, { txRef: started.txRef, now: afterHold });
+
+    expect(result).toMatchObject({ outcome: "refund_due", settledNow: true });
+    expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0]).toMatchObject({ status: "pending", spots: 3 });
+  });
+
+  it("owes a second payment for the same booking back instead of confirming it twice", async () => {
+    const eventId = await heldBooking(2);
+    const gateway = fakeGateway();
+    const first = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    if (!first.ok) throw new Error("expected a checkout");
+    const [payment] = await db.select().from(payments);
+    const secondRef = "meda-ffffffffffffffffffffffffffffffff";
+    await db.insert(payments).values({ ...payment, id: undefined, txRef: secondRef, checkoutUrl: null });
+
+    expect(await confirmPayment(db, gateway, { txRef: first.txRef, now })).toMatchObject({ outcome: "paid" });
+    expect(await confirmPayment(db, gateway, { txRef: secondRef, now })).toMatchObject({ outcome: "refund_due", settledNow: true });
+    const statuses = (await db.select().from(payments)).map((row) => [row.txRef, row.status]);
+    expect(statuses).toEqual(expect.arrayContaining([[first.txRef, "paid"], [secondRef, "refund_due"]]));
+  });
+
   it("refuses to settle an unverified payment without Chapa", async () => {
     const eventId = await heldBooking();
     const started = await startCheckout(db, fakeGateway(), { payer, eventId, now, urls });

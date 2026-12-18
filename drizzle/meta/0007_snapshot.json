@@ -609,6 +609,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "spots": {
+          "name": "spots",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
         "currency": {
           "name": "currency",
           "type": "text",

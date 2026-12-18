@@ -6,6 +6,7 @@ CREATE TABLE "payments" (
 	"user_id" text,
 	"payer_email" text,
 	"amount_santim" integer NOT NULL,
+	"spots" integer NOT NULL,
 	"currency" text DEFAULT 'ETB' NOT NULL,
 	"status" text DEFAULT 'initialized' NOT NULL,
 	"checkout_url" text,

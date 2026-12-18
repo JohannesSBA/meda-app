@@ -131,6 +131,8 @@ export const payments = pgTable(
     /** Where the receipt goes, since Chapa's webhook can settle a payment with no one signed in. Cleared with the account. */
     payerEmail: text("payer_email"),
     amountSantim: integer("amount_santim").notNull(),
+    /** Spots this checkout charged for. Settlement confirms the booking only if it still holds this many. */
+    spots: integer("spots").notNull(),
     currency: text("currency").notNull().default("ETB"),
     status: text("status", { enum: PAYMENT_STATUSES }).notNull().default("initialized"),
     checkoutUrl: text("checkout_url"),

@@ -133,6 +133,7 @@ describe("reserveSpots and cancelSpots", () => {
       eventId,
       userId: "guest",
       amountSantim: 15000,
+      spots: 1,
       status: "paid",
     });
     await db.update(bookings).set({ status: "confirmed", holdExpiresAt: null });
