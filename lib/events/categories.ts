@@ -96,3 +96,13 @@ export function kindName(kind: string, locale: Locale): string {
   if (locale === "en" || !isEventKind(kind)) return kind;
   return KIND_NAMES_AM[kind];
 }
+
+/**
+ * The types whose translated name contains `word`, so a search for the name a reader sees
+ * ("ዮጋ") finds events stored under the English type ("Yoga"). English names are matched in SQL.
+ */
+export function kindsNamed(word: string): EventKindName[] {
+  const wanted = word.toLocaleLowerCase();
+  if (!wanted) return [];
+  return EVENT_KINDS.filter((kind) => KIND_NAMES_AM[kind].toLocaleLowerCase().includes(wanted));
+}

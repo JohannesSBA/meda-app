@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryName, categoryOf, EVENT_CATEGORIES, EVENT_KINDS, isEventKind, kindName } from "@/lib/events/categories";
+import { categoryName, categoryOf, EVENT_CATEGORIES, EVENT_KINDS, isEventKind, kindName, kindsNamed } from "@/lib/events/categories";
 
 describe("event categories", () => {
   it("gives every type exactly one category", () => {
@@ -42,5 +42,14 @@ describe("category and type names", () => {
 
   it("shows a type it doesn't know as it was saved", () => {
     expect(kindName("Quidditch", "am")).toBe("Quidditch");
+  });
+});
+
+describe("kindsNamed", () => {
+  it("finds the stored types behind a translated name or part of one", () => {
+    expect(kindsNamed("ዮጋ")).toEqual(["Yoga"]);
+    expect(kindsNamed("ሩጫ")).toEqual(["Group run", "Long run", "Race"]);
+    expect(kindsNamed("")).toEqual([]);
+    expect(kindsNamed("yoga")).toEqual([]);
   });
 });
