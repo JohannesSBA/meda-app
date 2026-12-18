@@ -76,6 +76,8 @@ Run `npm run db:migrate` against **every** database you use: local Docker, Neon 
 | `0009_add_event_cancellation` | `events.cancelled_at`, `user_profiles.email` (#32) |
 | `0010_add_group_invites_and_games` | Group invite codes, group games, members-only events (#34) |
 
+Neon **dev** already has all of them (applied on 2026-12-18 with Neon's SQL tools), so you only need to run it for local Docker and for **main**.
+
 To apply them to production, point `DATABASE_URL` at the **main** branch's `meda_app` connection string for
 one command, then switch it back:
 
