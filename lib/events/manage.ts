@@ -1,7 +1,7 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, payments, userProfiles, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { bookings, events, hostMessages, payments, userProfiles, type BookingStatus, type EventRow, type HostMessageRow } from "@/lib/db/schema";
 import { decideEventCancel, decideEventEdit, type EditDecision, type EditRefusal } from "@/lib/events/manage-rules";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { notify } from "@/lib/notifications/queries";
@@ -114,4 +114,42 @@ export async function listAttendees(db: Database, eventId: string): Promise<Atte
     .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
     .where(eq(bookings.eventId, eventId))
     .orderBy(sql`${bookings.status} = 'cancelled'`, asc(userProfiles.name), asc(bookings.createdAt));
+}
+
+/**
+ * Saves a host's message to everyone holding spots and notifies each of them (issue #60), with
+ * the event row locked so the list of guests can't change underneath. Returns who to email.
+ * The caller trims and checks the note's length.
+ */
+export async function postHostMessage(
+  db: Database,
+  { eventId, hostId, body, now }: { eventId: string; hostId: string; body: string; now: Date },
+): Promise<{ ok: true; guestIds: string[] } | { ok: false; reason: "not-host" }> {
+  if (!hostId) throw new Error("postHostMessage needs the host's id");
+  return db.transaction(async (tx) => {
+    const current = await lockHostedEvent(tx, { eventId, hostId });
+    if (!current) return { ok: false, reason: "not-host" };
+    await tx.insert(hostMessages).values({ eventId, hostId, body, createdAt: now });
+    const guestIds = await liveGuestIds(tx, { eventId, now });
+    for (const userId of guestIds) await notify(tx, { userId, kind: "host_message", eventId });
+    return { ok: true, guestIds };
+  });
+}
+
+/** How many of a host's messages the event page shows. */
+export const HOST_MESSAGES_SHOWN = 3;
+
+/** The host's latest messages about an event, newest first. */
+export async function latestHostMessages(
+  db: Database,
+  eventId: string,
+  limit: number = HOST_MESSAGES_SHOWN,
+): Promise<Pick<HostMessageRow, "id" | "body" | "createdAt">[]> {
+  if (!isUuid(eventId)) return [];
+  return db
+    .select({ id: hostMessages.id, body: hostMessages.body, createdAt: hostMessages.createdAt })
+    .from(hostMessages)
+    .where(eq(hostMessages.eventId, eventId))
+    .orderBy(desc(hostMessages.createdAt), desc(hostMessages.id))
+    .limit(limit);
 }

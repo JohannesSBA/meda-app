@@ -2,9 +2,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, hostMessages, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import { cancelHostedEvent, editHostedEvent, listAttendees } from "@/lib/events/manage";
+import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage } from "@/lib/events/manage";
 import type { NewEventInput } from "@/lib/events/new-event";
 
 const now = new Date("2026-12-18T10:00:00Z");
@@ -45,6 +45,7 @@ describe("host manage", () => {
     ({ db, close } = await createTestDb());
   });
   beforeEach(async () => {
+    await db.delete(hostMessages);
     await db.delete(payments);
     await db.delete(notifications);
     await db.delete(bookings);
@@ -92,6 +93,34 @@ describe("host manage", () => {
     expect(await db.select({ kind: notifications.kind }).from(notifications)).toEqual([{ kind: "event_cancelled" }, { kind: "event_cancelled" }]);
     expect(await cancelHostedEvent(db, { eventId, hostId: "host", now })).toEqual({ ok: false, reason: "cancelled" });
     expect(await editHostedEvent(db, { eventId, hostId: "host", input: input(), now })).toEqual({ ok: false, reason: "cancelled" });
+  });
+
+  it("saves a host's message and notifies each person holding spots, not cancelled guests", async () => {
+    const result = await postHostMessage(db, { eventId, hostId: "host", body: "Bring a dark shirt", now });
+    expect(result).toEqual({ ok: true, guestIds: expect.arrayContaining(["paid", "held"]) });
+    expect(result.ok && result.guestIds).toHaveLength(2);
+    expect(await db.select({ userId: notifications.userId, kind: notifications.kind }).from(notifications).orderBy(notifications.userId)).toEqual([
+      { userId: "held", kind: "host_message" },
+      { userId: "paid", kind: "host_message" },
+    ]);
+    expect(await db.select({ hostId: hostMessages.hostId, body: hostMessages.body, createdAt: hostMessages.createdAt }).from(hostMessages)).toEqual([
+      { hostId: "host", body: "Bring a dark shirt", createdAt: now },
+    ]);
+  });
+
+  it("refuses a message from anyone but the host, saving and notifying nothing", async () => {
+    expect(await postHostMessage(db, { eventId, hostId: "paid", body: "hi", now })).toEqual({ ok: false, reason: "not-host" });
+    expect(await postHostMessage(db, { eventId: "not-a-uuid", hostId: "host", body: "hi", now })).toEqual({ ok: false, reason: "not-host" });
+    expect(await db.select().from(hostMessages)).toEqual([]);
+    expect(await db.select().from(notifications)).toEqual([]);
+  });
+
+  it("lists the host's latest messages first, three at most", async () => {
+    for (const minute of [1, 2, 3, 4]) {
+      await postHostMessage(db, { eventId, hostId: "host", body: `Note ${minute}`, now: new Date(now.getTime() + minute * 60_000) });
+    }
+    expect((await latestHostMessages(db, eventId)).map((row) => row.body)).toEqual(["Note 4", "Note 3", "Note 2"]);
+    expect(await latestHostMessages(db, "not-a-uuid")).toEqual([]);
   });
 
   it("lists attendees with status, paid and checked in, cancelled last", async () => {

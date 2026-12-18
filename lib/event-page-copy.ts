@@ -30,6 +30,7 @@ const event_page_copy_en = {
   },
   mapTitle: (venue: string) => `Map of ${venue}`,
   directions: "Directions",
+  hostMessages: "From the host",
   actions: {
     signInToBook: "Sign in to book",
     hosting: "You're hosting this event.",
@@ -80,6 +81,7 @@ export const EVENT_PAGE_COPY = defineCopies(event_page_copy_en, {
   },
   mapTitle: (venue: string) => `የ${venue} ካርታ`,
   directions: "አቅጣጫ",
+  hostMessages: "ከአዘጋጁ",
   actions: {
     signInToBook: "ቦታ ለመያዝ ይግቡ",
     hosting: "ይህን ዝግጅት እርስዎ ያዘጋጁታል።",

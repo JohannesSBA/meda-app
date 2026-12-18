@@ -41,7 +41,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "Times are shown in East Africa Time (UTC+3).",
             "Public events appear in search and on the map. A group can make an event members-only: it is left out of search and the map, and only the group's members can book it. Anyone who has its link can still open its page.",
             "When a host changes an event's time or place, everyone booked gets a notification and an email.",
-            "Hosts can send a short message (up to 500 characters) to everyone booked. It is sent by email.",
+            "Hosts can send a short message (up to 500 characters) to everyone booked. Guests get it by email and as a notification, and it shows on the event page under “From the host” for the host and everyone booked.",
             "When a host cancels an event, everyone booked is told by notification and email, and everyone who paid is owed a full refund.",
             "Hosts check guests in at the door by scanning the QR code on their ticket with any phone's camera, or by typing the code. The camera picture stays on the host's phone; only the code is sent to Meda.",
           ],

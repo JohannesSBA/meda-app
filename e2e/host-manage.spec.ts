@@ -49,10 +49,20 @@ test.describe("host manages an event", () => {
     await expect(page.getByRole("main").getByText("Derartu Tulu")).toBeVisible();
 
     // Message everyone booked. E2E runs with email off (EMAIL_PROVIDER=none), so nobody is emailed,
-    // but the form posts to the action and shows its result.
+    // but the guest still gets it in the app (issue #60).
     await page.getByLabel("Message", { exact: true }).fill("Bring water and studs. See you at 6.");
     await page.getByRole("button", { name: "Send message" }).click();
-    await expect(page.getByText("Sent to 0 people.")).toBeVisible();
+    await expect(page.getByText("Sent to 1 person.")).toBeVisible();
+
+    const guestContext = await browser.newContext();
+    await signInAs(guestContext, { id: guest, name: "Derartu Tulu", email: "d@example.com" });
+    const guestPage = await guestContext.newPage();
+    await guestPage.goto("/notifications");
+    await guestPage.getByRole("link", { name: title }).first().click();
+    await expect(guestPage).toHaveURL(new RegExp(`/events/${eventId}$`));
+    const fromHost = guestPage.getByRole("region", { name: "From the host" });
+    await expect(fromHost).toContainText("Bring water and studs. See you at 6.");
+    await guestContext.close();
 
     // Capacity can't drop below the 3 spots already held.
     await page.getByLabel("Spots", { exact: true }).fill("2");
@@ -63,11 +73,11 @@ test.describe("host manages an event", () => {
     await page.getByLabel("Start time (EAT)", { exact: true }).fill("19:00");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("3 of 12 spots taken")).toBeVisible();
-    const [notice] = await database.db
+    const notices = await database.db
       .select({ kind: database.schema.notifications.kind })
       .from(database.schema.notifications)
       .where(eq(database.schema.notifications.userId, guest));
-    expect(notice).toEqual({ kind: "event_changed" });
+    expect(notices.map((row) => row.kind).sort()).toEqual(["event_changed", "host_message"]);
 
     await page.getByRole("button", { name: "Cancel event" }).click();
     // The box must be ticked first; the browser says so and nothing happens.

@@ -92,6 +92,13 @@
       "when": 1797606059455,
       "tag": "0012_add_host_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797606724837,
+      "tag": "0013_add_host_messages",
+      "breakpoints": true
     }
   ]
 }

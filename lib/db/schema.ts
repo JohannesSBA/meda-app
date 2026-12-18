@@ -14,6 +14,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { PAYMENT_STATUSES, REFUND_METHODS } from "@/lib/payments/rules";
@@ -313,6 +314,33 @@ export const profilePictures = pgTable(
 );
 
 export type ProfilePictureRow = typeof profilePictures.$inferSelect;
+
+/**
+ * A note a host sent everyone booked on their event (issue #60). Guests get it by email and as a
+ * notification, and the event page shows the latest ones to people who booked.
+ */
+export const hostMessages = pgTable(
+  "host_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Messages go with their event if the event is deleted. */
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Neon Auth user id of the host who sent it. */
+    hostId: text("host_id").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("host_messages_event_created_idx").on(table.eventId, table.createdAt),
+    check("host_messages_body_length", sql`char_length(${table.body}) between 1 and ${sql.raw(String(HOST_MESSAGE_MAX))}`),
+  ],
+);
+
+export type HostMessageRow = typeof hostMessages.$inferSelect;
 
 /** Something that happened to one of a person's events, shown under the header's bell. */
 export const notifications = pgTable(
