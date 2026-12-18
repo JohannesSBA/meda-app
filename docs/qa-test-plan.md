@@ -72,6 +72,7 @@ Legend: **Expect** is what should happen. Anything else is a bug.
 | 5.5 | **Race**: 2 browsers, last spot, press Book at the same moment | Exactly one gets it. Spots never go negative. |
 | 5.6 | Cancel, then book again | Works; spots go back then down again. |
 | 5.7 | Book after the event has started | Booking and cancelling are closed. |
+| 5.8 | Guest gets checked in, then tries to cancel | Refused: "You've been checked in, so this booking can't be cancelled." |
 
 ## 6. Paying with Chapa (paid events)
 
@@ -92,6 +93,7 @@ Use Chapa's test numbers (`0900123456`, OTP `12345`). Any other number fails.
 | 6.11 | Cancel a paid booking | Cancelled; payment `refund_due`; owner alerted (refund by hand in Chapa's dashboard). |
 | 6.12 | POST to `/api/payments/chapa/webhook` with no or a wrong signature | 401, nothing changes. |
 | 6.13 | Remove `CHAPA_SECRET_KEY` and book a paid event | Spots held, a clear "payments are off" message, no crash. |
+| 6.14 | Start checkout, have the host cancel the event, then pay | Booking stays cancelled; payment `refund_due`; owner alerted. |
 
 ## 7. Tickets and check-in
 
@@ -105,6 +107,7 @@ Use Chapa's test numbers (`0900123456`, OTP `12345`). Any other number fails.
 | 7.6 | Scan the QR with the camera (Android Chrome) | Checks in. On iPhone the camera button explains it isn't supported; typing works. |
 | 7.7 | Find a guest by name and check them in | Works; a cancelled booking can't be checked in. |
 | 7.8 | A guest (not the host) opens `/events/<id>/check-in` | Not found. |
+| 7.9 | Two devices scan the same ticket at the same moment | One says checked in; the other says "Already checked in". |
 
 ## 8. Managing your event (host)
 
