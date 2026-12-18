@@ -43,7 +43,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "When a host changes an event's time or place, everyone booked gets a notification and an email.",
             "Hosts can send a short message (up to 500 characters) to everyone booked. It is sent by email.",
             "When a host cancels an event, everyone booked is told by notification and email, and everyone who paid is owed a full refund.",
-            "Hosts check guests in at the door by scanning the QR code on their ticket.",
+            "Hosts check guests in at the door by scanning the QR code on their ticket with any phone's camera, or by typing the code. The camera picture stays on the host's phone; only the code is sent to Meda.",
           ],
         },
         {
