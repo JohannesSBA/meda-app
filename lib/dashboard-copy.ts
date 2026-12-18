@@ -12,6 +12,8 @@ export const DASHBOARD_COPY = {
     closeMenu: "Close your account menu",
     menuLabel: "Your account",
     loadingAccount: "Loading your account",
+    accountFailedLabel: "We couldn't load your account. Try again",
+    accountFailedRetry: "Retry",
   },
   menu: {
     myEvents: "Your events",

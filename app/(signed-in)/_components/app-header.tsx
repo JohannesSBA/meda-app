@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { HeaderAccount, HeaderAccountPlaceholder } from "@/app/(signed-in)/_components/header-account";
+import { HeaderAccountBoundary } from "@/app/(signed-in)/_components/header-account-boundary";
 import { BellIcon, SearchIcon } from "@/app/(signed-in)/_components/icons";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { LANDING_COPY } from "@/lib/landing-copy";
@@ -52,9 +53,12 @@ export function AppHeader() {
           >
             <BellIcon />
           </Link>
-          <Suspense fallback={<HeaderAccountPlaceholder label={copy.loadingAccount} />}>
-            <HeaderAccount />
-          </Suspense>
+          {/* The layout has no error.tsx above it, so a failed session lookup is caught here. */}
+          <HeaderAccountBoundary>
+            <Suspense fallback={<HeaderAccountPlaceholder label={copy.loadingAccount} />}>
+              <HeaderAccount />
+            </Suspense>
+          </HeaderAccountBoundary>
         </div>
       </div>
     </header>
