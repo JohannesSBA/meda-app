@@ -73,7 +73,15 @@ export function lastFour(accountNumber: string): string {
 /**
  * What a host has earned from an event's payments, in santim. `hostSantim` is paid minus Meda's
  * fee; `owedByMedaSantim` is the part of it that reached Meda instead of the host (paid before
- * they added a bank account), which Meda pays out by hand. Money owed back to guests is counted
- * apart, in `refundsSantim`, and earns nobody anything.
+ * they added a bank account), which Meda pays out by hand. Money for guests is counted apart and
+ * earns nobody anything: `refundsSantim` is still owed back (or on its way, lib/payments/rules.ts
+ * OPEN_REFUND_STATUSES), `refundedSantim` is already back with them.
  */
-export type Earnings = { paidSantim: number; feeSantim: number; hostSantim: number; owedByMedaSantim: number; refundsSantim: number };
+export type Earnings = {
+  paidSantim: number;
+  feeSantim: number;
+  hostSantim: number;
+  owedByMedaSantim: number;
+  refundsSantim: number;
+  refundedSantim: number;
+};

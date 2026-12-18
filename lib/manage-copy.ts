@@ -27,9 +27,10 @@ const manage_copy_en = {
   earnings: {
     title: "Money",
     paid: "Paid by guests",
-    fee: (fee: string) => `Meda's fee (${fee})`,
+    fee: "Meda's fee",
     yours: "Your share",
     refunds: "Owed back to guests",
+    refunded: "Refunded to guests",
     heldByMeda: (amount: string) => `Meda is holding ${amount} of your share and sends it to your bank account after the event.`,
     noAccount: "Add a bank account so Meda knows where to send your share.",
     addAccount: "Add a bank account",
@@ -76,9 +77,10 @@ export const MANAGE_COPY = defineCopies(manage_copy_en, {
   earnings: {
     title: "ገንዘብ",
     paid: "እንግዶች የከፈሉት",
-    fee: (fee: string) => `የMeda ክፍያ (${fee})`,
+    fee: "የMeda ክፍያ",
     yours: "የእርስዎ ድርሻ",
     refunds: "ለእንግዶች የሚመለስ",
+    refunded: "ለእንግዶች የተመለሰ",
     heldByMeda: (amount: string) => `Meda ከድርሻዎ ${amount} ይዞልዎታል፤ ከዝግጅቱ በኋላ ወደ ባንክ ሂሳብዎ ይልካል።`,
     noAccount: "Meda ድርሻዎን የት እንደሚልክ እንዲያውቅ የባንክ ሂሳብ ያክሉ።",
     addAccount: "የባንክ ሂሳብ ያክሉ",

@@ -5,7 +5,7 @@ import { isAdmin } from "@/lib/admin/rules";
 import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import type { RefundNotice } from "@/lib/payments/rules";
-import { checkRefund, recordManualRefund, refundPayment } from "@/lib/payments/service";
+import { checkRefund, recordManualRefund, refundPayment, retryRefund } from "@/lib/payments/service";
 import { ADMIN_ROUTES } from "@/lib/routes";
 
 /** The signed-in admin's id; anyone else, signed out too, gets the same 404 as a page that doesn't exist. */
@@ -30,6 +30,15 @@ export const refundWithChapaAction = withErrorReporting(
   async (formData: FormData): Promise<void> => {
     const adminId = await requireAdminId();
     showNotice(await refundPayment({ paymentId: paymentIdFrom(formData), adminId, now: new Date() }));
+  },
+);
+
+/** Sends a refund Chapa never clearly answered again. */
+export const retryRefundAction = withErrorReporting(
+  (formData: FormData) => ({ operation: "admin.refund_retry", details: { paymentId: formData.get("paymentId") } }),
+  async (formData: FormData): Promise<void> => {
+    const adminId = await requireAdminId();
+    showNotice(await retryRefund({ paymentId: paymentIdFrom(formData), adminId, now: new Date() }));
   },
 );
 

@@ -51,7 +51,7 @@ describe("eventEarnings", () => {
         organizerId: "host",
       })
       .returning({ id: events.id });
-    expect(await eventEarnings(db, eventId)).toEqual({ paidSantim: 0, feeSantim: 0, hostSantim: 0, owedByMedaSantim: 0, refundsSantim: 0 });
+    expect(await eventEarnings(db, eventId)).toEqual({ paidSantim: 0, feeSantim: 0, hostSantim: 0, owedByMedaSantim: 0, refundsSantim: 0, refundedSantim: 0 });
 
     const base = { eventId, amountSantim: 15000, spots: 1, medaFeeSantim: 750 };
     await db.insert(payments).values([
@@ -68,7 +68,9 @@ describe("eventEarnings", () => {
       feeSantim: 1500,
       hostSantim: 28500,
       owedByMedaSantim: 14250,
-      refundsSantim: 30000,
+      // Still owed back: only meda-c. meda-d is already back with its guest.
+      refundsSantim: 15000,
+      refundedSantim: 15000,
     });
   });
 });
