@@ -4,6 +4,9 @@ import { eq, inArray } from "drizzle-orm";
 import { E2E_CRON_SECRET, openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
+/** How long the seeded hold lasts if nothing ends it; far longer than the test's start-up. */
+const HOLD_MS = 10 * 60_000;
+
 test.describe("paid holds that run out", () => {
   const database = openTestDatabase();
   const guest = `guest-${randomUUID()}`;
@@ -27,8 +30,8 @@ test.describe("paid holds that run out", () => {
       })
       .returning({ id: database.schema.events.id });
     eventId = row.id;
-    // A hold with a few seconds left, as if the guest booked nearly 15 minutes ago.
-    await database.db.insert(database.schema.bookings).values({ eventId, userId: guest, spots: 2, status: "pending", holdExpiresAt: new Date(Date.now() + 4000) });
+    // A fresh hold. The test ends it itself once the page has shown it, so a slow start can't.
+    await database.db.insert(database.schema.bookings).values({ eventId, userId: guest, spots: 2, status: "pending", holdExpiresAt: new Date(Date.now() + HOLD_MS) });
   });
 
   test.afterAll(async () => {
@@ -39,11 +42,19 @@ test.describe("paid holds that run out", () => {
 
   test("counts down, frees the spots when time runs out, and tells the guest", async ({ context, page, request }) => {
     await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
+    // The browser's clock is the test's to move; the server keeps real time.
+    await page.clock.install();
     await page.goto(`/events/${eventId}`);
     await expect(page.getByText("2 spots held for you.")).toBeVisible();
-    await expect(page.getByRole("timer")).toHaveText(/^0:0\d left to pay$/);
+    await expect(page.getByRole("timer")).toHaveText(/^\d+:\d\d left to pay$/);
 
-    // When it runs out, the page shows the booking form again.
+    // The hold runs out: on the server (its expiry moves into the past) and in the browser (its
+    // clock jumps past the hold's end). The page then shows the booking form again.
+    await database.db
+      .update(database.schema.bookings)
+      .set({ holdExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(database.schema.bookings.userId, guest));
+    await page.clock.fastForward(HOLD_MS + 5000);
     await expect(page.getByRole("button", { name: "Book" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("2 spots held for you.")).toHaveCount(0);
 
