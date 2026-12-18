@@ -16,7 +16,7 @@ import {
   parseSignUp,
 } from "@/lib/auth/forms";
 
-const errors = AUTH_COPY.errors;
+const errors = AUTH_COPY.en.errors;
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -151,7 +151,7 @@ describe("maskEmail", () => {
   });
 
   it("falls back to plain words for something that isn't an email", () => {
-    expect(maskEmail("nonsense")).toBe(AUTH_COPY.fields.emailFallback);
+    expect(maskEmail("nonsense")).toBe(AUTH_COPY.en.fields.emailFallback);
   });
 });
 
@@ -183,8 +183,8 @@ describe("isExpectedAuthError", () => {
 describe("account settings forms", () => {
   it("tidies a name and refuses an empty or very long one", () => {
     expect(parseName(form({ name: "  Abebe   Bikila " }))).toEqual({ ok: true, input: { name: "Abebe Bikila" } });
-    expect(parseName(form({ name: "  " }))).toEqual({ ok: false, error: AUTH_COPY.errors.nameRequired });
-    expect(parseName(form({ name: "a".repeat(81) }))).toEqual({ ok: false, error: AUTH_COPY.errors.nameTooLong });
+    expect(parseName(form({ name: "  " }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.nameRequired });
+    expect(parseName(form({ name: "a".repeat(81) }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.nameTooLong });
   });
 
   it("needs the current password and a different, valid new one", () => {
@@ -194,21 +194,38 @@ describe("account settings forms", () => {
     });
     expect(parseChangePassword(form({ newPassword: "new-secret" }))).toEqual({
       ok: false,
-      error: AUTH_COPY.errors.currentPasswordRequired,
+      error: AUTH_COPY.en.errors.currentPasswordRequired,
     });
     expect(parseChangePassword(form({ currentPassword: "old-secret", newPassword: "short" }))).toEqual({
       ok: false,
-      error: AUTH_COPY.errors.passwordTooShort,
+      error: AUTH_COPY.en.errors.passwordTooShort,
     });
     expect(parseChangePassword(form({ currentPassword: "same-secret", newPassword: "same-secret" }))).toEqual({
       ok: false,
-      error: AUTH_COPY.errors.passwordUnchanged,
+      error: AUTH_COPY.en.errors.passwordUnchanged,
     });
   });
 
   it("deletes only with the box ticked and a password", () => {
     expect(parseDeleteAccount(form({ confirm: "yes", password: "secret" }))).toEqual({ ok: true, input: { password: "secret" } });
-    expect(parseDeleteAccount(form({ password: "secret" }))).toEqual({ ok: false, error: AUTH_COPY.errors.confirmDelete });
-    expect(parseDeleteAccount(form({ confirm: "yes" }))).toEqual({ ok: false, error: AUTH_COPY.errors.passwordRequired });
+    expect(parseDeleteAccount(form({ password: "secret" }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.confirmDelete });
+    expect(parseDeleteAccount(form({ confirm: "yes" }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.passwordRequired });
+  });
+});
+
+describe("in Amharic", () => {
+  const am = AUTH_COPY.am;
+
+  it("explains form mistakes in Amharic", () => {
+    expect(parseSignIn(form({ email: "abebe" }), "am")).toEqual({ ok: false, error: am.errors.emailInvalid });
+    expect(parseSignUp(form({ name: "Abebe", email: "a@example.com", password: "short" }), "am")).toEqual({ ok: false, error: am.errors.passwordTooShort });
+    expect(parseCode(form({ code: "12" }), "am")).toEqual({ ok: false, error: am.errors.codeInvalid });
+    expect(parseName(form({ name: " " }), "am")).toEqual({ ok: false, error: am.errors.nameRequired });
+  });
+
+  it("explains auth service errors in Amharic", () => {
+    expect(messageForAuthError("invalid_credentials", "am")).toBe(am.errors.wrongCredentials);
+    expect(messageForCodeError("validation_failed", "am")).toBe(am.errors.codeWrong);
+    expect(maskEmail("nobody", "am")).toBe(am.fields.emailFallback);
   });
 });

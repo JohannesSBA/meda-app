@@ -39,3 +39,15 @@ test("picks the language in settings", async ({ context, page }) => {
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("እንኳን ደህና መጡ፣ Abebe");
 });
+
+test("signs in in Amharic, with mistakes explained in Amharic", async ({ page }) => {
+  await page.goto("/auth/sign-in");
+  await page.getByRole("button", { name: "Switch language to አማርኛ" }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ይግቡ");
+  await expect(page).toHaveTitle("ይግቡ · Meda");
+  await page.getByLabel("ኢሜይል").fill("abebe");
+  await page.getByLabel("የይለፍ ቃል").fill("secret-password");
+  await page.getByRole("button", { name: "ይግቡ", exact: true }).click();
+  await expect(page.getByText("ትክክለኛ የኢሜይል አድራሻ ያስገቡ።")).toBeVisible();
+});

@@ -7,8 +7,7 @@ import { ERROR_BOX } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { actionClassName } from "@/components/ui/action-styles";
 import { PROFILE_COPY } from "@/lib/profile-copy";
-
-const copy = PROFILE_COPY.picture;
+import { useLocale } from "@/lib/i18n/locale-context";
 
 type PictureFormProps = {
   hasPicture: boolean;
@@ -20,6 +19,7 @@ type PictureFormProps = {
 
 /** Choose a new profile picture (resized in the browser before it uploads) or remove the current one. */
 export function PictureForm({ hasPicture, uploadAction, removeAction, resize = resizePicture }: PictureFormProps) {
+  const copy = PROFILE_COPY[useLocale()].picture;
   const [uploadState, upload, isUploading] = useActionState(uploadAction, null);
   const [removeState, remove, isRemoving] = useActionState(removeAction, null);
   const [readError, setReadError] = useState<string | null>(null);

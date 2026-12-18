@@ -7,15 +7,18 @@ import { PendingEmailIntro } from "@/app/auth/_components/pending-email-intro";
 import { ResendCodeForm } from "@/app/auth/_components/resend-code-form";
 import { TextLink } from "@/app/auth/_components/text-link";
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { getLocale } from "@/lib/i18n/server";
 import { SIGN_UP_PATH } from "@/lib/auth/server";
 
-const copy = AUTH_COPY.verifyEmail;
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: AUTH_COPY[await getLocale()].verifyEmail.metaTitle };
+}
 
-export const metadata: Metadata = { title: copy.metaTitle };
-
-export default function VerifyEmailPage() {
+export default async function VerifyEmailPage() {
+  const locale = await getLocale();
+  const copy = AUTH_COPY[locale].verifyEmail;
   return (
-    <AuthShell title={copy.title} footer={<TextLink href={SIGN_UP_PATH}>{copy.startOver}</TextLink>}>
+    <AuthShell locale={locale} title={copy.title} footer={<TextLink href={SIGN_UP_PATH}>{copy.startOver}</TextLink>}>
       <Suspense fallback={null}>
         <PendingEmailIntro purpose="verify-email" template={copy.intro} startPath={SIGN_UP_PATH} />
       </Suspense>

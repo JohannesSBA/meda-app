@@ -52,7 +52,7 @@ describe("RedirectIfSignedIn", () => {
 });
 
 describe("PendingEmailIntro", () => {
-  const props = { purpose: "verify-email" as const, template: AUTH_COPY.verifyEmail.intro, startPath: "/auth/sign-up" };
+  const props = { purpose: "verify-email" as const, template: AUTH_COPY.en.verifyEmail.intro, startPath: "/auth/sign-up" };
 
   it("names the address the code went to, partly hidden", async () => {
     pendingEmail.mockResolvedValue("abebe@example.com");
@@ -74,7 +74,7 @@ describe("PasswordChangedNotice", () => {
   it("confirms a finished reset", async () => {
     const notice = await PasswordChangedNotice({ searchParams: Promise.resolve({ password: "changed" }) });
 
-    expect(renderToStaticMarkup(notice)).toContain(AUTH_COPY.signIn.passwordChanged);
+    expect(renderToStaticMarkup(notice)).toContain(AUTH_COPY.en.signIn.passwordChanged);
   });
 
   it("stays hidden otherwise", async () => {

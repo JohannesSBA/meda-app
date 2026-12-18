@@ -10,20 +10,20 @@ const { ResendCodeForm } = await import("@/app/auth/_components/resend-code-form
 
 describe("ResendCodeForm", () => {
   it("says when a new code is on its way", async () => {
-    resend.mockResolvedValue({ notice: AUTH_COPY.verifyEmail.resent });
+    resend.mockResolvedValue({ notice: AUTH_COPY.en.verifyEmail.resent });
     render(<ResendCodeForm />);
 
-    await userEvent.click(screen.getByRole("button", { name: AUTH_COPY.verifyEmail.resend }));
+    await userEvent.click(screen.getByRole("button", { name: AUTH_COPY.en.verifyEmail.resend }));
 
-    expect(await screen.findByText(AUTH_COPY.verifyEmail.resent)).toHaveAttribute("role", "status");
+    expect(await screen.findByText(AUTH_COPY.en.verifyEmail.resent)).toHaveAttribute("role", "status");
   });
 
   it("says when sending failed", async () => {
-    resend.mockResolvedValue({ error: AUTH_COPY.errors.tooManyTries });
+    resend.mockResolvedValue({ error: AUTH_COPY.en.errors.tooManyTries });
     render(<ResendCodeForm />);
 
-    await userEvent.click(screen.getByRole("button", { name: AUTH_COPY.verifyEmail.resend }));
+    await userEvent.click(screen.getByRole("button", { name: AUTH_COPY.en.verifyEmail.resend }));
 
-    expect(await screen.findByText(AUTH_COPY.errors.tooManyTries)).toBeInTheDocument();
+    expect(await screen.findByText(AUTH_COPY.en.errors.tooManyTries)).toBeInTheDocument();
   });
 });

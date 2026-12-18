@@ -30,7 +30,8 @@ const WRONG_PASSWORD_CODES: ReadonlySet<string> = new Set(["invalid_credentials"
 
 /** Words for a failed change; failures the person didn't cause are reported. */
 async function explainFailure(change: Extract<AccountChange, { ok: false }>, operation: string, userId: string): Promise<string> {
-  if (change.code && WRONG_PASSWORD_CODES.has(change.code)) return AUTH_COPY.errors.wrongCurrentPassword;
+  const locale = await getLocale();
+  if (change.code && WRONG_PASSWORD_CODES.has(change.code)) return AUTH_COPY[locale].errors.wrongCurrentPassword;
   if (!isExpectedAuthError(change.code)) {
     await reportError(new Error(`Neon Auth ${operation} failed: ${change.code ?? "no code"}`), {
       operation: `settings.${operation}`,
@@ -38,7 +39,7 @@ async function explainFailure(change: Extract<AccountChange, { ok: false }>, ope
       details: { code: change.code, status: change.status },
     });
   }
-  return messageForAuthError(change.code);
+  return messageForAuthError(change.code, locale);
 }
 
 function typed(formData: FormData, key: string): string {
@@ -50,7 +51,8 @@ export const updateNameAction = withErrorReporting(
   { operation: "settings.update_name" },
   async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
     const userId = await requireUserId();
-    const parsed = parseName(formData);
+    const locale = await getLocale();
+    const parsed = parseName(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: { name: typed(formData, "name") } };
 
     const change = await renameAccount(parsed.input.name);
@@ -60,7 +62,7 @@ export const updateNameAction = withErrorReporting(
     // Others see this name on events the person hosts and books (lib/people/queries.ts).
     await rememberPerson(getDb(), { userId, name: parsed.input.name, now: new Date() });
     refresh();
-    return { notice: SETTINGS_COPY[await getLocale()].name.saved };
+    return { notice: SETTINGS_COPY[locale].name.saved };
   },
 );
 
@@ -68,12 +70,13 @@ export const changePasswordAction = withErrorReporting(
   { operation: "settings.change_password" },
   async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
     const userId = await requireUserId();
-    const parsed = parseChangePassword(formData);
+    const locale = await getLocale();
+    const parsed = parseChangePassword(formData, locale);
     if (!parsed.ok) return { error: parsed.error };
 
     const change = await changeAccountPassword(parsed.input.currentPassword, parsed.input.newPassword);
     if (!change.ok) return { error: await explainFailure(change, "change_password", userId) };
-    return { notice: SETTINGS_COPY[await getLocale()].password.saved };
+    return { notice: SETTINGS_COPY[locale].password.saved };
   },
 );
 
@@ -81,7 +84,8 @@ export const deleteAccountAction = withErrorReporting(
   { operation: "settings.delete_account" },
   async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
     const userId = await requireUserId();
-    const parsed = parseDeleteAccount(formData);
+    const locale = await getLocale();
+    const parsed = parseDeleteAccount(formData, locale);
     if (!parsed.ok) return { error: parsed.error };
 
     let change: AccountChange;
@@ -90,7 +94,7 @@ export const deleteAccountAction = withErrorReporting(
     } catch (error) {
       // Missing Neon admin settings or a Neon API failure: the account is still there.
       await reportError(error, { operation: "settings.delete_account", userId });
-      return { error: SETTINGS_COPY[await getLocale()].delete.failed };
+      return { error: SETTINGS_COPY[locale].delete.failed };
     }
     if (!change.ok) return { error: await explainFailure(change, "delete_account", userId) };
     // Only once the account is gone (the password was right). The account can't come back, so a
