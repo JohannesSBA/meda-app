@@ -1,10 +1,12 @@
 import type { Instrumentation } from "next";
-import { logAppStarted } from "@/lib/app-start";
+import { emailAppStarted, logAppStarted, shouldEmailAppStart } from "@/lib/app-start";
 import { logger, reportError } from "@/lib/errors";
 
 /** Next calls this once when each server runtime starts (`next dev`, `next start`, or on Vercel). */
 export function register() {
   logAppStarted(logger);
+  // Not awaited: a slow or missing Mailpit must not hold up the server starting.
+  if (shouldEmailAppStart()) void emailAppStarted({ logger });
 }
 
 /**
