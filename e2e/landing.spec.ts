@@ -7,13 +7,15 @@ test.describe("landing page", () => {
 
   test("shows the offer and the next step first", async ({ page }) => {
     await expect(page).toHaveTitle(/Meda/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a match. Book your spot.");
-    const findMatch = page.getByRole("link", { name: "Find a match" });
-    await expect(findMatch).toBeInViewport();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+      "Find a group run, a yoga class, a game or a workshop. Book your spot.",
+    );
+    const seeWhatsOn = page.getByRole("link", { name: "See what's on" });
+    await expect(seeWhatsOn).toBeInViewport();
   });
 
-  test("'Find a match' takes you to this week's schedule", async ({ page }) => {
-    await page.getByRole("link", { name: "Find a match" }).click();
+  test("'See what's on' takes you to this week's schedule", async ({ page }) => {
+    await page.getByRole("link", { name: "See what's on" }).click();
     await expect(page).toHaveURL(/#schedule$/);
     await expect(page.getByRole("heading", { level: 2, name: "This week" })).toBeInViewport();
   });
@@ -31,7 +33,7 @@ test.describe("landing page", () => {
     const more = reserve.getByRole("button", { name: "One spot more" });
     await more.focus();
     await page.keyboard.press("Enter");
-    await expect(reserve.getByTestId("booking-total")).toHaveText("300 ETB");
+    await expect(reserve.getByTestId("booking-total")).toHaveText("500 ETB");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
@@ -39,6 +41,23 @@ test.describe("landing page", () => {
     await expect(reserve.getByRole("status")).toHaveText("4");
     await expect(more).toBeDisabled();
     await expect(reserve.getByRole("button", { name: "Booking opens soon" })).toBeDisabled();
+  });
+
+  test("the heading's board flips through kinds of event, and holds still for reduced motion", async ({ page }) => {
+    const board = page.locator("h1 .split-flap-text");
+    await expect(board).toHaveText(/GROUP RUN/);
+    await expect(board).toHaveText(/YOGA CLASS/, { timeout: 8000 });
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await expect(board).toHaveText(/GROUP RUN/);
+    await page.waitForTimeout(3500);
+    await expect(board).toHaveText(/GROUP RUN/);
+  });
+
+  test("each kind of event opens the event list filtered to it", async ({ page }) => {
+    await page.locator("#kinds").getByRole("link", { name: "Running events" }).click();
+    await expect(page).toHaveURL(/\/events\?kind=running$/);
   });
 
   test("never scrolls sideways", async ({ page }) => {
@@ -49,7 +68,7 @@ test.describe("landing page", () => {
   });
 
   test("shows a visible focus ring on keyboard focus", async ({ page }) => {
-    const findMatch = page.getByRole("link", { name: "Find a match" });
+    const findMatch = page.getByRole("link", { name: "See what's on" });
     await findMatch.focus();
     // Focus from script doesn't count as keyboard focus, so tab in from the element before.
     await page.keyboard.press("Shift+Tab");

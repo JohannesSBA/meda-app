@@ -173,7 +173,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "list",
           items: [
-            "A group is people who play or meet again and again: a team, a pickup game or a club.",
+            "A group is people who meet again and again: a team, a run club or a weekly class.",
             "Whoever starts a group is its organizer. Organizers can invite people with a link, replace the link so the old one stops working, and schedule events for the group. Members are notified of each one.",
             "The last organizer can't leave a group while other people are still in it.",
           ],
