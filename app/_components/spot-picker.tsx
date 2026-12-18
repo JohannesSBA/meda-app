@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { bookingTotalSantim, clampSpots, type EventListing } from "@/lib/events";
+import { bookingTotalSantim, clampSpots, type EventListing } from "@/lib/events/rules";
 import { formatEtb } from "@/lib/format";
 import { LANDING_COPY } from "@/lib/landing-copy";
 

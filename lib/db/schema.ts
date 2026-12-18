@@ -12,9 +12,9 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { GROUP_KINDS, GROUP_ROLES } from "@/lib/group-rules";
-import { NOTIFICATION_KINDS } from "@/lib/notification-kinds";
-import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile-picture";
+import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
+import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
+import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile/picture-rules";
 
 /**
  * Database schema: the single source of truth for Meda's tables.
@@ -153,7 +153,7 @@ const bytes = customType<{ data: Uint8Array; driverData: Uint8Array | Buffer | s
   dataType: () => "bytea",
   toDriver: (value) => Buffer.from(value),
   fromDriver: (value) => {
-    // Neon's HTTP driver returns bytea as "\x…" hex text; node drivers return a Buffer.
+    // Some drivers (Neon's HTTP one, PGlite in places) return bytea as "\x…" hex text; node drivers return a Buffer.
     if (typeof value === "string") return Uint8Array.from(Buffer.from(value.replace(/^\\x/, ""), "hex"));
     return Uint8Array.from(value);
   },

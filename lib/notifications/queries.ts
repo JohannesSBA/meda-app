@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { events, notifications, type EventRow } from "@/lib/db/schema";
-import type { NotificationKind } from "@/lib/notification-kinds";
+import type { NotificationKind } from "@/lib/notifications/kinds";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 /** One notification with the event it's about, for the notifications page. */

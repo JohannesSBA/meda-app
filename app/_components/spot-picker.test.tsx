@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { SpotPicker } from "@/app/_components/spot-picker";
-import type { EventListing } from "@/lib/events";
+import type { EventListing } from "@/lib/events/rules";
 
 const event: EventListing = {
   id: "test",

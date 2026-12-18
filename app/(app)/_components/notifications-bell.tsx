@@ -5,7 +5,7 @@ import { getSignedInUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { reportError } from "@/lib/errors";
 import { NOTIFICATIONS_COPY as copy } from "@/lib/notifications-copy";
-import { countUnread } from "@/lib/notifications";
+import { countUnread } from "@/lib/notifications/queries";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** The bell link, with a count when something is unread. Also the fallback while the count loads. */

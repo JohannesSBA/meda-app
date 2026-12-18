@@ -1,4 +1,4 @@
-import { groupEventsByDay, sortByStart, type EventDay, type EventListing } from "@/lib/events";
+import { groupEventsByDay, sortByStart, type EventDay, type EventListing } from "@/lib/events/rules";
 import { FEATURED_EVENT_ID, SAMPLE_EVENTS } from "@/lib/sample-events";
 
 export type LandingEvents = {

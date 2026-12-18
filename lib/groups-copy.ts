@@ -1,4 +1,4 @@
-import type { GroupKind, GroupRole } from "@/lib/group-rules";
+import type { GroupKind, GroupRole } from "@/lib/groups/rules";
 
 /** Words on the groups pages, in one place so they can be translated later. */
 export const GROUPS_COPY = {

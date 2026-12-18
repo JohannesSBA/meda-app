@@ -1,4 +1,4 @@
-import { centerSquare, PROFILE_PICTURE_SIZE } from "@/lib/profile-picture";
+import { centerSquare, PROFILE_PICTURE_SIZE } from "@/lib/profile/picture-rules";
 
 /**
  * Crops a picture the person chose to its centered square and scales it to PROFILE_PICTURE_SIZE,

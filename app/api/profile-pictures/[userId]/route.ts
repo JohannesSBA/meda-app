@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
-import { findProfilePicture } from "@/lib/profile-pictures";
+import { findProfilePicture } from "@/lib/profile/picture-queries";
 
 /**
  * Serves an uploaded profile picture. Pictures are public, like the avatar on any profile.

@@ -5,7 +5,8 @@ import { Pager } from "@/components/ui/pager";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { EVENT_SEARCH_COPY as copy } from "@/lib/event-search-copy";
-import { parseSearchQuery, searchEvents } from "@/lib/event-search";
+import { searchEvents } from "@/lib/events/queries";
+import { parseSearchQuery } from "@/lib/events/search";
 import { parsePage } from "@/lib/pagination";
 import { EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH } from "@/lib/routes";
 

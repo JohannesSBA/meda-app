@@ -1,3 +1,4 @@
+import type { BookingStatus, EventRow } from "@/lib/db/schema";
 import { dayKey, formatWeekday } from "@/lib/format";
 
 export type EventKind = "Pickup game" | "League match" | "Tournament" | "Training";
@@ -57,4 +58,39 @@ export function clampSpots(requested: number, spotsLeft: number): number {
 /** Total in santim for `spots` places at `priceSantim` each. */
 export function bookingTotalSantim(priceSantim: number, spots: number): number {
   return priceSantim * spots;
+}
+
+/** When the event ends: its start plus its duration. */
+export function eventEndsAt(event: Pick<EventRow, "startsAt" | "durationMinutes">): Date {
+  return new Date(event.startsAt.getTime() + event.durationMinutes * 60_000);
+}
+
+/**
+ * True once the event has ended at `now`. The one definition of "finished": search hides these,
+ * "Your events" lists them last. `finishedSql` in lib/events/queries.ts is its SQL twin.
+ */
+export function hasFinished(event: Pick<EventRow, "startsAt" | "durationMinutes">, now: Date): boolean {
+  return eventEndsAt(event).getTime() <= now.getTime();
+}
+
+/** The person's part in an event: they host it, or they have a booking for it. */
+export type MyEventRole = { kind: "hosting" } | { kind: "booked"; spots: number; status: Exclude<BookingStatus, "cancelled"> };
+
+export type MyEvent = {
+  event: EventRow;
+  role: MyEventRole;
+  /** True once the event's start time plus its duration has passed. */
+  isFinished: boolean;
+};
+
+/** Hosting wins when someone has also booked their own event. */
+export function myEventRole(
+  row: { event: Pick<EventRow, "id" | "organizerId">; spots: number | null; status: BookingStatus | null },
+  userId: string,
+): MyEventRole {
+  if (row.event.organizerId === userId) return { kind: "hosting" };
+  if (row.spots === null || row.status === null || row.status === "cancelled") {
+    throw new Error(`Event ${row.event.id} matched without a hosting role or a live booking`);
+  }
+  return { kind: "booked", spots: row.spots, status: row.status };
 }

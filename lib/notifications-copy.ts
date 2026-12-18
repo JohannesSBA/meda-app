@@ -1,4 +1,4 @@
-import type { NotificationKind } from "@/lib/notification-kinds";
+import type { NotificationKind } from "@/lib/notifications/kinds";
 
 /** Words on the notifications page and the header's bell, in one place so they can be translated later. */
 export const NOTIFICATIONS_COPY = {

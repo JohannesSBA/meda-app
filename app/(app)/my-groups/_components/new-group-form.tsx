@@ -3,9 +3,9 @@
 import { useActionState } from "react";
 import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
-import { GROUP_AREA_MAX_LENGTH, GROUP_KINDS, GROUP_NAME_MAX_LENGTH } from "@/lib/group-rules";
+import { GROUP_AREA_MAX_LENGTH, GROUP_KINDS, GROUP_NAME_MAX_LENGTH } from "@/lib/groups/rules";
 import { GROUPS_COPY } from "@/lib/groups-copy";
-import type { NewGroupFormState } from "@/lib/groups";
+import type { NewGroupFormState } from "@/lib/groups/rules";
 
 const copy = GROUPS_COPY.form;
 

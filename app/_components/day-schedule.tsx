@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { isSoldOut, type EventDay } from "@/lib/events";
+import { isSoldOut, type EventDay } from "@/lib/events/rules";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatTime } from "@/lib/format";
 import { LANDING_COPY } from "@/lib/landing-copy";
 

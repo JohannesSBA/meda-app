@@ -1,4 +1,4 @@
-import type { MyEventRole } from "@/lib/my-events";
+import type { MyEventRole } from "@/lib/events/rules";
 
 /** Words on the "Your events" page, in one place so they can be translated later. */
 export const MY_EVENTS_COPY = {

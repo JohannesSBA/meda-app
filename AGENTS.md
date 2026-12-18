@@ -95,6 +95,13 @@ public/         static assets
 
 - Import with the `@/` alias (`@/components/...`), not long relative paths like `../../../`.
 - Keep `app/` thin: pages fetch data and compose components; logic lives in `lib/`.
+- **Layers inside `lib/`** (decided in `docs/adr/0001-separate-rules-from-data.md`): each area has a folder, `lib/<area>/`, split by what the code depends on:
+  - `rules.ts`: pure TypeScript (validation, domain rules, types). No Drizzle, no `getDb()`, no Next. Unit-tested without a database; client components may import it.
+  - `queries.ts`: data access. Takes `db: Database` (or a transaction `tx`) as its first argument and returns domain values. Tested against PGlite (`createTestDb()`).
+  - `service.ts`: only for multi-step use cases (a transaction, several queries, emails, payments, notifications). Calls `getDb()`, opens transactions, reports errors. Pages and actions call it instead of ordering the steps themselves.
+  - A rule that must also run in SQL keeps one TypeScript version in `rules.ts` and one SQL twin in `queries.ts`, with a test that they agree (example: `hasFinished` / `finishedSql`).
+- **Transactions**: every `Database` supports `db.transaction(async (tx) => …)` (Neon over its WebSocket pool, local Postgres, PGlite). Pass `tx` into query functions; only services open transactions.
+- **Public vs signed-in screens**: in-app screens live in `app/(app)/` and share its header. `proxy.ts` alone decides which need an account (`SIGNED_IN_ROUTES` vs `PUBLIC_ROUTES` in `lib/routes.ts`; `proxy.test.ts` keeps them in step). Pages that need an account also check the session themselves and `redirect(SIGN_IN_PATH)`, because a session can expire after the proxy ran.
 
 ## 5. TypeScript
 

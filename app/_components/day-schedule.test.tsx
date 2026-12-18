@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { DaySchedule } from "@/app/_components/day-schedule";
-import { groupEventsByDay } from "@/lib/events";
+import { groupEventsByDay } from "@/lib/events/rules";
 import { SAMPLE_EVENTS } from "@/lib/sample-events";
 
 const days = groupEventsByDay(SAMPLE_EVENTS);

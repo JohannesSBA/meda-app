@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { NewGroupForm } from "@/app/(app)/my-groups/_components/new-group-form";
-import type { NewGroupFormState } from "@/lib/groups";
+import type { NewGroupFormState } from "@/lib/groups/rules";
 
 describe("NewGroupForm", () => {
   it("sends the name, kind and area", async () => {

@@ -6,7 +6,7 @@ const account = { renameAccount: vi.fn(), changeAccountPassword: vi.fn(), delete
 const reportError = vi.fn();
 const refresh = vi.fn();
 const deleteAccountData = vi.fn();
-vi.mock("@/lib/account-data", () => ({ deleteAccountData }));
+vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/auth/account-settings", () => account);

@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { deleteAccountData } from "@/lib/account-data";
+import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, groupMembers, groups, notifications, profilePictures } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import { createGroup } from "@/lib/groups";
+import { createGroup } from "@/lib/groups/queries";
 
 const ME = "user-me";
 const SOMEONE = "user-someone";

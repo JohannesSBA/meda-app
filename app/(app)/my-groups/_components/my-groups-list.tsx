@@ -5,7 +5,7 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { GROUPS_COPY as copy } from "@/lib/groups-copy";
-import { listMyGroups } from "@/lib/groups";
+import { listMyGroups } from "@/lib/groups/queries";
 import { parsePage } from "@/lib/pagination";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 

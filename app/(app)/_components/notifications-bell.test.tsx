@@ -6,7 +6,7 @@ const countUnread = vi.fn();
 const reportError = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => ({}) }));
-vi.mock("@/lib/notifications", () => ({ countUnread }));
+vi.mock("@/lib/notifications/queries", () => ({ countUnread }));
 vi.mock("@/lib/errors", () => ({ reportError }));
 
 const { BellLink, NotificationsBell } = await import("@/app/(app)/_components/notifications-bell");

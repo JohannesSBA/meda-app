@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
-import { createGroup } from "@/lib/groups";
+import { createGroup } from "@/lib/groups/queries";
 
 let db: Database;
 let close: () => Promise<void>;

@@ -9,7 +9,7 @@ const redirect = vi.fn(() => {
 });
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
-vi.mock("@/lib/notifications", () => ({ markRead }));
+vi.mock("@/lib/notifications/queries", () => ({ markRead }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("next/cache", () => ({ refresh }));
 vi.mock("next/navigation", () => ({ redirect }));

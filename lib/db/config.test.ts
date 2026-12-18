@@ -37,16 +37,16 @@ describe("readDatabaseUrl", () => {
 });
 
 describe("chooseDatabaseDriver", () => {
-  it("uses Neon's HTTP driver for Neon hosts", () => {
-    expect(chooseDatabaseDriver(NEON_URL)).toBe("neon-http");
+  it("uses Neon's WebSocket pool for Neon hosts", () => {
+    expect(chooseDatabaseDriver(NEON_URL)).toBe("neon-websocket");
   });
 
-  it("uses Neon's HTTP driver for Neon's pooled hosts", () => {
+  it("uses Neon's WebSocket pool for Neon's pooled hosts", () => {
     expect(
       chooseDatabaseDriver(
         "postgresql://u:p@ep-example-123-pooler.c-4.us-east-1.aws.neon.tech/meda_app?sslmode=require",
       ),
-    ).toBe("neon-http");
+    ).toBe("neon-websocket");
   });
 
   it.each([
