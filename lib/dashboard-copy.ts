@@ -2,6 +2,33 @@
 export const DASHBOARD_COPY = {
   metaTitle: "Dashboard · Meda",
   title: "Dashboard",
+  greeting: (name: string) => {
+    const first = name.trim().split(/\s+/)[0];
+    return first ? `Welcome back, ${first}` : "Welcome back";
+  },
+  intro: "Your next events, what's on soon, and your groups.",
+  loading: "Loading your dashboard",
+  shortcuts: { label: "Shortcuts", host: "Host an event", find: "Find an event" },
+  nextUp: {
+    title: "Next up",
+    seeAll: "See all your events",
+    emptyTitle: "Nothing booked yet",
+    emptyBody: "Book a spot at something below, or host your own and share the link.",
+  },
+  soon: {
+    title: "Happening soon",
+    hint: "Soonest first, with spots still free.",
+    seeAll: "Browse all events",
+    spotsLeft: (left: number) => (left === 1 ? "1 spot left" : `${left} spots left`),
+    emptyTitle: "Nothing open right now",
+    emptyBody: "No one has an event with free spots coming up. Be the first to host one.",
+  },
+  groups: {
+    title: "Your groups",
+    seeAll: "See all your groups",
+    emptyBody: "Groups keep your regulars together: a team, a weekly game, a club.",
+    start: "Start a group",
+  },
   header: {
     homeLabel: "Meda home",
     signIn: "Sign in",

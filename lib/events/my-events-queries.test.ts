@@ -65,7 +65,7 @@ describe("listMyEvents", () => {
     const { items } = await list();
     expect(items.map((item) => [item.event.title, item.role])).toEqual([
       ["Mine", { kind: "hosting" }],
-      ["Booked", { kind: "booked", spots: 3, status: "confirmed" }],
+      ["Booked", expect.objectContaining({ kind: "booked", spots: 3, status: "confirmed" })],
     ]);
   });
 
@@ -76,7 +76,7 @@ describe("listMyEvents", () => {
 
     const { items } = await list();
     expect(items.map((item) => [item.event.title, item.role])).toEqual([
-      ["Pending", { kind: "booked", spots: 1, status: "pending" }],
+      ["Pending", expect.objectContaining({ kind: "booked", spots: 1, status: "pending" })],
     ]);
   });
 

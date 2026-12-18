@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { inArray } from "drizzle-orm";
+import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
 test("sends signed-out visitors from the dashboard to sign in", async ({ page }) => {
@@ -51,5 +54,71 @@ test.describe("signed-in header", () => {
     const response = await page.request.get("/dashboard");
     expect(response.headers()["x-frame-options"]).toBe("DENY");
     expect(response.headers()["cache-control"]).toContain("no-store");
+  });
+});
+
+test.describe("dashboard content", () => {
+  const database = openTestDatabase();
+  const eventIds: string[] = [];
+  const tag = randomUUID().slice(0, 8);
+
+  async function addEvent(values: { title: string; startsAt: Date; organizerId: string }): Promise<string> {
+    const [row] = await database.db
+      .insert(database.schema.events)
+      .values({
+        ...values,
+        kind: "5-a-side",
+        venue: "Bole community pitch",
+        area: "Bole",
+        latitude: 8.9935,
+        longitude: 38.7861,
+        durationMinutes: 90,
+        priceSantim: 0,
+        capacity: 8,
+      })
+      .returning({ id: database.schema.events.id });
+    eventIds.push(row.id);
+    return row.id;
+  }
+
+  test.afterAll(async () => {
+    if (eventIds.length) await database.db.delete(database.schema.events).where(inArray(database.schema.events.id, eventIds));
+    await database.close();
+  });
+
+  test("a new account sees empty states and ways to start", async ({ context, page }) => {
+    await signInAs(context, { id: `new-${tag}`, name: "Tirunesh Dibaba", email: "tirunesh@example.com" });
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome back, Tirunesh");
+    await expect(page.getByText("Nothing booked yet")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Start a group" })).toHaveAttribute("href", "/my-groups");
+    const shortcuts = page.getByRole("navigation", { name: "Shortcuts" });
+    await expect(shortcuts.getByRole("link", { name: "Host an event" })).toHaveAttribute("href", "/events/new");
+    await expect(shortcuts.getByRole("link", { name: "Find an event" })).toHaveAttribute("href", "/events");
+  });
+
+  test("shows my booked and hosted events, and events I could book", async ({ context, page }) => {
+    const me = `dash-${tag}`;
+    const soon = new Date(Date.now() + 10 * 60_000);
+    const hosted = await addEvent({ title: `Dash ${tag} hosting`, startsAt: soon, organizerId: me });
+    const booked = await addEvent({ title: `Dash ${tag} booked`, startsAt: soon, organizerId: "someone-else" });
+    await addEvent({ title: `Dash ${tag} open`, startsAt: new Date(Date.now() + 5 * 60_000), organizerId: "someone-else" });
+    const [booking] = await database.db
+      .insert(database.schema.bookings)
+      .values({ eventId: booked, userId: me, spots: 2, status: "confirmed" })
+      .returning({ id: database.schema.bookings.id });
+
+    await signInAs(context, { id: me, name: "Haile Gebrselassie", email: "haile@example.com" });
+    await page.goto("/dashboard");
+
+    const nextUp = page.getByRole("region", { name: "Next up" });
+    await expect(nextUp.getByRole("link", { name: `Dash ${tag} hosting` })).toHaveAttribute("href", `/events/${hosted}/manage`);
+    await expect(nextUp.getByRole("link", { name: `Dash ${tag} booked` })).toHaveAttribute("href", `/tickets/${booking.id}`);
+    await expect(nextUp.getByText("Booked 2 spots")).toBeVisible();
+
+    const happening = page.getByRole("region", { name: "Happening soon" });
+    await expect(happening.getByRole("link", { name: `Dash ${tag} open` })).toBeVisible();
+    await expect(happening.getByText(`Dash ${tag} hosting`)).toHaveCount(0);
+    await expect(happening.getByText(`Dash ${tag} booked`)).toHaveCount(0);
   });
 });

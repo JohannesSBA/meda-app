@@ -124,16 +124,16 @@ describe("myEventRole", () => {
   const event = { id: "e1", organizerId: "host" };
 
   it("says hosting for the host, even with a booking", () => {
-    expect(myEventRole({ event, spots: 2, status: "confirmed" }, "host")).toEqual({ kind: "hosting" });
+    expect(myEventRole({ event, bookingId: "b1", spots: 2, status: "confirmed" }, "host")).toEqual({ kind: "hosting" });
   });
 
   it("says booked with the spots and status otherwise", () => {
-    expect(myEventRole({ event, spots: 2, status: "pending" }, "player")).toEqual({ kind: "booked", spots: 2, status: "pending" });
+    expect(myEventRole({ event, bookingId: "b1", spots: 2, status: "pending" }, "player")).toEqual({ kind: "booked", bookingId: "b1", spots: 2, status: "pending" });
   });
 
   it("throws for a row with neither role", () => {
-    expect(() => myEventRole({ event, spots: null, status: null }, "player")).toThrow(/without a hosting role/);
-    expect(() => myEventRole({ event, spots: 1, status: "cancelled" }, "player")).toThrow(/without a hosting role/);
+    expect(() => myEventRole({ event, bookingId: null, spots: null, status: null }, "player")).toThrow(/without a hosting role/);
+    expect(() => myEventRole({ event, bookingId: "b1", spots: 1, status: "cancelled" }, "player")).toThrow(/without a hosting role/);
   });
 });
 
