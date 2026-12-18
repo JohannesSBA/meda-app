@@ -15,8 +15,9 @@ export const SIGNED_IN_ROUTES = {
   settings: "/settings",
   /** Built in issue #19. */
   notifications: "/notifications",
+  /** Event search results, where the header search box sends its `q` query (issue #18). */
+  eventSearch: "/events",
 } as const;
 
-/** Where the header search box sends its `q` query (results page: issue #18). */
-export const EVENT_SEARCH_PATH = "/events";
+export const EVENT_SEARCH_PATH = SIGNED_IN_ROUTES.eventSearch;
 export const EVENT_SEARCH_PARAM = "q";
