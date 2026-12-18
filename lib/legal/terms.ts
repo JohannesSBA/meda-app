@@ -89,7 +89,10 @@ export const TERMS: LegalDocument = {
           kind: "p",
           text: "You get a full refund of what you paid Meda if you cancel before the event starts, if the host cancels, or if your payment arrived but your spots couldn't be confirmed. Refunds go back through Chapa to the way you paid. The full rules are on the How Meda works page.",
         },
-        { kind: "p", text: "There are no refunds once the event has started or once you have been checked in, except under the buyer guarantee." },
+        {
+          kind: "p",
+          text: "You can't cancel a booking for a refund once the event has started or once you've been checked in. That limit applies only to cancelling: you are still refunded if the host cancels, or if your payment arrived but your spots couldn't be confirmed, even after the start.",
+        },
         {
           kind: "pending",
           text: "The buyer guarantee: a full refund if an event doesn't happen or isn't as described. It is planned, and its exact terms (how to claim and by when) aren't settled.",

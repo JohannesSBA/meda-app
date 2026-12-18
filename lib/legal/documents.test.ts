@@ -87,4 +87,9 @@ describe("claims that must match the code", () => {
     expect(text("how-meda-works", "live")).not.toMatch(/only its members see it/i);
     expect(text("how-meda-works", "live")).toMatch(/Anyone who has its link can still open its page/);
   });
+
+  it("limits the after-start cutoff to cancelling, so refunds for payments that couldn't be confirmed still stand", () => {
+    expect(text("terms", "live")).not.toMatch(/no refunds once the event has started/i);
+    expect(text("terms", "live")).toMatch(/That limit applies only to cancelling/);
+  });
 });
