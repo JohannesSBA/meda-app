@@ -1,0 +1,10 @@
+/**
+ * What can notify someone, each about one event:
+ * - `booking_confirmed`: their booking is confirmed (free event, or payment verified).
+ * - `payment_received`: the host's view of a paid booking: someone paid for spots.
+ * - `event_changed`: the time or place of an event they booked changed.
+ * - `event_cancelled`: an event they booked was cancelled.
+ * Kept apart from the schema so client components can use the list without loading Drizzle.
+ */
+export const NOTIFICATION_KINDS = ["booking_confirmed", "payment_received", "event_changed", "event_cancelled"] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

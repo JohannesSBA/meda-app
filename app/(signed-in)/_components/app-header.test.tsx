@@ -8,6 +8,12 @@ vi.mock("@/app/(signed-in)/_components/header-account", () => ({
   HeaderAccountPlaceholder: () => null,
 }));
 
+// The bell reads the unread count; it has its own tests.
+vi.mock("@/app/(signed-in)/_components/notifications-bell", () => ({
+  NotificationsBell: () => <a href="/notifications">Notifications</a>,
+  BellLink: () => null,
+}));
+
 const { AppHeader } = await import("@/app/(signed-in)/_components/app-header");
 const copy = DASHBOARD_COPY.header;
 
@@ -27,7 +33,7 @@ describe("AppHeader", () => {
 
   it("links the bell to notifications and holds the account menu", () => {
     render(<AppHeader />);
-    expect(screen.getByRole("link", { name: copy.notifications })).toHaveAttribute("href", "/notifications");
+    expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute("href", "/notifications");
     expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
   });
 });
