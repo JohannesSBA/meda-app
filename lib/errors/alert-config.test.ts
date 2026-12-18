@@ -10,7 +10,6 @@ describe("readAlertConfig", () => {
     expect(readAlertConfig({})).toEqual({
       to: [DEFAULT_ALERT_EMAIL_TO],
       from: DEFAULT_ALERT_EMAIL_FROM,
-      resendApiKey: undefined,
       throttleMs: 15 * 60_000,
       environment: "development",
     });
@@ -21,7 +20,6 @@ describe("readAlertConfig", () => {
       readAlertConfig({
         ERROR_ALERT_EMAIL_TO: "ops@meda.et, dev@meda.et",
         ERROR_ALERT_EMAIL_FROM: "Alerts <alerts@meda.et>",
-        RESEND_API_KEY: " re_123 ",
         ERROR_ALERT_THROTTLE_MINUTES: "0",
         VERCEL_ENV: "production",
         NODE_ENV: "production",
@@ -29,7 +27,6 @@ describe("readAlertConfig", () => {
     ).toEqual({
       to: ["ops@meda.et", "dev@meda.et"],
       from: "Alerts <alerts@meda.et>",
-      resendApiKey: "re_123",
       throttleMs: 0,
       environment: "production",
     });
