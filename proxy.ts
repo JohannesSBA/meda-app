@@ -10,7 +10,6 @@ export const config = {
   // Only pages that need an account. Everything else, like browsing events, stays public.
   // Next reads this statically, so it can't be built from SIGNED_IN_ROUTES; proxy.test.ts keeps them in step.
   matcher: [
-    "/account/:path*",
     "/dashboard/:path*",
     "/my-events/:path*",
     "/my-groups/:path*",

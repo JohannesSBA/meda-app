@@ -47,15 +47,6 @@ export const AUTH_COPY = {
     pending: "Changing…",
     startOver: "Send the code to a different email",
   },
-  account: {
-    title: "Your account",
-    metaTitle: "Your account · Meda",
-    loading: "Loading your account…",
-    nameLabel: "Name",
-    emailLabel: "Email",
-    signOut: "Sign out",
-    backHome: "Back to Meda",
-  },
   fields: {
     name: "Your name",
     email: "Email",

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  customType,
   doublePrecision,
   index,
   integer,
@@ -9,6 +10,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile-picture";
 
 /**
  * Database schema: the single source of truth for Meda's tables.
@@ -52,3 +54,44 @@ export const events = pgTable(
 
 export type EventRow = typeof events.$inferSelect;
 export type NewEventRow = typeof events.$inferInsert;
+
+/** Raw bytes (Postgres `bytea`), read and written as a Uint8Array. */
+const bytes = customType<{ data: Uint8Array; driverData: Uint8Array | Buffer | string }>({
+  dataType: () => "bytea",
+  toDriver: (value) => Buffer.from(value),
+  fromDriver: (value) => {
+    // Neon's HTTP driver returns bytea as "\x…" hex text; node drivers return a Buffer.
+    if (typeof value === "string") return Uint8Array.from(Buffer.from(value.replace(/^\\x/, ""), "hex"));
+    return Uint8Array.from(value);
+  },
+});
+
+/**
+ * Profile pictures people upload, already resized in the browser to a small square (limits in
+ * lib/profile-picture.ts). Kept in Postgres so Meda needs no file storage
+ * service yet; one row per person, replaced on each upload.
+ */
+export const profilePictures = pgTable(
+  "profile_pictures",
+  {
+    /** Neon Auth user id (users live in the `neon_auth` schema). */
+    userId: text("user_id").primaryKey(),
+    contentType: text("content_type").notNull(),
+    data: bytes("data").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "profile_pictures_type_known",
+      sql`${table.contentType} in (${sql.raw(PROFILE_PICTURE_TYPES.map((type) => `'${type}'`).join(", "))})`,
+    ),
+    check(
+      "profile_pictures_size_limit",
+      sql`octet_length(${table.data}) between 1 and ${sql.raw(String(PROFILE_PICTURE_MAX_BYTES))}`,
+    ),
+  ],
+);
+
+export type ProfilePictureRow = typeof profilePictures.$inferSelect;

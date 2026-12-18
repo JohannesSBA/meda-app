@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dayKey,
   formatEtb,
+  formatMonthYear,
   formatShortWeekday,
   formatTime,
   formatTimeRange,
@@ -57,5 +58,10 @@ describe("times in Addis Ababa", () => {
     // 22:30 UTC Friday is 1:30 AM Saturday in Addis Ababa.
     expect(dayKey("2026-12-18T22:30:00Z")).toBe("2026-12-19");
     expect(formatWeekday("2026-12-18T22:30:00Z")).toBe("Saturday");
+  });
+
+  it("names the month and year, on the Addis side of midnight", () => {
+    expect(formatMonthYear(saturdayAfternoon)).toBe("December 2026");
+    expect(formatMonthYear("2026-12-31T22:00:00Z")).toBe("January 2027");
   });
 });

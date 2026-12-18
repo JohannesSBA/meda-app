@@ -66,3 +66,8 @@ export function dayKey(iso: string, timeZone = ADDIS_ABABA_TIME_ZONE): string {
     timeZone,
   }).format(new Date(iso));
 }
+
+/** "December 2026" in Addis Ababa time. */
+export function formatMonthYear(iso: string, timeZone = ADDIS_ABABA_TIME_ZONE): string {
+  return new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric", timeZone }).format(new Date(iso));
+}

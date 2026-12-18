@@ -7,21 +7,37 @@ export type AvatarUser = {
   image?: string | null;
 };
 
+const SIZES = {
+  /** The header's account button. */
+  small: { pixels: 36, shape: "size-9", initials: "text-sm" },
+  /** The profile page. */
+  large: { pixels: 128, shape: "size-32", initials: "text-4xl" },
+} as const;
+
 /**
- * The person's profile picture, or their initials until they upload one (issue #16).
- * Decorative: whatever control holds it carries the accessible name.
+ * The person's profile picture, or their initials until they upload one.
+ * Decorative: whatever control or heading sits next to it carries the name.
  */
-export function UserAvatar({ user }: { user: AvatarUser }) {
-  const shape = "size-9 shrink-0 rounded-full";
+export function UserAvatar({ user, size = "small" }: { user: AvatarUser; size?: keyof typeof SIZES }) {
+  const { pixels, shape, initials } = SIZES[size];
   if (user.image) {
-    // Pictures can come from any sign-in provider's host, so they skip the optimizer
-    // instead of every host being listed in next.config.ts.
-    return <Image src={user.image} alt="" width={36} height={36} unoptimized className={`${shape} object-cover`} />;
+    // Pictures can come from any sign-in provider's host, or from our own upload route,
+    // so they skip the optimizer instead of every host being listed in next.config.ts.
+    return (
+      <Image
+        src={user.image}
+        alt=""
+        width={pixels}
+        height={pixels}
+        unoptimized
+        className={`${shape} shrink-0 rounded-full object-cover`}
+      />
+    );
   }
   return (
     <span
       aria-hidden="true"
-      className={`${shape} grid place-items-center bg-pitch text-sm font-semibold tracking-wide text-chalk`}
+      className={`${shape} ${initials} grid shrink-0 place-items-center rounded-full bg-pitch font-semibold tracking-wide text-chalk`}
     >
       {initialsFor(user.name, user.email)}
     </span>
