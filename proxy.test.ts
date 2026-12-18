@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/auth/server", () => ({ getAuth: vi.fn(), SIGN_IN_PATH: "/auth/sign-in" }));
 
 const { config } = await import("@/proxy");
-import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
 
@@ -16,7 +16,7 @@ describe("proxy matcher", () => {
     expect(matches(`${path}/anything`)).toBe(true);
   });
 
-  it.each(["/", "/auth/sign-in", "/eventsx"])("leaves %s public", (path) => {
+  it.each(["/auth/sign-in", ...Object.values(PUBLIC_ROUTES), "/events?q=bole"])("leaves %s public", (path) => {
     expect(matches(path)).toBe(false);
   });
 });

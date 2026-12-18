@@ -4,12 +4,7 @@ import { inArray } from "drizzle-orm";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
-test("sends signed-out visitors from event search to sign in", async ({ page }) => {
-  await page.goto("/events?q=bole");
-  await expect(page).toHaveURL(/\/auth\/sign-in(\?|$)/);
-});
-
-test.describe("signed-in search", () => {
+test.describe("event search", () => {
   // A word only this test's events contain, so parallel tests sharing the database don't collide.
   const word = `zz${randomUUID().slice(0, 8)}`;
   const database = openTestDatabase();
@@ -57,6 +52,16 @@ test.describe("signed-in search", () => {
     await expect(page).toHaveURL(new RegExp(`/events\\?q=${word}&page=2$`));
     await expect(results).toHaveCount(1);
     await expect(results.first()).toContainText(`Pickup ${word} 21`);
+  });
+
+  test("works signed out, with a sign-in link in place of the account menu", async ({ page }) => {
+    await page.goto(`/events?q=${word}`);
+
+    await expect(page).toHaveURL(new RegExp(`/events\\?q=${word}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Events matching “${word}”`);
+    await expect(page.getByRole("region", { name: "Events" }).getByRole("listitem")).toHaveCount(20);
+    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/sign-in");
+    await expect(page.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
   });
 
   test("a page past the end links back to the first page", async ({ context, page }) => {

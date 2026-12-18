@@ -15,9 +15,17 @@ export const SIGNED_IN_ROUTES = {
   settings: "/settings",
   /** Built in issue #19. */
   notifications: "/notifications",
+} as const;
+
+/**
+ * Screens anyone can open, signed in or not (issue #36): browsing events never needs an account,
+ * only acting on them (booking, hosting) does.
+ */
+export const PUBLIC_ROUTES = {
+  home: "/",
   /** Event search results, where the header search box sends its `q` query (issue #18). */
   eventSearch: "/events",
 } as const;
 
-export const EVENT_SEARCH_PATH = SIGNED_IN_ROUTES.eventSearch;
+export const EVENT_SEARCH_PATH = PUBLIC_ROUTES.eventSearch;
 export const EVENT_SEARCH_PARAM = "q";
