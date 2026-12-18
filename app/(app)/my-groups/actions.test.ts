@@ -1,0 +1,67 @@
+// @vitest-environment node
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { groups } from "@/lib/db/schema";
+import { createTestDb } from "@/lib/db/test-db";
+import type { Database } from "@/lib/db/client";
+import { getGroupForMember } from "@/lib/groups";
+
+let db: Database;
+let close: () => Promise<void>;
+const signedInUser = vi.fn();
+vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
+const redirect = vi.fn((url: string) => {
+  throw new Error(`redirect:${url}`);
+});
+vi.mock("next/navigation", () => ({ redirect }));
+
+const { createGroupAction } = await import("@/app/(app)/my-groups/actions");
+
+function form(values: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+beforeAll(async () => {
+  ({ db, close } = await createTestDb());
+});
+
+beforeEach(async () => {
+  await db.delete(groups);
+  redirect.mockClear();
+  signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe", email: "abebe@example.com" });
+});
+
+afterAll(async () => {
+  await close();
+});
+
+describe("createGroupAction", () => {
+  it("starts the group and opens it", async () => {
+    await expect(createGroupAction(null, form({ name: "Bole Lions", kind: "team", area: "Bole" }))).rejects.toThrow(
+      /^redirect:\/my-groups\//,
+    );
+    const id = String(redirect.mock.calls[0][0]).split("/").pop() ?? "";
+    expect(await getGroupForMember(db, { groupId: id, userId: "user-me" })).toMatchObject({
+      name: "Bole Lions",
+      role: "organizer",
+    });
+  });
+
+  it("returns the error and what was typed, and saves nothing", async () => {
+    const state = await createGroupAction(null, form({ name: "Bole Lions", kind: "", area: "Bole" }));
+    expect(state).toEqual({
+      error: "Choose what kind of group it is.",
+      values: { name: "Bole Lions", kind: "", area: "Bole" },
+    });
+    expect(await db.select().from(groups)).toEqual([]);
+  });
+
+  it("sends a signed-out person to sign in before reading the form", async () => {
+    signedInUser.mockResolvedValue(null);
+    await expect(createGroupAction(null, form({ name: "x", kind: "team" }))).rejects.toThrow("redirect:/auth/sign-in");
+    expect(await db.select().from(groups)).toEqual([]);
+  });
+});

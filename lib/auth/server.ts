@@ -66,6 +66,9 @@ async function lookUpSessionNow(): Promise<SessionUser | null> {
  */
 export async function getSignedInUser(): Promise<SessionUser | null> {
   await connection();
+  // No session cookie means nobody can be signed in. Skip Neon Auth, which getSession would ask
+  // on every request: public screens (event browsing) get many signed-out visitors.
+  if (!(await hasSessionCookie())) return null;
   if (await wasCachedSessionForgotten()) return lookUpSessionNow();
   try {
     const { data } = await getAuth().getSession();

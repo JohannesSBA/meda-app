@@ -3,7 +3,8 @@ export const DASHBOARD_COPY = {
   metaTitle: "Dashboard · Meda",
   title: "Dashboard",
   header: {
-    homeLabel: "Meda dashboard",
+    homeLabel: "Meda home",
+    signIn: "Sign in",
     searchLabel: "Search events",
     searchPlaceholder: "Search events",
     searchSubmit: "Search",

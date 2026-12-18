@@ -21,7 +21,8 @@ vi.mock("@neon/auth/next/server", () => ({ createNeonAuth }));
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
-  cookieJar.getAll.mockReturnValue([]);
+  // A session cookie, so getSignedInUser asks Neon Auth; tests for signed-out visitors clear it.
+  cookieJar.getAll.mockReturnValue([{ name: "__Secure-neon-auth.session_token", value: "token" }]);
   for (const name of [...requestHeaders.keys()]) requestHeaders.delete(name);
   vi.stubEnv("NEON_AUTH_BASE_URL", "https://ep-example.neonauth.aws.neon.tech/meda_app/auth");
   vi.stubEnv("NEON_AUTH_COOKIE_SECRET", "a-cookie-secret-that-is-32-chars!");
@@ -52,6 +53,15 @@ describe("getAuth", () => {
 });
 
 describe("getSignedInUser", () => {
+  it("answers null without asking Neon Auth when there is no session cookie", async () => {
+    cookieJar.getAll.mockReturnValue([{ name: "theme", value: "dark" }]);
+    const { getSignedInUser } = await import("@/lib/auth/server");
+
+    await expect(getSignedInUser()).resolves.toBeNull();
+    expect(getSession).not.toHaveBeenCalled();
+    expect(lookUpSession).not.toHaveBeenCalled();
+  });
+
   it("waits for a request, then returns the session's user", async () => {
     const user = { id: "u1", name: "Abebe Bikila", email: "abebe@example.com" };
     getSession.mockResolvedValue({ data: { session: {}, user }, error: null });
@@ -75,7 +85,10 @@ describe("getSignedInUser", () => {
       email: "abebe@example.com",
       createdAt: "2026-01-01",
     };
-    cookieJar.getAll.mockReturnValue([{ name: "__Secure-neon-auth.local.session_data", value: "" }]);
+    cookieJar.getAll.mockReturnValue([
+      { name: "__Secure-neon-auth.session_token", value: "tok" },
+      { name: "__Secure-neon-auth.local.session_data", value: "" },
+    ]);
     requestHeaders.set("cookie", "__Secure-neon-auth.session_token=tok");
     requestHeaders.set("origin", "https://meda.example");
     lookUpSession.mockResolvedValue(fresh);

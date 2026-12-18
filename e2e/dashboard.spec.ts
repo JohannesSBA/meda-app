@@ -15,7 +15,7 @@ test.describe("signed-in header", () => {
   test("shows the name, search, notifications and account menu", async ({ page }) => {
     await expect(page).toHaveTitle("Dashboard · Meda");
     const header = page.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Meda dashboard" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Meda home" })).toBeVisible();
     await expect(header.getByRole("searchbox", { name: "Search events" })).toBeVisible();
     await expect(header.getByRole("link", { name: "Notifications" })).toHaveAttribute("href", "/notifications");
     await expect(header.getByRole("button", { name: "Open your account menu" })).toHaveText("AB");
