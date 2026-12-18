@@ -73,7 +73,7 @@ export function EventMap({ filterQuery = "" }: { filterQuery?: string }) {
     import("leaflet").then((L) => {
       if (cancelled || !container.current) return;
       const created = L.map(container.current).setView([DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude], 13);
-      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom }).addTo(created);
+      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom, referrerPolicy: MAP_TILES.referrerPolicy }).addTo(created);
       const pins: LayerGroup = L.layerGroup().addTo(created);
       const pinIcon = (fill: string) =>
         L.divIcon({ className: `rounded-full border-2 border-paper shadow-md ${fill}`, iconSize: [20, 20], iconAnchor: [10, 10], popupAnchor: [0, -10] });
