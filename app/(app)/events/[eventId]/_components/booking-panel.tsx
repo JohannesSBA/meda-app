@@ -5,7 +5,8 @@ import { TICKET_COPY } from "@/lib/ticket-copy";
 import { BookForm } from "@/app/(app)/events/[eventId]/_components/book-form";
 import { PayForm } from "@/app/(app)/events/[eventId]/_components/pay-form";
 import { CancelBookingForm } from "@/app/(app)/events/[eventId]/_components/cancel-booking-form";
-import { BOOKING_COPY as copy } from "@/lib/booking-copy";
+import { BOOKING_COPY } from "@/lib/booking-copy";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import type { MyBooking } from "@/lib/bookings/queries";
 import { formatTime } from "@/lib/format";
 
@@ -20,13 +21,16 @@ export function BookingPanel({
   spotsLeft,
   booking,
   locked,
+  locale = DEFAULT_LOCALE,
 }: {
   eventId: string;
   priceSantim: number;
   spotsLeft: number;
   booking: MyBooking | null;
   locked: boolean;
+  locale?: Locale;
 }) {
+  const copy = BOOKING_COPY[locale];
   if (!booking) return <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />;
   const confirmed = booking.status === "confirmed";
   return (
@@ -36,12 +40,12 @@ export function BookingPanel({
         <p className="text-base text-muted">
           {confirmed
             ? copy.bookedNote
-            : copy.pendingNote(booking.holdExpiresAt ? formatTime(booking.holdExpiresAt.toISOString()) : null)}
+            : copy.pendingNote(booking.holdExpiresAt ? formatTime(booking.holdExpiresAt.toISOString(), locale) : null)}
         </p>
       </div>
       {confirmed ? (
         <Link href={ticketPath(booking.id)} className={actionClassName("primary", "justify-self-start")}>
-          {TICKET_COPY.showTicket}
+          {TICKET_COPY[locale].showTicket}
         </Link>
       ) : locked ? null : (
         <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />

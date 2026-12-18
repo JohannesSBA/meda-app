@@ -3,6 +3,7 @@ import type { EventRow } from "@/lib/db/schema";
 import { hasStarted } from "@/lib/events/rules";
 import { NEW_EVENT_LIMITS, type NewEventField, type NewEventInput } from "@/lib/events/new-event";
 import { addisAbabaDate, addisAbabaTime } from "@/lib/time";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
  * Rules for a host changing or cancelling their event (issue #32). Pure: the service reads the
@@ -42,7 +43,7 @@ export type EditDecision =
 /**
  * Whether the host may save `input` over `current`. Once people have booked: capacity can't drop
  * below the spots they hold, and the price can't change (they agreed to, and may have paid, the
- * old one). Guests are told when the time or the place changes.
+ * old one). Guests are told when the time or the place changes. Errors are worded in `locale`.
  */
 export function decideEventEdit({
   current,
@@ -50,7 +51,9 @@ export function decideEventEdit({
   heldSpots,
   hasBookings,
   now,
+  locale = DEFAULT_LOCALE,
 }: {
+  locale?: Locale;
   current: Editable;
   input: NewEventInput;
   heldSpots: number;
@@ -59,7 +62,7 @@ export function decideEventEdit({
 }): EditDecision {
   if (current.cancelledAt) return { ok: false, reason: "cancelled" };
   if (hasStarted(current, now)) return { ok: false, reason: "started" };
-  const say = EVENT_FORM_COPY.errors;
+  const say = EVENT_FORM_COPY[locale].errors;
   const errors: Partial<Record<NewEventField, string>> = {};
   // A new start time needs the same lead as a new event; keeping the current one is always fine.
   const startMoved = input.startsAt.getTime() !== current.startsAt.getTime();

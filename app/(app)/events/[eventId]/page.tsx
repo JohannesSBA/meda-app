@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EventDetails } from "@/app/(app)/events/[eventId]/_components/event-details";
-import { EVENT_PAGE_COPY as copy } from "@/lib/event-page-copy";
+import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
+import { getLocale } from "@/lib/i18n/server";
 import { loadEventDetails } from "@/lib/events/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime } from "@/lib/format";
 import { EVENT_SEARCH_PATH } from "@/lib/routes";
@@ -11,13 +12,14 @@ import { EVENT_SEARCH_PATH } from "@/lib/routes";
 /** Title and share preview (Telegram, WhatsApp, …): the event's name, time and place. */
 export async function generateMetadata({ params }: PageProps<"/events/[eventId]">): Promise<Metadata> {
   const { eventId } = await params;
-  const details = await loadEventDetails(eventId);
+  const [details, locale] = await Promise.all([loadEventDetails(eventId), getLocale()]);
   // Crawlers wait for metadata, so they get a real 404 status here; browsers get the not-found screen.
   if (!details) notFound();
   const { event } = details;
+  const copy = EVENT_PAGE_COPY[locale];
   const iso = event.startsAt.toISOString();
   const description = copy.share.description(
-    `${formatShortDate(iso)}, ${formatTime(iso)} ${ADDIS_ABABA_ZONE_LABEL}`,
+    `${formatShortDate(iso, locale)}, ${formatTime(iso, locale)} ${ADDIS_ABABA_ZONE_LABEL}`,
     `${event.venue}, ${event.area}`,
   );
   return {
@@ -29,7 +31,8 @@ export async function generateMetadata({ params }: PageProps<"/events/[eventId]"
 }
 
 /** An event's own public page: everything needed to decide to go (issue #27). */
-export default function EventPage({ params }: PageProps<"/events/[eventId]">) {
+export default async function EventPage({ params }: PageProps<"/events/[eventId]">) {
+  const copy = EVENT_PAGE_COPY[await getLocale()];
   return (
     <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-6 px-4 py-8 md:px-8 md:py-12">
       <Link

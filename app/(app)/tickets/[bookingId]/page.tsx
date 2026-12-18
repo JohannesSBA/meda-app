@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TicketView } from "@/app/(app)/tickets/[bookingId]/_components/ticket-view";
-import { TICKET_COPY as copy } from "@/lib/ticket-copy";
+import { TICKET_COPY } from "@/lib/ticket-copy";
+import { getLocale } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: copy.title, robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const copy = TICKET_COPY[await getLocale()];
+  return { title: copy.title, robots: { index: false } };
+}
 
 /** A guest's ticket for one confirmed booking (issue #31). */
-export default function TicketPage({ params }: PageProps<"/tickets/[bookingId]">) {
+export default async function TicketPage({ params }: PageProps<"/tickets/[bookingId]">) {
+  const copy = TICKET_COPY[await getLocale()];
   return (
     <main className="mx-auto grid w-full max-w-md flex-1 content-start gap-6 px-4 py-8 md:py-12">
       <Suspense

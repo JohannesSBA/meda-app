@@ -9,8 +9,9 @@ import { DEFAULT_MAP_CENTER } from "@/lib/events/new-event";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortDate, formatTime } from "@/lib/format";
 import { formatBounds, MAX_BOUNDS_SPAN_DEGREES } from "@/lib/maps/bounds";
 import { MAP_TILES } from "@/lib/maps/tiles";
+import { useLocale } from "@/lib/i18n/locale-context";
+import type { Locale } from "@/lib/i18n/locales";
 
-const copy = EVENT_SEARCH_COPY.map;
 const IN_AREA_URL = "/api/events/in-area";
 /** Wait this long after the map stops moving before asking for its events. */
 const MOVE_SETTLE_MS = 300;
@@ -18,7 +19,8 @@ const MOVE_SETTLE_MS = 300;
 type Status = { kind: "loading" } | { kind: "ready"; shown: number; truncated: boolean } | { kind: "failed" } | { kind: "too-wide" };
 
 /** The card a pin opens. Built with DOM text nodes, never HTML strings, so event text can't inject markup. */
-function pinCard(pin: MapPin): HTMLElement {
+function pinCard(pin: MapPin, locale: Locale): HTMLElement {
+  const copy = EVENT_SEARCH_COPY[locale].map;
   const card = document.createElement("div");
   card.className = "grid gap-1 font-sans text-sm text-ink";
   const add = (tag: string, text: string, className = "") => {
@@ -29,9 +31,9 @@ function pinCard(pin: MapPin): HTMLElement {
     return element;
   };
   add("strong", pin.title, "text-base leading-snug");
-  add("span", `${formatShortDate(pin.startsAt)}, ${formatTime(pin.startsAt)} ${ADDIS_ABABA_ZONE_LABEL}`);
+  add("span", `${formatShortDate(pin.startsAt, locale)}, ${formatTime(pin.startsAt, locale)} ${ADDIS_ABABA_ZONE_LABEL}`);
   add("span", `${pin.venue}, ${pin.area}`, "text-muted");
-  add("span", `${formatEtb(pin.priceSantim)} · ${copy.spotsLeft(pin.spotsLeft)}`, "font-medium");
+  add("span", `${formatEtb(pin.priceSantim, locale)} · ${copy.spotsLeft(pin.spotsLeft)}`, "font-medium");
   const link = add("a", copy.open, "mt-1 font-semibold text-clay underline underline-offset-4") as HTMLAnchorElement;
   link.href = pin.href;
   return card;
@@ -42,6 +44,8 @@ function pinCard(pin: MapPin): HTMLElement {
  * each time the map settles after moving, and cancels a request the next move makes stale.
  */
 export function EventMap() {
+  const locale = useLocale();
+  const copy = EVENT_SEARCH_COPY[locale].map;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "loading" });
@@ -93,7 +97,7 @@ export function EventMap() {
             const existing = markers.get(pin.id);
             if (existing) {
               existing.setIcon(pin.spotsLeft > 0 ? openIcon : fullIcon);
-              if (!existing.isPopupOpen()) existing.setPopupContent(pinCard(pin));
+              if (!existing.isPopupOpen()) existing.setPopupContent(pinCard(pin, locale));
               continue;
             }
             // A focusable marker named after the event, so pins work by keyboard and screen reader too.
@@ -103,7 +107,7 @@ export function EventMap() {
               alt: pin.title,
               keyboard: true,
             })
-              .bindPopup(() => pinCard(pin))
+              .bindPopup(() => pinCard(pin, locale))
               .addTo(pins);
             markers.set(pin.id, marker);
           }
@@ -129,7 +133,7 @@ export function EventMap() {
       map.current?.remove();
       map.current = null;
     };
-  }, []);
+  }, [locale]);
 
   function nearMe() {
     if (!("geolocation" in navigator)) return setLocating("failed");

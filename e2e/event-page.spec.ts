@@ -63,4 +63,15 @@ test.describe("event page", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("We couldn't find that event");
     }
   });
+
+  test("reads in Amharic for someone who chose it: dates, type, price and actions", async ({ baseURL, context, page }) => {
+    await context.addCookies([{ name: "meda_locale", value: "am", url: baseURL! }]);
+    await page.goto(`/events/${eventId}`);
+
+    await expect(page.getByText("5 ለ 5")).toBeVisible();
+    await expect(page.getByText("ከ10 10 ቀርተዋል")).toBeVisible();
+    await expect(page.getByText("በአንድ ቦታ 150 ብር")).toBeVisible();
+    await expect(page.getByRole("link", { name: "ቦታ ለመያዝ ይግቡ" })).toBeVisible();
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /ጃን 9, .* EAT · Bole community pitch, Bole/);
+  });
 });

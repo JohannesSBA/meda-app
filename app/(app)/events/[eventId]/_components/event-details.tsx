@@ -4,7 +4,9 @@ import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-acti
 import { getSignedInUser } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { loadMyBooking } from "@/lib/bookings/service";
-import { EVENT_PAGE_COPY as copy } from "@/lib/event-page-copy";
+import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
+import { kindName } from "@/lib/events/categories";
+import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
 import { loadEventDetails } from "@/lib/events/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTimeRange } from "@/lib/format";
@@ -16,8 +18,9 @@ const LINK =
 /** Reads the event and the session; 404 for an unknown or malformed id. */
 export async function EventDetails({ params }: { params: PageProps<"/events/[eventId]">["params"] }) {
   const { eventId } = await params;
-  const [details, user] = await Promise.all([loadEventDetails(eventId), getSignedInUser()]);
+  const [details, user, locale] = await Promise.all([loadEventDetails(eventId), getSignedInUser(), getLocale()]);
   if (!details) notFound();
+  const copy = EVENT_PAGE_COPY[locale];
 
   const { event, spotsTaken, hostName, groupName } = details;
   const now = new Date();
@@ -33,7 +36,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
     <article className="grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
       <div className="grid content-start gap-6">
         <div className="grid gap-2">
-          <p className="text-base font-medium text-muted">{event.kind}</p>
+          <p className="text-base font-medium text-muted">{kindName(event.kind, locale)}</p>
           <h1 className="font-title text-4xl break-words md:text-6xl">{event.title}</h1>
         </div>
 
@@ -42,7 +45,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
             <dt className="text-base text-muted">{copy.when}</dt>
             <dd className="font-medium">
               <time dateTime={iso}>
-                {formatShortDate(iso)}, {formatTimeRange(iso, event.durationMinutes)} {ADDIS_ABABA_ZONE_LABEL}
+                {formatShortDate(iso, locale)}, {formatTimeRange(iso, event.durationMinutes, locale)} {ADDIS_ABABA_ZONE_LABEL}
               </time>
               <span className="block text-base font-normal text-muted">{copy.minutes(event.durationMinutes)}</span>
             </dd>
@@ -77,7 +80,8 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
         <div className="grid gap-3">
           <EventAction
             state={state}
-            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} />}
+            locale={locale}
+            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} locale={locale} />}
           />
         </div>
       </div>

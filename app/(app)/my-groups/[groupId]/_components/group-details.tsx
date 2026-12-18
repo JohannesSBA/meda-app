@@ -68,6 +68,7 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
                 <EventSummary
                   event={event}
                   href={eventPath(event.id)}
+                  locale={locale}
                   note={[event.membersOnly ? detail.games.membersOnly : null, detail.games.spotsLeft(spotsLeft(event.capacity, spotsTaken))]
                     .filter(Boolean)
                     .join(" · ")}

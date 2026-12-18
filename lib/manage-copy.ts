@@ -1,7 +1,8 @@
 import type { EditRefusal } from "@/lib/events/manage-rules";
+import { defineCopies } from "@/lib/i18n/copy";
 
 /** Words on the host's manage screen (issue #32), in one place so they can be translated later. */
-export const MANAGE_COPY = {
+const manage_copy_en = {
   metaTitle: "Manage event",
   loading: "Loading your event",
   title: "Manage event",
@@ -38,3 +39,42 @@ export const MANAGE_COPY = {
   cancelledNotice: "This event is cancelled. Guests have been told.",
   manage: "Manage event",
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const MANAGE_COPY = defineCopies(manage_copy_en, {
+  metaTitle: "ዝግጅቱን ያስተዳድሩ",
+  loading: "ዝግጅትዎ እየተጫነ ነው",
+  title: "ዝግጅቱን ያስተዳድሩ",
+  back: "ወደ ዝግጅቱ ይመለሱ",
+  editTitle: "ዝርዝሮች",
+  editNote: "ሰዓቱን ወይም ቦታውን ሲቀይሩ ተሳታፊዎች ይነገራቸዋል፤ ኢሜይልም ይላክላቸዋል።",
+  save: { idle: "ለውጦቹን አስቀምጥ", pending: "በማስቀመጥ ላይ…" },
+  saved: "ተቀምጧል።",
+  refusals: {
+    started: "ይህ ዝግጅት ጀምሯል፤ ከእንግዲህ ሊቀየር አይችልም።",
+    cancelled: "ይህ ዝግጅት ተሰርዟል።",
+    "not-host": "ይህን ዝግጅት መቀየር የሚችለው አዘጋጁ ብቻ ነው።",
+  },
+  attendeesTitle: "የሚመጡት",
+  attendeesEmpty: "እስካሁን ማንም ቦታ አልያዘም።",
+  attendeesCount: (spots: number, capacity: number) => `ከ${capacity} ቦታዎች ${spots} ተይዘዋል`,
+  unknownName: "ስም የሌለው ተሳታፊ",
+  status: { confirmed: "ተረጋግጧል", pending: "ክፍያ በመጠባበቅ ላይ", cancelled: "ተሰርዟል" },
+  paid: "ተከፍሏል",
+  checkedIn: "ገብቷል",
+  checkIn: "ተሳታፊዎችን ያስገቡ",
+  messageTitle: "ቦታ ለያዙ ሁሉ መልእክት ይላኩ",
+  messageLabel: "መልእክት",
+  messageHint: (max: number) => `ቦታ ለያዙ ሁሉ በኢሜይል ይላካል። እስከ ${max} ቁምፊዎች።`,
+  send: "መልእክት ላክ",
+  sending: "በመላክ ላይ…",
+  sent: (count: number) => (count === 1 ? "ለ1 ሰው ተልኳል።" : `ለ${count} ሰዎች ተልኳል።`),
+  messageEmpty: (max: number) => `እስከ ${max} ቁምፊዎች ያለው መልእክት ይጻፉ።`,
+  cancelTitle: "ይህን ዝግጅት ይሰርዙ",
+  cancelBody: "ቦታ የያዙ ሁሉ ይነገራቸዋል፤ ቦታ ማስያዣዎቻቸውም ይሰረዛሉ። የከፈሉ ሰዎች ገንዘባቸው ይመለስላቸዋል። ይህ መልሶ ሊቀለበስ አይችልም።",
+  cancelConfirm: "ተረድቻለሁ፦ ዝግጅቱን ለሁሉም ሰርዝ",
+  cancelButton: "ዝግጅቱን ሰርዝ",
+  cancelling: "በመሰረዝ ላይ…",
+  cancelledNotice: "ይህ ዝግጅት ተሰርዟል። ተሳታፊዎች ተነግሯቸዋል።",
+  manage: "ዝግጅቱን ያስተዳድሩ",
+});

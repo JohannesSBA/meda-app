@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
+import { getLocale } from "@/lib/i18n/server";
 import { parseNewEvent, type NewEventFormState } from "@/lib/events/new-event";
 import { hostEvent } from "@/lib/events/service";
 import { eventPath } from "@/lib/routes";
@@ -24,14 +25,15 @@ export const createEventAction = withErrorReporting(
     if (!user) redirect(SIGN_IN_PATH);
 
     const now = new Date();
-    const parsed = parseNewEvent(formData, now);
+    const locale = await getLocale();
+    const parsed = parseNewEvent(formData, now, { locale });
     // Keep the members-only box as it was, or fixing a typo would quietly publish the game to everyone.
     if (!parsed.ok) return { ...parsed.state, membersOnly: formData.get("membersOnly") === "yes" };
 
     const result = await hostEvent({ host: { id: user.id, name: user.name }, input: parsed.input, now, group: groupFrom(formData) });
     if (!result.ok) {
       const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
-      return { errors: {}, values, formError: EVENT_FORM_COPY.group.notOrganizer, membersOnly: formData.get("membersOnly") === "yes" };
+      return { errors: {}, values, formError: EVENT_FORM_COPY[locale].group.notOrganizer, membersOnly: formData.get("membersOnly") === "yes" };
     }
     redirect(eventPath(result.eventId));
   },

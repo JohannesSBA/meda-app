@@ -19,7 +19,8 @@ function hrefFor(page: number): string {
   return page > 1 ? `${SIGNED_IN_ROUTES.myEvents}?page=${page}` : SIGNED_IN_ROUTES.myEvents;
 }
 
-function EventGroup({ title, items, copy }: { title: string; items: MyEvent[]; copy: (typeof MY_EVENTS_COPY)[Locale] }) {
+function EventGroup({ title, items, locale }: { title: string; items: MyEvent[]; locale: Locale }) {
+  const copy = MY_EVENTS_COPY[locale];
   if (items.length === 0) return null;
   return (
     <section aria-label={title} className="grid gap-2">
@@ -31,6 +32,7 @@ function EventGroup({ title, items, copy }: { title: string; items: MyEvent[]; c
               event={item.event}
               note={copy.role(item.role)}
               href={item.role.kind === "hosting" ? managePath(item.event.id) : eventPath(item.event.id)}
+              locale={locale}
             />
           </li>
         ))}
@@ -51,7 +53,8 @@ const findMyEvents = withErrorReporting(
 
 /** The signed-in person's events, a page at a time: coming up first, then finished. */
 export async function MyEventsList({ searchParams }: { searchParams: PageProps<"/my-events">["searchParams"] }) {
-  const copy = MY_EVENTS_COPY[await getLocale()];
+  const locale = await getLocale();
+  const copy = MY_EVENTS_COPY[locale];
   const [params, user] = await Promise.all([searchParams, getSignedInUser()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
@@ -95,9 +98,9 @@ export async function MyEventsList({ searchParams }: { searchParams: PageProps<"
 
   return (
     <div className="grid gap-8">
-      <EventGroup title={copy.upcoming} items={page.items.filter((item) => !item.isFinished)} copy={copy} />
-      <EventGroup title={copy.finished} items={page.items.filter((item) => item.isFinished)} copy={copy} />
-      <Pager page={page} hrefFor={hrefFor} />
+      <EventGroup title={copy.upcoming} items={page.items.filter((item) => !item.isFinished)} locale={locale} />
+      <EventGroup title={copy.finished} items={page.items.filter((item) => item.isFinished)} locale={locale} />
+      <Pager page={page} hrefFor={hrefFor} locale={locale} />
     </div>
   );
 }

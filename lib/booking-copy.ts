@@ -1,8 +1,9 @@
 import type { BookingRefusal, CancelRefusal } from "@/lib/bookings/rules";
 import { formatEtb } from "@/lib/format";
+import { defineCopies } from "@/lib/i18n/copy";
 
 /** Words for booking on an event's page, in one place so they can be translated later. */
-export const BOOKING_COPY = {
+const booking_copy_en = {
   spotsLabel: "Spots",
   decrease: "One spot fewer",
   increase: "One spot more",
@@ -41,3 +42,44 @@ export const BOOKING_COPY = {
   failed: "That didn't work. Try again in a moment.",
   totalFor: (santim: number) => (santim === 0 ? "Free" : formatEtb(santim)),
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const BOOKING_COPY = defineCopies(booking_copy_en, {
+  spotsLabel: "ቦታዎች",
+  decrease: "አንድ ቦታ ቀንስ",
+  increase: "አንድ ቦታ ጨምር",
+  total: "ጠቅላላ",
+  book: "ቦታ ያዝ",
+  booking: "በመያዝ ላይ…",
+  bookFree: (spots: number) => (spots === 1 ? "1 ቦታ ያዝ" : `${spots} ቦታዎች ያዝ`),
+  note: (priceSantim: number) =>
+    priceSantim === 0
+      ? "ነጻ ነው። ከመጀመሩ በፊት በማንኛውም ጊዜ መሰረዝ ይችላሉ።"
+      : "ቀጥሎ በቻፓ ይከፍላሉ። በሚከፍሉበት ጊዜ ቦታዎችዎ ለ15 ደቂቃ ይያዙልዎታል።",
+  booked: (spots: number) => (spots === 1 ? "1 ቦታ ይዘዋል።" : `${spots} ቦታዎች ይዘዋል።`),
+  bookedNote: "ዝርዝሩን በኢሜይል ልከንልዎታል። መምጣት ካልቻሉ ከመጀመሩ በፊት ይሰርዙ።",
+  pending: (spots: number) => (spots === 1 ? "1 ቦታ ተይዞልዎታል።" : `${spots} ቦታዎች ተይዘውልዎታል።`),
+  pendingNote: (until: string | null) => (until ? `ክፍያ በመጠባበቅ ላይ። ቦታው እስከ ${until} ድረስ ይቆያል።` : "ክፍያ በመጠባበቅ ላይ።"),
+  pay: (santim: number) => `${formatEtb(santim, "am")} በቻፓ ይክፈሉ`,
+  paying: "ቻፓን በመክፈት ላይ…",
+  paymentsOff: "የኦንላይን ክፍያ ገና አልተከፈተም። ቦታዎችዎ የመያዣ ጊዜው እስኪያልቅ ድረስ ይቆያሉ።",
+  cancel: "ቦታ ማስያዣውን ሰርዝ",
+  cancelling: "በመሰረዝ ላይ…",
+  cancelled: "ቦታ ማስያዣዎ ተሰርዟል፤ ቦታዎቹም ተለቀዋል።",
+  refusals: {
+    "not-found": "ይህ ዝግጅት ከእንግዲህ የለም።",
+    cancelled: "ይህ ዝግጅት ተሰርዟል።",
+    "members-only": "ይህን ዝግጅት መያዝ የሚችሉት የዚህ ቡድን አባላት ብቻ ናቸው።",
+    started: "ይህ ዝግጅት አስቀድሞ ጀምሯል።",
+    host: "ይህን ዝግጅት እርስዎ ያዘጋጁታል፤ ስለዚህ ቦታ መያዝ አይችሉም።",
+    "already-booked": "በዚህ ዝግጅት አስቀድመው ቦታ ይዘዋል።",
+    "invalid-spots": "ከ1 እስከ 6 ቦታዎች ይምረጡ።",
+    "not-enough-spots": "እነዚያን ቦታዎች ሌላ ሰው ቀድሞ ወስዷቸዋል።",
+    "no-booking": "የሚሰረዝ ቦታ ማስያዣ የለዎትም።",
+    "checked-in": "ገብተው ተመዝግበዋል፤ ስለዚህ ይህ ቦታ ማስያዣ ሊሰረዝ አይችልም።",
+    "no-held-booking": "የመያዣ ጊዜዎ አልቋል። ለመክፈል እንደገና ቦታ ይያዙ።",
+  },
+  spotsLeftNow: (left: number) => (left === 0 ? "ዝግጅቱ አሁን ሞልቷል።" : `አሁን የቀሩት ${left} ብቻ ናቸው።`),
+  failed: "አልሰራም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+  totalFor: (santim: number) => (santim === 0 ? "ነጻ" : formatEtb(santim, "am")),
+});

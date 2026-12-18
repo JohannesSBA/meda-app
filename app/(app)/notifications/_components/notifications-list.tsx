@@ -33,12 +33,12 @@ const findNotifications = withErrorReporting(
   listNotifications,
 );
 
-function when(date: Date): string {
+function when(date: Date, locale: Locale): string {
   const iso = date.toISOString();
-  return `${formatShortDate(iso)}, ${formatTime(iso)} ${ADDIS_ABABA_ZONE_LABEL}`;
+  return `${formatShortDate(iso, locale)}, ${formatTime(iso, locale)} ${ADDIS_ABABA_ZONE_LABEL}`;
 }
 
-function Notification({ item, copy }: { item: NotificationItem; copy: NotificationsCopy }) {
+function Notification({ item, copy, locale }: { item: NotificationItem; copy: NotificationsCopy; locale: Locale }) {
   const isUnread = item.readAt === null;
   const message = copy.kinds[item.kind];
   return (
@@ -51,10 +51,10 @@ function Notification({ item, copy }: { item: NotificationItem; copy: Notificati
           <span>{message}</span>
         </h3>
         <p className="text-base break-words">
-          {item.event.title} · {formatShortDate(item.event.startsAt.toISOString())}, {item.event.area}
+          {item.event.title} · {formatShortDate(item.event.startsAt.toISOString(), locale)}, {item.event.area}
         </p>
         <p className="text-sm text-muted">
-          <time dateTime={item.createdAt.toISOString()}>{copy.sentAt(when(item.createdAt))}</time>
+          <time dateTime={item.createdAt.toISOString()}>{copy.sentAt(when(item.createdAt, locale))}</time>
         </p>
       </div>
       {isUnread ? (
@@ -110,11 +110,11 @@ export async function NotificationsList({ searchParams }: { searchParams: PagePr
       <ul className="divide-y divide-rule border-y border-rule">
         {page.items.map((item) => (
           <li key={item.id}>
-            <Notification item={item} copy={copy} />
+            <Notification item={item} copy={copy} locale={locale} />
           </li>
         ))}
       </ul>
-      <Pager page={page} hrefFor={hrefFor} />
+      <Pager page={page} hrefFor={hrefFor} locale={locale} />
     </section>
   );
 }

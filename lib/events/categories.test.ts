@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryOf, EVENT_CATEGORIES, EVENT_KINDS, isEventKind } from "@/lib/events/categories";
+import { categoryName, categoryOf, EVENT_CATEGORIES, EVENT_KINDS, isEventKind, kindName } from "@/lib/events/categories";
 
 describe("event categories", () => {
   it("gives every type exactly one category", () => {
@@ -23,5 +23,24 @@ describe("event categories", () => {
   it("knows which values are types", () => {
     expect(isEventKind("Concert")).toBe(true);
     expect(isEventKind("Quidditch")).toBe(false);
+  });
+});
+
+describe("category and type names", () => {
+  const ETHIOPIC = /[\u1200-\u137F]/;
+
+  it("names every category and type in Amharic", () => {
+    for (const category of EVENT_CATEGORIES) {
+      expect(categoryName(category, "am"), category.id).toMatch(ETHIOPIC);
+      expect(categoryName(category, "en")).toBe(category.label);
+    }
+    for (const kind of EVENT_KINDS) {
+      expect(kindName(kind, "am"), kind).toMatch(ETHIOPIC);
+      expect(kindName(kind, "en")).toBe(kind);
+    }
+  });
+
+  it("shows a type it doesn't know as it was saved", () => {
+    expect(kindName("Quidditch", "am")).toBe("Quidditch");
   });
 });

@@ -5,10 +5,10 @@ import type { Map as LeafletMap } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { DEFAULT_MAP_CENTER } from "@/lib/events/new-event";
 import { MAP_TILES } from "@/lib/maps/tiles";
 
-const copy = EVENT_FORM_COPY;
 
 type Pin = { latitude: string; longitude: string };
 
@@ -18,6 +18,7 @@ type Pin = { latitude: string; longitude: string };
  * delays the page. The coordinates are plain inputs, so the form also works without the map.
  */
 export function LocationPicker({ defaultValue, error }: { defaultValue: Pin; error?: string }) {
+  const copy = EVENT_FORM_COPY[useLocale()];
   const [pin, setPin] = useState<Pin>(defaultValue);
   const [status, setStatus] = useState<"idle" | "locating" | "failed">("idle");
   const container = useRef<HTMLDivElement>(null);

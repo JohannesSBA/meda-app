@@ -3,10 +3,9 @@ import { actionClassName } from "@/components/ui/action-styles";
 import { signInPathFor } from "@/lib/auth/return-path";
 import { SIGN_IN_PATH } from "@/lib/auth/server";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import type { EventViewerRole } from "@/lib/events/rules";
 import { checkInPath, eventPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
-
-const copy = EVENT_PAGE_COPY.actions;
 
 export type EventActionState = {
   role: EventViewerRole;
@@ -24,7 +23,16 @@ export type EventActionState = {
  * The event page's main action for whoever is looking: the host sees their events, visitors are
  * asked to sign in, and a finished or full event says so. Guests get `booking` (issue #29).
  */
-export function EventAction({ state, booking }: { state: EventActionState; booking?: React.ReactNode }) {
+export function EventAction({
+  state,
+  booking,
+  locale = DEFAULT_LOCALE,
+}: {
+  state: EventActionState;
+  booking?: React.ReactNode;
+  locale?: Locale;
+}) {
+  const copy = EVENT_PAGE_COPY[locale].actions;
   if (state.isCancelled) return <p className="text-lg font-medium">{copy.cancelled}</p>;
   if (state.isFinished) return <p className="text-lg font-medium">{copy.finished}</p>;
   if (state.role === "host") {

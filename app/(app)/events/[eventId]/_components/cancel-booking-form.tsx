@@ -3,12 +3,14 @@
 import { useActionState } from "react";
 import { cancelBookingAction, type BookingFormState } from "@/app/(app)/events/[eventId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
-import { BOOKING_COPY as copy } from "@/lib/booking-copy";
+import { useLocale } from "@/lib/i18n/locale-context";
+import { BOOKING_COPY } from "@/lib/booking-copy";
 
 const initialState: BookingFormState = { error: null };
 
 /** Gives the person's spots back. */
 export function CancelBookingForm({ eventId }: { eventId: string }) {
+  const copy = BOOKING_COPY[useLocale()];
   const [state, action, pending] = useActionState(cancelBookingAction, initialState);
   return (
     <form action={action} className="grid gap-2">

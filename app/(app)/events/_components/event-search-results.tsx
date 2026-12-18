@@ -4,9 +4,10 @@ import { EventSummary } from "@/app/(app)/_components/event-summary";
 import { Pager } from "@/components/ui/pager";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
-import { EVENT_SEARCH_COPY as copy } from "@/lib/event-search-copy";
+import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { searchEvents } from "@/lib/events/queries";
 import { parseSearchQuery } from "@/lib/events/search";
+import { getLocale } from "@/lib/i18n/server";
 import { parsePage } from "@/lib/pagination";
 import { EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 
@@ -29,7 +30,8 @@ const findEvents = withErrorReporting(
 
 /** Reads the query from the URL, searches on the server and shows one page of results. */
 export async function EventSearchResults({ searchParams }: { searchParams: PageProps<"/events">["searchParams"] }) {
-  const params = await searchParams;
+  const [params, locale] = await Promise.all([searchParams, getLocale()]);
+  const copy = EVENT_SEARCH_COPY[locale];
   const query = parseSearchQuery(params[EVENT_SEARCH_PARAM]);
   // Results depend on the current time: read it per request, never in a prerender.
   await io();
@@ -71,11 +73,11 @@ export async function EventSearchResults({ searchParams }: { searchParams: PageP
           <ul className="divide-y divide-rule border-y border-rule">
             {page.items.map((event) => (
               <li key={event.id}>
-                <EventSummary event={event} href={eventPath(event.id)} />
+                <EventSummary event={event} href={eventPath(event.id)} locale={locale} />
               </li>
             ))}
           </ul>
-          <Pager page={page} hrefFor={(next) => hrefFor(query, next)} />
+          <Pager page={page} hrefFor={(next) => hrefFor(query, next)} locale={locale} />
         </section>
       )}
     </>

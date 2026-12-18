@@ -15,6 +15,7 @@ import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
 import { contactsFor, rememberPerson } from "@/lib/people/queries";
 import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
+import type { Locale } from "@/lib/i18n/locales";
 
 /**
  * One event's details for its page and its metadata. Wrapped in React's `cache` so the page and
@@ -107,9 +108,9 @@ async function emailGuests(
 
 /** Saves the host's edit; guests are notified and emailed when the time or the place moved. */
 export const saveEventEdit = withErrorReporting(
-  ({ eventId, hostId }: { eventId: string; hostId: string; input: NewEventInput; now: Date }) => ({ operation: "events.edit", userId: hostId, details: { eventId } }),
-  async ({ eventId, hostId, input, now }: { eventId: string; hostId: string; input: NewEventInput; now: Date }): Promise<EditResult> => {
-    const result = await editHostedEvent(getDb(), { eventId, hostId, input, now });
+  ({ eventId, hostId }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale }) => ({ operation: "events.edit", userId: hostId, details: { eventId } }),
+  async ({ eventId, hostId, input, now, locale }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale }): Promise<EditResult> => {
+    const result = await editHostedEvent(getDb(), { eventId, hostId, input, now, locale });
     if (result.ok) {
       await emailGuests(result.notifiedGuestIds, ({ name, email }) => eventChangedEmail({ to: email, name, event: input, link: appUrl(eventPath(eventId)) }), eventId);
     }

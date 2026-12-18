@@ -1,5 +1,6 @@
+import { defineCopies } from "@/lib/i18n/copy";
 /** Words on the event search results page, in one place so they can be translated later. */
-export const EVENT_SEARCH_COPY = {
+const event_search_copy_en = {
   metaTitle: "Events · Meda",
   allTitle: "Upcoming events",
   resultsTitle: (query: string) => `Events matching “${query}”`,
@@ -8,7 +9,7 @@ export const EVENT_SEARCH_COPY = {
   loading: "Loading events",
   empty: {
     title: (query: string) => `No upcoming events match “${query}”`,
-    body: "Check the spelling, or try a venue, an area such as Bole, or a sport.",
+    body: "Check the spelling, or try a venue, an area such as Bole, or a type of event.",
     showAll: "See all upcoming events",
   },
   pastEnd: {
@@ -42,3 +43,48 @@ export const EVENT_SEARCH_COPY = {
     retry: "Try again",
   },
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const EVENT_SEARCH_COPY = defineCopies(event_search_copy_en, {
+  metaTitle: "ዝግጅቶች · Meda",
+  allTitle: "የሚመጡ ዝግጅቶች",
+  resultsTitle: (query: string) => `ከ“${query}” ጋር የሚዛመዱ ዝግጅቶች`,
+  matchHint: "የዝግጅት ስሞችን፣ ዓይነቶችን፣ ቦታዎችን እና አካባቢዎችን ይፈልጋል።",
+  resultsLabel: "ዝግጅቶች",
+  loading: "ዝግጅቶች እየተጫኑ ነው",
+  empty: {
+    title: (query: string) => `ከ“${query}” ጋር የሚዛመድ የሚመጣ ዝግጅት የለም`,
+    body: "አጻጻፉን ያረጋግጡ፤ ወይም ቦታ፣ እንደ ቦሌ ያለ አካባቢ ወይም የዝግጅት ዓይነት ይሞክሩ።",
+    showAll: "ሁሉንም የሚመጡ ዝግጅቶች ይመልከቱ",
+  },
+  pastEnd: {
+    title: (page: number) => `በገጽ ${page} ላይ ምንም የለም`,
+    body: "ውጤቶቹ አሁን ከዚያ ያነሱ ናቸው። ዝግጅቶች አልቀው ወይም ተሰርዘው ሊሆን ይችላል።",
+    firstPage: "ወደ መጀመሪያው ገጽ ይመለሱ",
+  },
+  noEvents: {
+    title: "እስካሁን የሚመጣ ዝግጅት የለም",
+    body: "አንድ ሰው ዝግጅት እንደፈጠረ እዚህ ይታያል።",
+  },
+  views: { label: "ዝግጅቶችን አሳይ በ", list: "ዝርዝር", map: "ካርታ" },
+  map: {
+    title: "ዝግጅቶች በካርታ ላይ",
+    hint: "በሚመለከቱት አካባቢ ያሉ የሚመጡ ዝግጅቶች። ተጨማሪ ለማየት ካርታውን ያንቀሳቅሱ።",
+    label: "የሚመጡ ዝግጅቶች ካርታ",
+    nearMe: "በአቅራቢያዬ",
+    locating: "እርስዎን በመፈለግ ላይ…",
+    locationFailed: "አካባቢዎን ማግኘት አልቻልንም፤ ካርታው አዲስ አበባ ላይ ይቆያል።",
+    loading: "ዝግጅቶች እየተጫኑ ነው…",
+    failed: "ለዚህ አካባቢ ዝግጅቶች አልተጫኑም። እንደገና ለመሞከር ካርታውን ያንቀሳቅሱ።",
+    count: (shown: number, truncated: boolean) =>
+      shown === 0 ? "እዚህ የሚመጣ ዝግጅት የለም። ካርታውን ያሳንሱ ወይም ያንቀሳቅሱ።" : truncated ? `እዚህ ያሉትን የመጀመሪያዎቹን ${shown} ዝግጅቶች እያሳየን ነው። ቀሪዎቹን ለማየት ያጉሉ።` : shown === 1 ? "እዚህ 1 ዝግጅት አለ።" : `እዚህ ${shown} ዝግጅቶች አሉ።`,
+    tooWide: "ዝግጅቶችን ለማየት ያጉሉ።",
+    spotsLeft: (left: number) => (left === 0 ? "ሞልቷል" : left === 1 ? "1 ቦታ ቀርቷል" : `${left} ቦታዎች ቀርተዋል`),
+    open: "ዝግጅቱን ክፈት",
+  },
+  error: {
+    title: "ዝግጅቶች አልተጫኑም",
+    body: "በእኛ በኩል ችግር ተፈጥሯል፤ ለቡድናችን ተነግሯል። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    retry: "እንደገና ይሞክሩ",
+  },
+});

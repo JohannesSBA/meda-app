@@ -1,6 +1,7 @@
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { isEventKind, type EventKindName } from "@/lib/events/categories";
 import { addisAbabaToUtc } from "@/lib/time";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
  * Rules for creating an event (issue #26): what the form accepts and how it becomes a row.
@@ -92,12 +93,17 @@ function coordinate(value: string, limit: number): number | null {
 /**
  * Validates the "Host an event" form against the rules above. `now` decides what's in the past.
  * When editing an event, `editing` leaves the start-time lead check to `decideEventEdit`, which
- * knows the event's current start: a host can keep it even inside the last 15 minutes.
+ * knows the event's current start: a host can keep it even inside the last 15 minutes. Errors are
+ * worded in `locale`.
  */
-export function parseNewEvent(formData: FormData, now: Date, { editing = false }: { editing?: boolean } = {}): NewEventParse {
+export function parseNewEvent(
+  formData: FormData,
+  now: Date,
+  { editing = false, locale = DEFAULT_LOCALE }: { editing?: boolean; locale?: Locale } = {},
+): NewEventParse {
   const values = Object.fromEntries(NEW_EVENT_FIELDS.map((field) => [field, text(formData, field)])) as Record<NewEventField, string>;
   const errors: Partial<Record<NewEventField, string>> = {};
-  const say = EVENT_FORM_COPY.errors;
+  const say = EVENT_FORM_COPY[locale].errors;
   const limits = NEW_EVENT_LIMITS;
 
   if (!values.title) errors.title = say.titleRequired;

@@ -3,12 +3,14 @@
 import { useActionState } from "react";
 import type { ManageNotice } from "@/app/(app)/events/[eventId]/manage/actions";
 import { ActionButton } from "@/components/ui/action-button";
-import { MANAGE_COPY as copy } from "@/lib/manage-copy";
+import { useLocale } from "@/lib/i18n/locale-context";
+import { MANAGE_COPY } from "@/lib/manage-copy";
 
 const idle: ManageNotice = { tone: "idle", message: null };
 
 /** Cancels the event for everyone, once the host ticks the box to say they mean it. */
 export function CancelEventForm({ action }: { action: (previous: ManageNotice, formData: FormData) => Promise<ManageNotice> }) {
+  const copy = MANAGE_COPY[useLocale()];
   const [state, formAction, pending] = useActionState(action, idle);
   return (
     <form action={formAction} className="grid gap-3">

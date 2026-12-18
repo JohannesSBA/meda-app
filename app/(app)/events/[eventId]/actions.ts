@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
-import { BOOKING_COPY as copy } from "@/lib/booking-copy";
+import { BOOKING_COPY } from "@/lib/booking-copy";
+import { getLocale } from "@/lib/i18n/server";
 import { bookSpots, cancelMyBooking } from "@/lib/bookings/service";
 import { withErrorReporting } from "@/lib/errors";
 import { payForBooking } from "@/lib/payments/service";
@@ -31,6 +32,7 @@ export const bookSpotsAction = withErrorReporting(
       now: new Date(),
     });
     if (!result.ok) {
+      const copy = BOOKING_COPY[await getLocale()];
       const reason = copy.refusals[result.reason];
       return { error: result.spotsLeft === undefined ? reason : `${reason} ${copy.spotsLeftNow(result.spotsLeft)}` };
     }
@@ -55,6 +57,7 @@ async function goToCheckout(user: { id: string; name: string; email: string }, e
   const result = await payForBooking({ payer: { id: user.id, name: user.name, email: user.email }, eventId, now: new Date() });
   if (!result.ok) {
     refresh();
+    const copy = BOOKING_COPY[await getLocale()];
     return { error: result.reason === "payments-off" ? copy.paymentsOff : copy.refusals[result.reason] };
   }
   redirect(result.checkoutUrl);
@@ -68,7 +71,7 @@ export const cancelBookingAction = withErrorReporting(
     if (!user) redirect(SIGN_IN_PATH);
 
     const result = await cancelMyBooking({ userId: user.id, eventId: readEventId(formData), now: new Date() });
-    if (!result.ok) return { error: copy.refusals[result.reason] };
+    if (!result.ok) return { error: BOOKING_COPY[await getLocale()].refusals[result.reason] };
     refresh();
     return { error: null };
   },

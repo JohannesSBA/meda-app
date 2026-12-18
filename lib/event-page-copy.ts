@@ -1,7 +1,8 @@
 import { formatEtb } from "@/lib/format";
+import { defineCopies } from "@/lib/i18n/copy";
 
 /** Words on an event's own page, in one place so they can be translated later. */
-export const EVENT_PAGE_COPY = {
+const event_page_copy_en = {
   metaTitle: (title: string) => `${title} · Meda`,
   notFound: {
     title: "We couldn't find that event",
@@ -49,3 +50,53 @@ export const EVENT_PAGE_COPY = {
     description: (when: string, place: string) => `${when} · ${place}`,
   },
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const EVENT_PAGE_COPY = defineCopies(event_page_copy_en, {
+  metaTitle: (title: string) => `${title} · Meda`,
+  notFound: {
+    title: "ያንን ዝግጅት ማግኘት አልቻልንም",
+    body: "ተሰርዞ ሊሆን ይችላል፤ ወይም ሊንኩ ትክክል አይደለም።",
+    browse: "የሚመጡ ዝግጅቶችን ይመልከቱ",
+  },
+  loading: "ዝግጅቱ እየተጫነ ነው",
+  back: "ሁሉም ዝግጅቶች",
+  when: "መቼ",
+  where: "የት",
+  price: "ዋጋ",
+  spots: "ቦታዎች",
+  host: "አዘጋጅ",
+  unknownHost: "የMeda አዘጋጅ",
+  group: "ቡድን",
+  membersOnlyGame: (group: string) => `${group} (ለአባላት ብቻ)`,
+  pricePerSpot: (santim: number) => (santim === 0 ? "ነጻ" : `በአንድ ቦታ ${formatEtb(santim, "am")}`),
+  spotsLeft: (left: number, capacity: number) =>
+    left === 0 ? `ሞልቷል · ${capacity}ቱም ተይዘዋል` : `ከ${capacity} ${left} ቀርተዋል`,
+  minutes: (minutes: number) => {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    if (hours === 0) return `${rest} ደቂቃ`;
+    return rest === 0 ? `${hours} ሰዓት` : `${hours} ሰዓት ${rest} ደቂቃ`;
+  },
+  mapTitle: (venue: string) => `የ${venue} ካርታ`,
+  directions: "አቅጣጫ",
+  actions: {
+    signInToBook: "ቦታ ለመያዝ ይግቡ",
+    hosting: "ይህን ዝግጅት እርስዎ ያዘጋጁታል።",
+    yourEvents: "ዝግጅቶችዎን ይመልከቱ",
+    checkIn: "ተሳታፊዎችን ያስገቡ",
+    manage: "ዝግጅቱን ያስተዳድሩ",
+    cancelled: "ይህ ዝግጅት ተሰርዟል።",
+    finished: "ይህ ዝግጅት አልቋል።",
+    started: "ይህ ዝግጅት ጀምሯል፤ ቦታ ማስያዝ ተዘግቷል።",
+    full: "ይህ ዝግጅት ሞልቷል።",
+  },
+  error: {
+    title: "ይህ ዝግጅት አልተጫነም",
+    body: "በእኛ በኩል ችግር ተፈጥሯል፤ ለቡድናችን ተነግሯል። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    retry: "እንደገና ይሞክሩ",
+  },
+  share: {
+    description: (when: string, place: string) => `${when} · ${place}`,
+  },
+});

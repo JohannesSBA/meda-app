@@ -22,4 +22,10 @@ describe("Pager", () => {
     render(<Pager page={{ page: 1, hasNextPage: true }} hrefFor={hrefFor} />);
     expect(screen.queryByRole("link", { name: "Previous page" })).not.toBeInTheDocument();
   });
+
+  it("speaks Amharic when asked", () => {
+    render(<Pager page={{ page: 2, hasNextPage: true }} hrefFor={hrefFor} locale="am" />);
+    expect(screen.getByRole("navigation", { name: "ገጾች" })).toHaveTextContent("ገጽ 2");
+    expect(screen.getByRole("link", { name: "ቀጣይ ገጽ" })).toHaveAttribute("href", "/list?page=3");
+  });
 });

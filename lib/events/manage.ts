@@ -7,6 +7,7 @@ import type { NewEventInput } from "@/lib/events/new-event";
 import { notify } from "@/lib/notifications/queries";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
+import type { Locale } from "@/lib/i18n/locales";
 
 /**
  * A host's changes to their own event (issue #32), each in one transaction with the event row
@@ -33,7 +34,7 @@ export type EditResult = (EditDecision & { ok: false }) | { ok: false; reason: "
 /** Saves the host's edit, and notifies everyone booked when the time or the place changed. */
 export async function editHostedEvent(
   db: Database,
-  { eventId, hostId, input, now }: { eventId: string; hostId: string; input: NewEventInput; now: Date },
+  { eventId, hostId, input, now, locale }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale },
 ): Promise<EditResult> {
   if (!hostId) throw new Error("editHostedEvent needs the host's id");
   return db.transaction(async (tx) => {
@@ -41,7 +42,7 @@ export async function editHostedEvent(
     if (!current) return { ok: false, reason: "not-host" };
     const heldSpots = await liveSpotsTaken(tx, { eventId, exceptUserId: "", now });
     const guests = await liveGuestIds(tx, { eventId, now });
-    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: guests.length > 0, now });
+    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: guests.length > 0, now, locale });
     if (!decision.ok) return decision;
 
     await tx.update(events).set(input).where(eq(events.id, eventId));

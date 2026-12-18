@@ -3,11 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { CheckInDesk } from "@/app/(app)/events/[eventId]/check-in/_components/check-in-desk";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { eventPath } from "@/lib/routes";
-import { CHECK_IN_COPY as copy } from "@/lib/ticket-copy";
+import { CHECK_IN_COPY } from "@/lib/ticket-copy";
 import { loadCheckInList } from "@/lib/tickets/service";
+import { getLocale } from "@/lib/i18n/server";
 
 /** Loads the guest list for the event's host; anyone else gets the not-found screen. */
 export async function CheckInScreen({ params }: { params: PageProps<"/events/[eventId]/check-in">["params"] }) {
+  const copy = CHECK_IN_COPY[await getLocale()];
   const { eventId } = await params;
   const user = await getSignedInUser();
   if (!user) redirect(SIGN_IN_PATH);

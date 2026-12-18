@@ -26,7 +26,7 @@ const { default: NewEventPage } = await import("@/app/(app)/events/new/page");
 
 /** Renders the page and awaits its async part, the way the Suspense boundary would. */
 async function renderPage(params: Record<string, string> = {}) {
-  const page = NewEventPage({ searchParams: Promise.resolve(params), params: Promise.resolve({}) } as PageProps<"/events/new">);
+  const page = await NewEventPage({ searchParams: Promise.resolve(params), params: Promise.resolve({}) } as PageProps<"/events/new">);
   const suspense = page.props.children[1];
   render(await suspense.props.children.type(suspense.props.children.props));
 }

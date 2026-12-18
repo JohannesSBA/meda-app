@@ -1,7 +1,8 @@
+import { defineCopies } from "@/lib/i18n/copy";
 /** How many rows a server-paginated list shows per page (AGENTS.md §10). */
 export const PAGE_SIZE = 20;
 
-export const PAGER_COPY = {
+const pager_copy_en = {
   label: "Pages",
   previous: "Previous page",
   next: "Next page",
@@ -35,3 +36,11 @@ export function pageWindow(page: number, pageSize = PAGE_SIZE): { limit: number;
 export function toPage<T>(rows: readonly T[], page: number, pageSize = PAGE_SIZE): Page<T> {
   return { items: rows.slice(0, pageSize), page, hasNextPage: rows.length > pageSize };
 }
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const PAGER_COPY = defineCopies(pager_copy_en, {
+  label: "ገጾች",
+  previous: "ያለፈው ገጽ",
+  next: "ቀጣይ ገጽ",
+  pageOf: (page) => `ገጽ ${page}`,
+});

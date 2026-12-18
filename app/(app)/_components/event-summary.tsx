@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { kindName } from "@/lib/events/categories";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortDate, formatTimeRange } from "@/lib/format";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /** The event fields a list row shows. */
 export type EventSummaryData = {
@@ -15,17 +17,27 @@ export type EventSummaryData = {
 /**
  * One event in a signed-in list: what, when (in Addis Ababa time), where and the price.
  * `note` is a short line about the person's part in it, such as "Hosting". With `href`, the
- * title links to the event's page.
+ * title links to the event's page. Dates, the price and the kind read in `locale`.
  */
-export function EventSummary({ event, note, href }: { event: EventSummaryData; note?: string; href?: string }) {
+export function EventSummary({
+  event,
+  note,
+  href,
+  locale = DEFAULT_LOCALE,
+}: {
+  event: EventSummaryData;
+  note?: string;
+  href?: string;
+  locale?: Locale;
+}) {
   const iso = event.startsAt.toISOString();
   return (
     <article className="grid gap-x-6 gap-y-1 py-4 md:grid-cols-[11rem_1fr_auto] md:items-baseline">
       <p className="text-base text-muted md:text-ink">
         <time dateTime={iso}>
-          <span className="font-semibold">{formatShortDate(iso)}</span>
+          <span className="font-semibold">{formatShortDate(iso, locale)}</span>
           <span className="block md:mt-0.5">
-            {formatTimeRange(iso, event.durationMinutes)} {ADDIS_ABABA_ZONE_LABEL}
+            {formatTimeRange(iso, event.durationMinutes, locale)} {ADDIS_ABABA_ZONE_LABEL}
           </span>
         </time>
       </p>
@@ -43,11 +55,11 @@ export function EventSummary({ event, note, href }: { event: EventSummaryData; n
           )}
         </h3>
         <p className="text-base text-muted">
-          {event.kind} · {event.venue}, {event.area}
+          {kindName(event.kind, locale)} · {event.venue}, {event.area}
         </p>
         {note ? <p className="mt-1 text-base font-medium">{note}</p> : null}
       </div>
-      <p className="text-base font-semibold tabular-nums md:text-right">{formatEtb(event.priceSantim)}</p>
+      <p className="text-base font-semibold tabular-nums md:text-right">{formatEtb(event.priceSantim, locale)}</p>
     </article>
   );
 }

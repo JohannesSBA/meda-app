@@ -1,5 +1,6 @@
+import { defineCopies } from "@/lib/i18n/copy";
 /** Words on the "Host an event" form, in one place so they can be translated later. */
-export const EVENT_FORM_COPY = {
+const event_form_copy_en = {
   metaTitle: "Host an event · Meda",
   title: "Host an event",
   intro: "Set the time, place, price and spots. People can find and book it as soon as you publish.",
@@ -58,3 +59,64 @@ export const EVENT_FORM_COPY = {
     summary: "Fix the highlighted fields and try again.",
   },
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
+  metaTitle: "ዝግጅት ያዘጋጁ · Meda",
+  title: "ዝግጅት ያዘጋጁ",
+  intro: "ሰዓቱን፣ ቦታውን፣ ዋጋውን እና የቦታዎችን ብዛት ያስገቡ። እንዳተሙት ሰዎች ማግኘትና ቦታ መያዝ ይችላሉ።",
+  group: {
+    legend: (name: string) => `ለ${name} የሚሆን ዝግጅት`,
+    intro: (name: string) => `እንዳተሙት የ${name} አባላት ይነገራቸዋል።`,
+    membersOnly: "ቦታ መያዝ የሚችሉት የቡድኑ አባላት ብቻ ናቸው",
+    membersOnlyHint: "ማንም ሰው እንዲያገኘውና ቦታ እንዲይዝ ይህን ሳይመርጡ ይተዉት።",
+    notOrganizer: "የቡድኑን ዝግጅቶች ማቀድ የሚችሉት አስተባባሪዎቹ ብቻ ናቸው።",
+  },
+  fields: {
+    title: { label: "ስም", hint: "ሰዎች የሚያዩት፤ ለምሳሌ “የቅዳሜ ጠዋት ሩጫ” ወይም “የዓርብ ምሽት 5 ለ 5”።" },
+    kind: { label: "ዓይነት", placeholder: "ዓይነት ይምረጡ" },
+    venue: { label: "ቦታ", hint: "ሜዳው፣ መናፈሻው፣ ስቱዲዮው ወይም አዳራሹ።" },
+    area: { label: "አካባቢ", hint: "ሰፈሩ፤ ለምሳሌ ቦሌ ወይም ካዛንቺስ።" },
+    location: { label: "በካርታ ላይ ምልክት", hint: "ቦታው ያለበትን ካርታ ላይ ይንኩ፤ ወይም አካባቢዎን ይጠቀሙ።" },
+    date: { label: "ቀን" },
+    time: { label: "የመጀመሪያ ሰዓት (EAT)" },
+    durationMinutes: { label: "ርዝመት" },
+    priceEtb: { label: "ዋጋ በአንድ ቦታ (ብር)", hint: "ለነጻ ዝግጅት 0 ላይ ይተዉት።" },
+    capacity: { label: "ቦታዎች", hint: "ስንት ሰው ቦታ መያዝ ይችላል።" },
+  },
+  duration: (minutes: number) => {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    if (hours === 0) return `${rest} ደቂቃ`;
+    const h = `${hours} ሰዓት`;
+    return rest === 0 ? h : `${h} ${rest} ደቂቃ`;
+  },
+  useMyLocation: "አካባቢዬን ተጠቀም",
+  locating: "እርስዎን በመፈለግ ላይ…",
+  locationFailed: "አካባቢዎን ማግኘት አልቻልንም። በምትኩ ካርታውን ይንኩ።",
+  pinned: (latitude: number, longitude: number) => `ምልክት የተደረገበት፦ ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
+  notPinned: "እስካሁን ምልክት የለም",
+  mapLabel: "ካርታ፦ የቦታውን ምልክት ለማድረግ ይንኩ",
+  coordinates: { toggle: "በምትኩ መጋጠሚያዎችን ያስገቡ", latitude: "ኬክሮስ", longitude: "ኬንትሮስ" },
+  submit: "ዝግጅቱን አትም",
+  submitting: "በማተም ላይ…",
+  errors: {
+    titleRequired: "ለዝግጅቱ ስም ይስጡት።",
+    kindRequired: "ዓይነት ይምረጡ።",
+    venueRequired: "የት እንደሚካሄድ ይግለጹ።",
+    areaRequired: "አካባቢውን ያስገቡ።",
+    pinRequired: "ሰዎች ቦታውን እንዲያገኙ ካርታው ላይ ምልክት ያድርጉ።",
+    dateRequired: "ቀን ይምረጡ።",
+    timeRequired: "የመጀመሪያ ሰዓት ይምረጡ።",
+    dateInvalid: "ያ ቀን ወይም ሰዓት የለም።",
+    inThePast: "ከአሁን ቢያንስ 15 ደቂቃ በኋላ ያለ ሰዓት ይምረጡ።",
+    durationRequired: "ምን ያህል እንደሚቆይ ይምረጡ።",
+    priceInvalid: "ዋጋውን በብር ያስገቡ፤ ለምሳሌ 150 ወይም 150.50።",
+    priceTooHigh: (max: number) => `ዋጋው ከ${max.toLocaleString("en-US")} ብር በታች መሆን አለበት።`,
+    capacityRange: (min: number, max: number) => `የቦታዎች ብዛት ከ${min} እስከ ${max} ያለ ሙሉ ቁጥር መሆን አለበት።`,
+    belowBooked: (held: number) => `ሰዎች አስቀድመው ${held} ቦታዎች ይዘዋል፤ ስለዚህ ቢያንስ ${held} መሆን አለበት።`,
+    priceLocked: "ሰዎች በዚህ ዋጋ አስቀድመው ቦታ ይዘዋል፤ ስለዚህ ሊቀየር አይችልም።",
+    tooLong: (max: number) => `ከ${max} ቁምፊዎች በታች ያድርጉት።`,
+    summary: "ምልክት የተደረገባቸውን መስኮች አስተካክለው እንደገና ይሞክሩ።",
+  },
+});
