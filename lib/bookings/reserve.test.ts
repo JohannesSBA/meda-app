@@ -145,6 +145,12 @@ describe("reserveSpots and cancelSpots", () => {
     expect((await db.select().from(payments))[0].status).toBe("refund_due");
   });
 
+  it("refuses to book an event the host has cancelled, even from a form opened before", async () => {
+    const eventId = await addEvent({ cancelledAt: now });
+    expect(await reserveSpots(db, { eventId, user: guest, spots: 1, now })).toEqual({ ok: false, reason: "cancelled" });
+    expect(await db.select().from(bookings)).toHaveLength(0);
+  });
+
   it("refuses to cancel once the event has started", async () => {
     const eventId = await addEvent();
     await reserveSpots(db, { eventId, user: guest, spots: 1, now });

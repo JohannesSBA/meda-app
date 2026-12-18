@@ -1,4 +1,4 @@
-import { and, asc, between, eq, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, ilike, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { bookings, events, userProfiles, type EventRow } from "@/lib/db/schema";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
@@ -34,7 +34,7 @@ function wordMatches(word: string): SQL {
 }
 
 /**
- * Events that haven't finished yet and match every word of `query`, soonest first.
+ * Events that haven't finished (or been cancelled) and match every word of `query`, soonest first.
  * An empty query lists every event that hasn't finished.
  */
 export async function searchEvents(
@@ -45,7 +45,7 @@ export async function searchEvents(
   const rows = await db
     .select()
     .from(events)
-    .where(and(sql`not ${finishedSql(now)}`, ...searchWords(query).map(wordMatches)))
+    .where(and(sql`not ${finishedSql(now)}`, isNull(events.cancelledAt), ...searchWords(query).map(wordMatches)))
     .orderBy(asc(events.startsAt), asc(events.id))
     .limit(limit)
     .offset(offset);
@@ -165,6 +165,7 @@ export async function listEventsInArea(
         between(events.latitude, bounds.south, bounds.north),
         between(events.longitude, bounds.west, bounds.east),
         sql`not ${finishedSql(now)}`,
+        isNull(events.cancelledAt),
       ),
     )
     .orderBy(asc(events.startsAt), asc(events.id))

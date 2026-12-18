@@ -45,7 +45,9 @@ export const EVENT_FORM_COPY = {
     priceInvalid: "Enter a price in ETB, like 150 or 150.50.",
     priceTooHigh: (max: number) => `Keep the price under ${max.toLocaleString("en-US")} ETB.`,
     capacityRange: (min: number, max: number) => `Spots must be a whole number from ${min} to ${max}.`,
+    belowBooked: (held: number) => `People already hold ${held} spots, so there must be at least ${held}.`,
+    priceLocked: "People have already booked at this price, so it can't change.",
     tooLong: (max: number) => `Keep it under ${max} characters.`,
-    summary: "Fix the highlighted fields and publish again.",
+    summary: "Fix the highlighted fields and try again.",
   },
 } as const;

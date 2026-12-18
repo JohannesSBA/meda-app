@@ -22,7 +22,14 @@ export function isLiveBooking(booking: BookingState, now: Date): boolean {
   return booking.holdExpiresAt === null || booking.holdExpiresAt.getTime() > now.getTime();
 }
 
-export type BookingRefusal = "not-found" | "started" | "host" | "already-booked" | "invalid-spots" | "not-enough-spots";
+export type BookingRefusal =
+  | "not-found"
+  | "cancelled"
+  | "started"
+  | "host"
+  | "already-booked"
+  | "invalid-spots"
+  | "not-enough-spots";
 
 export type BookingDecision =
   | { ok: true; status: "confirmed" | "pending"; holdExpiresAt: Date | null }
@@ -41,7 +48,7 @@ export function decideBooking({
   spots,
   now,
 }: {
-  event: Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity"> | null;
+  event: Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt"> | null;
   taken: number;
   existing: BookingState | null;
   userId: string;
@@ -50,6 +57,7 @@ export function decideBooking({
 }): BookingDecision {
   if (!userId) throw new Error("decideBooking needs the person's id");
   if (!event) return { ok: false, reason: "not-found" };
+  if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (hasStarted(event, now)) return { ok: false, reason: "started" };
   if (event.organizerId === userId) return { ok: false, reason: "host" };
   if (existing && isLiveBooking(existing, now)) return { ok: false, reason: "already-booked" };

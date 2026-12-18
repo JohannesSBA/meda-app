@@ -3,13 +3,14 @@ import { actionClassName } from "@/components/ui/action-styles";
 import { SIGN_IN_PATH } from "@/lib/auth/server";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import type { EventViewerRole } from "@/lib/events/rules";
-import { checkInPath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { checkInPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 const copy = EVENT_PAGE_COPY.actions;
 
 export type EventActionState = {
   role: EventViewerRole;
   isFinished: boolean;
+  isCancelled: boolean;
   /** Started but not finished: guests still see their booking, but nobody can book or cancel. */
   hasStarted: boolean;
   spotsLeft: number;
@@ -23,13 +24,17 @@ export type EventActionState = {
  * asked to sign in, and a finished or full event says so. Guests get `booking` (issue #29).
  */
 export function EventAction({ state, booking }: { state: EventActionState; booking?: React.ReactNode }) {
+  if (state.isCancelled) return <p className="text-lg font-medium">{copy.cancelled}</p>;
   if (state.isFinished) return <p className="text-lg font-medium">{copy.finished}</p>;
   if (state.role === "host") {
     return (
       <div className="grid gap-3">
         <p className="text-lg font-medium">{copy.hosting}</p>
         <div className="flex flex-wrap gap-3">
-          <Link href={checkInPath(state.eventId)} className={actionClassName("primary")}>
+          <Link href={managePath(state.eventId)} className={actionClassName("primary")}>
+            {copy.manage}
+          </Link>
+          <Link href={checkInPath(state.eventId)} className={actionClassName("quiet")}>
             {copy.checkIn}
           </Link>
           <Link href={SIGNED_IN_ROUTES.myEvents} className={actionClassName("quiet")}>

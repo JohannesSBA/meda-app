@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addisAbabaDate, addisAbabaToUtc } from "@/lib/time";
+import { addisAbabaDate, addisAbabaTime, addisAbabaToUtc } from "@/lib/time";
 
 describe("addisAbabaToUtc", () => {
   it("subtracts three hours, across midnight too", () => {
@@ -25,5 +25,14 @@ describe("addisAbabaDate", () => {
   it("is the local date, which runs three hours ahead of UTC", () => {
     expect(addisAbabaDate(new Date("2026-12-18T20:59:00Z"))).toBe("2026-12-18");
     expect(addisAbabaDate(new Date("2026-12-18T21:00:00Z"))).toBe("2026-12-19");
+  });
+});
+
+describe("addisAbabaTime", () => {
+  it("shows the wall-clock time in Addis Ababa, and round-trips with addisAbabaToUtc", () => {
+    const at = new Date("2026-12-19T13:00:00Z");
+    expect(addisAbabaTime(at)).toBe("16:00");
+    expect(addisAbabaToUtc(addisAbabaDate(at), addisAbabaTime(at))).toEqual(at);
+    expect(addisAbabaTime(new Date("2026-12-19T22:30:00Z"))).toBe("01:30");
   });
 });

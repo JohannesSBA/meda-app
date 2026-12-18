@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { decideBooking, decideCancel, isLiveBooking, PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
 
 const NOW = new Date("2026-12-18T09:00:00Z");
-const event = { organizerId: "host", startsAt: new Date("2026-12-19T13:00:00Z"), priceSantim: 15000, capacity: 10 };
+const event = {
+  organizerId: "host",
+  startsAt: new Date("2026-12-19T13:00:00Z"),
+  priceSantim: 15000,
+  capacity: 10,
+  cancelledAt: null,
+};
 const base = { event, taken: 0, existing: null, userId: "player", spots: 2, now: NOW };
 
 describe("isLiveBooking", () => {
@@ -34,6 +40,10 @@ describe("decideBooking", () => {
   it("takes the last spots exactly, and refuses one more", () => {
     expect(decideBooking({ ...base, taken: 8 }).ok).toBe(true);
     expect(decideBooking({ ...base, taken: 9 })).toEqual({ ok: false, reason: "not-enough-spots", spotsLeft: 1 });
+  });
+
+  it("refuses cancelled events", () => {
+    expect(decideBooking({ ...base, event: { ...event, cancelledAt: NOW } })).toEqual({ ok: false, reason: "cancelled" });
   });
 
   it("refuses unknown, started and own events, double bookings and bad spot counts", () => {

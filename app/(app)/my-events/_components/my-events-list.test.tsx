@@ -84,6 +84,9 @@ describe("MyEventsList", () => {
     ]);
     expect(upcoming[0]).toHaveTextContent("You're hosting");
     expect(upcoming[1]).toHaveTextContent("Booked 2 spots · waiting for payment");
+    // Hosts go straight to managing their event; guests to the event page.
+    expect(within(upcoming[0]).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/events\/[0-9a-f-]{36}\/manage$/));
+    expect(within(upcoming[1]).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/events\/[0-9a-f-]{36}$/));
 
     const finished = within(screen.getByRole("region", { name: "Finished" })).getAllByRole("listitem");
     expect(finished).toHaveLength(1);

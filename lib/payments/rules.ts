@@ -87,18 +87,25 @@ export function settlePaidBooking({
   booking,
   event,
   chargedSpots,
+  chargedSantim,
   alreadyPaid,
   takenByOthers,
   now,
 }: {
   booking: BookingState & { spots: number };
-  event: { capacity: number; startsAt: Date };
+  event: { capacity: number; startsAt: Date; cancelledAt: Date | null; priceSantim: number };
   chargedSpots: number;
+  /** What this payment charged, in santim. */
+  chargedSantim: number;
   alreadyPaid: boolean;
   takenByOthers: number;
   now: Date;
 }): "confirm" | "refund_due" {
+  // The host cancelled the event while the guest was paying: there is nothing to confirm.
+  if (event.cancelledAt !== null) return "refund_due";
   if (alreadyPaid || booking.spots !== chargedSpots) return "refund_due";
+  // The host changed the price after this checkout started: it no longer pays for the booking.
+  if (chargedSantim < booking.spots * event.priceSantim) return "refund_due";
   if (takenByOthers + booking.spots > event.capacity) return "refund_due";
   if (!isLiveBooking(booking, now) && event.startsAt.getTime() <= now.getTime()) return "refund_due";
   return "confirm";

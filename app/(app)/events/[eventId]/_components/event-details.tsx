@@ -27,7 +27,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const saved = user && role === "guest" ? await loadMyBooking(event.id, user.id) : null;
   const booking = saved && isLiveBooking(saved, now) ? saved : null;
   const started = hasStarted(event, now);
-  const state = { role, eventId: event.id, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null };
+  const state = { role, eventId: event.id, isCancelled: event.cancelledAt !== null, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null };
 
   return (
     <article className="grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">

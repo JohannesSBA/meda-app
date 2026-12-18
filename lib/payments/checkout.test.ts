@@ -6,6 +6,7 @@ import type { Database } from "@/lib/db/client";
 import { bookings, events, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { PaymentGateway } from "@/lib/payments/chapa";
+import { cancelHostedEvent } from "@/lib/events/manage";
 import { confirmPayment, startCheckout } from "@/lib/payments/checkout";
 import type { VerifiedTransaction } from "@/lib/payments/rules";
 
@@ -182,6 +183,19 @@ describe("startCheckout and confirmPayment", () => {
 
     expect(result).toMatchObject({ outcome: "refund_due", settledNow: true });
     expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0].status).toBe("pending");
+  });
+
+  it("owes the money back, without reviving the booking, when the host cancelled while the guest paid", async () => {
+    const eventId = await heldBooking(2);
+    const gateway = fakeGateway();
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls });
+    if (!started.ok) throw new Error("expected a checkout");
+    expect(await cancelHostedEvent(db, { eventId, hostId: game.organizerId as string, now })).toMatchObject({ ok: true });
+
+    const result = await confirmPayment(db, gateway, { txRef: started.txRef, now });
+
+    expect(result).toMatchObject({ outcome: "refund_due", settledNow: true });
+    expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0].status).toBe("cancelled");
   });
 
   it("owes the money back when the guest rebooked more spots after an old checkout", async () => {

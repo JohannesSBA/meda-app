@@ -2,10 +2,17 @@ import "server-only";
 import { io } from "next/cache";
 import { cache } from "react";
 import { getDb } from "@/lib/db/client";
-import { withErrorReporting } from "@/lib/errors";
+import { reportError, withErrorReporting } from "@/lib/errors";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { getEventDetails, insertEvent } from "@/lib/events/queries";
-import { rememberPerson } from "@/lib/people/queries";
+import { appUrl } from "@/lib/app-url";
+import { isLiveBooking } from "@/lib/bookings/rules";
+import { appEmailSender } from "@/lib/email/app-sender";
+import type { EmailMessage } from "@/lib/email/send-email";
+import { eventCancelledEmail, eventChangedEmail, HOST_MESSAGE_MAX, hostMessageEmail } from "@/lib/events/emails";
+import { cancelHostedEvent, editHostedEvent, listAttendees, type CancelEventResult, type EditResult } from "@/lib/events/manage";
+import { contactsFor, rememberPerson } from "@/lib/people/queries";
+import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 
 /**
  * One event's details for its page and its metadata. Wrapped in React's `cache` so the page and
@@ -36,4 +43,90 @@ export const hostEvent = withErrorReporting(
       await rememberPerson(tx, { userId: host.id, name: host.name, now });
       return insertEvent(tx, { organizerId: host.id, input });
     }),
+);
+
+/** The host's manage screen: the event and everyone who booked. Null for anyone but the host. */
+export const loadManageView = withErrorReporting(
+  ({ eventId, hostId }: { eventId: string; hostId: string; now: Date }) => ({ operation: "events.manage_view", userId: hostId, details: { eventId } }),
+  async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }) => {
+    const db = getDb();
+    const details = await getEventDetails(db, eventId, now);
+    if (!details || details.event.organizerId !== hostId) return null;
+    return { event: details.event, spotsTaken: details.spotsTaken, attendees: await listAttendees(db, eventId) };
+  },
+);
+
+/** Emails `userIds` (those Meda has an address for); a failed email is reported, never fatal. Returns how many went out. */
+async function emailGuests(
+  userIds: string[],
+  build: (contact: { userId: string; name: string; email: string }) => EmailMessage,
+  eventId: string,
+): Promise<number> {
+  const send = appEmailSender();
+  if (!send || userIds.length === 0) return 0;
+  const contacts = await contactsFor(getDb(), userIds);
+  let delivered = 0;
+  for (const contact of contacts) {
+    if (!contact.email) continue;
+    try {
+      await send(build({ userId: contact.userId, name: contact.name, email: contact.email }));
+      delivered += 1;
+    } catch (error) {
+      await reportError(error, { operation: "events.guest_email", userId: contact.userId, details: { eventId } });
+    }
+  }
+  return delivered;
+}
+
+/** Saves the host's edit; guests are notified and emailed when the time or the place moved. */
+export const saveEventEdit = withErrorReporting(
+  ({ eventId, hostId }: { eventId: string; hostId: string; input: NewEventInput; now: Date }) => ({ operation: "events.edit", userId: hostId, details: { eventId } }),
+  async ({ eventId, hostId, input, now }: { eventId: string; hostId: string; input: NewEventInput; now: Date }): Promise<EditResult> => {
+    const result = await editHostedEvent(getDb(), { eventId, hostId, input, now });
+    if (result.ok) {
+      await emailGuests(result.notifiedGuestIds, ({ name, email }) => eventChangedEmail({ to: email, name, event: input, link: appUrl(eventPath(eventId)) }), eventId);
+    }
+    return result;
+  },
+);
+
+/** Cancels the host's event: guests are notified and emailed, and the owner is alerted about refunds. */
+export const cancelEvent = withErrorReporting(
+  ({ eventId, hostId }: { eventId: string; hostId: string; now: Date }) => ({ operation: "events.cancel", userId: hostId, details: { eventId } }),
+  async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }): Promise<CancelEventResult> => {
+    const db = getDb();
+    const details = await getEventDetails(db, eventId, now);
+    // Read before cancelling: afterwards their payments are refund_due, not paid.
+    const paidGuests = new Set((await listAttendees(db, eventId)).filter((row) => row.paid).map((row) => row.userId));
+    const result = await cancelHostedEvent(db, { eventId, hostId, now });
+    if (!result.ok || !details) return result;
+    if (result.refundDue.length > 0) {
+      await reportError(new Error("A host cancelled an event with paid bookings; refund them in Chapa"), {
+        operation: "payments.refund_due",
+        userId: hostId,
+        details: { eventId, txRefs: result.refundDue },
+      });
+    }
+    await emailGuests(
+      result.cancelledGuestIds,
+      ({ userId, name, email }) =>
+        eventCancelledEmail({ to: email, name, event: details.event, paid: paidGuests.has(userId), link: appUrl(EVENT_SEARCH_PATH) }),
+      eventId,
+    );
+    return result;
+  },
+);
+
+/** Emails a short note from the host to everyone holding spots. Returns how many were emailed. */
+export const messageGuests = withErrorReporting(
+  ({ eventId, hostId }: { eventId: string; hostId: string; note: string; now: Date }) => ({ operation: "events.message_guests", userId: hostId, details: { eventId } }),
+  async ({ eventId, hostId, note, now }: { eventId: string; hostId: string; note: string; now: Date }): Promise<{ ok: true; sent: number } | { ok: false; reason: "not-host" | "empty" }> => {
+    const text = note.trim();
+    if (!text || text.length > HOST_MESSAGE_MAX) return { ok: false, reason: "empty" };
+    const view = await loadManageView({ eventId, hostId, now });
+    if (!view) return { ok: false, reason: "not-host" };
+    const guests = [...new Set(view.attendees.filter((row) => isLiveBooking(row, now)).map((row) => row.userId))];
+    const sent = await emailGuests(guests, ({ name, email }) => hostMessageEmail({ to: email, name, event: view.event, note: text, link: appUrl(eventPath(eventId)) }), eventId);
+    return { ok: true, sent };
+  },
 );

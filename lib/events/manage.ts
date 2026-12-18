@@ -1,0 +1,116 @@
+import { and, asc, eq, sql } from "drizzle-orm";
+import { liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
+import type { Database } from "@/lib/db/client";
+import { bookings, events, payments, userProfiles, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { decideEventCancel, decideEventEdit, type EditDecision, type EditRefusal } from "@/lib/events/manage-rules";
+import type { NewEventInput } from "@/lib/events/new-event";
+import { notify } from "@/lib/notifications/queries";
+import { markRefundDue } from "@/lib/payments/queries";
+import { isUuid } from "@/lib/uuid";
+
+/**
+ * A host's changes to their own event (issue #32), each in one transaction with the event row
+ * locked, so bookings can't slip in between the check and the write.
+ */
+
+async function lockHostedEvent(tx: Database, { eventId, hostId }: { eventId: string; hostId: string }): Promise<EventRow | null> {
+  if (!isUuid(eventId)) return null;
+  const [row] = await tx.select().from(events).where(eq(events.id, eventId)).for("update");
+  return row && row.organizerId === hostId ? row : null;
+}
+
+/** People holding spots at the event at `now`. */
+async function liveGuestIds(tx: Database, { eventId, now }: { eventId: string; now: Date }): Promise<string[]> {
+  const rows = await tx
+    .select({ userId: bookings.userId })
+    .from(bookings)
+    .where(and(eq(bookings.eventId, eventId), liveBookingSql("bookings", now)));
+  return rows.map((row) => row.userId);
+}
+
+export type EditResult = (EditDecision & { ok: false }) | { ok: false; reason: "not-host" } | { ok: true; notifiedGuestIds: string[] };
+
+/** Saves the host's edit, and notifies everyone booked when the time or the place changed. */
+export async function editHostedEvent(
+  db: Database,
+  { eventId, hostId, input, now }: { eventId: string; hostId: string; input: NewEventInput; now: Date },
+): Promise<EditResult> {
+  if (!hostId) throw new Error("editHostedEvent needs the host's id");
+  return db.transaction(async (tx) => {
+    const current = await lockHostedEvent(tx, { eventId, hostId });
+    if (!current) return { ok: false, reason: "not-host" };
+    const heldSpots = await liveSpotsTaken(tx, { eventId, exceptUserId: "", now });
+    const guests = await liveGuestIds(tx, { eventId, now });
+    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: guests.length > 0, now });
+    if (!decision.ok) return decision;
+
+    await tx.update(events).set(input).where(eq(events.id, eventId));
+    if (!decision.notifyGuests) return { ok: true, notifiedGuestIds: [] };
+    for (const userId of guests) await notify(tx, { userId, kind: "event_changed", eventId });
+    return { ok: true, notifiedGuestIds: guests };
+  });
+}
+
+export type CancelEventResult =
+  | { ok: false; reason: EditRefusal | "not-host" }
+  | { ok: true; cancelledGuestIds: string[]; refundDue: string[] };
+
+/**
+ * Cancels the event: every live booking is cancelled and its guest notified, and paid bookings
+ * are flagged for a refund.
+ */
+export async function cancelHostedEvent(
+  db: Database,
+  { eventId, hostId, now }: { eventId: string; hostId: string; now: Date },
+): Promise<CancelEventResult> {
+  if (!hostId) throw new Error("cancelHostedEvent needs the host's id");
+  return db.transaction(async (tx) => {
+    const current = await lockHostedEvent(tx, { eventId, hostId });
+    if (!current) return { ok: false, reason: "not-host" };
+    const decision = decideEventCancel(current, now);
+    if (!decision.ok) return decision;
+
+    await tx.update(events).set({ cancelledAt: now }).where(eq(events.id, eventId));
+    const cancelled = await tx
+      .update(bookings)
+      .set({ status: "cancelled", holdExpiresAt: null, cancelledAt: now, updatedAt: now })
+      .where(and(eq(bookings.eventId, eventId), liveBookingSql("bookings", now)))
+      .returning({ id: bookings.id, userId: bookings.userId });
+    const refundDue: string[] = [];
+    for (const booking of cancelled) {
+      refundDue.push(...(await markRefundDue(tx, { bookingId: booking.id, now })));
+      await notify(tx, { userId: booking.userId, kind: "event_cancelled", eventId });
+    }
+    return { ok: true, cancelledGuestIds: cancelled.map((booking) => booking.userId), refundDue };
+  });
+}
+
+export type Attendee = {
+  bookingId: string;
+  userId: string;
+  name: string | null;
+  spots: number;
+  status: BookingStatus;
+  holdExpiresAt: Date | null;
+  paid: boolean;
+  checkedInAt: Date | null;
+};
+
+/** Everyone who booked, cancelled ones last, for the host's attendee list. */
+export async function listAttendees(db: Database, eventId: string): Promise<Attendee[]> {
+  return db
+    .select({
+      bookingId: bookings.id,
+      userId: bookings.userId,
+      name: userProfiles.name,
+      spots: bookings.spots,
+      status: bookings.status,
+      holdExpiresAt: bookings.holdExpiresAt,
+      paid: sql<boolean>`exists (select 1 from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid')`,
+      checkedInAt: bookings.checkedInAt,
+    })
+    .from(bookings)
+    .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
+    .where(eq(bookings.eventId, eventId))
+    .orderBy(sql`${bookings.status} = 'cancelled'`, asc(userProfiles.name), asc(bookings.createdAt));
+}

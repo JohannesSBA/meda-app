@@ -14,6 +14,10 @@ type NewEventFormProps = {
   action: (previous: NewEventFormState, formData: FormData) => Promise<NewEventFormState>;
   /** Today's date in Addis Ababa, the earliest the date picker offers. */
   minDate: string;
+  /** Starting values, when editing an event that exists (issue #32). */
+  initial?: Record<NewEventField, string>;
+  /** Button words; "Publish event" by default. */
+  submitLabels?: { idle: string; pending: string };
 };
 
 /** Props an input needs to show its label, hint and error together. */
@@ -41,17 +45,20 @@ function FieldMessage({ field, state, hint }: { field: NewEventField; state: New
   );
 }
 
-/** "Host an event": what, where (with a map pin), when, price and spots. Checked again on the server. */
-export function NewEventForm({ action, minDate }: NewEventFormProps) {
+/**
+ * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
+ * server. Also the host's edit form, started from `initial`.
+ */
+export function NewEventForm({ action, minDate, initial, submitLabels }: NewEventFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
-  const value = (field: NewEventField) => state?.values[field];
+  const value = (field: NewEventField) => state?.values[field] ?? initial?.[field];
   const fields = copy.fields;
 
   return (
     <form action={formAction} className="grid gap-8" noValidate>
       {state ? (
         <p role="alert" className="rounded-lg border border-clay px-4 py-3 text-base text-clay">
-          {copy.errors.summary}
+          {state.formError ?? copy.errors.summary}
         </p>
       ) : null}
 
@@ -166,7 +173,7 @@ export function NewEventForm({ action, minDate }: NewEventFormProps) {
       </section>
 
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
-        {isPending ? copy.submitting : copy.submit}
+        {isPending ? (submitLabels?.pending ?? copy.submitting) : (submitLabels?.idle ?? copy.submit)}
       </ActionButton>
     </form>
   );
