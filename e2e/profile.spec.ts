@@ -1,4 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { openTestDatabase } from "./database";
+import { data } from "./fixtures/tiny-png";
 import { signInAs } from "./session";
 
 test("sends signed-out visitors from the profile to sign in", async ({ page }) => {
@@ -17,7 +21,13 @@ test.describe("profile", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Abebe Bikila");
     await expect(page.getByRole("main").getByText("abebe@example.com")).toBeVisible();
     await expect(page.getByText("Choose a picture")).toBeVisible();
-    await expect(page.getByRole("link", { name: /Settings/ })).toHaveAttribute("href", "/settings");
+  });
+
+  test("the Settings link opens settings", async ({ page }) => {
+    await page.goto("/profile");
+    await page.getByRole("link", { name: /Settings/ }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
   });
 
   test("the account menu's View profile opens it", async ({ page }) => {
@@ -30,5 +40,37 @@ test.describe("profile", () => {
   test("the old account address opens the profile", async ({ page }) => {
     await page.goto("/account");
     await expect(page).toHaveURL(/\/profile$/);
+  });
+});
+
+test.describe("with an uploaded picture", () => {
+  // A person only this worker uses, so parallel tests sharing the database don't collide.
+  const userId = `e2e-${randomUUID()}`;
+  const database = openTestDatabase();
+  const version = Date.UTC(2026, 11, 18);
+
+  test.beforeAll(async () => {
+    await database.db
+      .insert(database.schema.profilePictures)
+      .values({ userId, contentType: "image/png", data, updatedAt: new Date(version) });
+  });
+
+  test.afterAll(async () => {
+    await database.db.delete(database.schema.profilePictures).where(eq(database.schema.profilePictures.userId, userId));
+    await database.close();
+  });
+
+  test("shows the stored picture in the header and on the profile", async ({ context, page, request }) => {
+    const image = `/api/profile-pictures/${userId}?v=${version}`;
+    await signInAs(context, { id: userId, name: "Abebe Bikila", email: "abebe@example.com", image });
+    await page.goto("/profile");
+
+    await expect(page.getByText("Change picture")).toBeVisible();
+    await expect(page.getByRole("main").locator("img")).toHaveJSProperty("complete", true);
+    expect(await page.getByRole("main").locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+    const response = await request.get(image);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("image/png");
   });
 });
