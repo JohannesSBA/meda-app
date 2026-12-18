@@ -21,7 +21,7 @@ export const PRIVACY: LegalDocument = {
             "Your account: name, email address, and your password, stored only as a scrambled form that can't be turned back into the password.",
             "Your picture, if you upload one, made small in your browser before it reaches us.",
             "Your bookings: which events, how many spots, when you booked, cancelled or were checked in.",
-            "Payments: amount, Chapa's reference, the email the receipt went to, and whether it was paid or refunded. We never receive your card, bank or mobile money details.",
+            "Payments: amount, Chapa's reference, the email the receipt went to, and whether it was paid or refunded. When you pay, you enter your card, bank or mobile money details on Chapa's page; Meda never receives them.",
             "Events you host, including the venue and its place on the map, and messages you send to guests.",
             "Your groups and your role in them, and your notifications.",
             "Your language choice.",
@@ -32,11 +32,22 @@ export const PRIVACY: LegalDocument = {
     {
       id: "hosts-data",
       heading: "If you're paid as a host",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "When you add a payout account in Settings, Meda's server passes the account number and name to Chapa, which checks them and sets up the account for payouts. Meda doesn't store the full account number: it keeps the bank's name, the account name, the last four digits and Chapa's id for the account, plus whether a Meda admin approved paying you at checkout.",
+        },
+      ],
+    },
+    {
+      id: "hosts-checks",
+      heading: "Host checks: what's coming",
       status: "building",
       blocks: [
         {
           kind: "p",
-          text: "When you add a payout account, its full details go to Chapa, which checks it. Meda keeps only the bank's name, the account name and the last four digits. Host checks may also ask for a verified phone number.",
+          text: "Before a host can sell paid tickets, Meda will also ask for a verified phone number.",
         },
       ],
     },

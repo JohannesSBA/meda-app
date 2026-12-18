@@ -18,6 +18,9 @@ vi.mock("@/lib/errors", async () => {
 });
 
 const { EventSearchResults } = await import("@/app/(app)/events/_components/event-search-results");
+const { parseEventFilters } = await import("@/lib/events/filters");
+const { parseSearchQuery } = await import("@/lib/events/search");
+const { parsePage } = await import("@/lib/pagination");
 
 function sampleEvent(overrides: Partial<NewEventRow> = {}): NewEventRow {
   return {
@@ -37,7 +40,8 @@ function sampleEvent(overrides: Partial<NewEventRow> = {}): NewEventRow {
 }
 
 async function renderResults(params: Record<string, string>) {
-  render(await EventSearchResults({ searchParams: Promise.resolve(params) }));
+  // Read the URL the way the page does.
+  render(await EventSearchResults({ query: parseSearchQuery(params.q), filters: parseEventFilters((name) => params[name]), page: parsePage(params.page) }));
 }
 
 beforeAll(async () => {
@@ -103,11 +107,33 @@ describe("EventSearchResults", () => {
 
   it("reports a failed search with what was searched, then rethrows", async () => {
     brokenDb = true;
-    await expect(renderResults({ q: "bole", page: "2" })).rejects.toThrow("database down");
+    await expect(renderResults({ q: "bole", page: "2", kind: "running", price: "free" })).rejects.toThrow("database down");
 
     expect(report).toHaveBeenCalledWith(expect.any(Error), {
       operation: "events.search",
-      details: { query: "bole", page: 2 },
+      details: { query: "bole", page: 2, filters: { kind: "running", price: "free" } },
     });
+  });
+
+  it("narrows by type, price and spots left, and keeps the filters in the page links", async () => {
+    await db.insert(events).values([
+      ...Array.from({ length: 21 }, () => sampleEvent({ title: "Entoto run", kind: "Group run", priceSantim: 0 })),
+      sampleEvent({ title: "Paid run", kind: "Group run", priceSantim: 50000 }),
+      sampleEvent({ title: "Free futsal", priceSantim: 0 }),
+    ]);
+    await renderResults({ kind: "running", price: "free" });
+
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(20);
+    for (const item of items) expect(item).toHaveTextContent("Entoto run");
+    expect(screen.getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/events?kind=running&price=free&page=2");
+  });
+
+  it("says no event matches the filters and links to the same search without them", async () => {
+    await db.insert(events).values(sampleEvent());
+    await renderResults({ q: "bole", price: "free" });
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("No upcoming events match these filters");
+    expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute("href", "/events?q=bole");
   });
 });

@@ -153,8 +153,9 @@ Chapa dashboard.
 locally (it falls back to `NEON_AUTH_COOKIE_SECRET`), but set its own value in production. Changing it makes
 every existing ticket code invalid.
 
-Camera scanning on the check-in screen needs a browser with `BarcodeDetector` (Chrome on Android, Chrome and
-Edge on desktop) and HTTPS or `localhost`. iPhones don't have it: use the typed code or the name search.
+Camera scanning on the check-in screen works on any phone, but needs HTTPS or `localhost` (so not
+`http://<your-ip>:3000` on an iPhone). Browsers with a built-in QR reader (`BarcodeDetector`, Chrome on
+Android) use it; others, iPhones included, download the small jsQR reader when the host starts scanning.
 
 ### Ending unpaid holds
 
