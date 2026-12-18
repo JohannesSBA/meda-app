@@ -8,7 +8,7 @@ import { EVENT_SEARCH_COPY as copy } from "@/lib/event-search-copy";
 import { searchEvents } from "@/lib/events/queries";
 import { parseSearchQuery } from "@/lib/events/search";
 import { parsePage } from "@/lib/pagination";
-import { EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH } from "@/lib/routes";
+import { EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 
 function hrefFor(query: string, page: number): string {
   const params = new URLSearchParams();
@@ -71,7 +71,7 @@ export async function EventSearchResults({ searchParams }: { searchParams: PageP
           <ul className="divide-y divide-rule border-y border-rule">
             {page.items.map((event) => (
               <li key={event.id}>
-                <EventSummary event={event} />
+                <EventSummary event={event} href={eventPath(event.id)} />
               </li>
             ))}
           </ul>

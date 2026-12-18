@@ -1,0 +1,84 @@
+import { notFound } from "next/navigation";
+import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-action";
+import { getSignedInUser } from "@/lib/auth/server";
+import { EVENT_PAGE_COPY as copy } from "@/lib/event-page-copy";
+import { eventViewerRole, hasFinished, spotsLeft } from "@/lib/events/rules";
+import { loadEventDetails } from "@/lib/events/service";
+import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTimeRange } from "@/lib/format";
+import { directionsUrl, embeddedMapUrl } from "@/lib/maps/links";
+
+const LINK =
+  "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+/** Reads the event and the session; 404 for an unknown or malformed id. */
+export async function EventDetails({ params }: { params: PageProps<"/events/[eventId]">["params"] }) {
+  const { eventId } = await params;
+  const [details, user] = await Promise.all([loadEventDetails(eventId), getSignedInUser()]);
+  if (!details) notFound();
+
+  const { event, spotsTaken, hostName } = details;
+  const iso = event.startsAt.toISOString();
+  const left = spotsLeft(event.capacity, spotsTaken);
+  const state = { role: eventViewerRole(event, user?.id ?? null), isFinished: hasFinished(event, new Date()), spotsLeft: left };
+
+  return (
+    <article className="grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
+      <div className="grid content-start gap-6">
+        <div className="grid gap-2">
+          <p className="text-base font-medium text-muted">{event.kind}</p>
+          <h1 className="font-title text-4xl break-words md:text-6xl">{event.title}</h1>
+        </div>
+
+        <dl className="grid gap-x-8 gap-y-4 border-y border-rule py-5 text-lg sm:grid-cols-2">
+          <div>
+            <dt className="text-base text-muted">{copy.when}</dt>
+            <dd className="font-medium">
+              <time dateTime={iso}>
+                {formatShortDate(iso)}, {formatTimeRange(iso, event.durationMinutes)} {ADDIS_ABABA_ZONE_LABEL}
+              </time>
+              <span className="block text-base font-normal text-muted">{copy.minutes(event.durationMinutes)}</span>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-base text-muted">{copy.where}</dt>
+            <dd className="font-medium">
+              {event.venue}
+              <span className="block text-base font-normal text-muted">{event.area}</span>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-base text-muted">{copy.price}</dt>
+            <dd className="font-medium tabular-nums">{copy.pricePerSpot(event.priceSantim)}</dd>
+          </div>
+          <div>
+            <dt className="text-base text-muted">{copy.spots}</dt>
+            <dd className="font-medium tabular-nums">{copy.spotsLeft(left, event.capacity)}</dd>
+          </div>
+          <div>
+            <dt className="text-base text-muted">{copy.host}</dt>
+            <dd className="font-medium">{hostName ?? copy.unknownHost}</dd>
+          </div>
+        </dl>
+
+        <div className="grid gap-3">
+          <EventAction state={state} />
+        </div>
+      </div>
+
+      <figure className="grid content-start gap-2">
+        <iframe
+          title={copy.mapTitle(event.venue)}
+          src={embeddedMapUrl(event.latitude, event.longitude)}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="aspect-[4/3] w-full rounded-lg border border-rule bg-rule/40"
+        />
+        <figcaption>
+          <a href={directionsUrl(event.latitude, event.longitude)} target="_blank" rel="noopener noreferrer" className={LINK}>
+            {copy.directions}
+          </a>
+        </figcaption>
+      </figure>
+    </article>
+  );
+}

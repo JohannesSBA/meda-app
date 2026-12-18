@@ -1,0 +1,19 @@
+import Link from "next/link";
+import { actionClassName } from "@/components/ui/action-styles";
+import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
+import { EVENT_SEARCH_PATH } from "@/lib/routes";
+
+const copy = EVENT_PAGE_COPY.notFound;
+
+/** An unknown or malformed event id. */
+export default function EventNotFound() {
+  return (
+    <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-3 px-4 py-8 md:px-8 md:py-12">
+      <h1 className="font-title text-4xl">{copy.title}</h1>
+      <p className="max-w-prose text-lg text-muted">{copy.body}</p>
+      <Link href={EVENT_SEARCH_PATH} className={actionClassName("primary", "justify-self-start")}>
+        {copy.browse}
+      </Link>
+    </main>
+  );
+}

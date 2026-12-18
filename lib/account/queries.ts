@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, groupMembers, groups, notifications, profilePictures } from "@/lib/db/schema";
+import { bookings, groupMembers, groups, notifications, profilePictures, userProfiles } from "@/lib/db/schema";
 
 /**
  * Removes what Meda keeps about a person whose account was deleted: their bookings, group
- * memberships, notifications and profile picture, and any group that has no one left in it. Events they host stay, so other
+ * memberships, notifications, profile picture and remembered name, and any group that has no one left in it. Events they host stay, so other
  * people's bookings survive. One statement, so it all happens or none of it does.
  * Every new table keyed by a user id should be added here.
  */
@@ -19,6 +19,9 @@ export async function deleteAccountData(db: Database, userId: string): Promise<v
     ),
     removed_picture as (
       delete from ${profilePictures} where ${profilePictures.userId} = ${userId}
+    ),
+    removed_profile as (
+      delete from ${userProfiles} where ${userProfiles.userId} = ${userId}
     ),
     left_groups as (
       delete from ${groupMembers} where ${groupMembers.userId} = ${userId} returning ${groupMembers.groupId}

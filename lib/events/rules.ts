@@ -94,3 +94,22 @@ export function myEventRole(
   }
   return { kind: "booked", spots: row.spots, status: row.status };
 }
+
+/** Bookings that hold spots: everything except a cancelled one. */
+export const LIVE_BOOKING_STATUSES = ["pending", "confirmed"] as const satisfies readonly BookingStatus[];
+
+/** Spots still free at an event with `capacity` places when `taken` are held. Never below 0. */
+export function spotsLeft(capacity: number, taken: number): number {
+  if (!Number.isInteger(capacity) || capacity < 1) throw new RangeError(`Expected a positive capacity, got ${capacity}`);
+  if (!Number.isInteger(taken) || taken < 0) throw new RangeError(`Expected a non-negative spot count, got ${taken}`);
+  return Math.max(0, capacity - taken);
+}
+
+/** What the signed-in visitor can do on an event's page. */
+export type EventViewerRole = "host" | "guest" | "visitor";
+
+/** The host manages the event; anyone else signed in can book it; visitors are asked to sign in. */
+export function eventViewerRole(event: Pick<EventRow, "organizerId">, userId: string | null): EventViewerRole {
+  if (!userId) return "visitor";
+  return event.organizerId === userId ? "host" : "guest";
+}

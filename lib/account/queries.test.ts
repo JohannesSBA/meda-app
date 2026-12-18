@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, groupMembers, groups, notifications, profilePictures } from "@/lib/db/schema";
+import { bookings, events, groupMembers, groups, notifications, profilePictures, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 
@@ -51,6 +51,7 @@ describe("deleteAccountData", () => {
     ]);
     const picture = { contentType: "image/png" as const, data: Uint8Array.from([1, 2, 3]) };
     await db.insert(profilePictures).values([{ userId: ME, ...picture }, { userId: SOMEONE, ...picture }]);
+    await db.insert(userProfiles).values([{ userId: ME, name: "Me" }, { userId: SOMEONE, name: "Someone" }]);
     const theirs = await createGroup(db, { userId: SOMEONE, input: { name: "Theirs", kind: "pickup", area: "" } });
 
     await deleteAccountData(db, ME);
@@ -64,6 +65,7 @@ describe("deleteAccountData", () => {
     expect(mine).toBeTruthy();
     expect(await db.select({ userId: notifications.userId }).from(notifications)).toEqual([{ userId: SOMEONE }]);
     expect(await db.select({ userId: profilePictures.userId }).from(profilePictures)).toEqual([{ userId: SOMEONE }]);
+    expect(await db.select({ userId: userProfiles.userId }).from(userProfiles)).toEqual([{ userId: SOMEONE }]);
     // Their hosted event stays, with the other person's booking.
     expect(await db.select({ id: events.id }).from(events)).toHaveLength(1);
   });

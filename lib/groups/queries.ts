@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { groupMembers, groups, type GroupRow } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/client";
+import { isUuid } from "@/lib/uuid";
 import type { GroupRole, NewGroupInput } from "@/lib/groups/rules";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
@@ -47,7 +48,6 @@ export async function listMyGroups(db: Database, { userId, page }: { userId: str
   );
 }
 
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The group, if it exists and `userId` belongs to it; null otherwise (including a malformed id). */
 export async function getGroupForMember(
@@ -55,7 +55,7 @@ export async function getGroupForMember(
   { groupId, userId }: { groupId: string; userId: string },
 ): Promise<MyGroup | null> {
   if (!userId) throw new Error("getGroupForMember needs the signed-in person's id");
-  if (!UUID_SHAPE.test(groupId)) return null;
+  if (!isUuid(groupId)) return null;
   const [row] = await db
     .select({ group: groups, role: groupMembers.role, memberCount })
     .from(groupMembers)

@@ -1,5 +1,6 @@
 import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
+import { isUuid } from "@/lib/uuid";
 import { events, notifications, type EventRow } from "@/lib/db/schema";
 import type { NotificationKind } from "@/lib/notifications/kinds";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
@@ -13,7 +14,6 @@ export type NotificationItem = {
   event: Pick<EventRow, "id" | "title" | "startsAt" | "venue" | "area">;
 };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function requireUser(userId: string, operation: string): void {
   if (!userId) throw new Error(`${operation} needs the signed-in person's id`);
@@ -76,7 +76,7 @@ export async function markRead(
 ): Promise<number> {
   requireUser(userId, "markRead");
   // Ids come from a form, so anything that isn't a UUID is ignored rather than sent to Postgres.
-  const wanted = ids?.filter((id) => UUID.test(id));
+  const wanted = ids?.filter((id) => isUuid(id));
   if (wanted && wanted.length === 0) return 0;
   const changed = await db
     .update(notifications)

@@ -1,7 +1,8 @@
-import { and, asc, eq, ilike, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
-import { bookings, events, type EventRow } from "@/lib/db/schema";
+import { and, asc, eq, ilike, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { bookings, events, userProfiles, type EventRow } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/client";
-import { myEventRole, type MyEvent } from "@/lib/events/rules";
+import { LIVE_BOOKING_STATUSES, myEventRole, type MyEvent } from "@/lib/events/rules";
+import { isUuid } from "@/lib/uuid";
 import { escapeLike, searchWords } from "@/lib/events/search";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
@@ -82,4 +83,31 @@ export async function listMyEvents(
     rows.map((row) => ({ event: row.event, isFinished: row.isFinished, role: myEventRole(row, userId) })),
     page,
   );
+}
+
+/** Spots held at the event: the sum over its live (not cancelled) bookings. */
+export function spotsTakenSql(): SQL<number> {
+  return sql<number>`(
+    select coalesce(sum(${bookings.spots}), 0)::int from ${bookings}
+    where ${bookings.eventId} = ${events.id} and ${inArray(bookings.status, [...LIVE_BOOKING_STATUSES])}
+  )`;
+}
+
+/** One event with what its page needs beyond the row itself. */
+export type EventDetails = {
+  event: EventRow;
+  spotsTaken: number;
+  /** The host's name, or null when Meda doesn't know it (an older event, or a deleted account). */
+  hostName: string | null;
+};
+
+/** The event with this id, or null when there is none (a malformed id included). */
+export async function getEventDetails(db: Database, eventId: string): Promise<EventDetails | null> {
+  if (!isUuid(eventId)) return null;
+  const [row] = await db
+    .select({ event: events, spotsTaken: spotsTakenSql(), hostName: userProfiles.name })
+    .from(events)
+    .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
+    .where(eq(events.id, eventId));
+  return row ?? null;
 }
