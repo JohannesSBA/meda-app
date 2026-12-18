@@ -1,16 +1,20 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  customType,
   doublePrecision,
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { GROUP_KINDS, GROUP_ROLES } from "@/lib/group-rules";
 import { NOTIFICATION_KINDS } from "@/lib/notification-kinds";
+import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile-picture";
 
 /**
  * Database schema: the single source of truth for Meda's tables.
@@ -98,6 +102,92 @@ export const bookings = pgTable(
 
 export type BookingRow = typeof bookings.$inferSelect;
 export type NewBookingRow = typeof bookings.$inferInsert;
+
+/** People who play or organize together again and again (kinds and roles: lib/group-rules.ts). */
+export const groups = pgTable(
+  "groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: GROUP_KINDS }).notNull(),
+    /** Where the group usually plays, such as "Bole". Empty when it moves around. */
+    area: text("area").notNull().default(""),
+    /** Neon Auth user id of whoever started the group (users live in the `neon_auth` schema). */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check("groups_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("groups_kind_known", sql`${table.kind} in (${sql.raw(GROUP_KINDS.map((kind) => `'${kind}'`).join(", "))})`),
+  ],
+);
+
+/** Who belongs to which group: one row per person per group. */
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    /** Neon Auth user id. */
+    userId: text("user_id").notNull(),
+    role: text("role", { enum: GROUP_ROLES }).notNull().default("member"),
+    joinedAt: timestamp("joined_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.userId] }),
+    index("group_members_user_idx").on(table.userId),
+    check("group_members_role_known", sql`${table.role} in (${sql.raw(GROUP_ROLES.map((role) => `'${role}'`).join(", "))})`),
+  ],
+);
+
+export type GroupRow = typeof groups.$inferSelect;
+export type GroupMemberRow = typeof groupMembers.$inferSelect;
+
+/** Raw bytes (Postgres `bytea`), read and written as a Uint8Array. */
+const bytes = customType<{ data: Uint8Array; driverData: Uint8Array | Buffer | string }>({
+  dataType: () => "bytea",
+  toDriver: (value) => Buffer.from(value),
+  fromDriver: (value) => {
+    // Neon's HTTP driver returns bytea as "\x…" hex text; node drivers return a Buffer.
+    if (typeof value === "string") return Uint8Array.from(Buffer.from(value.replace(/^\\x/, ""), "hex"));
+    return Uint8Array.from(value);
+  },
+});
+
+/**
+ * Profile pictures people upload, already resized in the browser to a small square (limits in
+ * lib/profile-picture.ts). Kept in Postgres so Meda needs no file storage
+ * service yet; one row per person, replaced on each upload.
+ */
+export const profilePictures = pgTable(
+  "profile_pictures",
+  {
+    /** Neon Auth user id (users live in the `neon_auth` schema). */
+    userId: text("user_id").primaryKey(),
+    contentType: text("content_type").notNull(),
+    data: bytes("data").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "profile_pictures_type_known",
+      sql`${table.contentType} in (${sql.raw(PROFILE_PICTURE_TYPES.map((type) => `'${type}'`).join(", "))})`,
+    ),
+    check(
+      "profile_pictures_size_limit",
+      sql`octet_length(${table.data}) between 1 and ${sql.raw(String(PROFILE_PICTURE_MAX_BYTES))}`,
+    ),
+  ],
+);
+
+export type ProfilePictureRow = typeof profilePictures.$inferSelect;
 
 /** Something that happened to one of a person's events, shown under the header's bell. */
 export const notifications = pgTable(

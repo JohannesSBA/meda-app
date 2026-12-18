@@ -73,6 +73,38 @@ export function parseResetPassword(formData: FormData): Parsed<ResetPasswordInpu
   return { ok: true, input: { otp: code.input.otp, password } };
 }
 
+export type NameInput = { name: string };
+export type ChangePasswordInput = { currentPassword: string; newPassword: string };
+export type DeleteAccountInput = { password: string };
+
+/** Longest name we accept; long enough for full Ethiopian names with a grandfather's name. */
+export const NAME_MAX_LENGTH = 80;
+
+export function parseName(formData: FormData): Parsed<NameInput> {
+  const name = text(formData, "name").replace(/\s+/g, " ").trim();
+  if (!name) return { ok: false, error: errors.nameRequired };
+  if (name.length > NAME_MAX_LENGTH) return { ok: false, error: errors.nameTooLong };
+  return { ok: true, input: { name } };
+}
+
+export function parseChangePassword(formData: FormData): Parsed<ChangePasswordInput> {
+  const currentPassword = text(formData, "currentPassword");
+  if (!currentPassword) return { ok: false, error: errors.currentPasswordRequired };
+  const newPassword = text(formData, "newPassword");
+  const problem = checkPassword(newPassword);
+  if (problem) return { ok: false, error: problem };
+  if (newPassword === currentPassword) return { ok: false, error: errors.passwordUnchanged };
+  return { ok: true, input: { currentPassword, newPassword } };
+}
+
+/** Deleting needs the password and a ticked box saying the person understands it can't be undone. */
+export function parseDeleteAccount(formData: FormData): Parsed<DeleteAccountInput> {
+  if (formData.get("confirm") !== "yes") return { ok: false, error: errors.confirmDelete };
+  const password = text(formData, "password");
+  if (!password) return { ok: false, error: errors.passwordRequired };
+  return { ok: true, input: { password } };
+}
+
 /** "abebe@example.com" → "ab•••@example.com", so a screen can name the address without spelling it out. */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf("@");

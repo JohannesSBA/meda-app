@@ -17,14 +17,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/auth/:path*", headers: ACCOUNT_SCREEN_HEADERS },
-      { source: "/account/:path*", headers: ACCOUNT_SCREEN_HEADERS },
-      { source: "/account", headers: ACCOUNT_SCREEN_HEADERS },
       // Every signed-in screen shows the person's name and picture in its header.
       ...Object.values(SIGNED_IN_ROUTES).flatMap((path) => [
         { source: path, headers: ACCOUNT_SCREEN_HEADERS },
         { source: `${path}/:path*`, headers: ACCOUNT_SCREEN_HEADERS },
       ]),
     ];
+  },
+  async redirects() {
+    // The old account screen became the profile page (issue #16); keep old links working.
+    return [{ source: "/account", destination: SIGNED_IN_ROUTES.profile, permanent: true }];
   },
   /* config options here */
   experimental: {

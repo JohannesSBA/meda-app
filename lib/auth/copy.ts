@@ -47,15 +47,6 @@ export const AUTH_COPY = {
     pending: "Changing…",
     startOver: "Send the code to a different email",
   },
-  account: {
-    title: "Your account",
-    metaTitle: "Your account · Meda",
-    loading: "Loading your account…",
-    nameLabel: "Name",
-    emailLabel: "Email",
-    signOut: "Sign out",
-    backHome: "Back to Meda",
-  },
   fields: {
     name: "Your name",
     email: "Email",
@@ -67,6 +58,11 @@ export const AUTH_COPY = {
   },
   errors: {
     nameRequired: "Enter your name.",
+    nameTooLong: "Use at most 80 characters for your name.",
+    currentPasswordRequired: "Enter your current password.",
+    wrongCurrentPassword: "That's not your current password.",
+    passwordUnchanged: "Choose a new password that's different from the current one.",
+    confirmDelete: "Tick the box to confirm you want to delete your account.",
     emailInvalid: "Enter a valid email address.",
     passwordTooShort: "Use at least 8 characters for your password.",
     passwordTooLong: "Use at most 128 characters for your password.",

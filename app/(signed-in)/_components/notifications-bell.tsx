@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { BellIcon } from "@/app/(signed-in)/_components/icons";
 import { getSignedInUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
@@ -41,6 +42,8 @@ export async function NotificationsBell() {
     userId = user?.id;
     if (user) unread = await countUnread(getDb(), user.id);
   } catch (error) {
+    // Next stops prerendering at the session read by throwing; that isn't a failure, so pass it on.
+    unstable_rethrow(error);
     await reportError(error, { operation: "notifications.count_unread", userId });
   }
   return <BellLink unread={unread} />;

@@ -67,4 +67,11 @@ describe("NotificationsBell", () => {
     expect(countUnread).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: "Notifications" })).toBeInTheDocument();
   });
+
+  it("passes Next's control-flow throws on without reporting them", async () => {
+    const { redirect } = await import("next/navigation");
+    signedInUser.mockImplementation(async () => redirect("/auth/sign-in"));
+    await expect(NotificationsBell()).rejects.toThrow("NEXT_REDIRECT");
+    expect(reportError).not.toHaveBeenCalled();
+  });
 });

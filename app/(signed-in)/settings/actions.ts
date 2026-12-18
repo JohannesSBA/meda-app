@@ -1,0 +1,94 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { deleteAccountData } from "@/lib/account-data";
+import { changeAccountPassword, deleteAccount, renameAccount, type AccountChange } from "@/lib/auth/account-settings";
+import { AUTH_COPY } from "@/lib/auth/copy";
+import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDeleteAccount, parseName } from "@/lib/auth/forms";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { getDb } from "@/lib/db/client";
+import { reportError, withErrorReporting } from "@/lib/errors";
+import { SETTINGS_COPY } from "@/lib/settings-copy";
+
+/** What a settings form shows after a submit. `values` keeps what was typed (never passwords). */
+export type SettingsFormState = { notice: string } | { error: string; values?: { name?: string } } | null;
+
+async function requireUserId(): Promise<string> {
+  const user = await getSignedInUser();
+  if (!user) redirect(SIGN_IN_PATH);
+  return user.id;
+}
+
+/**
+ * Better Auth answers a wrong current password with INVALID_PASSWORD, which Neon's normalizer
+ * passes on as `invalid_credentials` or `invalid_password`.
+ */
+const WRONG_PASSWORD_CODES: ReadonlySet<string> = new Set(["invalid_credentials", "invalid_password"]);
+
+/** Words for a failed change; failures the person didn't cause are reported. */
+async function explainFailure(change: Extract<AccountChange, { ok: false }>, operation: string, userId: string): Promise<string> {
+  if (change.code && WRONG_PASSWORD_CODES.has(change.code)) return AUTH_COPY.errors.wrongCurrentPassword;
+  if (!isExpectedAuthError(change.code)) {
+    await reportError(new Error(`Neon Auth ${operation} failed: ${change.code ?? "no code"}`), {
+      operation: `settings.${operation}`,
+      userId,
+      details: { code: change.code, status: change.status },
+    });
+  }
+  return messageForAuthError(change.code);
+}
+
+function typed(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
+export const updateNameAction = withErrorReporting(
+  { operation: "settings.update_name" },
+  async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
+    const userId = await requireUserId();
+    const parsed = parseName(formData);
+    if (!parsed.ok) return { error: parsed.error, values: { name: typed(formData, "name") } };
+
+    const change = await renameAccount(parsed.input.name);
+    if (!change.ok) {
+      return { error: await explainFailure(change, "update_name", userId), values: { name: parsed.input.name } };
+    }
+    refresh();
+    return { notice: SETTINGS_COPY.name.saved };
+  },
+);
+
+export const changePasswordAction = withErrorReporting(
+  { operation: "settings.change_password" },
+  async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
+    const userId = await requireUserId();
+    const parsed = parseChangePassword(formData);
+    if (!parsed.ok) return { error: parsed.error };
+
+    const change = await changeAccountPassword(parsed.input.currentPassword, parsed.input.newPassword);
+    if (!change.ok) return { error: await explainFailure(change, "change_password", userId) };
+    return { notice: SETTINGS_COPY.password.saved };
+  },
+);
+
+export const deleteAccountAction = withErrorReporting(
+  { operation: "settings.delete_account" },
+  async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
+    const userId = await requireUserId();
+    const parsed = parseDeleteAccount(formData);
+    if (!parsed.ok) return { error: parsed.error };
+
+    const change = await deleteAccount(parsed.input.password);
+    if (!change.ok) return { error: await explainFailure(change, "delete_account", userId) };
+    // Only once the account is gone (the password was right). The account can't come back, so a
+    // failure here is reported for someone to clean up by hand, and the person still leaves.
+    try {
+      await deleteAccountData(getDb(), userId);
+    } catch (error) {
+      await reportError(error, { operation: "settings.delete_account_data", userId });
+    }
+    redirect("/");
+  },
+);
