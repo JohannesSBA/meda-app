@@ -55,7 +55,7 @@ describe("GroupDetails", () => {
     expect(screen.getByText("1 member")).toBeInTheDocument();
     expect(screen.getByText("You organize this group")).toBeInTheDocument();
     expect((screen.getByLabelText("Invite link") as HTMLInputElement).value).toMatch(/\/join\/[0-9a-f]{32}$/);
-    expect(screen.getByRole("link", { name: "Schedule a game" })).toHaveAttribute("href", `/events/new?group=${groupId}`);
+    expect(screen.getByRole("link", { name: "Schedule an event" })).toHaveAttribute("href", `/events/new?group=${groupId}`);
     expect(screen.getByRole("button", { name: "Delete group" })).toBeInTheDocument();
   });
 
@@ -105,7 +105,7 @@ describe("GroupDetails", () => {
 
     expect(screen.queryByLabelText("Invite link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Schedule a game" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Schedule an event" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Leave group" })).toBeInTheDocument();
   });
 

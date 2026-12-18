@@ -27,7 +27,7 @@ export const BOOKING_COPY = {
   refusals: {
     "not-found": "This event no longer exists.",
     cancelled: "This event was cancelled.",
-    "members-only": "Only members of this group can book this game.",
+    "members-only": "Only members of this group can book this event.",
     started: "This event has already started.",
     host: "You're hosting this event, so you can't book it.",
     "already-booked": "You've already booked this event.",

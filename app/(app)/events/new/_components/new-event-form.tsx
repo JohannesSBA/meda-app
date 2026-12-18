@@ -5,7 +5,8 @@ import { LocationPicker } from "@/app/(app)/events/new/_components/location-pick
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
-import { EVENT_KINDS, NEW_EVENT_LIMITS, type NewEventField, type NewEventFormState } from "@/lib/events/new-event";
+import { EVENT_CATEGORIES } from "@/lib/events/categories";
+import { NEW_EVENT_LIMITS, type NewEventField, type NewEventFormState } from "@/lib/events/new-event";
 
 const copy = EVENT_FORM_COPY;
 const ERROR = "text-sm font-medium text-clay";
@@ -82,10 +83,14 @@ export function NewEventForm({ action, minDate, initial, submitLabels, group }: 
             <option value="" disabled>
               {fields.kind.placeholder}
             </option>
-            {EVENT_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {kind}
-              </option>
+            {EVENT_CATEGORIES.map((category) => (
+              <optgroup key={category.id} label={category.label}>
+                {category.kinds.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {kind}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
           <FieldMessage field="kind" state={state} />

@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: copy.metaTitle };
 async function FormWithToday({ searchParams }: { searchParams: PageProps<"/events/new">["searchParams"] }) {
   const [params, user] = await Promise.all([searchParams, getSignedInUser()]);
   if (!user) redirect(SIGN_IN_PATH);
-  // From a group's "Schedule a game" (issue #34): only its organizers get the group's fields.
+  // From a group's "Schedule an event" (issue #34): only its organizers get the group's fields.
   const groupId = typeof params.group === "string" ? params.group : "";
   const group = groupId ? await findGroup({ groupId, userId: user.id }) : null;
   return (

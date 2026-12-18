@@ -14,19 +14,21 @@ vi.mock("leaflet/dist/leaflet.css", () => ({}));
 const { NewEventForm } = await import("@/app/(app)/events/new/_components/new-event-form");
 
 describe("NewEventForm", () => {
-  it("labels every field and offers the formats", () => {
+  it("labels every field and offers types grouped by category", () => {
     render(<NewEventForm action={vi.fn()} minDate="2026-12-18" />);
-    for (const label of ["Name", "Format", "Venue", "Area", "Date", "Start time (EAT)", "Length", "Price per spot (ETB)", "Spots"]) {
+    for (const label of ["Name", "Type", "Venue", "Area", "Date", "Start time (EAT)", "Length", "Price per spot (ETB)", "Spots"]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
     expect(screen.getByRole("option", { name: "5-a-side" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Running" })).toContainElement(screen.getByRole("option", { name: "Group run" }));
+    expect(screen.getByRole("group", { name: "Fitness and wellness" })).toContainElement(screen.getByRole("option", { name: "Yoga" }));
     expect(screen.getByLabelText("Date")).toHaveAttribute("min", "2026-12-18");
     expect(screen.getByRole("button", { name: "Publish event" })).toBeInTheDocument();
   });
 
   it("shows each error beside its field and keeps what was typed", async () => {
     const failed: NewEventFormState = {
-      errors: { title: "Give the event a name.", latitude: "Drop a pin on the map so players can find the venue." },
+      errors: { title: "Give the event a name.", latitude: "Drop a pin on the map so people can find the venue." },
       values: {
         title: "",
         kind: "7-a-side",
@@ -49,11 +51,11 @@ describe("NewEventForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Fix the highlighted fields");
     expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Name")).toHaveAccessibleDescription(/Give the event a name/);
-    expect(screen.getByText("Drop a pin on the map so players can find the venue.")).toBeInTheDocument();
+    expect(screen.getByText("Drop a pin on the map so people can find the venue.")).toBeInTheDocument();
     expect(screen.getByLabelText("Venue")).toHaveValue("Kazanchis turf");
     expect(screen.getByLabelText("Spots")).toHaveValue(14);
     // Both selects keep the non-default choices too.
-    expect(screen.getByLabelText("Format")).toHaveValue("7-a-side");
+    expect(screen.getByLabelText("Type")).toHaveValue("7-a-side");
     expect(screen.getByLabelText("Length")).toHaveValue("60");
   });
 

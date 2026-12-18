@@ -31,7 +31,7 @@ test.describe("signed-in", () => {
     await expect(page.getByRole("heading", { name: "You're not in a group yet" })).toBeVisible();
 
     await page.getByRole("textbox", { name: "Group name" }).fill("Bole Tuesday futsal");
-    await page.getByRole("radio", { name: /Regular game/ }).check();
+    await page.getByRole("radio", { name: /Regular meetup/ }).check();
     await page.getByRole("textbox", { name: /Where do you usually play/ }).fill("Bole");
     await page.getByRole("button", { name: "Start the group" }).click();
 
@@ -40,7 +40,7 @@ test.describe("signed-in", () => {
     await expect(page.getByText("Plays in Bole")).toBeVisible();
 
     await page.getByRole("link", { name: "All your groups" }).click();
-    await expect(page.getByRole("link", { name: /Bole Tuesday futsal/ })).toContainText("Regular game · Bole · 1 member");
+    await expect(page.getByRole("link", { name: /Bole Tuesday futsal/ })).toContainText("Regular meetup · Bole · 1 member");
   });
 
   test("hides a group from people outside it", async ({ context, page }) => {
@@ -101,10 +101,10 @@ test.describe("invites and group games", () => {
     await host.reload();
     await expect(host.getByRole("region", { name: "Members" })).toContainText("Meseret Defar");
     await organizer.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
-    await host.getByRole("link", { name: "Schedule a game" }).click();
+    await host.getByRole("link", { name: "Schedule an event" }).click();
     await expect(host.getByText("Members of Kazanchis Thursday 7s hear about it as soon as you publish.")).toBeVisible();
     await host.getByLabel("Name", { exact: true }).fill("Thursday 7s");
-    await host.getByLabel("Format", { exact: true }).selectOption("7-a-side");
+    await host.getByLabel("Type", { exact: true }).selectOption("7-a-side");
     await host.getByLabel("Venue", { exact: true }).fill("Kazanchis turf");
     await host.getByLabel("Area", { exact: true }).fill("Kazanchis");
     await host.getByRole("application", { name: /tap to place/ }).click({ position: { x: 120, y: 120 } });
@@ -120,7 +120,7 @@ test.describe("invites and group games", () => {
 
     // The friend hears about it and can book; an outsider can't.
     await friend.goto("/notifications");
-    await expect(friend.getByText("Your group scheduled a game")).toBeVisible();
+    await expect(friend.getByText("Your group scheduled an event")).toBeVisible();
     await friend.goto(gamePath);
     await friend.getByRole("button", { name: "Book 1 spot" }).click();
     await expect(friend.getByRole("button", { name: "Cancel booking" })).toBeVisible();
@@ -130,7 +130,7 @@ test.describe("invites and group games", () => {
     const outsider = await outsiderContext.newPage();
     await outsider.goto(gamePath);
     await outsider.getByRole("button", { name: "Book 1 spot" }).click();
-    await expect(outsider.getByText("Only members of this group can book this game.")).toBeVisible();
+    await expect(outsider.getByText("Only members of this group can book this event.")).toBeVisible();
 
     await Promise.all([organizer.close(), friendContext.close(), outsiderContext.close()]);
   });

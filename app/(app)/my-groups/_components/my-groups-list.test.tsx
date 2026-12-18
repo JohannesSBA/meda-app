@@ -56,7 +56,7 @@ describe("MyGroupsList", () => {
     expect(links[0]).toHaveTextContent("Bole Lions");
     expect(links[0]).toHaveTextContent("Team · Bole · 1 member");
     expect(links[0]).toHaveTextContent("You organize this group");
-    expect(links[1]).toHaveTextContent("Regular game · 2 members");
+    expect(links[1]).toHaveTextContent("Regular meetup · 2 members");
     expect(links[1]).toHaveTextContent("Member");
   });
 
