@@ -56,7 +56,8 @@ export async function liveSpotsTaken(
   return Number(row?.taken ?? 0);
 }
 
-export type MyBooking = BookingState & { id: string; spots: number };
+/** `checkedInAt`: when the host checked the guest in at the door, or null. */
+export type MyBooking = BookingState & { id: string; spots: number; checkedInAt: Date | null };
 
 /** The person's booking row for the event, in whatever state, or null. */
 export async function findBooking(
@@ -65,7 +66,13 @@ export async function findBooking(
 ): Promise<MyBooking | null> {
   if (!userId) throw new Error("findBooking needs the person's id");
   const [row] = await db
-    .select({ id: bookings.id, spots: bookings.spots, status: bookings.status, holdExpiresAt: bookings.holdExpiresAt })
+    .select({
+      id: bookings.id,
+      spots: bookings.spots,
+      status: bookings.status,
+      holdExpiresAt: bookings.holdExpiresAt,
+      checkedInAt: bookings.checkedInAt,
+    })
     .from(bookings)
     .where(and(eq(bookings.eventId, eventId), eq(bookings.userId, userId)));
   return row ?? null;
@@ -128,6 +135,7 @@ export async function findBookingById(db: Database, bookingId: string): Promise<
       spots: bookings.spots,
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
+      checkedInAt: bookings.checkedInAt,
     })
     .from(bookings)
     .where(eq(bookings.id, bookingId));
