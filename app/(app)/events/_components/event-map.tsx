@@ -46,6 +46,11 @@ function pinCard(pin: MapPin, locale: Locale): HTMLElement {
 export function EventMap() {
   const locale = useLocale();
   const copy = EVENT_SEARCH_COPY[locale].map;
+  // Pin cards read the language when they open, so switching language keeps the map where it is.
+  const cardLocale = useRef(locale);
+  useEffect(() => {
+    cardLocale.current = locale;
+  }, [locale]);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "loading" });
@@ -97,7 +102,7 @@ export function EventMap() {
             const existing = markers.get(pin.id);
             if (existing) {
               existing.setIcon(pin.spotsLeft > 0 ? openIcon : fullIcon);
-              if (!existing.isPopupOpen()) existing.setPopupContent(pinCard(pin, locale));
+              if (!existing.isPopupOpen()) existing.setPopupContent(pinCard(pin, cardLocale.current));
               continue;
             }
             // A focusable marker named after the event, so pins work by keyboard and screen reader too.
@@ -107,7 +112,7 @@ export function EventMap() {
               alt: pin.title,
               keyboard: true,
             })
-              .bindPopup(() => pinCard(pin, locale))
+              .bindPopup(() => pinCard(pin, cardLocale.current))
               .addTo(pins);
             markers.set(pin.id, marker);
           }
@@ -133,7 +138,7 @@ export function EventMap() {
       map.current?.remove();
       map.current = null;
     };
-  }, [locale]);
+  }, []);
 
   function nearMe() {
     if (!("geolocation" in navigator)) return setLocating("failed");

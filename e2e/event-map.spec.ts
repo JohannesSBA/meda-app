@@ -57,6 +57,19 @@ test.describe("events on the map", () => {
     await expect(page).toHaveURL(new RegExp(`/events/${eventId}$`));
   });
 
+  test("keeps the map where it was when the language changes", async ({ context, page }) => {
+    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    await page.goto("/events?view=map");
+    await page.getByRole("button", { name: title }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".leaflet-popup").getByText(title)).toBeVisible();
+
+    await page.getByRole("button", { name: "Switch language to አማርኛ" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Events on the map");
+    // The map wasn't rebuilt: the card the reader opened is still open.
+    await expect(page.locator(".leaflet-popup").getByText(title)).toBeVisible();
+  });
+
   test("stops loading pins when zoomed out too far, even with a request still on its way", async ({ context, page }) => {
     await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
     // Hold the area requests, so zooming out happens while one is still pending.
