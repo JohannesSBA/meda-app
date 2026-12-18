@@ -2,12 +2,12 @@ import { LANDING_COPY } from "@/lib/landing-copy";
 
 const copy = LANDING_COPY.roles;
 
-/** What players do next to what organizers do, at the same scale. */
+/** What guests do next to what hosts do, at the same scale. */
 export function RolesSection() {
   const columns = [copy.players, copy.organizers];
   return (
     <section
-      id="players"
+      id="guests"
       aria-labelledby="roles-heading"
       className="mx-auto grid w-full max-w-[110rem] grid-cols-[minmax(0,1fr)] scroll-mt-6 gap-10 px-[clamp(1.25rem,4vw,6rem)]"
     >

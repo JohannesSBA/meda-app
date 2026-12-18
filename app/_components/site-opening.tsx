@@ -3,6 +3,7 @@ import { ActionLink } from "@/components/ui/action-link";
 import type { EventListing } from "@/lib/events/rules";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortWeekday, formatTime, formatWeekday } from "@/lib/format";
 import { LANDING_COPY } from "@/lib/landing-copy";
+import { KindBoard } from "./kind-board";
 
 type SiteOpeningProps = {
   next: EventListing;
@@ -37,8 +38,16 @@ export function SiteOpening({ next, later }: SiteOpeningProps) {
         </nav>
       </div>
 
-      <h1 className="font-title mt-[clamp(2rem,8vh,6rem)] text-[clamp(3rem,12.7vw,13rem)] text-balance md:col-span-3 md:text-[clamp(3rem,9.3vw,13rem)]">
-        {copy.title}
+      <h1 className="font-title mt-[clamp(2rem,8vh,6rem)] text-[clamp(3rem,12.7vw,13rem)] md:col-span-3 md:text-[clamp(3rem,8.4vw,12rem)]">
+        <span className="sr-only">{copy.title}</span>
+        {/* Shown instead: "Find a", the board of kinds, then "Book your spot." */}
+        <span aria-hidden="true" className="grid gap-[0.08em]">
+          <span className="flex flex-wrap items-center gap-x-[0.25em] gap-y-[0.12em]">
+            <span>{copy.titleLead}</span>
+            <KindBoard kinds={copy.board} />
+          </span>
+          <span>{copy.titleEnd}</span>
+        </span>
       </h1>
 
       <p className="text-lg leading-snug text-muted md:hidden">{copy.context}</p>

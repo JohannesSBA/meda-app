@@ -1,12 +1,12 @@
 import type { BookingStatus, EventRow } from "@/lib/db/schema";
+import type { EventKindName } from "@/lib/events/categories";
 import { dayKey, formatWeekday } from "@/lib/format";
-
-export type EventKind = "Pickup game" | "League match" | "Tournament" | "Training";
 
 export type EventListing = {
   id: string;
   title: string;
-  kind: EventKind;
+  /** One of the types in lib/events/categories.ts (issue #47). */
+  kind: EventKindName;
   venue: string;
   area: string;
   /** Start time in UTC, ISO 8601. */

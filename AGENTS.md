@@ -6,7 +6,7 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 ## 1. What this project is
 
 - **Meda** is an event platform for people in Ethiopia. Anyone can create an event; others can browse events (as a paginated list, on a map, and more), book a reservation, and buy tickets paid through **Chapa**.
-- Sports, mainly football (soccer), is the first focus, but the code should stay general: an event is an event, and sport-specific fields hang off it instead of being baked into the core model.
+- Meda is for any kind of event (issue #47): run clubs, fitness and wellness, football and other sports, social, music and culture, talks. Football was the first focus; the code stays general: an event is an event, its type comes from `lib/events/categories.ts`, and sport-specific fields hang off it instead of being baked into the core model.
 - Stack: Next.js 16 (App Router, Turbopack), React 19, TypeScript (strict), Tailwind CSS 4, ESLint 10.
 - `next.config.ts` turns on `cacheComponents` and `partialPrefetching`. These change how data fetching and caching work, so read the matching guide in `node_modules/next/dist/docs/` before touching data loading.
 
@@ -263,6 +263,9 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - Vendors (Chapa, Neon management API, email) are faked at their `lib/` wrapper; e2e runs with `EMAIL_PROVIDER=none` and a fake Chapa.
 - e2e: rebuild (`npm run build`) before running specs; each test uses its own user ids; Leaflet maps need `expect(...).toPass()` because tiles and markers load late.
 - Race fixes get a test that fails on the old code (PGlite interleaves `Promise.all` queries enough to show it).
+
+**Home page graphics**
+- React Bits components are vendored, not installed: copied from github.com/DavidHDev/react-bits into `components/react-bits/` with its licence (MIT + Commons Clause: fine inside Meda, never resell the components) and a header naming the commit. Pick ones with no extra dependencies, mark Meda's edits with "Meda change", load heavy ones (WebGL) with `next/dynamic` only when they near the screen, and honor reduced motion and data saver.
 
 **Pull requests**
 - Codex reviews every PR on GitHub. Verify each finding, fix the real ones with a test, reply on the thread with the commit, resolve it, then comment `@codex review` until it reports no findings and CI is green. Only then merge (squash).

@@ -43,7 +43,7 @@ describe("DaySchedule", () => {
 
   it("marks a full event", () => {
     render(<DaySchedule days={days} />);
-    const row = screen.getByText("Under-15 training").closest("li") as HTMLElement;
+    const row = screen.getByText("Open mic night").closest("li") as HTMLElement;
     expect(within(row).getByText("Full")).toBeInTheDocument();
     expect(within(row).getByText("Free")).toBeInTheDocument();
   });

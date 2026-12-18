@@ -1,3 +1,4 @@
+import { categoryOf, isEventKind } from "@/lib/events/categories";
 import { describe, expect, it } from "vitest";
 import type { EventListing } from "@/lib/events/rules";
 import { getLandingEvents } from "@/lib/landing-events";
@@ -40,6 +41,12 @@ describe("SAMPLE_EVENTS", () => {
       expect(event.spotsLeft).toBeLessThanOrEqual(event.capacity);
       expect(event.spotsLeft).toBeGreaterThanOrEqual(0);
       expect(Number.isNaN(Date.parse(event.startsAt))).toBe(false);
+      expect(isEventKind(event.kind), event.kind).toBe(true);
     }
+  });
+
+  it("shows several kinds of event, not one sport (issue #47)", () => {
+    const categories = new Set(SAMPLE_EVENTS.map((event) => categoryOf(event.kind).id));
+    expect(categories.size).toBeGreaterThanOrEqual(4);
   });
 });
