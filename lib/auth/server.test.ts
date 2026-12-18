@@ -4,8 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const connection = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("next/server", () => ({ connection }));
 
-const cookieJar = vi.hoisted(() => ({ getAll: vi.fn((): { name: string }[] => []) }));
-vi.mock("next/headers", () => ({ cookies: async () => cookieJar }));
+const cookieJar = vi.hoisted(() => ({ getAll: vi.fn((): { name: string; value?: string }[] => []) }));
+const requestHeaders = vi.hoisted(() => new Headers());
+vi.mock("next/headers", () => ({ cookies: async () => cookieJar, headers: async () => requestHeaders }));
+
+const lookUpSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/session-lookup", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/session-lookup")>()),
+  lookUpSession,
+}));
 
 const getSession = vi.hoisted(() => vi.fn());
 const createNeonAuth = vi.hoisted(() => vi.fn(() => ({ getSession })));
@@ -14,6 +21,8 @@ vi.mock("@neon/auth/next/server", () => ({ createNeonAuth }));
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  cookieJar.getAll.mockReturnValue([]);
+  for (const name of [...requestHeaders.keys()]) requestHeaders.delete(name);
   vi.stubEnv("NEON_AUTH_BASE_URL", "https://ep-example.neonauth.aws.neon.tech/meda_app/auth");
   vi.stubEnv("NEON_AUTH_COOKIE_SECRET", "a-cookie-secret-that-is-32-chars!");
 });
@@ -57,6 +66,49 @@ describe("getSignedInUser", () => {
     const { getSignedInUser } = await import("@/lib/auth/server");
 
     await expect(getSignedInUser()).resolves.toBeNull();
+  });
+
+  it("asks Neon directly when this request just dropped the cached user", async () => {
+    const fresh = {
+      id: "u1",
+      name: "New Name",
+      email: "abebe@example.com",
+      createdAt: "2026-01-01",
+    };
+    cookieJar.getAll.mockReturnValue([{ name: "__Secure-neon-auth.local.session_data", value: "" }]);
+    requestHeaders.set("cookie", "__Secure-neon-auth.session_token=tok");
+    requestHeaders.set("origin", "https://meda.example");
+    lookUpSession.mockResolvedValue(fresh);
+    const { getSignedInUser } = await import("@/lib/auth/server");
+
+    await expect(getSignedInUser()).resolves.toEqual(fresh);
+    expect(getSession).not.toHaveBeenCalled();
+    expect(lookUpSession).toHaveBeenCalledWith({
+      baseUrl: "https://ep-example.neonauth.aws.neon.tech/meda_app/auth",
+      cookieHeader: "__Secure-neon-auth.session_token=tok",
+      origin: "https://meda.example",
+    });
+  });
+
+  it("falls back to Neon directly when the SDK tries to set cookies during a render", async () => {
+    getSession.mockRejectedValue(
+      new Error("Cookies can only be modified in a Server Action or Route Handler. Read more: ..."),
+    );
+    requestHeaders.set("cookie", "__Secure-neon-auth.session_token=dead");
+    requestHeaders.set("referer", "https://meda.example/auth/sign-in?x=1");
+    lookUpSession.mockResolvedValue(null);
+    const { getSignedInUser } = await import("@/lib/auth/server");
+
+    await expect(getSignedInUser()).resolves.toBeNull();
+    expect(lookUpSession).toHaveBeenCalledWith(expect.objectContaining({ origin: "https://meda.example" }));
+  });
+
+  it("passes on any other session error", async () => {
+    getSession.mockRejectedValue(new Error("Neon Auth is down"));
+    const { getSignedInUser } = await import("@/lib/auth/server");
+
+    await expect(getSignedInUser()).rejects.toThrow("Neon Auth is down");
+    expect(lookUpSession).not.toHaveBeenCalled();
   });
 });
 

@@ -1,8 +1,10 @@
 import "server-only";
 import { createNeonAuth } from "@neon/auth/next/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { readAuthConfig } from "@/lib/auth/config";
+import { lookUpSession, SESSION_COOKIE_SUFFIX, type SessionUser } from "@/lib/auth/session-lookup";
+import { wasCachedSessionForgotten } from "@/lib/auth/session-cache";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** Where signed-out visitors are sent when they open a page that needs an account. */
@@ -34,18 +36,45 @@ export function getAuth(): Auth {
   return auth;
 }
 
+/** Next's message when code tries to set a cookie while a page renders. */
+const READ_ONLY_COOKIES = "Cookies can only be modified in a Server Action or Route Handler";
+
+function isReadOnlyCookiesError(error: unknown): boolean {
+  return error instanceof Error && error.message.startsWith(READ_ONLY_COOKIES);
+}
+
+/** Asks Neon directly, without the SDK's cookie writes, so it works while a page renders. */
+async function lookUpSessionNow(): Promise<SessionUser | null> {
+  const requestHeaders = await headers();
+  return lookUpSession({
+    baseUrl: readAuthConfig(process.env).baseUrl,
+    cookieHeader: requestHeaders.get("cookie") ?? "",
+    // Same origin rule as the SDK's own request context.
+    origin: requestHeaders.get("origin") || requestHeaders.get("referer")?.split("/").slice(0, 3).join("/") || "",
+  });
+}
+
 /**
  * The signed-in person for this request, or null. Waits for a real request first,
  * so prerendering at build time never tries to reach Neon Auth.
+ *
+ * Normally the SDK answers from its signed cookie cache. Two cases go to Neon directly instead:
+ * - this request just dropped the cache after a name or picture change (the SDK would still read
+ *   the old copy from the request headers while `refresh()` re-renders the page);
+ * - the SDK had to ask Neon and Neon wanted to set cookies, which a render can't do (a revoked
+ *   session on a page proxy.ts doesn't cover, such as sign-in).
  */
-export async function getSignedInUser() {
+export async function getSignedInUser(): Promise<SessionUser | null> {
   await connection();
-  const { data } = await getAuth().getSession();
-  return data?.user ?? null;
+  if (await wasCachedSessionForgotten()) return lookUpSessionNow();
+  try {
+    const { data } = await getAuth().getSession();
+    return data?.user ?? null;
+  } catch (error) {
+    if (!isReadOnlyCookiesError(error)) throw error;
+    return lookUpSessionNow();
+  }
 }
-
-/** Neon Auth's session cookie is `__Secure-neon-auth.session_token`; match its end so a renamed prefix still works. */
-const SESSION_COOKIE_SUFFIX = "neon-auth.session_token";
 
 /**
  * True when the browser sent a Neon Auth session cookie. Lets public screens such as sign-in
