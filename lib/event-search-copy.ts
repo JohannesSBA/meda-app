@@ -11,6 +11,11 @@ export const EVENT_SEARCH_COPY = {
     body: "Check the spelling, or try a venue, an area such as Bole, or a sport.",
     showAll: "See all upcoming events",
   },
+  pastEnd: {
+    title: (page: number) => `Nothing on page ${page}`,
+    body: "There are fewer results than that now. Events may have finished or been removed.",
+    firstPage: "Back to the first page",
+  },
   noEvents: {
     title: "No upcoming events yet",
     body: "Events show up here as soon as someone creates one.",

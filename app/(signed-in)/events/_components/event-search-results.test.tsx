@@ -2,12 +2,20 @@ import { render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { events, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 
 // The results read a real (in-memory) database with every migration applied.
-let db: Db;
+let db: Database;
 let close: () => Promise<void>;
-vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+let brokenDb = false;
+vi.mock("@/lib/db/client", () => ({
+  getDb: () => (brokenDb ? { select: () => { throw new Error("database down"); } } : db),
+}));
+const report = vi.hoisted(() => vi.fn<(error: unknown, context: unknown) => Promise<void>>(async () => {}));
+vi.mock("@/lib/errors", async () => {
+  const { createWithErrorReporting } = await import("@/lib/errors/with-error-reporting");
+  return { withErrorReporting: createWithErrorReporting(report as never) };
+});
 
 const { EventSearchResults } = await import("@/app/(signed-in)/events/_components/event-search-results");
 
@@ -37,6 +45,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  brokenDb = false;
+  report.mockClear();
   await db.delete(events);
 });
 
@@ -80,5 +90,24 @@ describe("EventSearchResults", () => {
     await renderResults({ q: "bole" });
 
     expect(screen.getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/events?q=bole&page=2");
+  });
+
+  it("says a page past the end is empty and links to the first page", async () => {
+    await db.insert(events).values(sampleEvent());
+    await renderResults({ q: "bole", page: "3" });
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Nothing on page 3");
+    expect(screen.getByRole("link", { name: "Back to the first page" })).toHaveAttribute("href", "/events?q=bole");
+    expect(screen.queryByText("No upcoming events match “bole”")).not.toBeInTheDocument();
+  });
+
+  it("reports a failed search with what was searched, then rethrows", async () => {
+    brokenDb = true;
+    await expect(renderResults({ q: "bole", page: "2" })).rejects.toThrow("database down");
+
+    expect(report).toHaveBeenCalledWith(expect.any(Error), {
+      operation: "events.search",
+      details: { query: "bole", page: 2 },
+    });
   });
 });

@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { events, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import {
   escapeLike,
   MAX_SEARCH_LENGTH,
@@ -57,7 +57,7 @@ describe("escapeLike", () => {
 });
 
 describe("searchEvents", () => {
-  let db: Db;
+  let db: Database;
   let close: () => Promise<void>;
 
   beforeAll(async () => {

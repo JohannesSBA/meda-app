@@ -1,6 +1,6 @@
 import { and, asc, ilike, or, sql, type SQL } from "drizzle-orm";
 import { events, type EventRow } from "@/lib/db/schema";
-import type { Db } from "@/lib/db/types";
+import type { Database } from "@/lib/db/client";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 /** Longest search text read from the URL; anything after it is ignored. */
@@ -41,7 +41,7 @@ function wordMatches(word: string): SQL {
  * An empty query lists every event that hasn't finished.
  */
 export async function searchEvents(
-  db: Db,
+  db: Database,
   { query, page, now }: { query: string; page: number; now: Date },
 ): Promise<Page<EventRow>> {
   const notFinished = sql`${events.startsAt} + make_interval(mins => ${events.durationMinutes}) > ${now.toISOString()}::timestamptz`;
