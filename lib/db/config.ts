@@ -7,7 +7,7 @@ export function readDatabaseUrl(env: Readonly<Record<string, string | undefined>
   const value = env.DATABASE_URL?.trim();
   if (!value) {
     throw new Error(
-      "DATABASE_URL is not set. Copy .env.example to .env.local and paste the Neon connection string.",
+      "DATABASE_URL is not set. Copy .env.example to .env.local: it points at the local Postgres from `npm run db:up`, or paste a Neon connection string.",
     );
   }
 
@@ -26,4 +26,19 @@ export function readDatabaseUrl(env: Readonly<Record<string, string | undefined>
   }
 
   return value;
+}
+
+/**
+ * Which driver reaches the database at `url`.
+ * - `neon-http`: Neon's HTTP endpoint, fastest for one-off queries from serverless functions.
+ *   It only exists on Neon, so it can't reach a plain Postgres.
+ * - `node-postgres`: a normal TCP connection, for any other Postgres, such as the one
+ *   `npm run db:up` starts in Docker.
+ */
+export type DatabaseDriver = "neon-http" | "node-postgres";
+
+const NEON_HOST_SUFFIX = ".neon.tech";
+
+export function chooseDatabaseDriver(url: string): DatabaseDriver {
+  return new URL(url).hostname.endsWith(NEON_HOST_SUFFIX) ? "neon-http" : "node-postgres";
 }
