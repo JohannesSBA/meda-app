@@ -42,7 +42,7 @@ export async function lookUpSession(
   });
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) throw new Error(`Neon Auth get-session failed with HTTP ${response.status}`);
-  const body = (await response.json().catch(() => null)) as {
+  const body = (await response.json()) as {
     user?: SessionUser | null;
   } | null;
   return body?.user ?? null;

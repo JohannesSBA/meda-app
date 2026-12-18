@@ -58,4 +58,9 @@ describe("lookUpSession", () => {
   it("throws when Neon fails, so the error gets reported", async () => {
     await expect(lookUpSession({ baseUrl, cookieHeader, origin: "" }, respond(500, {}))).rejects.toThrow(/HTTP 500/);
   });
+
+  it("throws on a broken response instead of treating it as signed out", async () => {
+    const fetchImpl = vi.fn(async () => new Response("{not json", { status: 200 })) as unknown as typeof fetch;
+    await expect(lookUpSession({ baseUrl, cookieHeader, origin: "" }, fetchImpl)).rejects.toThrow();
+  });
 });
