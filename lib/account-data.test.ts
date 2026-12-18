@@ -1,0 +1,66 @@
+// @vitest-environment node
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { deleteAccountData } from "@/lib/account-data";
+import type { Database } from "@/lib/db/client";
+import { bookings, events, groupMembers, groups } from "@/lib/db/schema";
+import { createTestDb } from "@/lib/db/test-db";
+import { createGroup } from "@/lib/groups";
+
+const ME = "user-me";
+const SOMEONE = "user-someone";
+
+let db: Database;
+let close: () => Promise<void>;
+
+beforeAll(async () => {
+  ({ db, close } = await createTestDb());
+});
+
+afterAll(async () => {
+  await close();
+});
+
+describe("deleteAccountData", () => {
+  it("removes the person's bookings, memberships and groups left empty, and nothing of anyone else's", async () => {
+    const [event] = await db
+      .insert(events)
+      .values({
+        title: "Saturday 5-a-side",
+        kind: "Pickup game",
+        venue: "Bole community pitch",
+        area: "Bole",
+        latitude: 8.9935,
+        longitude: 38.7861,
+        startsAt: new Date("2026-12-19T13:00:00Z"),
+        durationMinutes: 90,
+        priceSantim: 15000,
+        capacity: 10,
+        organizerId: ME,
+      })
+      .returning({ id: events.id });
+    await db.insert(bookings).values([
+      { eventId: event.id, userId: ME, spots: 1 },
+      { eventId: event.id, userId: SOMEONE, spots: 2 },
+    ]);
+    const mine = await createGroup(db, { userId: ME, input: { name: "Just me", kind: "team", area: "" } });
+    const shared = await createGroup(db, { userId: ME, input: { name: "Bole Lions", kind: "club", area: "Bole" } });
+    await db.insert(groupMembers).values({ groupId: shared, userId: SOMEONE });
+    const theirs = await createGroup(db, { userId: SOMEONE, input: { name: "Theirs", kind: "pickup", area: "" } });
+
+    await deleteAccountData(db, ME);
+
+    expect(await db.select({ userId: bookings.userId }).from(bookings)).toEqual([{ userId: SOMEONE }]);
+    expect((await db.select({ id: groups.id }).from(groups)).map((row) => row.id).sort()).toEqual([shared, theirs].sort());
+    expect(await db.select({ userId: groupMembers.userId }).from(groupMembers)).toEqual([
+      { userId: SOMEONE },
+      { userId: SOMEONE },
+    ]);
+    expect(mine).toBeTruthy();
+    // Their hosted event stays, with the other person's booking.
+    expect(await db.select({ id: events.id }).from(events)).toHaveLength(1);
+  });
+
+  it("needs a person", async () => {
+    await expect(deleteAccountData(db, "")).rejects.toThrow("needs the person's id");
+  });
+});
