@@ -140,6 +140,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 
 - Read `.agents/skills/design-taste-frontend/SKILL.md` first, then the reference guides it names.
 - Pick the skill's `kind` by surface: `site` for public marketing pages, `dashboard` for in-app screens (event lists, map, booking, organizer tools). Most of Meda is `dashboard`. [GUESS]
+- Messages about what the person just did are toasts, not inline text (see §17, "Messages and toasts").
 - Run the skill's checks (`scripts/look.mjs`) on the changed screens, at phone and desktop sizes, and fix what they flag before calling the work done.
 - The skill is vendored from `Leonxlnx/taste-skill` and pinned in `skills-lock.json`. Don't edit files inside `.agents/skills/`; update the skill with the skills CLI instead so the lock hash stays right. The folder is excluded from ESLint (`eslint.config.mjs`), so CI doesn't lint it.
 - Where the skill's output and this file disagree, the skill decides the look (layout, type, color, spacing, motion) and this file decides the code (Tailwind classes, Server/Client Components, folder layout). Turn the skill's colors, fonts and spacing into tokens in `app/globals.css` (`@theme`) rather than copying its standalone CSS files into the app. [GUESS: confirm this split]
@@ -264,6 +265,14 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - Vendors (Chapa, Neon management API, email) are faked at their `lib/` wrapper; e2e runs with `EMAIL_PROVIDER=none` and a fake Chapa.
 - e2e: rebuild (`npm run build`) before running specs; each test uses its own user ids; Leaflet maps need `expect(...).toPass()` because tiles and markers load late.
 - Race fixes get a test that fails on the old code (PGlite interleaves `Promise.all` queries enough to show it).
+
+**Messages and toasts** (issue #102)
+- A short message about something the person just did (sign-in failed, wrong code, name taken, saved, booked, payment failed, link copied, message sent) is shown as a **toast** through the shared toaster, never as a new inline paragraph or a one-off banner. Until #102 lands, new messages still go through the screen's current notice (`FormStatus`, `ERROR_BOX`) so #102 can move them all at once; don't build a second toast.
+- Stays inline, not a toast: an error about one field (next to that field, linked with `aria-describedby`), lasting page state (event full, pending payment, the notifications list), and anything the person must confirm (that's a dialog).
+- Toasts are designed through the design-taste-frontend skill (§8) and match the app as it stands: existing `app/globals.css` tokens only (clay for errors, neutral for success/info), one soft shadow, no new colors or fonts. Honor reduced motion.
+- Toast text comes from the copy dictionaries (English + Amharic, `lib/i18n`), never hard-coded. Errors use `role="alert"`, others `role="status"`; focus never moves to a toast and it can be closed by keyboard.
+- Server actions keep returning `{ error }` / `{ notice }`; the client turns new state into a toast. A message that must survive a redirect is passed as a short-lived flash and shown on the next screen.
+- Tests: assert the toast (by role and text) instead of an inline paragraph.
 
 **Home page graphics**
 - React Bits components are vendored, not installed: copied from github.com/DavidHDev/react-bits into `components/react-bits/` with its licence (MIT + Commons Clause: fine inside Meda, never resell the components) and a header naming the commit. Pick ones with no extra dependencies, mark Meda's edits with "Meda change", load heavy ones (WebGL) with `next/dynamic` only when they near the screen, and honor reduced motion and data saver.
