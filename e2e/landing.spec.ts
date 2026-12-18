@@ -73,6 +73,17 @@ test.describe("landing page", () => {
     await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 
+  test("keeps the open menu inside the screen on the narrowest phones", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await nav.getByText("Menu", { exact: true }).click();
+    for (const link of await nav.getByRole("link").filter({ visible: true }).all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  });
+
   test("never scrolls sideways", async ({ page }) => {
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

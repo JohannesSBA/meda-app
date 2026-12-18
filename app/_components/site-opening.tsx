@@ -38,18 +38,19 @@ function SectionLinks({ className }: { className: string }) {
 export function SiteOpening({ next, later }: SiteOpeningProps) {
   return (
     <header className="mx-auto grid w-full max-w-[110rem]">
-      <div className={`flex items-center justify-between gap-6 py-5 ${PAGE_X}`}>
+      <div className={`relative flex items-center justify-between gap-6 py-5 ${PAGE_X}`}>
         <Link href="/" rel="home" className="font-title text-3xl">
           {LANDING_COPY.brand}
         </Link>
         <nav aria-label="Main" className="flex items-center gap-6 text-base">
           <SectionLinks className="hidden items-center gap-6 lg:flex" />
           {/* Phones and tablets fold the section links behind one button; no script needed. */}
-          <details className="group relative lg:hidden">
+          <details className="group lg:hidden">
             <summary className={`cursor-pointer list-none py-2 [&::-webkit-details-marker]:hidden ${NAV_LINK}`}>
               {LANDING_COPY.menu}
             </summary>
-            <SectionLinks className="absolute right-0 z-10 mt-2 grid w-56 gap-3 rounded-xl border border-rule bg-paper p-4 shadow-sm" />
+            {/* Anchored to the whole bar, not the button, so it stays on screen on the narrowest phones. */}
+            <SectionLinks className="absolute inset-x-[clamp(1.25rem,4vw,6rem)] top-full z-10 grid gap-3 rounded-xl border border-rule bg-paper p-4 shadow-sm sm:left-auto sm:w-64" />
           </details>
           <ActionLink href={LANDING_COPY.signIn.href} variant="quiet">
             {LANDING_COPY.signIn.label}
