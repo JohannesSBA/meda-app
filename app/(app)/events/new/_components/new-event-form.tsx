@@ -67,7 +67,9 @@ export function NewEventForm({ action, minDate }: NewEventFormProps) {
           <label htmlFor="kind" className={LABEL}>
             {fields.kind.label}
           </label>
-          <select id="kind" name="kind" defaultValue={value("kind") ?? ""} className={FIELD} {...described("kind", state, false)}>
+          {/* Keyed by the returned value: React's form reset after an action keeps a mounted select's
+              first default, so a failed submit would otherwise drop the choice. */}
+          <select key={`kind-${value("kind") ?? ""}`} id="kind" name="kind" defaultValue={value("kind") ?? ""} className={FIELD} {...described("kind", state, false)}>
             <option value="" disabled>
               {fields.kind.placeholder}
             </option>
@@ -125,7 +127,7 @@ export function NewEventForm({ action, minDate }: NewEventFormProps) {
           <label htmlFor="durationMinutes" className={LABEL}>
             {fields.durationMinutes.label}
           </label>
-          <select id="durationMinutes" name="durationMinutes" defaultValue={value("durationMinutes") ?? "90"} className={FIELD} {...described("durationMinutes", state, false)}>
+          <select key={`duration-${value("durationMinutes") ?? ""}`} id="durationMinutes" name="durationMinutes" defaultValue={value("durationMinutes") ?? "90"} className={FIELD} {...described("durationMinutes", state, false)}>
             {NEW_EVENT_LIMITS.durations.map((minutes) => (
               <option key={minutes} value={minutes}>
                 {copy.duration(minutes)}

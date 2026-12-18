@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createEventAction } from "@/app/(app)/events/new/actions";
 import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { EVENT_FORM_COPY as copy } from "@/lib/event-form-copy";
 import { addisAbabaDate } from "@/lib/time";
 
 export const metadata: Metadata = { title: copy.metaTitle };
 
-/** Today's date in Addis Ababa decides the earliest pickable date, so it's read per request. */
+/**
+ * Checks the session (it can expire after proxy.ts ran, and nobody should fill the form only to
+ * lose it at submit), then reads today's date in Addis Ababa for the earliest pickable date.
+ */
 async function FormWithToday() {
-  await connection();
+  const user = await getSignedInUser();
+  if (!user) redirect(SIGN_IN_PATH);
   return <NewEventForm action={createEventAction} minDate={addisAbabaDate(new Date())} />;
 }
 

@@ -52,6 +52,9 @@ describe("NewEventForm", () => {
     expect(screen.getByText("Drop a pin on the map so players can find the venue.")).toBeInTheDocument();
     expect(screen.getByLabelText("Venue")).toHaveValue("Kazanchis turf");
     expect(screen.getByLabelText("Spots")).toHaveValue(14);
+    // Both selects keep the non-default choices too.
+    expect(screen.getByLabelText("Format")).toHaveValue("7-a-side");
+    expect(screen.getByLabelText("Length")).toHaveValue("60");
   });
 
   it("fills the coordinates from the phone's location", async () => {
