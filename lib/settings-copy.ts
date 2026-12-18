@@ -35,6 +35,7 @@ export const SETTINGS_COPY = {
     confirm: "I understand my account will be deleted for good",
     submit: "Delete my account",
     pending: "Deleting…",
+    failed: "We couldn't delete your account, so nothing was removed. We've been told about it. Try again later.",
   },
   error: {
     title: "Your settings didn't load",

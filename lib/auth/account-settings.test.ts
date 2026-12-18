@@ -3,8 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const neon = { updateUser: vi.fn(), changePassword: vi.fn(), deleteUser: vi.fn() };
 const forgetCachedSession = vi.fn();
+const forgetSession = vi.fn();
+const deleteAuthUser = vi.fn();
+const readNeonAdminConfig = vi.fn((env: Record<string, string | undefined>) => ({ apiKey: env.NEON_API_KEY }));
 vi.mock("@/lib/auth/server", () => ({ getAuth: () => neon }));
-vi.mock("@/lib/auth/session-cache", () => ({ forgetCachedSession }));
+vi.mock("@/lib/auth/session-cache", () => ({ forgetCachedSession, forgetSession }));
+vi.mock("@/lib/auth/neon-admin", () => ({ deleteAuthUser, readNeonAdminConfig }));
 
 const { changeAccountPassword, deleteAccount, renameAccount } = await import("@/lib/auth/account-settings");
 
@@ -43,16 +47,42 @@ describe("changeAccountPassword", () => {
 });
 
 describe("deleteAccount", () => {
-  it("passes the password and Neon's answer", async () => {
-    neon.deleteUser.mockResolvedValue(failed);
-    expect(await deleteAccount("secret")).toEqual({ ok: false, code: "invalid_credentials", status: 400 });
-    expect(neon.deleteUser).toHaveBeenCalledWith({ password: "secret" });
-    expect(forgetCachedSession).not.toHaveBeenCalled();
+  beforeEach(() => {
+    vi.stubEnv("NEON_API_KEY", "key");
   });
 
-  it("drops the cached account once the account is gone", async () => {
-    neon.deleteUser.mockResolvedValue(ok);
-    expect(await deleteAccount("secret")).toEqual({ ok: true });
-    expect(forgetCachedSession).toHaveBeenCalledOnce();
+  it("checks the password without changing it, then deletes through Neon's API and signs out", async () => {
+    neon.changePassword.mockResolvedValue(ok);
+    expect(await deleteAccount("user-me", "secret")).toEqual({ ok: true });
+    expect(neon.changePassword).toHaveBeenCalledWith({
+      currentPassword: "secret",
+      newPassword: "secret",
+      revokeOtherSessions: false,
+    });
+    expect(deleteAuthUser).toHaveBeenCalledWith({ apiKey: "key" }, "user-me");
+    expect(forgetSession).toHaveBeenCalledOnce();
+    expect(neon.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("deletes nothing when the password is wrong", async () => {
+    neon.changePassword.mockResolvedValue(failed);
+    expect(await deleteAccount("user-me", "wrong")).toEqual({ ok: false, code: "invalid_credentials", status: 400 });
+    expect(deleteAuthUser).not.toHaveBeenCalled();
+    expect(forgetSession).not.toHaveBeenCalled();
+  });
+
+  it("checks the settings before touching the account", async () => {
+    readNeonAdminConfig.mockImplementationOnce(() => {
+      throw new Error("Deleting accounts needs NEON_API_KEY");
+    });
+    await expect(deleteAccount("user-me", "secret")).rejects.toThrow(/NEON_API_KEY/);
+    expect(neon.changePassword).not.toHaveBeenCalled();
+  });
+
+  it("keeps the person signed in when Neon's API fails", async () => {
+    neon.changePassword.mockResolvedValue(ok);
+    deleteAuthUser.mockRejectedValueOnce(new Error("HTTP 500"));
+    await expect(deleteAccount("user-me", "secret")).rejects.toThrow("HTTP 500");
+    expect(forgetSession).not.toHaveBeenCalled();
   });
 });

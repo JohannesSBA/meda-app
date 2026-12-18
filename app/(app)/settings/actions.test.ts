@@ -76,7 +76,7 @@ describe("changePasswordAction", () => {
 describe("deleteAccountAction", () => {
   it("deletes and goes to the home page", async () => {
     await expect(deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).rejects.toThrow("redirect:/");
-    expect(account.deleteAccount).toHaveBeenCalledWith("secret");
+    expect(account.deleteAccount).toHaveBeenCalledWith("user-me", "secret");
     expect(deleteAccountData).toHaveBeenCalledWith("db", "user-me");
   });
 
@@ -100,9 +100,19 @@ describe("deleteAccountAction", () => {
     expect(account.deleteAccount).not.toHaveBeenCalled();
   });
 
-  it("reports when Neon won't delete accounts", async () => {
+  it("reports an unexpected Neon refusal", async () => {
     account.deleteAccount.mockResolvedValue({ ok: false, code: "feature_not_supported", status: 404 });
     expect(await deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).toEqual({ error: "Something went wrong. Try again." });
     expect(reportError).toHaveBeenCalledOnce();
+  });
+
+  it("explains and reports when the account couldn't be deleted, keeping the person's data", async () => {
+    const failure = new Error("Neon API refused to delete the auth user: HTTP 500");
+    account.deleteAccount.mockRejectedValue(failure);
+    expect(await deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).toEqual({
+      error: "We couldn't delete your account, so nothing was removed. We've been told about it. Try again later.",
+    });
+    expect(reportError).toHaveBeenCalledWith(failure, { operation: "settings.delete_account", userId: "user-me" });
+    expect(deleteAccountData).not.toHaveBeenCalled();
   });
 });
