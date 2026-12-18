@@ -12,7 +12,7 @@ import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/event
 import { loadEventDetails } from "@/lib/events/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTimeRange } from "@/lib/format";
 import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
-import { GEOAPIFY_API_KEY } from "@/lib/maps/tiles";
+import { GEOAPIFY_API_KEY, TILE_REFERRER_POLICY } from "@/lib/maps/tiles";
 
 const LINK =
   "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -28,7 +28,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const now = new Date();
   const iso = event.startsAt.toISOString();
   const left = spotsLeft(event.capacity, spotsTaken);
-  // Geoapify's key is restricted to Meda's domains, so this image keeps the default referrer.
+  // Geoapify's key is restricted to Meda's domains, so the picture sends the site's origin (TILE_REFERRER_POLICY).
   const map = placeMap(event.latitude, event.longitude, GEOAPIFY_API_KEY);
   const role = eventViewerRole(event, user?.id ?? null);
   const saved = user && role === "guest" ? await loadMyBooking(event.id, user.id) : null;
@@ -100,6 +100,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
               width={PLACE_MAP_SIZE.width}
               height={PLACE_MAP_SIZE.height}
               unoptimized
+              referrerPolicy={TILE_REFERRER_POLICY}
               className="aspect-[4/3] w-full rounded-lg border border-rule bg-rule/40 object-cover"
             />
             <span className="text-xs text-muted">{map.credit}</span>

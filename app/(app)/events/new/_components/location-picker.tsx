@@ -34,7 +34,7 @@ export function LocationPicker({ defaultValue, error }: { defaultValue: Pin; err
       // The brand colour from app/globals.css, so the pin follows light and dark mode.
       const clay = getComputedStyle(document.documentElement).getPropertyValue("--clay").trim();
       const created = L.map(container.current, { zoomControl: true }).setView([start.latitude, start.longitude], 14);
-      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom }).addTo(created);
+      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom, referrerPolicy: MAP_TILES.referrerPolicy }).addTo(created);
       // A drawn circle, so no marker image files need bundling.
       const dot = L.circleMarker([start.latitude, start.longitude], { radius: 10, weight: 3, color: clay, fillOpacity: 0.6 });
       place.current = (latitude, longitude) => {

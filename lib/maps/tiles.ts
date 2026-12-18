@@ -12,7 +12,14 @@
  * restricted to Meda's domains in Geoapify's dashboard (docs/local-setup.md).
  */
 
-export type MapTiles = { url: string; attribution: string; maxZoom: number };
+/**
+ * Tile requests always send the site's origin (not the full page address), even from screens whose
+ * own policy is `no-referrer` (account screens, next.config.ts): Geoapify checks it against the key's
+ * allowed domains, and OpenStreetMap's tile policy asks for it too.
+ */
+export const TILE_REFERRER_POLICY = "strict-origin";
+
+export type MapTiles = { url: string; attribution: string; maxZoom: number; referrerPolicy: typeof TILE_REFERRER_POLICY };
 
 type TileEnv = {
   NEXT_PUBLIC_GEOAPIFY_API_KEY?: string;
@@ -30,16 +37,17 @@ const GEOAPIFY_ATTRIBUTION = `Powered by <a href="https://www.geoapify.com/">Geo
 
 export function mapTiles(env: TileEnv): MapTiles {
   const url = env.NEXT_PUBLIC_MAP_TILE_URL?.trim();
-  if (url) return { url, attribution: env.NEXT_PUBLIC_MAP_TILE_ATTRIBUTION?.trim() || OSM_ATTRIBUTION, maxZoom: 19 };
+  if (url) return { url, attribution: env.NEXT_PUBLIC_MAP_TILE_ATTRIBUTION?.trim() || OSM_ATTRIBUTION, maxZoom: 19, referrerPolicy: TILE_REFERRER_POLICY };
   const key = env.NEXT_PUBLIC_GEOAPIFY_API_KEY?.trim();
   if (key) {
     return {
       url: `https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(key)}`,
       attribution: GEOAPIFY_ATTRIBUTION,
       maxZoom: 19,
+      referrerPolicy: TILE_REFERRER_POLICY,
     };
   }
-  return { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: OSM_ATTRIBUTION, maxZoom: 19 };
+  return { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: OSM_ATTRIBUTION, maxZoom: 19, referrerPolicy: TILE_REFERRER_POLICY };
 }
 
 // Each variable is named in full so Next.js can write its value into the browser bundle.
