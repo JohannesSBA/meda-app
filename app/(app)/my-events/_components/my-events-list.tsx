@@ -64,6 +64,9 @@ export async function MyEventsList({ searchParams }: { searchParams: PageProps<"
         >
           {copy.empty.browse}
         </Link>
+        <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet", "justify-self-start")}>
+          {copy.empty.host}
+        </Link>
       </div>
     );
   }

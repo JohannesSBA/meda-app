@@ -42,6 +42,7 @@ describe("UserMenu", () => {
     const nav = screen.getByRole("navigation", { name: header.menuLabel });
     const links = within(nav).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      [menu.hostEvent, "/events/new"],
       [menu.myEvents, "/my-events"],
       [menu.myGroups, "/my-groups"],
       [menu.profile, "/profile"],

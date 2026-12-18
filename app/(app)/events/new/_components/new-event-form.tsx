@@ -1,0 +1,171 @@
+"use client";
+
+import { useActionState } from "react";
+import { LocationPicker } from "@/app/(app)/events/new/_components/location-picker";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { ActionButton } from "@/components/ui/action-button";
+import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
+import { EVENT_KINDS, NEW_EVENT_LIMITS, type NewEventField, type NewEventFormState } from "@/lib/events/new-event";
+
+const copy = EVENT_FORM_COPY;
+const ERROR = "text-sm font-medium text-clay";
+
+type NewEventFormProps = {
+  action: (previous: NewEventFormState, formData: FormData) => Promise<NewEventFormState>;
+  /** Today's date in Addis Ababa, the earliest the date picker offers. */
+  minDate: string;
+};
+
+/** Props an input needs to show its label, hint and error together. */
+function described(field: NewEventField, state: NewEventFormState, hasHint: boolean) {
+  const error = state?.errors[field];
+  const ids = [hasHint ? `${field}-hint` : null, error ? `${field}-error` : null].filter(Boolean).join(" ");
+  return { "aria-invalid": error ? true : undefined, "aria-describedby": ids || undefined };
+}
+
+function FieldMessage({ field, state, hint }: { field: NewEventField; state: NewEventFormState; hint?: string }) {
+  const error = state?.errors[field];
+  return (
+    <>
+      {hint ? (
+        <p id={`${field}-hint`} className="text-sm text-muted">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={`${field}-error`} className={ERROR}>
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** "Host an event": what, where (with a map pin), when, price and spots. Checked again on the server. */
+export function NewEventForm({ action, minDate }: NewEventFormProps) {
+  const [state, formAction, isPending] = useActionState(action, null);
+  const value = (field: NewEventField) => state?.values[field];
+  const fields = copy.fields;
+
+  return (
+    <form action={formAction} className="grid gap-8" noValidate>
+      {state ? (
+        <p role="alert" className="rounded-lg border border-clay px-4 py-3 text-base text-clay">
+          {copy.errors.summary}
+        </p>
+      ) : null}
+
+      <section className="grid gap-5">
+        <div className="grid gap-2">
+          <label htmlFor="title" className={LABEL}>
+            {fields.title.label}
+          </label>
+          <input id="title" name="title" type="text" maxLength={NEW_EVENT_LIMITS.titleMax} defaultValue={value("title")} className={FIELD} {...described("title", state, true)} />
+          <FieldMessage field="title" state={state} hint={fields.title.hint} />
+        </div>
+        <div className="grid gap-2">
+          <label htmlFor="kind" className={LABEL}>
+            {fields.kind.label}
+          </label>
+          <select id="kind" name="kind" defaultValue={value("kind") ?? ""} className={FIELD} {...described("kind", state, false)}>
+            <option value="" disabled>
+              {fields.kind.placeholder}
+            </option>
+            {EVENT_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {kind}
+              </option>
+            ))}
+          </select>
+          <FieldMessage field="kind" state={state} />
+        </div>
+      </section>
+
+      <section className="grid gap-5">
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid content-start gap-2">
+            <label htmlFor="venue" className={LABEL}>
+              {fields.venue.label}
+            </label>
+            <input id="venue" name="venue" type="text" maxLength={NEW_EVENT_LIMITS.venueMax} defaultValue={value("venue")} className={FIELD} {...described("venue", state, true)} />
+            <FieldMessage field="venue" state={state} hint={fields.venue.hint} />
+          </div>
+          <div className="grid content-start gap-2">
+            <label htmlFor="area" className={LABEL}>
+              {fields.area.label}
+            </label>
+            <input id="area" name="area" type="text" maxLength={NEW_EVENT_LIMITS.areaMax} defaultValue={value("area")} className={FIELD} {...described("area", state, true)} />
+            <FieldMessage field="area" state={state} hint={fields.area.hint} />
+          </div>
+        </div>
+        <LocationPicker
+          // A failed submit remounts the picker with what was typed.
+          key={`${value("latitude") ?? ""},${value("longitude") ?? ""}`}
+          defaultValue={{ latitude: value("latitude") ?? "", longitude: value("longitude") ?? "" }}
+          error={state?.errors.latitude}
+        />
+      </section>
+
+      <section className="grid gap-5 md:grid-cols-3">
+        <div className="grid content-start gap-2">
+          <label htmlFor="date" className={LABEL}>
+            {fields.date.label}
+          </label>
+          <input id="date" name="date" type="date" min={minDate} defaultValue={value("date")} className={FIELD} {...described("date", state, false)} />
+          <FieldMessage field="date" state={state} />
+        </div>
+        <div className="grid content-start gap-2">
+          <label htmlFor="time" className={LABEL}>
+            {fields.time.label}
+          </label>
+          <input id="time" name="time" type="time" step={900} defaultValue={value("time")} className={FIELD} {...described("time", state, false)} />
+          <FieldMessage field="time" state={state} />
+        </div>
+        <div className="grid content-start gap-2">
+          <label htmlFor="durationMinutes" className={LABEL}>
+            {fields.durationMinutes.label}
+          </label>
+          <select id="durationMinutes" name="durationMinutes" defaultValue={value("durationMinutes") ?? "90"} className={FIELD} {...described("durationMinutes", state, false)}>
+            {NEW_EVENT_LIMITS.durations.map((minutes) => (
+              <option key={minutes} value={minutes}>
+                {copy.duration(minutes)}
+              </option>
+            ))}
+          </select>
+          <FieldMessage field="durationMinutes" state={state} />
+        </div>
+      </section>
+
+      <section className="grid gap-5 md:grid-cols-2">
+        <div className="grid content-start gap-2">
+          <label htmlFor="priceEtb" className={LABEL}>
+            {fields.priceEtb.label}
+          </label>
+          <input id="priceEtb" name="priceEtb" type="text" inputMode="decimal" defaultValue={value("priceEtb") ?? "0"} className={`${FIELD} tabular-nums`} {...described("priceEtb", state, true)} />
+          <FieldMessage field="priceEtb" state={state} hint={fields.priceEtb.hint} />
+        </div>
+        <div className="grid content-start gap-2">
+          <label htmlFor="capacity" className={LABEL}>
+            {fields.capacity.label}
+          </label>
+          <input
+            id="capacity"
+            name="capacity"
+            type="number"
+            inputMode="numeric"
+            min={NEW_EVENT_LIMITS.capacityMin}
+            max={NEW_EVENT_LIMITS.capacityMax}
+            defaultValue={value("capacity") ?? "10"}
+            className={`${FIELD} tabular-nums`}
+            {...described("capacity", state, true)}
+          />
+          <FieldMessage field="capacity" state={state} hint={fields.capacity.hint} />
+        </div>
+      </section>
+
+      <ActionButton type="submit" disabled={isPending} className="justify-self-start">
+        {isPending ? copy.submitting : copy.submit}
+      </ActionButton>
+    </form>
+  );
+}

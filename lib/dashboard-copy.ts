@@ -16,6 +16,7 @@ export const DASHBOARD_COPY = {
     accountFailedRetry: "Retry",
   },
   menu: {
+    hostEvent: "Host an event",
     myEvents: "Your events",
     myGroups: "Your groups",
     profile: "View profile",

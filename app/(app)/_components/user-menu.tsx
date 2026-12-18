@@ -11,6 +11,7 @@ import { SIGNED_IN_ROUTES } from "@/lib/routes";
 const copy = DASHBOARD_COPY;
 
 const MENU_LINKS = [
+  { href: SIGNED_IN_ROUTES.newEvent, label: copy.menu.hostEvent },
   { href: SIGNED_IN_ROUTES.myEvents, label: copy.menu.myEvents },
   { href: SIGNED_IN_ROUTES.myGroups, label: copy.menu.myGroups },
   { href: SIGNED_IN_ROUTES.profile, label: copy.menu.profile },
