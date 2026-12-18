@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const jar = { getAll: vi.fn(), set: vi.fn() };
 vi.mock("next/headers", () => ({ cookies: async () => jar }));
 
-const { forgetCachedSession, wasCachedSessionForgotten } = await import("@/lib/auth/session-cache");
+const { forgetCachedSession, forgetSession, wasCachedSessionForgotten } = await import("@/lib/auth/session-cache");
 
 describe("forgetCachedSession", () => {
   beforeEach(() => {
@@ -32,6 +32,28 @@ describe("forgetCachedSession", () => {
     jar.getAll.mockReturnValue([]);
     await forgetCachedSession();
     expect(jar.set).not.toHaveBeenCalled();
+  });
+});
+
+describe("forgetSession", () => {
+  beforeEach(() => {
+    jar.set.mockClear();
+  });
+
+  it("expires every Neon Auth cookie and leaves the rest", async () => {
+    jar.getAll.mockReturnValue([
+      { name: "__Secure-neon-auth.session_token", value: "token" },
+      { name: "__Secure-neon-auth.local.session_data", value: "cached" },
+      { name: "theme", value: "dark" },
+    ]);
+
+    await forgetSession();
+
+    expect(jar.set.mock.calls.map(([name]) => name)).toEqual([
+      "__Secure-neon-auth.session_token",
+      "__Secure-neon-auth.local.session_data",
+    ]);
+    expect(jar.set).toHaveBeenCalledWith("__Secure-neon-auth.session_token", "", expect.objectContaining({ maxAge: 0 }));
   });
 });
 

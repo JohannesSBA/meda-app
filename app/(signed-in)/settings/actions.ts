@@ -80,7 +80,14 @@ export const deleteAccountAction = withErrorReporting(
     const parsed = parseDeleteAccount(formData);
     if (!parsed.ok) return { error: parsed.error };
 
-    const change = await deleteAccount(parsed.input.password);
+    let change: AccountChange;
+    try {
+      change = await deleteAccount(userId, parsed.input.password);
+    } catch (error) {
+      // Missing Neon admin settings or a Neon API failure: the account is still there.
+      await reportError(error, { operation: "settings.delete_account", userId });
+      return { error: SETTINGS_COPY.delete.failed };
+    }
     if (!change.ok) return { error: await explainFailure(change, "delete_account", userId) };
     // Only once the account is gone (the password was right). The account can't come back, so a
     // failure here is reported for someone to clean up by hand, and the person still leaves.
