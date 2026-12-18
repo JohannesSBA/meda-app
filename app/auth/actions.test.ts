@@ -61,7 +61,7 @@ function form(fields: Record<string, string>): FormData {
   return data;
 }
 
-const errors = AUTH_COPY.errors;
+const errors = AUTH_COPY.en.errors;
 
 // Next's real redirect() ends an action by throwing an error whose digest names the target.
 function redirectTo(path: string) {
@@ -228,7 +228,7 @@ describe("resendVerificationCodeAction", () => {
     pending.set("verify-email", "abebe@example.com");
     fakeAuth.emailOtp.sendVerificationOtp.mockResolvedValue({ data: {}, error: null });
 
-    expect(await resendVerificationCodeAction()).toEqual({ notice: AUTH_COPY.verifyEmail.resent });
+    expect(await resendVerificationCodeAction()).toEqual({ notice: AUTH_COPY.en.verifyEmail.resent });
     expect(fakeAuth.emailOtp.sendVerificationOtp).toHaveBeenCalledWith({
       email: "abebe@example.com",
       type: "email-verification",

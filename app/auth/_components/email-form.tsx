@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { useLocale } from "@/lib/i18n/locale-context";
 import type { AuthFormState } from "@/lib/auth/forms";
 
 type EmailFormProps = {
@@ -15,12 +16,13 @@ type EmailFormProps = {
 /** A form that asks only for an email address, e.g. to start a password reset. */
 export function EmailForm({ action, submitLabel, pendingLabel }: EmailFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
+  const locale = useLocale();
 
   return (
     <form action={formAction} className="grid gap-5" aria-describedby={state ? "email-error" : undefined} noValidate>
       <div className="grid gap-2">
         <label htmlFor="email" className={LABEL}>
-          {AUTH_COPY.fields.email}
+          {AUTH_COPY[locale].fields.email}
         </label>
         <input
           id="email"

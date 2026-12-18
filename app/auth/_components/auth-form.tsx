@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type AuthFormState } from "@/lib/auth/forms";
 
 type AuthFormProps = {
@@ -11,12 +12,12 @@ type AuthFormProps = {
   action: (previous: AuthFormState, formData: FormData) => Promise<AuthFormState>;
 };
 
-
 /** Email-and-password form for signing in or creating an account. */
 export function AuthForm({ mode, action }: AuthFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
-  const copy = mode === "sign-in" ? AUTH_COPY.signIn : AUTH_COPY.signUp;
-  const fields = AUTH_COPY.fields;
+  const words = AUTH_COPY[useLocale()];
+  const copy = mode === "sign-in" ? words.signIn : words.signUp;
+  const fields = words.fields;
   const errorId = `${mode}-error`;
 
   return (

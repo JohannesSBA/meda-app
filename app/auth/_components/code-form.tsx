@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { CODE_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type AuthFormState } from "@/lib/auth/forms";
 
 type CodeFormProps = {
@@ -17,7 +18,7 @@ type CodeFormProps = {
 /** Form for the 6-digit code Neon Auth emails, optionally with a new password. */
 export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = false }: CodeFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
-  const fields = AUTH_COPY.fields;
+  const fields = AUTH_COPY[useLocale()].fields;
 
   return (
     <form action={formAction} className="grid gap-5" aria-describedby={state ? "code-error" : undefined} noValidate>

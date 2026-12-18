@@ -8,15 +8,19 @@ import { RedirectIfSignedIn } from "@/app/auth/_components/redirect-if-signed-in
 import { SwitchLink } from "@/app/auth/_components/switch-link";
 import { TextLink } from "@/app/auth/_components/text-link";
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { getLocale } from "@/lib/i18n/server";
 import { FORGOT_PASSWORD_PATH, SIGN_UP_PATH } from "@/lib/auth/server";
 
-const copy = AUTH_COPY.signIn;
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: AUTH_COPY[await getLocale()].signIn.metaTitle };
+}
 
-export const metadata: Metadata = { title: copy.metaTitle };
-
-export default function SignInPage({ searchParams }: PageProps<"/auth/sign-in">) {
+export default async function SignInPage({ searchParams }: PageProps<"/auth/sign-in">) {
+  const locale = await getLocale();
+  const copy = AUTH_COPY[locale].signIn;
   return (
     <AuthShell
+      locale={locale}
       title={copy.title}
       intro={copy.intro}
       footer={<SwitchLink prompt={copy.switchPrompt} label={copy.switchLink} href={SIGN_UP_PATH} />}

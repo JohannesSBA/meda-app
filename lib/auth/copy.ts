@@ -1,5 +1,7 @@
-/** Every word the account screens show, in one place so it can be translated later. */
-export const AUTH_COPY = {
+import { defineCopies } from "@/lib/i18n/copy";
+
+/** Every word the account screens show, in English. */
+const auth_copy_en = {
   signIn: {
     title: "Sign in",
     metaTitle: "Sign in · Meda",
@@ -78,3 +80,84 @@ export const AUTH_COPY = {
     unknown: "Something went wrong. Try again.",
   },
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const AUTH_COPY = defineCopies(auth_copy_en, {
+  signIn: {
+    title: "ይግቡ",
+    metaTitle: "ይግቡ · Meda",
+    intro: "ቦታ ለመያዝ እና ዝግጅቶችዎን ለማየት ይግቡ።",
+    submit: "ይግቡ",
+    pending: "በመግባት ላይ…",
+    switchPrompt: "ለMeda አዲስ ነዎት?",
+    switchLink: "መለያ ይፍጠሩ",
+    forgotLink: "የይለፍ ቃልዎን ረሱ?",
+    passwordChanged: "የይለፍ ቃልዎ ተቀይሯል። በአዲሱ ይግቡ።",
+  },
+  signUp: {
+    title: "መለያዎን ይፍጠሩ",
+    metaTitle: "መለያ ይፍጠሩ · Meda",
+    intro: "ቦታ ለመያዝም ዝግጅት ለማዘጋጀትም አንድ መለያ።",
+    submit: "መለያ ፍጠር",
+    pending: "መለያ በመፍጠር ላይ…",
+    switchPrompt: "መለያ አለዎት?",
+    switchLink: "ይግቡ",
+  },
+  verifyEmail: {
+    title: "ኢሜይልዎን ይመልከቱ",
+    metaTitle: "ኢሜይልዎን ያረጋግጡ · Meda",
+    intro: "ወደ {email} ባለ 6 አሃዝ ኮድ ልከናል። መለያዎን ለመጨረስ ያስገቡት።",
+    submit: "ኢሜይል አረጋግጥ",
+    pending: "በማረጋገጥ ላይ…",
+    resend: "አዲስ ኮድ ላክ",
+    resending: "በመላክ ላይ…",
+    resent: "አዲስ ኮድ ልከናል። ለ5 ደቂቃ ያገለግላል።",
+    startOver: "ሌላ ኢሜይል ይጠቀሙ",
+  },
+  forgotPassword: {
+    title: "የይለፍ ቃልዎን ይቀይሩ",
+    metaTitle: "የይለፍ ቃል መቀየር · Meda",
+    intro: "የተመዘገቡበትን ኢሜይል ያስገቡ። ባለ 6 አሃዝ ኮድ እንልክልዎታለን።",
+    submit: "ኮድ ላክ",
+    pending: "በመላክ ላይ…",
+    backToSignIn: "ወደ መግቢያ ተመለስ",
+  },
+  resetPassword: {
+    title: "አዲስ የይለፍ ቃል ይምረጡ",
+    metaTitle: "አዲስ የይለፍ ቃል · Meda",
+    intro: "{email} የMeda መለያ ካለው፣ ባለ 6 አሃዝ ኮድ ልከንለታል። ከአዲሱ የይለፍ ቃልዎ ጋር ያስገቡት።",
+    submit: "የይለፍ ቃል ቀይር",
+    pending: "በመቀየር ላይ…",
+    startOver: "ኮዱን ወደ ሌላ ኢሜይል ላክ",
+  },
+  fields: {
+    name: "ስምዎ",
+    email: "ኢሜይል",
+    password: "የይለፍ ቃል",
+    passwordHint: "ቢያንስ 8 ፊደሎች።",
+    newPassword: "አዲስ የይለፍ ቃል",
+    code: "ባለ 6 አሃዝ ኮድ",
+    emailFallback: "ኢሜይልዎ",
+  },
+  errors: {
+    nameRequired: "ስምዎን ያስገቡ።",
+    nameTooLong: "ለስምዎ ከ80 ፊደሎች አይበልጥ።",
+    currentPasswordRequired: "የአሁኑን የይለፍ ቃልዎን ያስገቡ።",
+    wrongCurrentPassword: "ይህ የአሁኑ የይለፍ ቃልዎ አይደለም።",
+    passwordUnchanged: "ከአሁኑ የተለየ አዲስ የይለፍ ቃል ይምረጡ።",
+    confirmDelete: "መለያዎን መሰረዝ እንደሚፈልጉ ለማረጋገጥ ሳጥኑን ምልክት ያድርጉ።",
+    emailInvalid: "ትክክለኛ የኢሜይል አድራሻ ያስገቡ።",
+    passwordTooShort: "ለይለፍ ቃልዎ ቢያንስ 8 ፊደሎች ይጠቀሙ።",
+    passwordTooLong: "ለይለፍ ቃልዎ ከ128 ፊደሎች አይበልጥ።",
+    passwordRequired: "የይለፍ ቃልዎን ያስገቡ።",
+    weakPassword: "ከ8 እስከ 128 ፊደሎች ያለው ሌላ የይለፍ ቃል ይምረጡ።",
+    tooManyTries: "በጣም ብዙ ሙከራ። አንድ ደቂቃ ቆይተው እንደገና ይሞክሩ።",
+    signOutFailed: "ልናስወጣዎት አልቻልንም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።",
+    codeInvalid: "ከኢሜይሉ ያለውን ባለ 6 አሃዝ ኮድ ያስገቡ።",
+    codeWrong: "ኮዱ ስህተት ነው ወይም ጊዜው አልፏል። የቅርብ ጊዜውን ኢሜይል ይመልከቱ ወይም አዲስ ኮድ ይላኩ።",
+    wrongCredentials: "ኢሜይሉና የይለፍ ቃሉ አይጣጣሙም። እንደገና ይሞክሩ።",
+    emailTaken: "በዚህ ኢሜይል መለያ አለ። በምትኩ ይግቡ።",
+    unreachable: "የመግቢያ አገልግሎቱን ማግኘት አልቻልንም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።",
+    unknown: "የሆነ ችግር ተፈጥሯል። እንደገና ይሞክሩ።",
+  },
+});

@@ -1,5 +1,7 @@
-/** Words on the profile page, in one place so they can be translated later. */
-export const PROFILE_COPY = {
+import { defineCopies } from "@/lib/i18n/copy";
+
+/** Words on the profile page, in English. */
+const profile_copy_en = {
   metaTitle: "Your profile · Meda",
   title: "Your profile",
   loading: "Loading your profile",
@@ -30,3 +32,36 @@ export const PROFILE_COPY = {
     retry: "Try again",
   },
 } as const;
+
+/** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
+export const PROFILE_COPY = defineCopies(profile_copy_en, {
+  metaTitle: "የእርስዎ መገለጫ · Meda",
+  title: "የእርስዎ መገለጫ",
+  loading: "መገለጫዎን በመጫን ላይ",
+  email: "ኢሜይል",
+  joined: "የተቀላቀሉት",
+  editDetails: "ስምዎን ወይም የይለፍ ቃልዎን በቅንብሮች ይቀይሩ",
+  picture: {
+    title: "የመገለጫ ፎቶ",
+    hint: "ከስምዎ አጠገብ ይታያል። ካሬ አድርገን እናሳንሰዋለን፤ ማንኛውም ፎቶ ይሰራል።",
+    choose: "ፎቶ ይምረጡ",
+    change: "ፎቶ ቀይር",
+    remove: "ፎቶ አስወግድ",
+    uploading: "በመጫን ላይ…",
+    removing: "በማስወገድ ላይ…",
+    saved: "ፎቶው ተቀምጧል።",
+    removed: "ፎቶው ተወግዷል።",
+    errors: {
+      missing: "መጀመሪያ ፎቶ ይምረጡ።",
+      "too-large": "ፎቶው በጣም ትልቅ ነው። ትንሽ ይሞክሩ።",
+      "not-an-image": "ፋይሉ JPEG፣ PNG ወይም WebP ፎቶ አይደለም።",
+      unreadable: "ፎቶውን ማንበብ አልቻልንም። ሌላ ይሞክሩ።",
+      failed: "ፎቶዎን ማስቀመጥ አልቻልንም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    },
+  },
+  error: {
+    title: "መገለጫዎ አልተጫነም",
+    body: "በእኛ በኩል ችግር ተፈጥሯል፣ ተነግሮናልም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    retry: "እንደገና ሞክር",
+  },
+});

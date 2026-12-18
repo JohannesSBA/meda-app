@@ -1,4 +1,5 @@
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { getLocale } from "@/lib/i18n/server";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -8,7 +9,7 @@ export async function PasswordChangedNotice({ searchParams }: { searchParams: Se
   if (password !== "changed") return null;
   return (
     <p role="status" className="rounded-lg border border-rule px-4 py-3 text-base">
-      {AUTH_COPY.signIn.passwordChanged}
+      {AUTH_COPY[await getLocale()].signIn.passwordChanged}
     </p>
   );
 }

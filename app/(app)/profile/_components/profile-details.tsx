@@ -5,11 +5,14 @@ import { removeProfilePictureAction, uploadProfilePictureAction } from "@/app/(a
 import { PictureForm } from "@/app/(app)/profile/_components/picture-form";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { formatMonthYear } from "@/lib/format";
-import { PROFILE_COPY as copy } from "@/lib/profile-copy";
+import { getLocale } from "@/lib/i18n/server";
+import { PROFILE_COPY } from "@/lib/profile-copy";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** The signed-in person's name, picture and basic details, with the picture controls. */
 export async function ProfileDetails() {
+  const locale = await getLocale();
+  const copy = PROFILE_COPY[locale];
   const user = await getSignedInUser();
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
@@ -27,7 +30,7 @@ export async function ProfileDetails() {
             </div>
             <div className="flex flex-wrap gap-x-2">
               <dt className="text-muted">{copy.joined}</dt>
-              <dd>{formatMonthYear(new Date(user.createdAt).toISOString())}</dd>
+              <dd>{formatMonthYear(new Date(user.createdAt).toISOString(), locale)}</dd>
             </div>
           </dl>
         </div>

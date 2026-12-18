@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { maskEmail } from "@/lib/auth/forms";
 import { readPendingEmail, type PendingPurpose } from "@/lib/auth/pending-email";
+import { getLocale } from "@/lib/i18n/server";
 
 type PendingEmailIntroProps = {
   purpose: PendingPurpose;
@@ -16,7 +17,7 @@ type PendingEmailIntroProps = {
  * back to the screen that starts the flow.
  */
 export async function PendingEmailIntro({ purpose, template, startPath }: PendingEmailIntroProps) {
-  const email = await readPendingEmail(purpose);
+  const [email, locale] = await Promise.all([readPendingEmail(purpose), getLocale()]);
   if (!email) redirect(startPath);
-  return <p className="text-lg leading-snug text-muted">{template.replace("{email}", maskEmail(email))}</p>;
+  return <p className="text-lg leading-snug text-muted">{template.replace("{email}", maskEmail(email, locale))}</p>;
 }

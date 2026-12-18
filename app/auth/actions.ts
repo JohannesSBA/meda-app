@@ -26,6 +26,7 @@ import {
   FORGOT_PASSWORD_PATH,
 } from "@/lib/auth/server";
 import { reportError, withErrorReporting } from "@/lib/errors";
+import { getLocale } from "@/lib/i18n/server";
 
 type AuthApiError = { code?: string; status?: number; message?: string };
 
@@ -49,8 +50,9 @@ async function reportUnexpected(operation: string, error: AuthApiError, expected
 export const signInAction = withErrorReporting(
   { operation: "auth.sign_in" },
   async (_previous: AuthFormState, formData: FormData): Promise<AuthFormState> => {
+    const locale = await getLocale();
     const values = { email: typed(formData, "email") };
-    const parsed = parseSignIn(formData);
+    const parsed = parseSignIn(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values };
 
     const { error } = await getAuth().signIn.email(parsed.input);
@@ -61,7 +63,7 @@ export const signInAction = withErrorReporting(
     }
     if (error) {
       await reportUnexpected("sign_in", error, isExpectedAuthError(error.code));
-      return { error: messageForAuthError(error.code), values };
+      return { error: messageForAuthError(error.code, locale), values };
     }
 
     redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
@@ -71,14 +73,15 @@ export const signInAction = withErrorReporting(
 export const signUpAction = withErrorReporting(
   { operation: "auth.sign_up" },
   async (_previous: AuthFormState, formData: FormData): Promise<AuthFormState> => {
+    const locale = await getLocale();
     const values = { name: typed(formData, "name"), email: typed(formData, "email") };
-    const parsed = parseSignUp(formData);
+    const parsed = parseSignUp(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values };
 
     const { data, error } = await getAuth().signUp.email(parsed.input);
     if (error) {
       await reportUnexpected("sign_up", error, isExpectedAuthError(error.code));
-      return { error: messageForAuthError(error.code), values };
+      return { error: messageForAuthError(error.code, locale), values };
     }
 
     // With verification required, Neon creates the account unconfirmed and emails a code.
@@ -94,16 +97,17 @@ export const signUpAction = withErrorReporting(
 export const verifyEmailAction = withErrorReporting(
   { operation: "auth.verify_email" },
   async (_previous: AuthFormState, formData: FormData): Promise<AuthFormState> => {
+    const locale = await getLocale();
     const email = await readPendingEmail("verify-email");
     if (!email) redirect(SIGN_UP_PATH);
 
-    const parsed = parseCode(formData);
+    const parsed = parseCode(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: {} };
 
     const { error } = await getAuth().emailOtp.verifyEmail({ email, otp: parsed.input.otp });
     if (error) {
       await reportUnexpected("verify_email", error, isExpectedCodeError(error.code));
-      return { error: messageForCodeError(error.code), values: {} };
+      return { error: messageForCodeError(error.code, locale), values: {} };
     }
 
     await forgetPendingEmail("verify-email");
@@ -116,15 +120,16 @@ export type NoticeState = { notice: string } | { error: string } | null;
 export const resendVerificationCodeAction = withErrorReporting(
   { operation: "auth.resend_verification" },
   async (): Promise<NoticeState> => {
+    const locale = await getLocale();
     const email = await readPendingEmail("verify-email");
     if (!email) redirect(SIGN_UP_PATH);
 
     const { error } = await getAuth().emailOtp.sendVerificationOtp({ email, type: "email-verification" });
     if (error) {
       await reportUnexpected("resend_verification", error, isExpectedAuthError(error.code));
-      return { error: messageForAuthError(error.code) };
+      return { error: messageForAuthError(error.code, locale) };
     }
-    return { notice: AUTH_COPY.verifyEmail.resent };
+    return { notice: AUTH_COPY[locale].verifyEmail.resent };
   },
 );
 
@@ -138,8 +143,9 @@ export const requestPasswordResetAction = withErrorReporting(
   _previous: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> => {
+  const locale = await getLocale();
   const values = { email: typed(formData, "email") };
-  const parsed = parseEmailOnly(formData);
+  const parsed = parseEmailOnly(formData, locale);
   if (!parsed.ok) return { error: parsed.error, values };
 
   const { error } = await getAuth().emailOtp.sendVerificationOtp({
@@ -149,7 +155,7 @@ export const requestPasswordResetAction = withErrorReporting(
   // An unknown address is not an error worth showing; a network failure or rate limit is.
   if (error && error.code !== "user_not_found") {
     await reportUnexpected("request_password_reset", error, isExpectedAuthError(error.code));
-    return { error: messageForAuthError(error.code), values };
+    return { error: messageForAuthError(error.code, locale), values };
   }
 
   await rememberPendingEmail("reset-password", parsed.input.email);
@@ -160,16 +166,17 @@ export const requestPasswordResetAction = withErrorReporting(
 export const resetPasswordAction = withErrorReporting(
   { operation: "auth.reset_password" },
   async (_previous: AuthFormState, formData: FormData): Promise<AuthFormState> => {
+    const locale = await getLocale();
     const email = await readPendingEmail("reset-password");
     if (!email) redirect(FORGOT_PASSWORD_PATH);
 
-    const parsed = parseResetPassword(formData);
+    const parsed = parseResetPassword(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: {} };
 
     const { error } = await getAuth().emailOtp.resetPassword({ email, ...parsed.input });
     if (error) {
       await reportUnexpected("reset_password", error, isExpectedCodeError(error.code));
-      return { error: messageForCodeError(error.code), values: {} };
+      return { error: messageForCodeError(error.code, locale), values: {} };
     }
 
     await forgetPendingEmail("reset-password");
@@ -183,10 +190,11 @@ export type SignOutState = { error: string } | null;
 export const signOutAction = withErrorReporting(
   { operation: "auth.sign_out" },
   async (): Promise<SignOutState> => {
+    const locale = await getLocale();
     const { error } = await getAuth().signOut();
     if (error) {
       await reportUnexpected("sign_out", error, false);
-      return { error: AUTH_COPY.errors.signOutFailed };
+      return { error: AUTH_COPY[locale].errors.signOutFailed };
     }
     redirect("/");
   },
