@@ -27,7 +27,7 @@ test.describe("host payouts", () => {
       })
       .returning({ id: database.schema.events.id });
     eventId = row.id;
-    // One payment from before the host added a bank account: all of it reached Meda.
+    // A payment from a host who isn't approved for split payouts: all of it reached Meda.
     await database.db.insert(database.schema.payments).values({
       txRef: `meda-${randomUUID().replaceAll("-", "")}`,
       eventId,
@@ -53,11 +53,11 @@ test.describe("host payouts", () => {
     await expect(money).toContainText("Paid by guests150 ETB");
     await expect(money).toContainText("Meda's fee (5%)7.50 ETB");
     await expect(money).toContainText("Your share142.50 ETB");
-    await expect(money).toContainText("142.50 ETB of your share was paid before you added a bank account");
+    await expect(money).toContainText("Meda is holding 142.50 ETB of your share and sends it to your bank account after the event.");
     await money.getByRole("link", { name: "Add a bank account" }).click();
 
     const section = page.getByRole("region", { name: "Getting paid" });
-    await expect(section).toContainText("Meda keeps 5% of each payment.");
+    await expect(section).toContainText("Meda keeps 5% of each payment");
     await section.getByRole("combobox", { name: "Bank" }).selectOption({ label: "telebirr" });
     await section.getByRole("textbox", { name: "Name on the account" }).fill("Abebe Bikila");
     await section.getByRole("textbox", { name: "Account number" }).fill("12");
@@ -67,6 +67,7 @@ test.describe("host payouts", () => {
     await section.getByRole("textbox", { name: "Account number" }).fill("0911 234 567");
     await section.getByRole("button", { name: "Save bank account" }).click();
     await expect(section).toContainText("Paid to telebirr, account ending 4567");
+    await expect(section).toContainText("Until Meda verifies you as a host, what guests pay stays with Meda");
 
     const [saved] = await database.db.select().from(database.schema.hostPayoutAccounts).where(eq(database.schema.hostPayoutAccounts.userId, host));
     expect(saved).toMatchObject({ bankCode: "855", accountLast4: "4567", accountName: "Abebe Bikila" });

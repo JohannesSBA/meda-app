@@ -1,5 +1,5 @@
 {
-  "id": "d663e273-07e7-40b2-8f0a-97e519687ba3",
+  "id": "b8afad02-8434-4a39-a2c0-fad6c9d6c6b4",
   "prevId": "a5ec039b-306d-499d-8876-b7a650c11275",
   "version": "7",
   "dialect": "postgresql",
@@ -576,6 +576,18 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "split_approved_at": {
+          "name": "split_approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "split_approved_by": {
+          "name": "split_approved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

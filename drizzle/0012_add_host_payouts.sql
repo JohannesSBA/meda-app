@@ -5,6 +5,8 @@ CREATE TABLE "host_payout_accounts" (
 	"bank_name" text NOT NULL,
 	"account_name" text NOT NULL,
 	"account_last4" text NOT NULL,
+	"split_approved_at" timestamp with time zone,
+	"split_approved_by" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );

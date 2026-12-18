@@ -28,9 +28,10 @@ export type StartCheckoutResult =
  * then asks Chapa for a checkout page. A checkout already open for the same spots is reused.
  * `urls` builds the return and callback addresses for a tx_ref.
  *
- * When the host has a payout account (issue #59) the checkout is split: Chapa sends the host
- * everything but Meda's fee (`feeBasisPoints`). The fee and subaccount are stored on the payment,
- * so the host's earnings stay right if the fee changes later. Without one, all of it reaches Meda.
+ * When the host has a payout account that an admin approved for split payouts (issues #59, #83),
+ * the checkout is split: Chapa sends the host everything but Meda's fee (`feeBasisPoints`).
+ * Otherwise all of it reaches Meda, which pays the host after the event (#82). The fee and any
+ * subaccount are stored on the payment, so the host's earnings stay right if the fee changes.
  */
 export async function startCheckout(
   db: Database,
@@ -66,7 +67,7 @@ export async function startCheckout(
     const payout = event.organizerId ? await findPayoutAccount(tx, event.organizerId) : null;
     const payment = await insertPayment(tx, {
       txRef: newTxRef(),
-      payoutSubaccountId: payout?.chapaSubaccountId ?? null,
+      payoutSubaccountId: payout?.splitApprovedAt ? payout.chapaSubaccountId : null,
       medaFeeSantim: feeSantim(amountSantim, feeBasisPoints),
       bookingId: booking.id,
       eventId,

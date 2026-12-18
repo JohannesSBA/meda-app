@@ -11,16 +11,20 @@ export async function findPayoutAccount(db: Database, userId: string): Promise<H
   return row ?? null;
 }
 
-/** Saves the host's payout account, replacing any earlier one. */
+/**
+ * Saves the host's payout account, replacing any earlier one. A new account always starts
+ * unapproved for split payouts, so a verified host can't swap in someone else's account.
+ */
 export async function savePayoutAccount(
   db: Database,
-  values: Omit<HostPayoutAccountRow, "createdAt" | "updatedAt"> & { now: Date },
+  values: Omit<HostPayoutAccountRow, "createdAt" | "updatedAt" | "splitApprovedAt" | "splitApprovedBy"> & { now: Date },
 ): Promise<void> {
   const { now, ...account } = values;
+  const unapproved = { splitApprovedAt: null, splitApprovedBy: null };
   await db
     .insert(hostPayoutAccounts)
-    .values({ ...account, createdAt: now, updatedAt: now })
-    .onConflictDoUpdate({ target: hostPayoutAccounts.userId, set: { ...account, updatedAt: now } });
+    .values({ ...account, ...unapproved, createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({ target: hostPayoutAccounts.userId, set: { ...account, ...unapproved, updatedAt: now } });
 }
 
 /** What the event's payments earned its host (lib/payouts/rules.ts, Earnings). */

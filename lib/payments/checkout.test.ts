@@ -83,7 +83,7 @@ describe("startCheckout and confirmPayment", () => {
     );
   });
 
-  it("splits the checkout to the host's subaccount when they have one, and records Meda's fee either way", async () => {
+  it("splits the checkout only to an approved host's subaccount, and records Meda's fee either way", async () => {
     const eventId = await heldBooking();
     const gateway = fakeGateway();
     await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
@@ -94,6 +94,17 @@ describe("startCheckout and confirmPayment", () => {
     await db.delete(bookings);
     await db.delete(events);
     await savePayoutAccount(db, { userId: "host", chapaSubaccountId: "sub-host", bankCode: "128", bankName: "CBE", accountName: "Host", accountLast4: "6789", now });
+    // Not approved yet: the money stays with Meda.
+    const heldEventId = await heldBooking();
+    const holding = fakeGateway();
+    await startCheckout(db, holding, { payer, eventId: heldEventId, now, urls, feeBasisPoints: 500 });
+    expect(holding.startCheckout.mock.calls[0][0]).not.toHaveProperty("split");
+    expect((await db.select().from(payments))[0]).toMatchObject({ payoutSubaccountId: null });
+
+    await db.delete(payments);
+    await db.delete(bookings);
+    await db.delete(events);
+    await db.update(hostPayoutAccounts).set({ splitApprovedAt: now, splitApprovedBy: "admin" });
     const splitEventId = await heldBooking();
     const splitting = fakeGateway();
     await startCheckout(db, splitting, { payer, eventId: splitEventId, now, urls, feeBasisPoints: 750 });

@@ -79,17 +79,17 @@ describe("SettingsSections", () => {
       payoutSettings.mockResolvedValue({ paymentsOn: true, account: null, banks, feeBasisPoints: 750 });
       signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
       render(await SettingsSections());
-      expect(region()).toHaveTextContent("Meda keeps 7.5% of each payment.");
+      expect(region()).toHaveTextContent("Meda keeps 7.5% of each payment and the rest goes to your bank account.");
       expect(screen.getByRole("option", { name: "telebirr" })).toHaveValue("855");
       expect(screen.getByRole("textbox", { name: "Name on the account" })).toBeInTheDocument();
       expect(screen.getByRole("textbox", { name: "Account number" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Save bank account" })).toBeInTheDocument();
     });
 
-    it("shows the saved account by bank and last four digits, with a way to change it", async () => {
+    it("shows the saved account by bank and last four digits, whether Meda holds the money, and a way to change it", async () => {
       payoutSettings.mockResolvedValue({
         paymentsOn: true,
-        account: { bankName: "telebirr", accountLast4: "6789", accountName: "Abebe Bikila" },
+        account: { bankName: "telebirr", accountLast4: "6789", accountName: "Abebe Bikila", splitApprovedAt: null },
         banks,
         feeBasisPoints: 500,
       });
@@ -97,7 +97,20 @@ describe("SettingsSections", () => {
       render(await SettingsSections());
       expect(region()).toHaveTextContent("Paid to telebirr, account ending 6789");
       expect(region()).toHaveTextContent("In the name of Abebe Bikila");
+      expect(region()).toHaveTextContent("Until Meda verifies you as a host, what guests pay stays with Meda");
       expect(screen.getByText("Use a different account")).toBeInTheDocument();
+    });
+
+    it("tells a verified host Chapa pays them at each payment", async () => {
+      payoutSettings.mockResolvedValue({
+        paymentsOn: true,
+        account: { bankName: "telebirr", accountLast4: "6789", accountName: "Abebe Bikila", splitApprovedAt: new Date("2026-12-18T10:00:00Z") },
+        banks,
+        feeBasisPoints: 500,
+      });
+      signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+      render(await SettingsSections());
+      expect(region()).toHaveTextContent("You're a verified host, so Chapa sends your share straight to this account at each payment.");
     });
 
     it("says so when Chapa's bank list couldn't be loaded", async () => {

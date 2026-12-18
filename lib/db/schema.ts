@@ -206,6 +206,13 @@ export const hostPayoutAccounts = pgTable("host_payout_accounts", {
   bankName: text("bank_name").notNull(),
   accountName: text("account_name").notNull(),
   accountLast4: text("account_last4").notNull(),
+  /**
+   * When an admin verified this host for split payouts, and who (owner's hybrid model, issues
+   * #82/#83). Until then checkouts for their events go out without the subaccount, so the money
+   * stays with Meda and is paid out after the event (#82).
+   */
+  splitApprovedAt: timestamp("split_approved_at", { withTimezone: true, mode: "date" }),
+  splitApprovedBy: text("split_approved_by"),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });

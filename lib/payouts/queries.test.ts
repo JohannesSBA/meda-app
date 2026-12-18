@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, payments } from "@/lib/db/schema";
+import { events, hostPayoutAccounts, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { eventEarnings, findPayoutAccount, savePayoutAccount } from "@/lib/payouts/queries";
 
@@ -18,15 +18,17 @@ afterAll(async () => {
 });
 
 describe("payout accounts", () => {
-  it("saves a host's account and replaces it when they add another", async () => {
+  it("saves a host's account and replaces it when they add another, which needs approving again", async () => {
     expect(await findPayoutAccount(db, "host")).toBeNull();
     const account = { userId: "host", chapaSubaccountId: "sub-1", bankCode: "128", bankName: "CBE", accountName: "Abebe Bikila", accountLast4: "6789" };
     await savePayoutAccount(db, { ...account, now: NOW });
     expect(await findPayoutAccount(db, "host")).toMatchObject({ ...account, createdAt: NOW, updatedAt: NOW });
 
+    expect(await findPayoutAccount(db, "host")).toMatchObject({ splitApprovedAt: null });
+    await db.update(hostPayoutAccounts).set({ splitApprovedAt: NOW, splitApprovedBy: "admin" });
     const later = new Date("2026-12-19T10:00:00Z");
     await savePayoutAccount(db, { ...account, chapaSubaccountId: "sub-2", bankCode: "855", bankName: "telebirr", accountLast4: "1111", now: later });
-    expect(await findPayoutAccount(db, "host")).toMatchObject({ chapaSubaccountId: "sub-2", bankName: "telebirr", accountLast4: "1111", createdAt: NOW, updatedAt: later });
+    expect(await findPayoutAccount(db, "host")).toMatchObject({ chapaSubaccountId: "sub-2", bankName: "telebirr", accountLast4: "1111", createdAt: NOW, updatedAt: later, splitApprovedAt: null, splitApprovedBy: null });
     await expect(findPayoutAccount(db, "")).rejects.toThrow("needs the host's id");
   });
 });

@@ -43,6 +43,7 @@ function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Local
             <p className="text-lg font-medium">{copy.current(settings.account.bankName, settings.account.accountLast4)}</p>
             <p className="text-base text-muted">{copy.currentName(settings.account.accountName)}</p>
           </div>
+          <p className="text-base">{settings.account.splitApprovedAt ? copy.approved : copy.held}</p>
           <details className="group grid gap-4">
             <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.change}</summary>
             <div className="pt-3">{form}</div>
