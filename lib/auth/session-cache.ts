@@ -17,3 +17,16 @@ export async function forgetCachedSession(): Promise<void> {
     }
   }
 }
+
+/** Every Neon Auth cookie (session token, cached user, …) has this in its name. */
+const NEON_AUTH_COOKIE_MARK = "neon-auth.";
+
+/** Signs this browser out by expiring every Neon Auth cookie, for when the account itself is gone. */
+export async function forgetSession(): Promise<void> {
+  const jar = await cookies();
+  for (const { name } of jar.getAll()) {
+    if (name.includes(NEON_AUTH_COOKIE_MARK)) {
+      jar.set(name, "", { maxAge: 0, path: "/", secure: true, httpOnly: true, sameSite: "lax" });
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import "server-only";
 import { getAuth } from "@/lib/auth/server";
-import { forgetCachedSession } from "@/lib/auth/session-cache";
+import { deleteAuthUser, readNeonAdminConfig } from "@/lib/auth/neon-admin";
+import { forgetCachedSession, forgetSession } from "@/lib/auth/session-cache";
 
 /** What a Neon Auth account change returned: done, or Neon's error code and HTTP status. */
 export type AccountChange = { ok: true } | { ok: false; code?: string; status?: number };
@@ -24,11 +25,21 @@ export async function changeAccountPassword(currentPassword: string, newPassword
 }
 
 /**
- * Deletes the signed-in person's Neon Auth account after checking their password, then drops
- * the cached account so no page treats them as signed in until the cache would have expired.
+ * Deletes the signed-in person's Neon Auth account after checking their password, then signs
+ * this browser out.
+ *
+ * Neon Auth doesn't let people delete their own account (its delete-user answers 404), so the
+ * server deletes it through Neon's management API. Neon has no way to only check a password, so
+ * the check is a password change to the same password: it fails with Neon's usual wrong-password
+ * error and changes nothing that matters. Throws when the deletion itself fails.
  */
-export async function deleteAccount(password: string): Promise<AccountChange> {
-  const change = toChange(await getAuth().deleteUser({ password }));
-  if (change.ok) await forgetCachedSession();
-  return change;
+export async function deleteAccount(userId: string, password: string): Promise<AccountChange> {
+  const admin = readNeonAdminConfig(process.env);
+  const check = toChange(
+    await getAuth().changePassword({ currentPassword: password, newPassword: password, revokeOtherSessions: false }),
+  );
+  if (!check.ok) return check;
+  await deleteAuthUser(admin, userId);
+  await forgetSession();
+  return { ok: true };
 }
