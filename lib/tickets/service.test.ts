@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, userProfiles, type NewEventRow } from "@/lib/db/schema";
@@ -90,6 +91,18 @@ describe("tickets service", () => {
     const admitted = results.filter((result) => result.ok && result.alreadyAt === null);
     expect(admitted).toHaveLength(1);
     expect(results.filter((result) => result.ok && result.alreadyAt !== null)).toHaveLength(1);
+  });
+
+  it("doesn't admit a booking the guest cancelled after the host's screen loaded it", async () => {
+    const { cancelSpots } = await import("@/lib/bookings/reserve");
+    const [scan, cancel] = await Promise.all([
+      checkInGuest({ hostId: "host", eventId, ticket: { bookingId }, now }),
+      cancelSpots(db, { eventId, userId: "guest", now }),
+    ]);
+    // Whichever lands first wins; never both.
+    expect(scan.ok && cancel.ok).toBe(false);
+    const [row] = await db.select().from(bookings).where(eq(bookings.id, bookingId));
+    expect(row.status === "cancelled" && row.checkedInAt !== null).toBe(false);
   });
 
   it("refuses non-hosts, forged codes, other events' tickets and unconfirmed bookings", async () => {

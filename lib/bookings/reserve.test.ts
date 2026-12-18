@@ -155,6 +155,17 @@ describe("reserveSpots and cancelSpots", () => {
     });
   });
 
+  it("refuses to cancel a booking whose guest was already checked in, so the ticket can't be reused", async () => {
+    const eventId = await addEvent();
+    await reserveSpots(db, { eventId, user: guest, spots: 2, now });
+    await db.update(bookings).set({ checkedInAt: now });
+
+    expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: false, reason: "checked-in" });
+    const [row] = await db.select().from(bookings);
+    expect(row).toMatchObject({ status: "confirmed", checkedInAt: now });
+    expect(await liveSpotsTaken(db, { eventId, exceptUserId: "nobody", now })).toBe(2);
+  });
+
   it("liveBookingSql agrees with isLiveBooking", async () => {
     const eventId = await addEvent({ capacity: 50 });
     const cases = [

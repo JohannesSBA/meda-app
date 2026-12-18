@@ -13,6 +13,7 @@ export const TICKET_COPY = {
   toEvent: "Open the event",
   notFound: { title: "We couldn't find that ticket", body: "It may be someone else's, or the booking isn't confirmed yet.", yourEvents: "See your events" },
   showTicket: "Show ticket",
+  error: { title: "We couldn't load your ticket", body: "Your booking is safe. Try again in a moment.", retry: "Try again", yourEvents: "See your events" },
 } as const;
 
 export const CHECK_IN_COPY = {

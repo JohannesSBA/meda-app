@@ -60,7 +60,7 @@ export function decideBooking({
   return { ok: true, status: "pending", holdExpiresAt: new Date(now.getTime() + PENDING_HOLD_MINUTES * 60_000) };
 }
 
-export type CancelRefusal = "no-booking" | "started";
+export type CancelRefusal = "no-booking" | "started" | "checked-in";
 
 /** A live booking can be cancelled until the event starts; its spots go back. */
 export function decideCancel({

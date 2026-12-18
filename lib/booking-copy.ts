@@ -32,6 +32,7 @@ export const BOOKING_COPY = {
     "invalid-spots": "Choose between 1 and 6 spots.",
     "not-enough-spots": "Someone took those spots first.",
     "no-booking": "You don't have a booking to cancel.",
+    "checked-in": "You've been checked in, so this booking can't be cancelled.",
     "no-held-booking": "Your hold has ended. Book again to pay.",
   } satisfies Record<BookingRefusal | CancelRefusal | "no-held-booking", string>,
   spotsLeftNow: (left: number) => (left === 0 ? "The event is now full." : `Only ${left} left now.`),

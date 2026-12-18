@@ -67,7 +67,7 @@ export async function markCheckedIn(db: Database, { bookingId, now }: { bookingI
   const updated = await db
     .update(bookings)
     .set({ checkedInAt: now, updatedAt: now })
-    .where(and(eq(bookings.id, bookingId), isNull(bookings.checkedInAt)))
+    .where(and(eq(bookings.id, bookingId), eq(bookings.status, "confirmed"), isNull(bookings.checkedInAt)))
     .returning({ id: bookings.id });
   return updated.length > 0;
 }

@@ -69,8 +69,11 @@ export const checkInGuest = withErrorReporting(
     if (!decision.ok || !booking) return decision.ok ? { ok: false, reason: "not-found" } : decision;
     if (decision.alreadyAt) return { ok: true, name: booking.name, spots: booking.spots, alreadyAt: decision.alreadyAt };
     if (await markCheckedIn(db, { bookingId, now })) return { ok: true, name: booking.name, spots: booking.spots, alreadyAt: null };
-    // Another scan got there between our read and our write: report the arrival it recorded.
-    const winner = await findForCheckIn(db, bookingId);
-    return { ok: true, name: booking.name, spots: booking.spots, alreadyAt: winner?.checkedInAt ?? now };
+    // The booking changed between our read and our write: another scan admitted it, or the guest
+    // cancelled. Decide again from what is there now.
+    const current = await findForCheckIn(db, bookingId);
+    const again = decideCheckIn(current, eventId);
+    if (!again.ok || !current) return again.ok ? { ok: false, reason: "not-found" } : again;
+    return { ok: true, name: current.name, spots: current.spots, alreadyAt: again.alreadyAt ?? now };
   },
 );
