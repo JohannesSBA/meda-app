@@ -60,6 +60,19 @@ test.describe("landing page", () => {
     await expect(page).toHaveURL(/\/events\?kind=running$/);
   });
 
+  test("keeps the top bar slim and reaches every section from it", async ({ page }) => {
+    const nav = page.getByRole("navigation", { name: "Main" });
+    expect((await nav.boundingBox())!.height).toBeLessThan(80);
+    const kinds = nav.getByRole("link", { name: "Kinds of event" });
+    if (!(await kinds.first().isVisible())) {
+      // Small screens fold the section links behind "Menu".
+      await nav.getByText("Menu", { exact: true }).click();
+    }
+    await nav.getByRole("link", { name: "Kinds of event" }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/#kinds$/);
+    await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
+  });
+
   test("never scrolls sideways", async ({ page }) => {
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
