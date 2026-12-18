@@ -11,7 +11,7 @@ test.describe("accounts", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   });
 
-  test("sends signed-out visitors from their account to sign in", async ({ page }) => {
+  test("sends signed-out visitors from the old account address to sign in", async ({ page }) => {
     await page.goto("/account");
     await expect(page).toHaveURL(/\/auth\/sign-in$/);
   });

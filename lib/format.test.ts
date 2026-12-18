@@ -3,6 +3,7 @@ import {
   dayKey,
   formatEtb,
   formatShortDate,
+  formatMonthYear,
   formatShortWeekday,
   formatTime,
   formatTimeRange,
@@ -63,5 +64,10 @@ describe("times in Addis Ababa", () => {
   it("formats a short date with the weekday", () => {
     expect(formatShortDate(saturdayAfternoon)).toBe("Sat, Dec 19");
     expect(formatShortDate("2026-12-18T22:30:00Z")).toBe("Sat, Dec 19");
+  });
+
+  it("names the month and year, on the Addis side of midnight", () => {
+    expect(formatMonthYear(saturdayAfternoon)).toBe("December 2026");
+    expect(formatMonthYear("2026-12-31T22:00:00Z")).toBe("January 2027");
   });
 });

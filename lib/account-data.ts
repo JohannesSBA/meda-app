@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, groupMembers, groups } from "@/lib/db/schema";
+import { bookings, groupMembers, groups, profilePictures } from "@/lib/db/schema";
 
 /**
- * Removes what Meda keeps about a person whose account was deleted: their bookings and group
- * memberships, and any group that has no one left in it. Events they host stay, so other
+ * Removes what Meda keeps about a person whose account was deleted: their bookings, group
+ * memberships and profile picture, and any group that has no one left in it. Events they host stay, so other
  * people's bookings survive. One statement, because the Neon HTTP driver has no transactions.
  * Every new table keyed by a user id should be added here.
  */
@@ -13,6 +13,9 @@ export async function deleteAccountData(db: Database, userId: string): Promise<v
   await db.execute(sql`
     with removed_bookings as (
       delete from ${bookings} where ${bookings.userId} = ${userId}
+    ),
+    removed_picture as (
+      delete from ${profilePictures} where ${profilePictures.userId} = ${userId}
     ),
     left_groups as (
       delete from ${groupMembers} where ${groupMembers.userId} = ${userId} returning ${groupMembers.groupId}

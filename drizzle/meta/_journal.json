@@ -22,6 +22,13 @@
       "when": 1797564727414,
       "tag": "0002_add_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797565264756,
+      "tag": "0003_add_profile_pictures",
+      "breakpoints": true
     }
   ]
 }
