@@ -69,4 +69,30 @@ describe("NewEventForm", () => {
     expect(screen.getByText("Pinned at 9.01000, 38.76000")).toBeInTheDocument();
     expect(screen.getByLabelText("Latitude")).toHaveValue("9.010000");
   });
+
+  it("keeps a group game's members-only box ticked after a refused submit", async () => {
+    const failed: NewEventFormState = {
+      errors: { title: "Give the event a name." },
+      values: {
+        title: "",
+        kind: "5-a-side",
+        venue: "Bole community pitch",
+        area: "Bole",
+        latitude: "8.9935",
+        longitude: "38.7861",
+        date: "2026-12-20",
+        time: "18:00",
+        durationMinutes: "90",
+        priceEtb: "0",
+        capacity: "10",
+      },
+      membersOnly: true,
+    };
+    render(<NewEventForm action={vi.fn(async () => failed)} minDate="2026-12-18" group={{ id: "g", name: "Thursday 7s" }} />);
+    await userEvent.click(screen.getByLabelText(/Only group members can book/));
+    await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Only group members can book/)).toBeChecked();
+  });
 });

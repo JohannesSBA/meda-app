@@ -25,6 +25,7 @@ export function isLiveBooking(booking: BookingState, now: Date): boolean {
 export type BookingRefusal =
   | "not-found"
   | "cancelled"
+  | "members-only"
   | "started"
   | "host"
   | "already-booked"
@@ -45,13 +46,16 @@ export function decideBooking({
   taken,
   existing,
   userId,
+  isGroupMember = false,
   spots,
   now,
 }: {
-  event: Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt"> | null;
+  event: Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly"> | null;
   taken: number;
   existing: BookingState | null;
   userId: string;
+  /** Whether the person belongs to the event's group; only asked about for members-only games. */
+  isGroupMember?: boolean;
   spots: number;
   now: Date;
 }): BookingDecision {
@@ -60,6 +64,7 @@ export function decideBooking({
   if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (hasStarted(event, now)) return { ok: false, reason: "started" };
   if (event.organizerId === userId) return { ok: false, reason: "host" };
+  if (event.membersOnly && !isGroupMember) return { ok: false, reason: "members-only" };
   if (existing && isLiveBooking(existing, now)) return { ok: false, reason: "already-booked" };
   if (!Number.isInteger(spots) || spots < 1 || spots > MAX_SPOTS_PER_BOOKING) return { ok: false, reason: "invalid-spots" };
   const left = Math.max(0, event.capacity - taken);

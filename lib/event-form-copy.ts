@@ -3,6 +3,13 @@ export const EVENT_FORM_COPY = {
   metaTitle: "Host an event · Meda",
   title: "Host an event",
   intro: "Set the time, place, price and spots. Players can find and book it as soon as you publish.",
+  group: {
+    legend: (name: string) => `A game for ${name}`,
+    intro: (name: string) => `Members of ${name} hear about it as soon as you publish.`,
+    membersOnly: "Only group members can book",
+    membersOnlyHint: "Leave this off to let anyone find and book it too.",
+    notOrganizer: "Only the group's organizers can schedule its games.",
+  },
   fields: {
     title: { label: "Name", hint: "What players will see, such as “Friday night 5-a-side”." },
     kind: { label: "Format", placeholder: "Choose a format" },

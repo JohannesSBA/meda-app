@@ -5,6 +5,9 @@ import { createEventAction } from "@/app/(app)/events/new/actions";
 import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { EVENT_FORM_COPY as copy } from "@/lib/event-form-copy";
+import { getDb } from "@/lib/db/client";
+import { withErrorReporting } from "@/lib/errors";
+import { getGroupForMember } from "@/lib/groups/queries";
 import { addisAbabaDate } from "@/lib/time";
 
 export const metadata: Metadata = { title: copy.metaTitle };
@@ -13,14 +16,31 @@ export const metadata: Metadata = { title: copy.metaTitle };
  * Checks the session (it can expire after proxy.ts ran, and nobody should fill the form only to
  * lose it at submit), then reads today's date in Addis Ababa for the earliest pickable date.
  */
-async function FormWithToday() {
-  const user = await getSignedInUser();
+async function FormWithToday({ searchParams }: { searchParams: PageProps<"/events/new">["searchParams"] }) {
+  const [params, user] = await Promise.all([searchParams, getSignedInUser()]);
   if (!user) redirect(SIGN_IN_PATH);
-  return <NewEventForm action={createEventAction} minDate={addisAbabaDate(new Date())} />;
+  // From a group's "Schedule a game" (issue #34): only its organizers get the group's fields.
+  const groupId = typeof params.group === "string" ? params.group : "";
+  const group = groupId ? await findGroup({ groupId, userId: user.id }) : null;
+  return (
+    <>
+      {group ? <p className="text-lg font-medium">{copy.group.intro(group.name)}</p> : null}
+      <NewEventForm
+        action={createEventAction}
+        minDate={addisAbabaDate(new Date())}
+        group={group?.role === "organizer" ? { id: group.id, name: group.name } : undefined}
+      />
+    </>
+  );
 }
 
+const findGroup = withErrorReporting(
+  ({ groupId, userId }: { groupId: string; userId: string }) => ({ operation: "events.new_group", userId, details: { groupId } }),
+  ({ groupId, userId }: { groupId: string; userId: string }) => getGroupForMember(getDb(), { groupId, userId }),
+);
+
 /** "Host an event" (issue #26). proxy.ts sends signed-out visitors to sign in first. */
-export default function NewEventPage() {
+export default function NewEventPage({ searchParams }: PageProps<"/events/new">) {
   return (
     <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-8 px-4 py-8 md:px-8 md:py-12">
       <div className="grid gap-2">
@@ -28,7 +48,7 @@ export default function NewEventPage() {
         <p className="max-w-prose text-lg text-muted">{copy.intro}</p>
       </div>
       <Suspense fallback={<span className="h-96 animate-pulse rounded-lg bg-rule/60 motion-reduce:animate-none" />}>
-        <FormWithToday />
+        <FormWithToday searchParams={searchParams} />
       </Suspense>
     </main>
   );

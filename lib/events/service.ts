@@ -11,6 +11,8 @@ import { appEmailSender } from "@/lib/email/app-sender";
 import type { EmailMessage } from "@/lib/email/send-email";
 import { eventCancelledEmail, eventChangedEmail, HOST_MESSAGE_MAX, hostMessageEmail } from "@/lib/events/emails";
 import { cancelHostedEvent, editHostedEvent, listAttendees, type CancelEventResult, type EditResult } from "@/lib/events/manage";
+import { listMembers } from "@/lib/groups/members";
+import { notify } from "@/lib/notifications/queries";
 import { contactsFor, rememberPerson } from "@/lib/people/queries";
 import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 
@@ -33,15 +35,40 @@ export const loadEventDetails = cache(
  * Publishes an event hosted by `host` (issue #26): remembers the host's name so the event page
  * can show it, and stores the event, in one transaction. Returns the new event's id.
  */
+export type HostEventResult = { ok: true; eventId: string } | { ok: false; reason: "not-organizer" };
+
+/**
+ * Publishes the event with `host` as its host. With `group`, it is a game of that group: only its
+ * organizers may schedule one, and every other member is notified (issue #34).
+ */
 export const hostEvent = withErrorReporting(
-  ({ host }: { host: { id: string; name: string }; input: NewEventInput; now: Date }) => ({
+  ({ host, group }: { host: { id: string; name: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean } }) => ({
     operation: "events.create",
     userId: host.id,
+    details: group ? { groupId: group.id } : undefined,
   }),
-  ({ host, input, now }: { host: { id: string; name: string }; input: NewEventInput; now: Date }) =>
+  ({
+    host,
+    input,
+    now,
+    group,
+  }: {
+    host: { id: string; name: string };
+    input: NewEventInput;
+    now: Date;
+    group?: { id: string; membersOnly: boolean };
+  }): Promise<HostEventResult> =>
     getDb().transaction(async (tx) => {
+      const members = group ? await listMembers(tx, group.id) : [];
+      if (group && members.find((member) => member.userId === host.id)?.role !== "organizer") {
+        return { ok: false, reason: "not-organizer" };
+      }
       await rememberPerson(tx, { userId: host.id, name: host.name, now });
-      return insertEvent(tx, { organizerId: host.id, input });
+      const eventId = await insertEvent(tx, { organizerId: host.id, input, group });
+      for (const member of members) {
+        if (member.userId !== host.id) await notify(tx, { userId: member.userId, kind: "group_game", eventId });
+      }
+      return { ok: true, eventId };
     }),
 );
 

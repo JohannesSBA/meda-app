@@ -3,9 +3,18 @@
 import { redirect } from "next/navigation";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
+import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { parseNewEvent, type NewEventFormState } from "@/lib/events/new-event";
 import { hostEvent } from "@/lib/events/service";
 import { eventPath } from "@/lib/routes";
+import { isUuid } from "@/lib/uuid";
+
+/** The group a game is for, from the form's hidden field, when an organizer schedules one (issue #34). */
+function groupFrom(formData: FormData): { id: string; membersOnly: boolean } | undefined {
+  const id = formData.get("groupId");
+  if (typeof id !== "string" || !isUuid(id)) return undefined;
+  return { id, membersOnly: formData.get("membersOnly") === "yes" };
+}
 
 /** Publishes the event with the signed-in person as its host, then opens its page. */
 export const createEventAction = withErrorReporting(
@@ -16,9 +25,14 @@ export const createEventAction = withErrorReporting(
 
     const now = new Date();
     const parsed = parseNewEvent(formData, now);
-    if (!parsed.ok) return parsed.state;
+    // Keep the members-only box as it was, or fixing a typo would quietly publish the game to everyone.
+    if (!parsed.ok) return { ...parsed.state, membersOnly: formData.get("membersOnly") === "yes" };
 
-    const id = await hostEvent({ host: { id: user.id, name: user.name }, input: parsed.input, now });
-    redirect(eventPath(id));
+    const result = await hostEvent({ host: { id: user.id, name: user.name }, input: parsed.input, now, group: groupFrom(formData) });
+    if (!result.ok) {
+      const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
+      return { errors: {}, values, formError: EVENT_FORM_COPY.group.notOrganizer, membersOnly: formData.get("membersOnly") === "yes" };
+    }
+    redirect(eventPath(result.eventId));
   },
 );

@@ -63,3 +63,12 @@ export async function getGroupForMember(
     .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)));
   return row ? { ...row.group, role: row.role, memberCount: row.memberCount } : null;
 }
+
+/** Whether `userId` belongs to the group. */
+export async function isMemberOf(db: Database, { groupId, userId }: { groupId: string; userId: string }): Promise<boolean> {
+  const [row] = await db
+    .select({ userId: groupMembers.userId })
+    .from(groupMembers)
+    .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)));
+  return row !== undefined;
+}

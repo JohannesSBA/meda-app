@@ -19,7 +19,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const [details, user] = await Promise.all([loadEventDetails(eventId), getSignedInUser()]);
   if (!details) notFound();
 
-  const { event, spotsTaken, hostName } = details;
+  const { event, spotsTaken, hostName, groupName } = details;
   const now = new Date();
   const iso = event.startsAt.toISOString();
   const left = spotsLeft(event.capacity, spotsTaken);
@@ -66,6 +66,12 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
             <dt className="text-base text-muted">{copy.host}</dt>
             <dd className="font-medium">{hostName ?? copy.unknownHost}</dd>
           </div>
+          {groupName ? (
+            <div>
+              <dt className="text-base text-muted">{copy.group}</dt>
+              <dd className="font-medium">{event.membersOnly ? copy.membersOnlyGame(groupName) : groupName}</dd>
+            </div>
+          ) : null}
         </dl>
 
         <div className="grid gap-3">

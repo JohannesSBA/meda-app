@@ -61,6 +61,8 @@ export type NewEventFormState = {
   values: Record<NewEventField, string>;
   /** A problem with the whole form rather than one field (an event that has started, say). */
   formError?: string;
+  /** The group game's "only members can book" box, kept ticked after a refused submit (issue #34). */
+  membersOnly?: boolean;
 } | null;
 
 export type NewEventParse = { ok: true; input: NewEventInput } | { ok: false; state: NonNullable<NewEventFormState> };

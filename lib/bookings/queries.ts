@@ -15,7 +15,7 @@ export function liveBookingSql(alias: string, now: Date): SQL<boolean> {
 /** The fields of an event that booking decisions need. */
 export type BookableEvent = Pick<
   EventRow,
-  "id" | "organizerId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt"
+  "id" | "organizerId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly"
 >;
 
 /**
@@ -34,6 +34,8 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
       venue: events.venue,
       area: events.area,
       cancelledAt: events.cancelledAt,
+      groupId: events.groupId,
+      membersOnly: events.membersOnly,
     })
     .from(events)
     .where(eq(events.id, eventId))
