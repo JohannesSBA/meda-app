@@ -12,6 +12,8 @@ export const E2E_DATABASE_URL =
 
 /** The one admin the app under test knows (ADMIN_USER_IDS in playwright.config.ts). */
 export const E2E_ADMIN_ID = "e2e-admin";
+/** The e2e server's CRON_SECRET, so specs can call scheduled-job routes (playwright.config.ts). */
+export const E2E_CRON_SECRET = "e2e-cron-secret-0123456789abcdefghij";
 
 /** Refuses anything that looks like a real database, so a stray variable can't point the tests at Neon. */
 export function assertTestDatabase(url: string): void {

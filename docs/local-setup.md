@@ -157,6 +157,19 @@ Camera scanning on the check-in screen works on any phone, but needs HTTPS or `l
 `http://<your-ip>:3000` on an iPhone). Browsers with a built-in QR reader (`BarcodeDetector`, Chrome on
 Android) use it; others, iPhones included, download the small jsQR reader when the host starts scanning.
 
+### Ending unpaid holds
+
+A paid booking holds its spots for 15 minutes. `GET /api/cron/end-lapsed-holds` marks lapsed holds as
+ended and notifies each guest. It needs `Authorization: Bearer $CRON_SECRET` and is safe to run at any
+time. Run it by hand locally:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/end-lapsed-holds
+```
+
+In production it runs on a schedule (see §11). Spots free up when the hold ends whether or not it runs;
+the job only tidies the booking and tells the guest.
+
 ## 9. Maps
 
 Locally, maps use OpenStreetMap's own tiles, with no key. Production uses **Geoapify** (issue #62), because
@@ -192,9 +205,12 @@ The full, ordered list is in [deploy-checklist.md](deploy-checklist.md). In shor
 Set these in Vercel → Project → Settings → Environment Variables (Production), using the **main** branch values:
 `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (a new value), `NEON_API_KEY`, `NEON_PROJECT_ID`,
 `NEON_BRANCH_ID=br-shy-bread-aiz5zdpu`, `RESEND_API_KEY`, the three `*_EMAIL_FROM` senders, `APP_URL`,
-`CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`.
+`CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`, `CRON_SECRET`.
 Vercel's Neon integration may have set `DATABASE_URL` to the old `neondb` database: switch it to `meda_app`.
 Then add the production domain as a trusted origin in Neon Auth, and run the migrations against main (step 3).
+The workflow `.github/workflows/end-lapsed-holds.yml` calls `<APP_URL>/api/cron/end-lapsed-holds` every 5 minutes
+(§8). Add the repository secrets `APP_URL` (production address) and `CRON_SECRET` (same value as in Vercel) under
+GitHub → Settings → Secrets and variables → Actions; until both exist each run skips.
 
 ## Troubleshooting
 

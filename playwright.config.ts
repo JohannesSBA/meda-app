@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_ADMIN_ID, E2E_DATABASE_URL } from "./e2e/database";
+import { E2E_ADMIN_ID, E2E_CRON_SECRET, E2E_DATABASE_URL } from "./e2e/database";
 import { FAKE_CHAPA_URL } from "./e2e/fake-chapa";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
@@ -48,6 +48,8 @@ export default defineConfig({
       CHAPA_SECRET_KEY: "CHASECK_TEST-e2e-placeholder",
       CHAPA_WEBHOOK_SECRET: "e2e-webhook-secret",
       APP_URL: BASE_URL,
+      // The scheduled-job spec calls cron routes with this (e2e/hold-expiry.spec.ts).
+      CRON_SECRET: E2E_CRON_SECRET,
     },
   },
 });
