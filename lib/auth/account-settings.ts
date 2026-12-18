@@ -23,7 +23,12 @@ export async function changeAccountPassword(currentPassword: string, newPassword
   return toChange(await getAuth().changePassword({ currentPassword, newPassword, revokeOtherSessions: true }));
 }
 
-/** Deletes the signed-in person's Neon Auth account after checking their password. */
+/**
+ * Deletes the signed-in person's Neon Auth account after checking their password, then drops
+ * the cached account so no page treats them as signed in until the cache would have expired.
+ */
 export async function deleteAccount(password: string): Promise<AccountChange> {
-  return toChange(await getAuth().deleteUser({ password }));
+  const change = toChange(await getAuth().deleteUser({ password }));
+  if (change.ok) await forgetCachedSession();
+  return change;
 }

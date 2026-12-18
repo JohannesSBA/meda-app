@@ -47,5 +47,12 @@ describe("deleteAccount", () => {
     neon.deleteUser.mockResolvedValue(failed);
     expect(await deleteAccount("secret")).toEqual({ ok: false, code: "invalid_credentials", status: 400 });
     expect(neon.deleteUser).toHaveBeenCalledWith({ password: "secret" });
+    expect(forgetCachedSession).not.toHaveBeenCalled();
+  });
+
+  it("drops the cached account once the account is gone", async () => {
+    neon.deleteUser.mockResolvedValue(ok);
+    expect(await deleteAccount("secret")).toEqual({ ok: true });
+    expect(forgetCachedSession).toHaveBeenCalledOnce();
   });
 });
