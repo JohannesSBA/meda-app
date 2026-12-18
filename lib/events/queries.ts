@@ -1,7 +1,8 @@
-import { and, asc, between, eq, ilike, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { bookings, events, userProfiles, type EventRow } from "@/lib/db/schema";
+import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { LIVE_BOOKING_STATUSES, myEventRole, type MyEvent } from "@/lib/events/rules";
+import { myEventRole, type MyEvent } from "@/lib/events/rules";
 import { isUuid } from "@/lib/uuid";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { escapeLike, searchWords } from "@/lib/events/search";
@@ -52,7 +53,7 @@ export async function searchEvents(
 }
 
 /**
- * Events `userId` hosts or has a live (not cancelled) booking for. Events that haven't
+ * Events `userId` hosts or has a live booking for (lib/bookings/rules.ts, isLiveBooking). Events that haven't
  * finished come first, soonest first; finished ones follow, most recent first.
  * Hosting wins when someone has also booked their own event.
  */
@@ -69,7 +70,7 @@ export async function listMyEvents(
     .from(events)
     .leftJoin(
       bookings,
-      and(eq(bookings.eventId, events.id), eq(bookings.userId, userId), ne(bookings.status, "cancelled")),
+      and(eq(bookings.eventId, events.id), eq(bookings.userId, userId), liveBookingSql("bookings", now)),
     )
     .where(or(eq(events.organizerId, userId), isNotNull(bookings.id)))
     .orderBy(
@@ -88,14 +89,14 @@ export async function listMyEvents(
 }
 
 /**
- * Spots held at the event: the sum over its live (not cancelled) bookings. Columns are qualified
+ * Spots held at the event at `now`: the sum over its live bookings (lib/bookings/rules.ts). Columns are qualified
  * by hand because Drizzle leaves them bare when a query reads one table, and a bare "id" inside
  * this subquery would mean the booking's id.
  */
-export function spotsTakenSql(): SQL<number> {
+export function spotsTakenSql(now: Date): SQL<number> {
   return sql<number>`(
     select coalesce(sum(b.spots), 0)::int from ${bookings} as b
-    where b.event_id = ${events}.id and b.status in ${sql`(${sql.join(LIVE_BOOKING_STATUSES.map((status) => sql`${status}`), sql`, `)})`}
+    where b.event_id = ${events}.id and ${liveBookingSql("b", now)}
   )`;
 }
 
@@ -108,10 +109,10 @@ export type EventDetails = {
 };
 
 /** The event with this id, or null when there is none (a malformed id included). */
-export async function getEventDetails(db: Database, eventId: string): Promise<EventDetails | null> {
+export async function getEventDetails(db: Database, eventId: string, now: Date): Promise<EventDetails | null> {
   if (!isUuid(eventId)) return null;
   const [row] = await db
-    .select({ event: events, spotsTaken: spotsTakenSql(), hostName: userProfiles.name })
+    .select({ event: events, spotsTaken: spotsTakenSql(now), hostName: userProfiles.name })
     .from(events)
     .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
     .where(eq(events.id, eventId));
@@ -156,7 +157,7 @@ export async function listEventsInArea(
       durationMinutes: events.durationMinutes,
       priceSantim: events.priceSantim,
       capacity: events.capacity,
-      spotsTaken: spotsTakenSql(),
+      spotsTaken: spotsTakenSql(now),
     })
     .from(events)
     .where(

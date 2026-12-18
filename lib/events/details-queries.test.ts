@@ -19,6 +19,8 @@ const game: NewEventRow = {
   organizerId: "host",
 };
 
+const now = new Date("2026-12-18T10:00:00Z");
+
 describe("getEventDetails", () => {
   let db: Database;
   let close: () => Promise<void>;
@@ -36,16 +38,17 @@ describe("getEventDetails", () => {
     await close();
   });
 
-  it("returns the event, the host's name and the spots held by live bookings", async () => {
+  it("returns the event, the host's name and the spots held by live bookings (not cancelled or expired holds)", async () => {
     const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
     await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
     await db.insert(bookings).values([
       { eventId: id, userId: "a", spots: 2, status: "confirmed" },
       { eventId: id, userId: "b", spots: 3, status: "pending" },
       { eventId: id, userId: "c", spots: 4, status: "cancelled" },
+      { eventId: id, userId: "d", spots: 1, status: "pending", holdExpiresAt: new Date(now.getTime() - 1000) },
     ]);
 
-    const details = await getEventDetails(db, id);
+    const details = await getEventDetails(db, id, now);
 
     expect(details?.event.title).toBe("Saturday 5-a-side");
     expect(details?.hostName).toBe("Abebe Bikila");
@@ -55,11 +58,11 @@ describe("getEventDetails", () => {
   it("has no host name when Meda doesn't know the host, and 0 spots taken without bookings", async () => {
     const [{ id }] = await db.insert(events).values({ ...game, organizerId: null }).returning({ id: events.id });
 
-    expect(await getEventDetails(db, id)).toMatchObject({ hostName: null, spotsTaken: 0 });
+    expect(await getEventDetails(db, id, now)).toMatchObject({ hostName: null, spotsTaken: 0 });
   });
 
   it("returns null for an unknown or malformed id", async () => {
-    expect(await getEventDetails(db, "00000000-0000-4000-8000-000000000000")).toBeNull();
-    expect(await getEventDetails(db, "not-an-id")).toBeNull();
+    expect(await getEventDetails(db, "00000000-0000-4000-8000-000000000000", now)).toBeNull();
+    expect(await getEventDetails(db, "not-an-id", now)).toBeNull();
   });
 });

@@ -73,6 +73,11 @@ export function hasFinished(event: Pick<EventRow, "startsAt" | "durationMinutes"
   return eventEndsAt(event).getTime() <= now.getTime();
 }
 
+/** True once the event has started at `now`. From then on nobody can book or cancel (lib/bookings/rules.ts). */
+export function hasStarted(event: Pick<EventRow, "startsAt">, now: Date): boolean {
+  return event.startsAt.getTime() <= now.getTime();
+}
+
 /** The person's part in an event: they host it, or they have a booking for it. */
 export type MyEventRole = { kind: "hosting" } | { kind: "booked"; spots: number; status: Exclude<BookingStatus, "cancelled"> };
 
@@ -94,9 +99,6 @@ export function myEventRole(
   }
   return { kind: "booked", spots: row.spots, status: row.status };
 }
-
-/** Bookings that hold spots: everything except a cancelled one. */
-export const LIVE_BOOKING_STATUSES = ["pending", "confirmed"] as const satisfies readonly BookingStatus[];
 
 /** Spots still free at an event with `capacity` places when `taken` are held. Never below 0. */
 export function spotsLeft(capacity: number, taken: number): number {

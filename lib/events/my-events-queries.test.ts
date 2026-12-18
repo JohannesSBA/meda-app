@@ -69,9 +69,10 @@ describe("listMyEvents", () => {
     ]);
   });
 
-  it("leaves out cancelled bookings and shows pending ones", async () => {
+  it("leaves out cancelled bookings and expired holds, and shows pending ones still held", async () => {
     await book(await addEvent({ title: "Cancelled" }), { status: "cancelled" });
-    await book(await addEvent({ title: "Pending" }), { status: "pending" });
+    await book(await addEvent({ title: "Expired" }), { status: "pending", holdExpiresAt: new Date(NOW.getTime() - 1) });
+    await book(await addEvent({ title: "Pending" }), { status: "pending", holdExpiresAt: new Date(NOW.getTime() + 60_000) });
 
     const { items } = await list();
     expect(items.map((item) => [item.event.title, item.role])).toEqual([

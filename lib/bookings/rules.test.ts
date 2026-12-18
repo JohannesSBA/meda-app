@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { decideBooking, decideCancel, isLiveBooking, PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
+
+const NOW = new Date("2026-12-18T09:00:00Z");
+const event = { organizerId: "host", startsAt: new Date("2026-12-19T13:00:00Z"), priceSantim: 15000, capacity: 10 };
+const base = { event, taken: 0, existing: null, userId: "player", spots: 2, now: NOW };
+
+describe("isLiveBooking", () => {
+  it("counts confirmed bookings and pending ones inside their hold", () => {
+    expect(isLiveBooking({ status: "confirmed", holdExpiresAt: null }, NOW)).toBe(true);
+    expect(isLiveBooking({ status: "pending", holdExpiresAt: new Date("2026-12-18T09:00:01Z") }, NOW)).toBe(true);
+    expect(isLiveBooking({ status: "pending", holdExpiresAt: null }, NOW)).toBe(true);
+  });
+
+  it("doesn't count expired holds or cancelled bookings", () => {
+    expect(isLiveBooking({ status: "pending", holdExpiresAt: NOW }, NOW)).toBe(false);
+    expect(isLiveBooking({ status: "cancelled", holdExpiresAt: null }, NOW)).toBe(false);
+  });
+});
+
+describe("decideBooking", () => {
+  it("holds spots on a paid event while the person pays", () => {
+    expect(decideBooking(base)).toEqual({
+      ok: true,
+      status: "pending",
+      holdExpiresAt: new Date(NOW.getTime() + PENDING_HOLD_MINUTES * 60_000),
+    });
+  });
+
+  it("confirms a free event at once", () => {
+    expect(decideBooking({ ...base, event: { ...event, priceSantim: 0 } })).toEqual({ ok: true, status: "confirmed", holdExpiresAt: null });
+  });
+
+  it("takes the last spots exactly, and refuses one more", () => {
+    expect(decideBooking({ ...base, taken: 8 }).ok).toBe(true);
+    expect(decideBooking({ ...base, taken: 9 })).toEqual({ ok: false, reason: "not-enough-spots", spotsLeft: 1 });
+  });
+
+  it("refuses unknown, started and own events, double bookings and bad spot counts", () => {
+    expect(decideBooking({ ...base, event: null })).toEqual({ ok: false, reason: "not-found" });
+    expect(decideBooking({ ...base, now: event.startsAt })).toEqual({ ok: false, reason: "started" });
+    expect(decideBooking({ ...base, userId: "host" })).toEqual({ ok: false, reason: "host" });
+    expect(decideBooking({ ...base, existing: { status: "confirmed", holdExpiresAt: null } })).toEqual({ ok: false, reason: "already-booked" });
+    for (const spots of [0, 7, 1.5, Number.NaN]) expect(decideBooking({ ...base, spots })).toEqual({ ok: false, reason: "invalid-spots" });
+  });
+
+  it("lets someone book again after cancelling or letting a hold expire", () => {
+    expect(decideBooking({ ...base, existing: { status: "cancelled", holdExpiresAt: null } }).ok).toBe(true);
+    expect(decideBooking({ ...base, existing: { status: "pending", holdExpiresAt: NOW } }).ok).toBe(true);
+  });
+});
+
+describe("decideCancel", () => {
+  it("cancels a live booking before the start", () => {
+    expect(decideCancel({ booking: { status: "pending", holdExpiresAt: null }, event, now: NOW })).toEqual({ ok: true });
+  });
+
+  it("refuses without a live booking or once the event started", () => {
+    expect(decideCancel({ booking: null, event, now: NOW })).toEqual({ ok: false, reason: "no-booking" });
+    expect(decideCancel({ booking: { status: "cancelled", holdExpiresAt: null }, event, now: NOW })).toEqual({ ok: false, reason: "no-booking" });
+    expect(decideCancel({ booking: { status: "confirmed", holdExpiresAt: null }, event, now: event.startsAt })).toEqual({ ok: false, reason: "started" });
+  });
+});

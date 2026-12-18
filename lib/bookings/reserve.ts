@@ -1,0 +1,73 @@
+import type { Database } from "@/lib/db/client";
+import { decideBooking, decideCancel, type BookingRefusal, type CancelRefusal } from "@/lib/bookings/rules";
+import { type BookableEvent, findBooking, liveSpotsTaken, lockEventForBooking, markBookingCancelled, saveBooking } from "@/lib/bookings/queries";
+import { notify } from "@/lib/notifications/queries";
+import { rememberPerson } from "@/lib/people/queries";
+import { isUuid } from "@/lib/uuid";
+
+export type ReserveResult =
+  | { ok: true; bookingId: string; status: "confirmed" | "pending"; holdExpiresAt: Date | null; event: BookableEvent; totalSantim: number }
+  | { ok: false; reason: BookingRefusal; spotsLeft?: number };
+
+/**
+ * Books `spots` at the event for the person, all in one transaction: lock the event row, count
+ * what others hold, decide (lib/bookings/rules.ts), write. The row lock is what stops two people
+ * getting the last spot. Free events confirm at once and notify the guest; paid ones hold the
+ * spots while the person pays (issue #30).
+ */
+export async function reserveSpots(
+  db: Database,
+  { eventId, user, spots, now }: { eventId: string; user: { id: string; name: string }; spots: number; now: Date },
+): Promise<ReserveResult> {
+  if (!user.id) throw new Error("reserveSpots needs the person's id");
+  if (!isUuid(eventId)) return { ok: false, reason: "not-found" };
+  return db.transaction(async (tx) => {
+    const event = await lockEventForBooking(tx, eventId);
+    const [taken, existing] = event
+      ? await Promise.all([
+          liveSpotsTaken(tx, { eventId, exceptUserId: user.id, now }),
+          findBooking(tx, { eventId, userId: user.id }),
+        ])
+      : [0, null];
+    const decision = decideBooking({ event, taken, existing, userId: user.id, spots, now });
+    if (!decision.ok) return decision;
+    if (!event) throw new Error("decideBooking accepted a booking for a missing event");
+
+    const bookingId = await saveBooking(tx, {
+      eventId,
+      userId: user.id,
+      spots,
+      status: decision.status,
+      holdExpiresAt: decision.holdExpiresAt,
+      now,
+    });
+    await rememberPerson(tx, { userId: user.id, name: user.name, now });
+    if (decision.status === "confirmed") await notify(tx, { userId: user.id, kind: "booking_confirmed", eventId });
+    return {
+      ok: true,
+      bookingId,
+      status: decision.status,
+      holdExpiresAt: decision.holdExpiresAt,
+      event,
+      totalSantim: event.priceSantim * spots,
+    };
+  });
+}
+
+/** Cancels the person's live booking before the event starts, under the same row lock. */
+export async function cancelSpots(
+  db: Database,
+  { eventId, userId, now }: { eventId: string; userId: string; now: Date },
+): Promise<{ ok: true } | { ok: false; reason: CancelRefusal | "not-found" }> {
+  if (!userId) throw new Error("cancelSpots needs the person's id");
+  if (!isUuid(eventId)) return { ok: false, reason: "not-found" };
+  return db.transaction(async (tx) => {
+    const event = await lockEventForBooking(tx, eventId);
+    if (!event) return { ok: false, reason: "not-found" };
+    const booking = await findBooking(tx, { eventId, userId });
+    const decision = decideCancel({ booking, event, now });
+    if (!decision.ok) return decision;
+    await markBookingCancelled(tx, { eventId, userId, now });
+    return { ok: true };
+  });
+}

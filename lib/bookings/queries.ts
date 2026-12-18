@@ -1,0 +1,105 @@
+import { and, eq, ne, sql, type SQL } from "drizzle-orm";
+import type { Database } from "@/lib/db/client";
+import { bookings, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import type { BookingState } from "@/lib/bookings/rules";
+
+/**
+ * SQL twin of `isLiveBooking` (lib/bookings/rules.ts) for the booking table aliased `alias`:
+ * confirmed, or pending and still inside its hold. A test checks the two agree.
+ */
+export function liveBookingSql(alias: string, now: Date): SQL<boolean> {
+  const a = sql.raw(alias);
+  return sql<boolean>`(${a}.status = 'confirmed' or (${a}.status = 'pending' and (${a}.hold_expires_at is null or ${a}.hold_expires_at > ${now})))`;
+}
+
+/** The fields of an event that booking decisions need. */
+export type BookableEvent = Pick<EventRow, "id" | "organizerId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area">;
+
+/**
+ * Reads the event and locks its row until the transaction ends, so two people booking the last
+ * spot at once queue up instead of both getting it. Call inside `db.transaction`.
+ */
+export async function lockEventForBooking(tx: Database, eventId: string): Promise<BookableEvent | null> {
+  const [row] = await tx
+    .select({
+      id: events.id,
+      organizerId: events.organizerId,
+      startsAt: events.startsAt,
+      priceSantim: events.priceSantim,
+      capacity: events.capacity,
+      title: events.title,
+      venue: events.venue,
+      area: events.area,
+    })
+    .from(events)
+    .where(eq(events.id, eventId))
+    .for("update");
+  return row ?? null;
+}
+
+/** Spots held at `now` by live bookings for the event, leaving out `exceptUserId`'s own row. */
+export async function liveSpotsTaken(
+  db: Database,
+  { eventId, exceptUserId, now }: { eventId: string; exceptUserId: string; now: Date },
+): Promise<number> {
+  // The table's own name works as the alias: Drizzle reads one table here without aliasing it.
+  const [row] = await db
+    .select({ taken: sql<number>`coalesce(sum(${bookings.spots}), 0)::int` })
+    .from(bookings)
+    .where(and(eq(bookings.eventId, eventId), ne(bookings.userId, exceptUserId), liveBookingSql("bookings", now)));
+  return Number(row?.taken ?? 0);
+}
+
+export type MyBooking = BookingState & { id: string; spots: number };
+
+/** The person's booking row for the event, in whatever state, or null. */
+export async function findBooking(
+  db: Database,
+  { eventId, userId }: { eventId: string; userId: string },
+): Promise<MyBooking | null> {
+  if (!userId) throw new Error("findBooking needs the person's id");
+  const [row] = await db
+    .select({ id: bookings.id, spots: bookings.spots, status: bookings.status, holdExpiresAt: bookings.holdExpiresAt })
+    .from(bookings)
+    .where(and(eq(bookings.eventId, eventId), eq(bookings.userId, userId)));
+  return row ?? null;
+}
+
+/**
+ * Writes the person's booking. There is one row per person per event, so booking again after a
+ * cancellation or an expired hold reuses the old row. Returns the row's id.
+ */
+export async function saveBooking(
+  db: Database,
+  {
+    eventId,
+    userId,
+    spots,
+    status,
+    holdExpiresAt,
+    now,
+  }: { eventId: string; userId: string; spots: number; status: BookingStatus; holdExpiresAt: Date | null; now: Date },
+): Promise<string> {
+  if (!userId) throw new Error("saveBooking needs the person's id");
+  const [row] = await db
+    .insert(bookings)
+    .values({ eventId, userId, spots, status, holdExpiresAt, createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({
+      target: [bookings.eventId, bookings.userId],
+      set: { spots, status, holdExpiresAt, cancelledAt: null, createdAt: now, updatedAt: now },
+    })
+    .returning({ id: bookings.id });
+  return row.id;
+}
+
+/** Marks the person's booking cancelled; its spots go back. */
+export async function markBookingCancelled(
+  db: Database,
+  { eventId, userId, now }: { eventId: string; userId: string; now: Date },
+): Promise<void> {
+  if (!userId) throw new Error("markBookingCancelled needs the person's id");
+  await db
+    .update(bookings)
+    .set({ status: "cancelled", holdExpiresAt: null, cancelledAt: now, updatedAt: now })
+    .where(and(eq(bookings.eventId, eventId), eq(bookings.userId, userId)));
+}

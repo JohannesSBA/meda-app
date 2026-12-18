@@ -6,6 +6,7 @@ import {
   eventViewerRole,
   groupEventsByDay,
   hasFinished,
+  hasStarted,
   isSoldOut,
   MAX_SPOTS_PER_BOOKING,
   myEventRole,
@@ -154,5 +155,13 @@ describe("eventViewerRole", () => {
     expect(eventViewerRole({ organizerId: "host" }, "host")).toBe("host");
     expect(eventViewerRole({ organizerId: "host" }, "player")).toBe("guest");
     expect(eventViewerRole({ organizerId: "host" }, null)).toBe("visitor");
+  });
+});
+
+describe("hasStarted", () => {
+  it("is true from the start time on", () => {
+    const event = { startsAt: new Date("2026-12-19T13:00:00Z") };
+    expect(hasStarted(event, new Date("2026-12-19T12:59:59Z"))).toBe(false);
+    expect(hasStarted(event, new Date("2026-12-19T13:00:00Z"))).toBe(true);
   });
 });

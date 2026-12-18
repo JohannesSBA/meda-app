@@ -1,0 +1,36 @@
+import type { BookingRefusal, CancelRefusal } from "@/lib/bookings/rules";
+import { formatEtb } from "@/lib/format";
+
+/** Words for booking on an event's page, in one place so they can be translated later. */
+export const BOOKING_COPY = {
+  spotsLabel: "Spots",
+  decrease: "One spot fewer",
+  increase: "One spot more",
+  total: "Total",
+  book: "Book",
+  booking: "Booking…",
+  bookFree: (spots: number) => (spots === 1 ? "Book 1 spot" : `Book ${spots} spots`),
+  note: (priceSantim: number) =>
+    priceSantim === 0
+      ? "Free. You can cancel any time before it starts."
+      : "You'll pay with Chapa next. Your spots are held for 15 minutes while you pay.",
+  booked: (spots: number) => (spots === 1 ? "You've booked 1 spot." : `You've booked ${spots} spots.`),
+  bookedNote: "We've emailed you the details. Cancel before it starts if you can't make it.",
+  pending: (spots: number) => (spots === 1 ? "1 spot held for you." : `${spots} spots held for you.`),
+  pendingNote: (until: string | null) => (until ? `Waiting for payment. The hold ends at ${until}.` : "Waiting for payment."),
+  cancel: "Cancel booking",
+  cancelling: "Cancelling…",
+  cancelled: "Your booking is cancelled and the spots are free again.",
+  refusals: {
+    "not-found": "This event no longer exists.",
+    started: "This event has already started.",
+    host: "You're hosting this event, so you can't book it.",
+    "already-booked": "You've already booked this event.",
+    "invalid-spots": "Choose between 1 and 6 spots.",
+    "not-enough-spots": "Someone took those spots first.",
+    "no-booking": "You don't have a booking to cancel.",
+  } satisfies Record<BookingRefusal | CancelRefusal, string>,
+  spotsLeftNow: (left: number) => (left === 0 ? "The event is now full." : `Only ${left} left now.`),
+  failed: "That didn't work. Try again in a moment.",
+  totalFor: (santim: number) => (santim === 0 ? "Free" : formatEtb(santim)),
+} as const;

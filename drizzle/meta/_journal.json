@@ -43,6 +43,13 @@
       "when": 1797569167400,
       "tag": "0005_add_user_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797570710343,
+      "tag": "0006_add_booking_holds",
+      "breakpoints": true
     }
   ]
 }

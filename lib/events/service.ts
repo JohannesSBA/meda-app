@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { cache } from "react";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
@@ -13,7 +14,11 @@ import { rememberPerson } from "@/lib/people/queries";
 export const loadEventDetails = cache(
   withErrorReporting(
     (eventId: string) => ({ operation: "events.details", details: { eventId } }),
-    (eventId: string) => getEventDetails(getDb(), eventId),
+    async (eventId: string) => {
+      // Spots held depend on the clock (pending holds expire), so read it at request time.
+      await io();
+      return getEventDetails(getDb(), eventId, new Date());
+    },
   ),
 );
 
