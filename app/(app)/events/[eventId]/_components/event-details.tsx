@@ -8,8 +8,8 @@ import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { kindName } from "@/lib/events/categories";
 import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
-import { loadEventDetails } from "@/lib/events/service";
-import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTimeRange } from "@/lib/format";
+import { loadEventDetails, loadHostMessages } from "@/lib/events/service";
+import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { directionsUrl, embeddedMapUrl } from "@/lib/maps/links";
 
 const LINK =
@@ -30,6 +30,8 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const saved = user && role === "guest" ? await loadMyBooking(event.id, user.id) : null;
   const booking = saved && isLiveBooking(saved, now) ? saved : null;
   const started = hasStarted(event, now);
+  // The host's notes are for the people coming (issue #60), not for anyone browsing.
+  const messages = role === "host" || booking ? await loadHostMessages(event.id) : [];
   const state = { role, eventId: event.id, isCancelled: event.cancelledAt !== null, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null };
 
   return (
@@ -84,6 +86,27 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
             booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} locale={locale} />}
           />
         </div>
+
+        {messages.length > 0 ? (
+          <section aria-labelledby="host-messages" className="grid gap-3">
+            <h2 id="host-messages" className="text-xl font-semibold">
+              {copy.hostMessages}
+            </h2>
+            <ol className="grid divide-y divide-rule border-y border-rule">
+              {messages.map((message) => {
+                const sent = message.createdAt.toISOString();
+                return (
+                  <li key={message.id} className="grid gap-1 py-4">
+                    <p className="text-lg break-words whitespace-pre-line">{message.body}</p>
+                    <time dateTime={sent} className="text-base text-muted">
+                      {formatShortDate(sent, locale)}, {formatTime(sent, locale)}
+                    </time>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ) : null}
       </div>
 
       <figure className="grid content-start gap-2">

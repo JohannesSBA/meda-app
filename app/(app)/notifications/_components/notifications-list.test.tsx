@@ -84,11 +84,18 @@ describe("NotificationsList", () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("NewYour booking is confirmed");
     expect(items[0]).toHaveTextContent("Saturday 5-a-side · Sat, Dec 19, Bole");
+    expect(within(items[0]).getByRole("link", { name: "Saturday 5-a-side" })).toHaveAttribute("href", `/events/${eventId}`);
     expect(within(items[0]).getByRole("button", { name: "Mark “Your booking is confirmed” as read" })).toBeInTheDocument();
     expect(items[1]).toHaveTextContent("The time or place changed");
     expect(items[1]).toHaveTextContent("Sent Tue, Dec 1, 12:00 PM EAT");
     expect(within(items[1]).queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mark all as read" })).toBeInTheDocument();
+  });
+
+  it("names a host's message", async () => {
+    await notify(db, { userId: ME, kind: "host_message", eventId });
+    await renderList();
+    expect(screen.getByRole("heading", { name: /The host sent everyone a message/ })).toBeInTheDocument();
   });
 
   it("hides mark all as read when everything is read", async () => {

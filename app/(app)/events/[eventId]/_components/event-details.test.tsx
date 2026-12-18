@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, hostMessages, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
 // A real (in-memory) database with every migration applied, and whoever is signed in.
@@ -173,6 +173,37 @@ describe("EventDetails", () => {
     await show(id);
     expect(screen.getByText("You've booked 1 spot.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel booking" })).not.toBeInTheDocument();
+  });
+
+  it("shows the host's latest messages to people who booked and to the host, but not to anyone else", async () => {
+    const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
+    await db.insert(bookings).values([
+      { eventId: id, userId: "booked", spots: 1, status: "confirmed" },
+      { eventId: id, userId: "left", spots: 1, status: "cancelled" },
+    ]);
+    await db.insert(hostMessages).values([
+      { eventId: id, hostId: "host", body: "Gates open at 3:30", createdAt: new Date("2099-12-18T09:00:00Z") },
+      { eventId: id, hostId: "host", body: "Bring a dark shirt", createdAt: new Date("2099-12-18T12:00:00Z") },
+    ]);
+    const section = () => screen.queryByRole("region", { name: "From the host" });
+
+    signedInUser.mockResolvedValue({ id: "booked", name: "B", email: "b@example.com" });
+    await show(id);
+    const items = screen.getAllByRole("listitem").filter((item) => section()?.contains(item));
+    expect(items.map((item) => item.querySelector("p")?.textContent)).toEqual(["Bring a dark shirt", "Gates open at 3:30"]);
+    expect(section()).toHaveTextContent("Fri, Dec 18, 3:00 PM");
+
+    for (const viewer of [null, { id: "left", name: "L", email: "l@example.com" }, { id: "stranger", name: "S", email: "s@example.com" }]) {
+      document.body.innerHTML = "";
+      signedInUser.mockResolvedValue(viewer);
+      await show(id);
+      expect(section()).not.toBeInTheDocument();
+    }
+
+    document.body.innerHTML = "";
+    signedInUser.mockResolvedValue({ id: "host", name: "H", email: "h@example.com" });
+    await show(id);
+    expect(section()).toHaveTextContent("Bring a dark shirt");
   });
 
   it("is a 404 for an unknown or malformed id", async () => {

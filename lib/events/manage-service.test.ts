@@ -91,9 +91,16 @@ describe("host manage service", () => {
   });
 
   it("messages everyone holding spots, and refuses an empty note", async () => {
-    expect(await messageGuests({ eventId, hostId: "host", note: "  Bring a dark shirt ", now })).toEqual({ ok: true, sent: 2 });
+    expect(await messageGuests({ eventId, hostId: "host", note: "  Bring a dark shirt ", now })).toEqual({ ok: true, sent: 3 });
+    // "no-email" has no address, so two emails go out; all three get it in the app.
     expect(sent).toHaveLength(2);
     expect(sent[0].text).toContain("\nBring a dark shirt\n");
+    // Everyone holding spots also gets it in the app, email or not.
+    expect((await db.select({ userId: notifications.userId, kind: notifications.kind }).from(notifications)).map((row) => `${row.userId}:${row.kind}`).sort()).toEqual([
+      "free:host_message",
+      "no-email:host_message",
+      "paid:host_message",
+    ]);
     expect(await messageGuests({ eventId, hostId: "host", note: "   ", now })).toEqual({ ok: false, reason: "empty" });
     expect(await messageGuests({ eventId, hostId: "paid", note: "hi", now })).toEqual({ ok: false, reason: "not-host" });
   });

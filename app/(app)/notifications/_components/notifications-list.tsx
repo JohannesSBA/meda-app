@@ -10,7 +10,7 @@ import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime } from "@/lib/forma
 import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
 import { listNotifications, type NotificationItem } from "@/lib/notifications/queries";
 import { parsePage } from "@/lib/pagination";
-import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 
@@ -51,7 +51,10 @@ function Notification({ item, copy, locale }: { item: NotificationItem; copy: No
           <span>{message}</span>
         </h3>
         <p className="text-base break-words">
-          {item.event.title} · {formatShortDate(item.event.startsAt.toISOString(), locale)}, {item.event.area}
+          <Link href={eventPath(item.event.id)} className={LINK}>
+            {item.event.title}
+          </Link>{" "}
+          · {formatShortDate(item.event.startsAt.toISOString(), locale)}, {item.event.area}
         </p>
         <p className="text-sm text-muted">
           <time dateTime={item.createdAt.toISOString()}>{copy.sentAt(when(item.createdAt, locale))}</time>

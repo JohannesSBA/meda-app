@@ -6,11 +6,10 @@ import { reportError, withErrorReporting } from "@/lib/errors";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { getEventDetails, insertEvent } from "@/lib/events/queries";
 import { appUrl } from "@/lib/app-url";
-import { isLiveBooking } from "@/lib/bookings/rules";
 import { appEmailSender } from "@/lib/email/app-sender";
 import type { EmailMessage } from "@/lib/email/send-email";
 import { eventCancelledEmail, eventChangedEmail, HOST_MESSAGE_MAX, hostMessageEmail } from "@/lib/events/emails";
-import { cancelHostedEvent, editHostedEvent, listAttendees, type CancelEventResult, type EditResult } from "@/lib/events/manage";
+import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage, type CancelEventResult, type EditResult } from "@/lib/events/manage";
 import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
 import { contactsFor, rememberPerson } from "@/lib/people/queries";
@@ -145,16 +144,27 @@ export const cancelEvent = withErrorReporting(
   },
 );
 
-/** Emails a short note from the host to everyone holding spots. Returns how many were emailed. */
+/**
+ * Sends a short note from the host to everyone holding spots: saved for the event page, a
+ * notification each, and an email to each who has an address (issue #60). Returns how many it
+ * reached: everyone holding spots, since all of them get the notification.
+ */
 export const messageGuests = withErrorReporting(
   ({ eventId, hostId }: { eventId: string; hostId: string; note: string; now: Date }) => ({ operation: "events.message_guests", userId: hostId, details: { eventId } }),
   async ({ eventId, hostId, note, now }: { eventId: string; hostId: string; note: string; now: Date }): Promise<{ ok: true; sent: number } | { ok: false; reason: "not-host" | "empty" }> => {
     const text = note.trim();
     if (!text || text.length > HOST_MESSAGE_MAX) return { ok: false, reason: "empty" };
-    const view = await loadManageView({ eventId, hostId, now });
-    if (!view) return { ok: false, reason: "not-host" };
-    const guests = [...new Set(view.attendees.filter((row) => isLiveBooking(row, now)).map((row) => row.userId))];
-    const sent = await emailGuests(guests, ({ name, email }) => hostMessageEmail({ to: email, name, event: view.event, note: text, link: appUrl(eventPath(eventId)) }), eventId);
-    return { ok: true, sent };
+    const db = getDb();
+    const details = await getEventDetails(db, eventId, now);
+    const posted = await postHostMessage(db, { eventId, hostId, body: text, now });
+    if (!posted.ok || !details) return { ok: false, reason: "not-host" };
+    await emailGuests(posted.guestIds, ({ name, email }) => hostMessageEmail({ to: email, name, event: details.event, note: text, link: appUrl(eventPath(eventId)) }), eventId);
+    return { ok: true, sent: posted.guestIds.length };
   },
+);
+
+/** The host's latest messages about an event, for the people who booked it (issue #60). */
+export const loadHostMessages = withErrorReporting(
+  (eventId: string) => ({ operation: "events.load_host_messages", details: { eventId } }),
+  async (eventId: string) => latestHostMessages(getDb(), eventId),
 );
