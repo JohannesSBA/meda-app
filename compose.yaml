@@ -1,0 +1,26 @@
+# Local Postgres for development (issue #23). Start it with `npm run db:up`.
+# Matches the Neon project's major version (Postgres 17). Data lives in the `postgres-data`
+# volume, so it survives restarts; `npm run db:reset` wipes it.
+# The connection string for this database is in .env.example.
+name: meda
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: meda
+      POSTGRES_PASSWORD: meda
+      POSTGRES_DB: meda_app
+    ports:
+      # Only reachable from this machine. Set POSTGRES_PORT if 5432 is taken.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U meda -d meda_app"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  postgres-data:

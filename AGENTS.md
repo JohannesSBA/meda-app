@@ -20,6 +20,7 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 | Build (also type-checks) | `npm run build` (runs `scripts/build.ts`: `next build`, then emails whether it passed) |
 | Unit and integration tests | `npm test` (Vitest; `npm run test:watch` while working) |
 | End-to-end tests | `npm run build && npm run test:e2e` (Playwright, runs against the production build) |
+| Start / stop local Postgres (Docker) | `npm run db:up` / `npm run db:down` (`npm run db:reset` wipes its data) |
 | New migration after editing `lib/db/schema.ts` | `npm run db:generate` (commit the files it writes in `drizzle/`) |
 | Apply migrations | `npm run db:migrate` (needs `DATABASE_URL`) |
 | See emails the app sends locally | Run Mailpit (`mailpit`), then open http://localhost:8025 |
