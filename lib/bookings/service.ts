@@ -1,12 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import { appUrl } from "@/lib/app-url";
-import { DEFAULT_AUTH_EMAIL_FROM } from "@/lib/auth/auth-emails";
 import { bookingConfirmedEmail } from "@/lib/bookings/emails";
 import { findBooking } from "@/lib/bookings/queries";
 import { cancelSpots, reserveSpots, type ReserveResult } from "@/lib/bookings/reserve";
 import { getDb } from "@/lib/db/client";
-import { createEmailSender, readEmailProvider } from "@/lib/email/email-provider";
+import { appEmailSender } from "@/lib/email/app-sender";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { eventPath } from "@/lib/routes";
 
@@ -37,21 +36,30 @@ export const bookSpots = withErrorReporting(
   },
 );
 
-/** Cancels the guest's booking before the event starts. */
+/** Cancels the guest's booking before the event starts. A paid one is flagged for a refund. */
 export const cancelMyBooking = withErrorReporting(
   ({ userId, eventId }: { userId: string; eventId: string; now: Date }) => ({
     operation: "bookings.cancel",
     userId,
     details: { eventId },
   }),
-  ({ userId, eventId, now }: { userId: string; eventId: string; now: Date }) => cancelSpots(getDb(), { eventId, userId, now }),
+  async ({ userId, eventId, now }: { userId: string; eventId: string; now: Date }) => {
+    const result = await cancelSpots(getDb(), { eventId, userId, now });
+    if (result.ok && result.refundDue.length > 0) {
+      // Refunds aren't automated yet: tell the owner so they can refund from Chapa's dashboard.
+      await reportError(new Error("A paid booking was cancelled; refund it in Chapa"), {
+        operation: "payments.refund_due",
+        userId,
+        details: { eventId, txRefs: result.refundDue },
+      });
+    }
+    return result;
+  },
 );
 
 async function emailConfirmation(guest: Guest, result: Extract<ReserveResult, { ok: true }>, spots: number): Promise<void> {
   try {
-    const send = createEmailSender(readEmailProvider(), {
-      from: process.env.APP_EMAIL_FROM?.trim() || process.env.AUTH_EMAIL_FROM?.trim() || DEFAULT_AUTH_EMAIL_FROM,
-    });
+    const send = appEmailSender();
     if (!send || !guest.email) return;
     await send(
       bookingConfirmedEmail({

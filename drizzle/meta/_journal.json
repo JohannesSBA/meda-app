@@ -50,6 +50,13 @@
       "when": 1797570710343,
       "tag": "0006_add_booking_holds",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797571722569,
+      "tag": "0007_add_payments",
+      "breakpoints": true
     }
   ]
 }

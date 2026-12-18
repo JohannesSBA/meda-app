@@ -2,6 +2,7 @@ import type { Database } from "@/lib/db/client";
 import { decideBooking, decideCancel, type BookingRefusal, type CancelRefusal } from "@/lib/bookings/rules";
 import { type BookableEvent, findBooking, liveSpotsTaken, lockEventForBooking, markBookingCancelled, saveBooking } from "@/lib/bookings/queries";
 import { notify } from "@/lib/notifications/queries";
+import { markRefundDue } from "@/lib/payments/queries";
 import { rememberPerson } from "@/lib/people/queries";
 import { isUuid } from "@/lib/uuid";
 
@@ -54,11 +55,14 @@ export async function reserveSpots(
   });
 }
 
-/** Cancels the person's live booking before the event starts, under the same row lock. */
+/**
+ * Cancels the person's live booking before the event starts, under the same row lock. Returns the
+ * tx_refs of payments now owed back, if the booking was paid for.
+ */
 export async function cancelSpots(
   db: Database,
   { eventId, userId, now }: { eventId: string; userId: string; now: Date },
-): Promise<{ ok: true } | { ok: false; reason: CancelRefusal | "not-found" }> {
+): Promise<{ ok: true; refundDue: string[] } | { ok: false; reason: CancelRefusal | "not-found" }> {
   if (!userId) throw new Error("cancelSpots needs the person's id");
   if (!isUuid(eventId)) return { ok: false, reason: "not-found" };
   return db.transaction(async (tx) => {
@@ -68,6 +72,8 @@ export async function cancelSpots(
     const decision = decideCancel({ booking, event, now });
     if (!decision.ok) return decision;
     await markBookingCancelled(tx, { eventId, userId, now });
-    return { ok: true };
+    // Paid spots given back are owed back; refunds themselves are a follow-up (issue #30).
+    const refundDue = booking ? await markRefundDue(tx, { bookingId: booking.id, now }) : [];
+    return { ok: true, refundDue };
   });
 }

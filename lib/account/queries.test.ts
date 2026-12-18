@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, groupMembers, groups, notifications, profilePictures, userProfiles } from "@/lib/db/schema";
+import { bookings, events, groupMembers, groups, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 
@@ -21,7 +21,7 @@ afterAll(async () => {
 });
 
 describe("deleteAccountData", () => {
-  it("removes the person's bookings, memberships, notifications, picture and groups left empty, and nothing of anyone else's", async () => {
+  it("removes the person's bookings, memberships, notifications, picture and groups left empty, anonymises their payments, and nothing of anyone else's", async () => {
     const [event] = await db
       .insert(events)
       .values({
@@ -38,9 +38,16 @@ describe("deleteAccountData", () => {
         organizerId: ME,
       })
       .returning({ id: events.id });
-    await db.insert(bookings).values([
-      { eventId: event.id, userId: ME, spots: 1 },
-      { eventId: event.id, userId: SOMEONE, spots: 2 },
+    const [myBooking] = await db
+      .insert(bookings)
+      .values([
+        { eventId: event.id, userId: ME, spots: 1 },
+        { eventId: event.id, userId: SOMEONE, spots: 2 },
+      ])
+      .returning({ id: bookings.id });
+    await db.insert(payments).values([
+      { txRef: "meda-mine", bookingId: myBooking.id, eventId: event.id, userId: ME, payerEmail: "me@example.com", amountSantim: 15000, status: "paid" },
+      { txRef: "meda-theirs", eventId: event.id, userId: SOMEONE, payerEmail: "s@example.com", amountSantim: 30000 },
     ]);
     const mine = await createGroup(db, { userId: ME, input: { name: "Just me", kind: "team", area: "" } });
     const shared = await createGroup(db, { userId: ME, input: { name: "Bole Lions", kind: "club", area: "Bole" } });
@@ -66,6 +73,13 @@ describe("deleteAccountData", () => {
     expect(await db.select({ userId: notifications.userId }).from(notifications)).toEqual([{ userId: SOMEONE }]);
     expect(await db.select({ userId: profilePictures.userId }).from(profilePictures)).toEqual([{ userId: SOMEONE }]);
     expect(await db.select({ userId: userProfiles.userId }).from(userProfiles)).toEqual([{ userId: SOMEONE }]);
+    // Payments stay as money records, without who paid or the deleted booking.
+    expect(
+      await db.select({ txRef: payments.txRef, userId: payments.userId, payerEmail: payments.payerEmail, bookingId: payments.bookingId }).from(payments).orderBy(payments.txRef),
+    ).toEqual([
+      { txRef: "meda-mine", userId: null, payerEmail: null, bookingId: null },
+      { txRef: "meda-theirs", userId: SOMEONE, payerEmail: "s@example.com", bookingId: null },
+    ]);
     // Their hosted event stays, with the other person's booking.
     expect(await db.select({ id: events.id }).from(events)).toHaveLength(1);
   });

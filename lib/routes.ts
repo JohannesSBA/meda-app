@@ -27,6 +27,8 @@ export const PUBLIC_ROUTES = {
   home: "/",
   /** Event search results, where the header search box sends its `q` query (issue #18). */
   eventSearch: "/events",
+  /** Where Chapa sends people back after paying (issue #30). Public: the tx_ref is the key. */
+  paymentReturn: "/payments/return",
 } as const;
 
 export const EVENT_SEARCH_PATH = PUBLIC_ROUTES.eventSearch;
@@ -36,6 +38,11 @@ export function eventPath(eventId: string): string {
   return `${PUBLIC_ROUTES.eventSearch}/${encodeURIComponent(eventId)}`;
 }
 export const EVENT_SEARCH_PARAM = "q";
+
+/** The page Chapa returns to for one payment. */
+export function paymentReturnPath(txRef: string): string {
+  return `${PUBLIC_ROUTES.paymentReturn}?tx_ref=${encodeURIComponent(txRef)}`;
+}
 /** `?view=map` shows events on the map (issue #28); anything else is the list. */
 export const EVENT_VIEW_PARAM = "view";
 export type EventView = "list" | "map";
