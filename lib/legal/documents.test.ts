@@ -1,0 +1,67 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { LEGAL_DOCUMENTS, LEGAL_UPDATED, readContactEmail } from "@/lib/legal/documents";
+import { LEGAL_SLUGS } from "@/lib/legal/types";
+import { LEGAL_PATHS, legalPath } from "@/lib/routes";
+
+describe("LEGAL_DOCUMENTS", () => {
+  it.each(LEGAL_SLUGS)("files the %s page under its own slug, with a page to show it", (slug) => {
+    expect(LEGAL_DOCUMENTS[slug].slug).toBe(slug);
+    expect(legalPath(slug)).toBe(`/${slug}`);
+    expect(existsSync(join(process.cwd(), "app", "(app)", slug, "page.tsx"))).toBe(true);
+  });
+
+  it("lists every page's path as public", () => {
+    expect(LEGAL_PATHS).toEqual(LEGAL_SLUGS.map((slug) => `/${slug}`));
+  });
+
+  it.each(LEGAL_SLUGS)("gives the %s page sections with unique anchors and no empty text", (slug) => {
+    const { title, summary, sections } = LEGAL_DOCUMENTS[slug];
+    expect(title.trim()).not.toBe("");
+    expect(summary.trim()).not.toBe("");
+    expect(sections.length).toBeGreaterThan(0);
+    const ids = sections.map((section) => section.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const section of sections) {
+      expect(section.id).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(section.blocks.length).toBeGreaterThan(0);
+      for (const block of section.blocks) {
+        const texts = block.kind === "list" ? block.items : [block.text];
+        expect(texts.length).toBeGreaterThan(0);
+        for (const text of texts) expect(text.trim()).not.toBe("");
+      }
+    }
+  });
+
+  it("covers what the owner asked the overview to explain", () => {
+    const ids = LEGAL_DOCUMENTS["how-meda-works"].sections.map((section) => section.id);
+    expect(ids).toEqual(expect.arrayContaining(["refunds", "admins", "account-deletion", "host-payouts", "groups", "booking", "payments"]));
+  });
+
+  it("marks the undecided fee as pending, not as a promise", () => {
+    const payouts = LEGAL_DOCUMENTS["how-meda-works"].sections.find((section) => section.id === "host-payouts");
+    expect(payouts?.status).toBe("building");
+    expect(payouts?.blocks).toContainEqual(expect.objectContaining({ kind: "pending", text: expect.stringContaining("5%") }));
+  });
+
+  it("has a real last-updated date", () => {
+    expect(LEGAL_UPDATED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Number.isNaN(new Date(`${LEGAL_UPDATED}T00:00:00Z`).getTime())).toBe(false);
+  });
+});
+
+describe("readContactEmail", () => {
+  it("returns the configured address, trimmed", () => {
+    expect(readContactEmail({ MEDA_CONTACT_EMAIL: " help@meda.example " })).toBe("help@meda.example");
+  });
+
+  it("returns null while no address is set", () => {
+    expect(readContactEmail({})).toBeNull();
+    expect(readContactEmail({ MEDA_CONTACT_EMAIL: "  " })).toBeNull();
+  });
+
+  it("refuses something that isn't an email address", () => {
+    expect(() => readContactEmail({ MEDA_CONTACT_EMAIL: "help at meda" })).toThrow(/MEDA_CONTACT_EMAIL/);
+  });
+});

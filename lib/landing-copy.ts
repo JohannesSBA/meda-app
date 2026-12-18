@@ -94,8 +94,4 @@ export const LANDING_COPY = {
     previewLabel: "Your listing",
     previewFields: ["Name", "Day and time", "Place", "Spots", "Price in ETB"],
   },
-  footer: {
-    line: "Meda. Events in Ethiopia.",
-    time: "Times shown in East Africa Time (UTC+3).",
-  },
 } as const;

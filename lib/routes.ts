@@ -1,3 +1,6 @@
+// Relative, not "@/": next.config.ts imports this file, and its loader doesn't resolve the alias.
+import { LEGAL_SLUGS, type LegalSlug } from "./legal/types";
+
 /**
  * Paths of the screens a signed-in person moves between. Client components import this,
  * so it must stay free of server-only code. `proxy.ts` keeps its own literal matcher
@@ -66,6 +69,13 @@ export const PUBLIC_ROUTES = {
 } as const;
 
 export const EVENT_SEARCH_PATH = PUBLIC_ROUTES.eventSearch;
+
+/** A policy page's address (`/terms`), linked from every footer. Public, like PUBLIC_ROUTES. */
+export function legalPath(slug: LegalSlug): `/${LegalSlug}` {
+  return `/${slug}`;
+}
+
+export const LEGAL_PATHS: readonly string[] = LEGAL_SLUGS.map(legalPath);
 
 /** An event's own public page (issue #27). */
 export function eventPath(eventId: string): string {
