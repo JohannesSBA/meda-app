@@ -62,6 +62,21 @@ test.describe("booking spots", () => {
     await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, guest));
   });
 
+  test("shows a checked-in guest when they arrived, with no Cancel button", async ({ context, page }) => {
+    const guest = `guest-${randomUUID()}`;
+    const eventId = await addEvent({ title: `Checked-in ${randomUUID().slice(0, 8)} run`, priceSantim: 0, capacity: 5 });
+    await database.db
+      .insert(database.schema.bookings)
+      .values({ eventId, userId: guest, spots: 1, status: "confirmed", checkedInAt: new Date(Date.UTC(2099, 0, 9, 14, 45)) });
+    await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
+
+    await page.goto(`/events/${eventId}`);
+    await expect(page.getByText("You're checked in.")).toBeVisible();
+    await expect(page.getByText(/^Checked in at .+\.$/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Show ticket" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cancel booking" })).toHaveCount(0);
+  });
+
   test("holds spots on a paid event, pays with Chapa and confirms only after verifying", async ({ context, page }) => {
     const guest = `guest-${randomUUID()}`;
     const eventId = await addEvent({ title: `Paid ${randomUUID().slice(0, 8)} game`, priceSantim: 15000, capacity: 10 });

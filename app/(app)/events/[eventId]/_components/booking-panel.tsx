@@ -12,7 +12,8 @@ import { formatTime } from "@/lib/format";
 
 /**
  * A guest's booking on the event page: their live booking with a way to cancel it, or the form
- * to book. `booking` must already be live (lib/bookings/rules.ts, isLiveBooking) or null.
+ * to book. A guest who has been checked in sees when instead of Cancel: the server refuses to
+ * cancel a used ticket (lib/bookings/queries.ts, markBookingCancelled). `booking` must already be live (lib/bookings/rules.ts, isLiveBooking) or null.
  * `locked` once the event has started: the booking is shown, without ways to change it.
  */
 export function BookingPanel({
@@ -33,16 +34,24 @@ export function BookingPanel({
   const copy = BOOKING_COPY[locale];
   if (!booking) return <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />;
   const confirmed = booking.status === "confirmed";
+  const checkedInAt = booking.checkedInAt;
   return (
     <div className="grid gap-4">
-      <div className="grid gap-1">
-        <p className="text-lg font-medium">{confirmed ? copy.booked(booking.spots) : copy.pending(booking.spots)}</p>
-        <p className="text-base text-muted">
-          {confirmed
-            ? copy.bookedNote
-            : copy.pendingNote(booking.holdExpiresAt ? formatTime(booking.holdExpiresAt.toISOString(), locale) : null)}
-        </p>
-      </div>
+      {checkedInAt ? (
+        <div className="grid gap-1">
+          <p className="text-lg font-medium">{copy.checkedIn}</p>
+          <p className="text-base text-muted">{copy.checkedInAt(formatTime(checkedInAt.toISOString(), locale))}</p>
+        </div>
+      ) : (
+        <div className="grid gap-1">
+          <p className="text-lg font-medium">{confirmed ? copy.booked(booking.spots) : copy.pending(booking.spots)}</p>
+          <p className="text-base text-muted">
+            {confirmed
+              ? copy.bookedNote
+              : copy.pendingNote(booking.holdExpiresAt ? formatTime(booking.holdExpiresAt.toISOString(), locale) : null)}
+          </p>
+        </div>
+      )}
       {confirmed ? (
         <Link href={ticketPath(booking.id)} className={actionClassName("primary", "justify-self-start")}>
           {TICKET_COPY[locale].showTicket}
@@ -50,7 +59,7 @@ export function BookingPanel({
       ) : locked ? null : (
         <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />
       )}
-      {locked ? null : <CancelBookingForm eventId={eventId} />}
+      {locked || checkedInAt ? null : <CancelBookingForm eventId={eventId} />}
     </div>
   );
 }
