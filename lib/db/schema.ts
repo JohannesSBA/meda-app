@@ -245,6 +245,8 @@ export const groups = pgTable(
   },
   (table) => [
     uniqueIndex("groups_invite_code_idx").on(table.inviteCode),
+    /** No two groups share a name, ignoring case and outer spaces (issue #77). Named in GROUP_NAME_UNIQUE_INDEX. */
+    uniqueIndex("groups_name_unique_idx").on(sql`lower(btrim(${table.name}))`),
     check("groups_name_not_blank", sql`length(trim(${table.name})) > 0`),
     check("groups_kind_known", sql`${table.kind} in (${sql.raw(GROUP_KINDS.map((kind) => `'${kind}'`).join(", "))})`),
   ],

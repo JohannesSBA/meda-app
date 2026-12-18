@@ -1,5 +1,7 @@
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
+import { isUniqueViolation } from "@/lib/db/errors";
+import { GROUP_NAME_UNIQUE_INDEX } from "@/lib/groups/queries";
 import { groupMembers, groups, userProfiles, type GroupRow } from "@/lib/db/schema";
 import { rememberPerson } from "@/lib/people/queries";
 import { decideLeave, decidePromote, decideRemove, isInviteCode, type MemberChangeRefusal } from "@/lib/groups/member-rules";
@@ -146,11 +148,24 @@ async function asOrganizer(
   });
 }
 
-/** Renames the group or changes its kind or area. Organizers only. */
-export function editGroup(db: Database, { groupId, userId, input }: { groupId: string; userId: string; input: NewGroupInput }) {
-  return asOrganizer(db, { groupId, userId }, async (tx) => {
-    await tx.update(groups).set(input).where(eq(groups.id, groupId));
-  });
+export type EditGroupResult = OrganizerResult | { ok: false; reason: "name-taken" };
+
+/**
+ * Renames the group or changes its kind or area. Organizers only. A name another group already
+ * has (ignoring case and outer spaces) is refused with "name-taken" (issue #77).
+ */
+export async function editGroup(
+  db: Database,
+  { groupId, userId, input }: { groupId: string; userId: string; input: NewGroupInput },
+): Promise<EditGroupResult> {
+  try {
+    return await asOrganizer(db, { groupId, userId }, async (tx) => {
+      await tx.update(groups).set(input).where(eq(groups.id, groupId));
+    });
+  } catch (error) {
+    if (isUniqueViolation(error, GROUP_NAME_UNIQUE_INDEX)) return { ok: false, reason: "name-taken" };
+    throw error;
+  }
 }
 
 /** Replaces the invite code, so the old link stops working. Organizers only. */

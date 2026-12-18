@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { groupMembers, groups, type GroupRow } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/client";
+import { isUniqueViolation } from "@/lib/db/errors";
 import { isUuid } from "@/lib/uuid";
 import type { GroupRole, NewGroupInput } from "@/lib/groups/rules";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
@@ -23,6 +24,25 @@ export async function createGroup(db: Database, { userId, input }: { userId: str
     select id, ${userId}, 'organizer' from new_group
   `);
   return id;
+}
+
+/** The unique index that keeps group names apart (issue #77; lib/db/schema.ts). */
+export const GROUP_NAME_UNIQUE_INDEX = "groups_name_unique_idx";
+
+export type StartGroupResult = { ok: true; groupId: string } | { ok: false; reason: "name-taken" };
+
+/**
+ * Creates a group like `createGroup`, but answers "name-taken" when another group already has the
+ * name (ignoring case and outer spaces). The database decides, so two people starting groups with
+ * the same name at the same moment can't both get it.
+ */
+export async function startGroup(db: Database, input: { userId: string; input: NewGroupInput }): Promise<StartGroupResult> {
+  try {
+    return { ok: true, groupId: await createGroup(db, input) };
+  } catch (error) {
+    if (isUniqueViolation(error, GROUP_NAME_UNIQUE_INDEX)) return { ok: false, reason: "name-taken" };
+    throw error;
+  }
 }
 
 /** A group as one of its members sees it. */

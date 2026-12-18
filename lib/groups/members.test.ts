@@ -109,4 +109,14 @@ describe("group membership", () => {
     expect(await db.select().from(groupMembers)).toEqual([]);
     expect(await deleteGroup(db, { groupId, userId: ORG })).toEqual({ ok: false, reason: "no-group" });
   });
+
+  it("refuses renaming to another group's name, but lets a group recase its own (issue #77)", async () => {
+    await createGroup(db, { userId: "someone", input: { name: "Kazanchis runners", kind: "pickup", area: "" } });
+    const taken = { name: " KAZANCHIS Runners ", kind: "pickup" as const, area: "Bole" };
+    expect(await editGroup(db, { groupId, userId: ORG, input: taken })).toEqual({ ok: false, reason: "name-taken" });
+    expect((await db.select({ name: groups.name }).from(groups).where(eq(groups.id, groupId)))[0].name).toBe("Bole Tuesday futsal");
+
+    const recased = { name: "BOLE TUESDAY FUTSAL", kind: "pickup" as const, area: "Bole" };
+    expect(await editGroup(db, { groupId, userId: ORG, input: recased })).toEqual({ ok: true });
+  });
 });
