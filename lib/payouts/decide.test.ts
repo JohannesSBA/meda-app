@@ -5,7 +5,7 @@ import type { Database } from "@/lib/db/client";
 import { accountBans, bookings, events, hostPayouts, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { decideHeldPayouts } from "@/lib/payouts/decide";
-import { findHostPayout, listPayoutsForReview, reviewPayout } from "@/lib/payouts/queries";
+import { eventsAwaitingPayoutDecision, findHostPayout, listPayoutsForReview, reviewPayout } from "@/lib/payouts/queries";
 
 const policy = { delayHours: 72, minCheckInPercent: 30 };
 const STARTS = new Date("2026-12-20T04:00:00Z");
@@ -85,6 +85,14 @@ describe("decideHeldPayouts", () => {
     await db.update(payments).set({ amountSantim: 2_000_000_000, medaFeeSantim: 100_000_000 });
     expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 1, review: 0, cancelled: 0 });
     expect(await findHostPayout(db, eventId)).toMatchObject({ amountSantim: 3_800_000_000, feeSantim: 200_000_000 });
+  });
+
+  it("doesn't let events whose fee took everything crowd later payouts out of a batch", async () => {
+    const allFee = await paidEvent();
+    await db.update(payments).set({ medaFeeSantim: 10000 }).where(eq(payments.eventId, allFee));
+    const later = await paidEvent();
+    await db.update(events).set({ startsAt: new Date(STARTS.getTime() + 60_000) }).where(eq(events.id, later));
+    expect(await eventsAwaitingPayoutDecision(db, { now: new Date(DUE.getTime() + 60_000), delayHours: 72, limit: 1 })).toEqual([later]);
   });
 
   it("skips events whose money went straight to the host through a split payment", async () => {

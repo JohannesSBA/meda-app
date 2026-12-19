@@ -59,7 +59,7 @@ export async function eventEarnings(db: Database, eventId: string): Promise<Earn
 const heldByMedaSql = sql`${payments.status} = 'paid' and ${payments.payoutSubaccountId} is null`;
 
 /**
- * Events Meda holds host money for that have no payout decision yet and are ready for one:
+ * Events Meda holds a host share for (paid minus fee, above zero) that have no payout decision yet and are ready for one:
  * cancelled, or over at least `delayHours` ago (issue #82). Oldest first, at most `limit`.
  */
 export async function eventsAwaitingPayoutDecision(db: Database, { now, delayHours, limit }: { now: Date; delayHours: number; limit: number }): Promise<string[]> {
@@ -71,7 +71,9 @@ export async function eventsAwaitingPayoutDecision(db: Database, { now, delayHou
       and(
         isNull(hostPayouts.id),
         sql`${events.organizerId} is not null`,
-        sql`exists (select 1 from ${payments} where ${payments.eventId} = ${events.id} and ${heldByMedaSql})`,
+        // Only events with a host share left to decide: one whose fee took everything gets no
+        // decision row, so it must not keep a place in every batch ahead of later payouts.
+        sql`(select coalesce(sum(${payments.amountSantim} - ${payments.medaFeeSantim}), 0) from ${payments} where ${payments.eventId} = ${events.id} and ${heldByMedaSql}) > 0`,
         sql`(${events.cancelledAt} is not null or ${events.startsAt} + make_interval(mins => ${events.durationMinutes}) + make_interval(hours => ${delayHours}) <= ${now})`,
       ),
     )
