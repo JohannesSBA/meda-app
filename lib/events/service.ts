@@ -26,9 +26,7 @@ export const loadEventDetails = cache(
     async (eventId: string) => {
       // Spots held depend on the clock (pending holds expire), so read it at request time.
       await io();
-      const details = await getEventDetails(getDb(), eventId, new Date());
-      // A banned host's events are hidden until the ban is lifted (issue #80).
-      return details && !details.hostBanned ? details : null;
+      return getEventDetails(getDb(), eventId, new Date());
     },
   ),
 );

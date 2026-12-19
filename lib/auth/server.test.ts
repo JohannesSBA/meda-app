@@ -14,6 +14,9 @@ vi.mock("@/lib/auth/session-lookup", async (importOriginal) => ({
   lookUpSession,
 }));
 
+const isAccountBanned = vi.hoisted(() => vi.fn<(userId: string) => Promise<boolean>>(async () => false));
+vi.mock("@/lib/admin/ban-check", () => ({ isAccountBanned }));
+
 const getSession = vi.hoisted(() => vi.fn());
 const createNeonAuth = vi.hoisted(() => vi.fn(() => ({ getSession })));
 vi.mock("@neon/auth/next/server", () => ({ createNeonAuth }));
@@ -69,6 +72,24 @@ describe("getSignedInUser", () => {
 
     await expect(getSignedInUser()).resolves.toEqual(user);
     expect(connection.mock.invocationCallOrder[0]).toBeLessThan(getSession.mock.invocationCallOrder[0]);
+  });
+
+  it("treats a banned person as signed out, even with a cached session", async () => {
+    const user = { id: "banned-1", name: "Fake Host", email: "fake@example.com" };
+    getSession.mockResolvedValue({ data: { session: {}, user }, error: null });
+    isAccountBanned.mockResolvedValueOnce(true);
+    const { getSignedInUser } = await import("@/lib/auth/server");
+
+    await expect(getSignedInUser()).resolves.toBeNull();
+    expect(isAccountBanned).toHaveBeenCalledWith("banned-1");
+  });
+
+  it("doesn't look for a ban when nobody is signed in", async () => {
+    getSession.mockResolvedValue({ data: { session: null, user: null }, error: null });
+    const { getSignedInUser } = await import("@/lib/auth/server");
+
+    await expect(getSignedInUser()).resolves.toBeNull();
+    expect(isAccountBanned).not.toHaveBeenCalled();
   });
 
   it("returns null when nobody is signed in", async () => {

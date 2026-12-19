@@ -15,6 +15,9 @@ export async function generateMetadata({ params }: PageProps<"/events/[eventId]"
   const [details, locale] = await Promise.all([loadEventDetails(eventId), getLocale()]);
   // Crawlers wait for metadata, so they get a real 404 status here; browsers get the not-found screen.
   if (!details) notFound();
+  // A banned host's event (issue #80) stays open only to guests who already booked it, so they can
+  // cancel; it says nothing to crawlers or share previews.
+  if (details.hostBanned) return { robots: { index: false } };
   const { event } = details;
   const copy = EVENT_PAGE_COPY[locale];
   const iso = event.startsAt.toISOString();

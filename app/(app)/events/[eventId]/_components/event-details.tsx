@@ -38,6 +38,9 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const role = eventViewerRole(event, user?.id ?? null);
   const saved = user && role === "guest" ? await loadMyBooking(event.id, user.id) : null;
   const booking = saved && isLiveBooking(saved, now) ? saved : null;
+  // A banned host's events are hidden (issue #80), except from guests who already hold spots:
+  // they keep this page so they can still cancel, and be refunded, before it starts.
+  if (details.hostBanned && !booking) notFound();
   const started = hasStarted(event, now);
   // The host's notes are for the people coming (issue #60), not for anyone browsing.
   const [messages, pictures] = await Promise.all([

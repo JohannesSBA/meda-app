@@ -38,8 +38,9 @@ test.describe("admin page", () => {
   });
 
   test.afterAll(async () => {
-    const { accountBans, adminActions, events, userProfiles } = database.schema;
+    const { accountBans, adminActions, bookings, events, userProfiles } = database.schema;
     if (eventIds.length) {
+      await database.db.delete(bookings).where(inArray(bookings.eventId, eventIds));
       await database.db.delete(adminActions).where(inArray(adminActions.targetId, eventIds));
       await database.db.delete(events).where(inArray(events.id, eventIds));
     }
@@ -110,6 +111,25 @@ test.describe("admin page", () => {
     await guest.goto(`/events?q=${encodeURIComponent(title)}`);
     await expect(guest.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
     await guestContext.close();
+
+    // The banned host's own session no longer counts, even though their cookie still vouches for them.
+    const hostContext = await browser.newContext();
+    await signInAs(hostContext, { id: hostId, name: hostName, email: "host@example.com" });
+    const host = await hostContext.newPage();
+    await host.goto("/dashboard");
+    await expect(host).toHaveURL(/\/auth\/sign-in/);
+    await hostContext.close();
+
+    // Someone who already holds spots keeps the page, so they can still cancel before it starts.
+    const holderId = `admin-holder-${tag}`;
+    await database.db.insert(database.schema.bookings).values({ eventId, userId: holderId, spots: 1, status: "confirmed" });
+    const holderContext = await browser.newContext();
+    await signInAs(holderContext, { id: holderId, name: "Hana", email: "hana@example.com" });
+    const holder = await holderContext.newPage();
+    await holder.goto(`/events/${eventId}`);
+    await expect(holder.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(holder.getByRole("button", { name: "Cancel booking" })).toBeVisible();
+    await holderContext.close();
 
     const adminContext = await browser.newContext();
     await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
