@@ -161,6 +161,10 @@ export async function confirmPayment(
   const outcome = judgeTransaction({ txRef, amountSantim: known.amountSantim }, verified);
 
   return db.transaction(async (tx) => {
+    // Event first, then the payment: the order booking, cancelling, account deletion and payout
+    // review use, so none of them can deadlock with this (a payment's event never changes). Only
+    // a paid outcome needs the event: it decides the booking's spots.
+    const event = outcome === "paid" && known.eventId ? await lockEventForBooking(tx, known.eventId) : null;
     const payment = await findPaymentByTxRef(tx, txRef, { lock: true });
     if (!payment) return { outcome: "unknown" };
     if (isSettled(payment.status)) return settled(payment, false);
@@ -170,9 +174,8 @@ export async function confirmPayment(
       return { outcome: "failed", eventId: payment.eventId };
     }
 
-    // Lock the event before reading the booking, like booking and cancelling do, so a cancel or
-    // another guest's booking can't change the spots between this read and the confirm.
-    const event = payment.eventId ? await lockEventForBooking(tx, payment.eventId) : null;
+    // The event is locked above, before the booking is read, like booking and cancelling do, so a
+    // cancel or another guest's booking can't change the spots between this read and the confirm.
     const booking = event && payment.bookingId ? await findBookingById(tx, payment.bookingId) : null;
     let status: "paid" | "refund_due" = "refund_due";
     if (booking && event && booking.eventId === event.id) {
