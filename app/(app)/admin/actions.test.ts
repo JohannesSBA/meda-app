@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signedInUser = vi.fn();
-const service = { banAccount: vi.fn(), unbanAccount: vi.fn(), deleteAccountAsAdmin: vi.fn(), deleteEventAsAdmin: vi.fn() };
+const service = { banAccount: vi.fn(), unbanAccount: vi.fn(), deleteAccountAsAdmin: vi.fn(), deleteEventAsAdmin: vi.fn(), startViewingAs: vi.fn() };
 const redirect = vi.fn((to: string) => {
   throw new Error(`redirected to ${to}`);
 });
@@ -14,7 +14,7 @@ vi.mock("@/lib/admin/service", () => service);
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("next/navigation", () => ({ redirect, notFound }));
 
-const { banAccountAction, deleteAccountAction, deleteEventAction, unbanAccountAction } = await import("@/app/(app)/admin/actions");
+const { banAccountAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } = await import("@/app/(app)/admin/actions");
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -59,5 +59,14 @@ describe("admin page actions (issue #80)", () => {
     await expect(deleteEventAction(form({ eventId: "e" }))).rejects.toThrow("not found");
     await expect(unbanAccountAction(form({ userId: "guest" }))).rejects.toThrow("not found");
     for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("opens the person's dashboard once viewing as them starts, or says why not", async () => {
+    await expect(viewAsAction(form({ userId: "guest", q: "hana" }))).rejects.toThrow("redirected to /dashboard");
+    expect(service.startViewingAs).toHaveBeenCalledWith({ adminId: "admin-1", userId: "guest", now: expect.any(Date) });
+    service.startViewingAs.mockResolvedValue({ ok: false, reason: "admin" });
+    await expect(viewAsAction(form({ userId: "admin-2", q: "x" }))).rejects.toThrow("redirected to /admin?notice=admin&q=x");
+    signedInUser.mockResolvedValue({ id: "guest" });
+    await expect(viewAsAction(form({ userId: "host" }))).rejects.toThrow("not found");
   });
 });

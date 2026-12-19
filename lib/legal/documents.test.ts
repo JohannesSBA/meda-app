@@ -78,9 +78,9 @@ describe("claims that must match the code", () => {
     expect(text("security", "live")).toMatch(/every admin action is recorded/i);
   });
 
-  it("keeps viewing Meda as a person out of live sections until impersonation ships (#80, part 2)", () => {
-    for (const slug of LEGAL_SLUGS) expect(text(slug, "live")).not.toMatch(/view(ing)? Meda as (you|a person)/i);
-    expect(text("how-meda-works", "building")).toMatch(/view Meda as a person sees it/);
+  it("states the limits on admins viewing Meda as someone, now that it has shipped (#80, part 2)", () => {
+    expect(text("how-meda-works", "live")).toMatch(/view Meda as a person sees it/);
+    expect(text("security", "live")).toMatch(/can't pay, book, cancel bookings, add a payout account, change, message or cancel an event you host, change your password or delete your account/);
   });
 
   it("doesn't promise that a copied ticket code won't scan: only the first check-in is stopped from repeating", () => {

@@ -12,12 +12,14 @@ const reportError = vi.fn();
 const notifyOwner = vi.fn();
 const banAuthUser = vi.fn();
 const unbanAuthUser = vi.fn();
+const impersonateAuthUser = vi.fn();
+const stopImpersonatingAuth = vi.fn();
 const deleteAuthUser = vi.fn();
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError, logger: {} }));
 vi.mock("@/lib/notify-owner", () => ({ notifyOwner }));
-vi.mock("@/lib/auth/admin-auth", () => ({ banAuthUser, unbanAuthUser }));
+vi.mock("@/lib/auth/admin-auth", () => ({ banAuthUser, unbanAuthUser, impersonateAuthUser, stopImpersonatingAuth }));
 vi.mock("@/lib/auth/neon-admin", () => ({ deleteAuthUser, readNeonAdminConfig: () => ({}) }));
 vi.mock("@/lib/email/app-sender", () => ({
   appEmailSender: () => async (message: EmailMessage) => {
@@ -26,7 +28,7 @@ vi.mock("@/lib/email/app-sender", () => ({
   },
 }));
 
-const { banAccount, deleteAccountAsAdmin, deleteEventAsAdmin, unbanAccount } = await import("@/lib/admin/service");
+const { banAccount, deleteAccountAsAdmin, deleteEventAsAdmin, startViewingAs, stopViewingAs, unbanAccount } = await import("@/lib/admin/service");
 
 const NOW = new Date("2099-12-18T10:00:00Z");
 const ADMIN = "admin-1";
@@ -41,6 +43,8 @@ describe("admin service (issue #80)", () => {
     sent.length = 0;
     banAuthUser.mockResolvedValue({ ok: true });
     unbanAuthUser.mockResolvedValue({ ok: true });
+    impersonateAuthUser.mockResolvedValue({ ok: true });
+    stopImpersonatingAuth.mockResolvedValue({ ok: true });
     deleteAuthUser.mockResolvedValue(undefined);
     await db.delete(adminActions);
     await db.delete(accountBans);
@@ -166,6 +170,39 @@ describe("admin service (issue #80)", () => {
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ operation: "payments.refund_due", userId: ADMIN }));
       expect(notifyOwner).toHaveBeenCalledWith(expect.objectContaining({ subject: "Admin deleted the event Fake concert" }), expect.anything());
       expect(await deleteEventAsAdmin({ adminId: ADMIN, eventId, confirm: "Fake concert", reason: "Scam", now: NOW })).toEqual({ ok: false, reason: "cancelled" });
+    });
+  });
+
+  describe("viewing Meda as someone (part 2)", () => {
+    it("starts through Neon Auth, logs it and tells the owner; stopping is logged too", async () => {
+      expect(await startViewingAs({ adminId: ADMIN, userId: "guest", now: NOW })).toEqual({ ok: true });
+      expect(impersonateAuthUser).toHaveBeenCalledWith("guest");
+      expect(notifyOwner).toHaveBeenCalledWith(expect.objectContaining({ subject: "Admin is viewing Meda as Hana Guest" }), expect.anything());
+      expect(await stopViewingAs({ adminId: ADMIN, userId: "guest", label: "Hana Guest", now: NOW })).toEqual({ ok: true });
+      expect(stopImpersonatingAuth).toHaveBeenCalled();
+      const log = await db.select().from(adminActions);
+      expect(log.map((entry) => [entry.action, entry.adminId, entry.targetId, entry.targetLabel]).sort()).toEqual([
+        ["impersonate_start", ADMIN, "guest", "Hana Guest"],
+        ["impersonate_stop", ADMIN, "guest", "Hana Guest"],
+      ]);
+    });
+
+    it("never views as yourself or another admin, or someone Meda doesn't know", async () => {
+      expect(await startViewingAs({ adminId: ADMIN, userId: ADMIN, now: NOW })).toEqual({ ok: false, reason: "self" });
+      expect(await startViewingAs({ adminId: ADMIN, userId: "admin-2", now: NOW })).toEqual({ ok: false, reason: "admin" });
+      expect(await startViewingAs({ adminId: ADMIN, userId: "nobody", now: NOW })).toEqual({ ok: false, reason: "no-account" });
+      await db.insert(accountBans).values({ userId: "guest", reason: "Spam", bannedBy: ADMIN, bannedAt: NOW });
+      expect(await startViewingAs({ adminId: ADMIN, userId: "guest", now: NOW })).toEqual({ ok: false, reason: "view-banned" });
+      expect(impersonateAuthUser).not.toHaveBeenCalled();
+    });
+
+    it("logs nothing when Neon refuses", async () => {
+      impersonateAuthUser.mockResolvedValue({ ok: false, status: 403 });
+      expect(await startViewingAs({ adminId: ADMIN, userId: "guest", now: NOW })).toEqual({ ok: false, reason: "neon-role" });
+      stopImpersonatingAuth.mockResolvedValue({ ok: false, status: 400 });
+      expect(await stopViewingAs({ adminId: ADMIN, userId: "guest", label: "Hana Guest", now: NOW })).toEqual({ ok: false });
+      expect(reportError).toHaveBeenCalledTimes(1);
+      expect(await db.select().from(adminActions)).toEqual([]);
     });
   });
 });

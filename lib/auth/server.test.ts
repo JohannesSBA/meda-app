@@ -112,7 +112,7 @@ describe("getSignedInUser", () => {
     ]);
     requestHeaders.set("cookie", "__Secure-neon-auth.session_token=tok");
     requestHeaders.set("origin", "https://meda.example");
-    lookUpSession.mockResolvedValue(fresh);
+    lookUpSession.mockResolvedValue({ user: fresh, impersonatedBy: null });
     const { getSignedInUser } = await import("@/lib/auth/server");
 
     await expect(getSignedInUser()).resolves.toEqual(fresh);
@@ -143,6 +143,18 @@ describe("getSignedInUser", () => {
 
     await expect(getSignedInUser()).rejects.toThrow("Neon Auth is down");
     expect(lookUpSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("getSignedInSession", () => {
+  it("says which admin is viewing Meda as the person (issue #80)", async () => {
+    const user = { id: "u1", name: "Abebe Bikila", email: "abebe@example.com" };
+    getSession.mockResolvedValue({ data: { session: { impersonatedBy: "admin-1" }, user }, error: null });
+    const { getSignedInSession } = await import("@/lib/auth/server");
+    await expect(getSignedInSession()).resolves.toEqual({ user, impersonatedBy: "admin-1" });
+
+    getSession.mockResolvedValue({ data: { session: {}, user }, error: null });
+    await expect(getSignedInSession()).resolves.toEqual({ user, impersonatedBy: null });
   });
 });
 

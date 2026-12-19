@@ -2,7 +2,7 @@ import "server-only";
 import { cancelEventAsAdmin, findAccount, listAdminActions, recordAdminAction, removeBan, saveBan, searchAccounts, searchEventsForAdmin, type AdminAccount, type AdminEvent, type AdminLogEntry } from "@/lib/admin/queries";
 import { confirmsName, decideAccountAction, parseAdminReason, type AccountActionRefusal } from "@/lib/admin/rules";
 import { deleteAccountData } from "@/lib/account/queries";
-import { banAuthUser, unbanAuthUser } from "@/lib/auth/admin-auth";
+import { banAuthUser, impersonateAuthUser, stopImpersonatingAuth, unbanAuthUser } from "@/lib/auth/admin-auth";
 import type { AccountChange } from "@/lib/auth/account-settings";
 import { deleteAuthUser, readNeonAdminConfig } from "@/lib/auth/neon-admin";
 import { getDb } from "@/lib/db/client";
@@ -140,5 +140,57 @@ export const deleteEventAsAdmin = withErrorReporting(
     if (!result.ok) return { ok: false, reason: result.reason };
     await tellOwner(`Admin deleted the event ${result.title ?? eventId}`, `Admin ${adminId} deleted the event ${result.title ?? ""} (${eventId}). ${result.cancelledGuestIds.length} bookings cancelled.\nReason: ${reason}`);
     return { ok: true, guests: result.cancelledGuestIds.length };
+  },
+);
+
+export type ViewAsResult = { ok: true } | { ok: false; reason: AccountActionRefusal | "no-account" | "view-banned" | "neon-role" | "neon-failed" };
+
+/**
+ * Starts viewing Meda as the person (issue #80, part 2), for support. Never another admin or
+ * yourself. Logged and emailed to the owner before the switch, so it is on record even if the
+ * admin never stops it (Neon ends it within an hour anyway).
+ */
+export const startViewingAs = withErrorReporting(
+  ({ adminId, userId }: { adminId: string; userId: string; now: Date }) => ({ operation: "admin.impersonate_start", userId: adminId, details: { target: userId } }),
+  async ({ adminId, userId, now }: { adminId: string; userId: string; now: Date }): Promise<ViewAsResult> => {
+    const allowed = decideAccountAction({ adminId, targetId: userId });
+    if (!allowed.ok) return allowed;
+    const db = getDb();
+    const account = await findAccount(db, userId);
+    if (!account) return { ok: false, reason: "no-account" };
+    // A banned account counts as signed out everywhere, so the admin would land signed out with no way back.
+    if (account.ban) return { ok: false, reason: "view-banned" };
+
+    const neon = await impersonateAuthUser(userId);
+    if (isMissingNeonRole(neon)) return { ok: false, reason: "neon-role" };
+    if (!neon.ok) {
+      await reportError(new Error(`Neon Auth refused to start impersonating: ${neon.code ?? "unknown"} (HTTP ${neon.status ?? "?"})`), {
+        operation: "admin.impersonate_start",
+        userId: adminId,
+        details: { target: userId },
+      });
+      return { ok: false, reason: "neon-failed" };
+    }
+    await recordAdminAction(db, { adminId, action: "impersonate_start", targetKind: "account", targetId: userId, targetLabel: account.name, now });
+    await tellOwner(`Admin is viewing Meda as ${account.name}`, `Admin ${adminId} started viewing Meda as ${account.name} (${userId}).`);
+    return { ok: true };
+  },
+);
+
+/** Stops viewing as the person and logs it. `adminId` is the session's impersonatedBy. */
+export const stopViewingAs = withErrorReporting(
+  ({ adminId, userId }: { adminId: string; userId: string; label: string; now: Date }) => ({ operation: "admin.impersonate_stop", userId: adminId, details: { target: userId } }),
+  async ({ adminId, userId, label, now }: { adminId: string; userId: string; label: string; now: Date }): Promise<{ ok: boolean }> => {
+    const neon = await stopImpersonatingAuth();
+    if (!neon.ok) {
+      await reportError(new Error(`Neon Auth refused to stop impersonating: ${neon.code ?? "unknown"} (HTTP ${neon.status ?? "?"})`), {
+        operation: "admin.impersonate_stop",
+        userId: adminId,
+        details: { target: userId },
+      });
+      return { ok: false };
+    }
+    await recordAdminAction(getDb(), { adminId, action: "impersonate_stop", targetKind: "account", targetId: userId, targetLabel: label, now });
+    return { ok: true };
   },
 );

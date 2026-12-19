@@ -12,7 +12,7 @@ test.describe("admin page", () => {
   const hostName = `Dawit ${tag}`;
   const eventIds: string[] = [];
 
-  async function addEvent(title: string): Promise<string> {
+  async function addEvent(title: string, organizerId = hostId): Promise<string> {
     const [row] = await database.db
       .insert(database.schema.events)
       .values({
@@ -26,7 +26,7 @@ test.describe("admin page", () => {
         durationMinutes: 60,
         priceSantim: 0,
         capacity: 20,
-        organizerId: hostId,
+        organizerId,
       })
       .returning({ id: database.schema.events.id });
     eventIds.push(row.id);
@@ -139,6 +139,7 @@ test.describe("admin page", () => {
     await expect(account).toContainText("Banned");
     await expect(account).toContainText("Fake events");
     await expect(account.getByRole("button", { name: `Lift the ban on ${hostName}` })).toBeVisible();
+    await expect(account.getByRole("button", { name: `View Meda as ${hostName}` })).toHaveCount(0);
     await expect(admin.getByRole("article", { name: title })).toContainText("Hidden: host is banned");
     await adminContext.close();
   });
@@ -153,5 +154,53 @@ test.describe("admin page", () => {
     const me = page.getByRole("article", { name: "Meda Owner" });
     await expect(me).toContainText("Admins can't be banned or deleted here.");
     await expect(me.locator("summary")).toHaveCount(0);
+  });
+
+  test("an admin can open View as on someone, and while viewing, the banner shows and money and the account are off", async ({ browser }) => {
+    const adminContext = await browser.newContext();
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    const admin = await adminContext.newPage();
+    await admin.goto(`/admin?q=${encodeURIComponent(hostName)}`);
+    await expect(admin.getByRole("article", { name: hostName }).getByRole("button", { name: `View Meda as ${hostName}` })).toBeVisible();
+    await adminContext.close();
+
+    // Neon Auth can't be reached from the tests, so the viewing session is minted like signInAs does.
+    const title = `Viewed run ${tag}`;
+    const eventId = await addEvent(title);
+    const context = await browser.newContext();
+    await signInAs(context, { id: `viewed-${tag}`, name: "Hana Viewed", email: "hana@example.com", impersonatedBy: E2E_ADMIN_ID });
+    const page = await context.newPage();
+    await page.goto(`/events/${eventId}`);
+    const banner = page.getByRole("region", { name: "Viewing as someone else" });
+    await expect(banner).toContainText("You're viewing Meda as Hana Viewed.");
+    await expect(banner.getByRole("button", { name: "Stop viewing" })).toBeVisible();
+
+    await page.getByRole("button", { name: /^Book/ }).first().click();
+    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    const booked = await database.db.select().from(database.schema.bookings).where(eq(database.schema.bookings.eventId, eventId));
+    expect(booked).toEqual([]);
+
+    await page.goto("/settings");
+    await page.getByLabel("Current password").fill("old-secret-1");
+    await page.getByLabel("New password").fill("new-secret-1");
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+
+    // Cancelling an event the person hosts would owe its guests refunds, so it's off too.
+    const hostedId = await addEvent(`Viewed host run ${tag}`, `viewed-${tag}`);
+    await page.goto(`/events/${hostedId}/manage`);
+    await page.getByLabel("I understand: cancel the event for everyone").check();
+    await page.getByRole("button", { name: "Cancel event" }).click();
+    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    const [hosted] = await database.db.select().from(database.schema.events).where(eq(database.schema.events.id, hostedId));
+    expect(hosted.cancelledAt).toBeNull();
+    await context.close();
+  });
+
+  test("people using their own account see no banner", async ({ context, page }) => {
+    await signInAs(context, { id: `own-${tag}`, name: "Own Account", email: "own@example.com" });
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Viewing as someone else" })).toHaveCount(0);
   });
 });

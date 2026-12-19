@@ -215,12 +215,13 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "ban an account: the person is signed out everywhere, can't sign in, and their upcoming events are hidden and can't be booked. A guest holding spots there can cancel them but not pay, and a guest who was paying at that moment is owed the money back instead of getting the booking. Admins can lift a ban, and the events show again;",
             "delete an account, as if the person deleted it themselves;",
             "delete an event. It works like the host cancelling it: guests are told and paid guests are owed a refund. Events that have started can't be deleted;",
-            "verify groups.",
+            "verify groups;",
+            "view Meda as a person sees it, to help with a support request. A banner on every screen shows this is happening and has a button to stop. It ends by itself within an hour and can't be used on other admins. While it lasts, the admin can't pay, book, cancel bookings, add a payout account, change, message or cancel a hosted event, change the password or delete the account.",
           ],
         },
         {
           kind: "p",
-          text: "Admins can't ban or delete their own account or another admin's. Every admin action is recorded with who did it, to whom, when and why, and Meda's owner is emailed about each ban and deletion.",
+          text: "Admins can't ban or delete their own account or another admin's. Every admin action is recorded with who did it, to whom, when and why, and Meda's owner is emailed about each ban, deletion and start of viewing as someone.",
         },
       ],
     },
@@ -229,14 +230,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
       heading: "More admin tools",
       status: "building",
       blocks: [
-        { kind: "p", text: "Admins will also be able to:" },
-        {
-          kind: "list",
-          items: [
-            "view Meda as a person sees it, to help with a support request. A banner shows this is happening. It ends by itself, can't be used on other admins, and can't make payments, delete the account or change the password;",
-            "verify hosts, and review reported events.",
-          ],
-        },
+        { kind: "p", text: "Admins will also be able to verify hosts and review reported events." },
       ],
     },
     {

@@ -21,3 +21,17 @@ export async function banAuthUser(userId: string, reason: string): Promise<Accou
 export async function unbanAuthUser(userId: string): Promise<AccountChange> {
   return toChange(await getAuth().admin.unbanUser({ userId }));
 }
+
+/**
+ * Signs this browser in as the person (issue #80, part 2). Neon Auth keeps the admin's own session
+ * aside in a cookie, marks the new session `impersonatedBy` the admin, and ends it after an hour at
+ * most. Runs in a Server Action, where the SDK can write those cookies. Same admin role rule as banAuthUser.
+ */
+export async function impersonateAuthUser(userId: string): Promise<AccountChange> {
+  return toChange(await getAuth().admin.impersonateUser({ userId }));
+}
+
+/** Ends viewing as someone and puts the admin's own session back. */
+export async function stopImpersonatingAuth(): Promise<AccountChange> {
+  return toChange(await getAuth().admin.stopImpersonating());
+}

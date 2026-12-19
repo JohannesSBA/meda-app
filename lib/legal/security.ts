@@ -78,11 +78,11 @@ export const SECURITY: LegalDocument = {
     {
       id: "admin-viewing",
       heading: "Admins viewing Meda as you",
-      status: "building",
+      status: "live",
       blocks: [
         {
           kind: "p",
-          text: "Admins will be able to view Meda as a person sees it, to help with a support request. A banner will show it, it will end by itself within an hour, and the admin won't be able to pay, delete your account or change your password.",
+          text: "To help with a support request, an admin can view Meda as you see it. A banner shows it on every screen, it ends by itself within an hour, and it is recorded. While it lasts, the admin can't pay, book, cancel bookings, add a payout account, change, message or cancel an event you host, change your password or delete your account; Meda's server refuses those.",
         },
       ],
     },

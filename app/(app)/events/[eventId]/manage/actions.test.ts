@@ -6,6 +6,8 @@ const saveEventEdit = vi.fn();
 const messageGuests = vi.fn();
 const cancelEvent = vi.fn();
 const refresh = vi.fn();
+const blockedWhileViewingAs = vi.fn(async (): Promise<string | null> => null);
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/events/service", () => ({ saveEventEdit, messageGuests, cancelEvent }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
@@ -40,6 +42,7 @@ const event = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  blockedWhileViewingAs.mockResolvedValue(null);
   signedInUser.mockResolvedValue({ id: "host", name: "Abebe", email: "a@example.com" });
 });
 
@@ -88,6 +91,26 @@ describe("messageGuestsAction", () => {
   it("sends signed-out people to sign in", async () => {
     signedInUser.mockResolvedValue(null);
     await expect(messageGuestsAction("e1", idle, form({ note: "Hi" }))).rejects.toThrow("redirect:/auth/sign-in");
+  });
+});
+
+describe("while an admin views Meda as the host", () => {
+  const blocked = "That's off while a Meda admin is viewing Meda as this person.";
+  beforeEach(() => {
+    signedInUser.mockResolvedValue({ id: "host-1", name: "Host", email: "host@example.com" });
+    blockedWhileViewingAs.mockResolvedValue(blocked);
+  });
+
+  it("refuses to cancel the event, so no refunds are owed", async () => {
+    expect(await cancelEventAction("e1", idle, form({ confirm: "yes" }))).toEqual({ tone: "error", message: blocked });
+    expect(cancelEvent).not.toHaveBeenCalled();
+  });
+
+  it("refuses to message guests or change the event", async () => {
+    expect(await messageGuestsAction("e1", idle, form({ note: "Moved to 5pm" }))).toEqual({ tone: "error", message: blocked });
+    expect(messageGuests).not.toHaveBeenCalled();
+    expect(await editEventAction("e1", null, form(event))).toMatchObject({ formError: blocked });
+    expect(saveEventEdit).not.toHaveBeenCalled();
   });
 });
 

@@ -12,7 +12,16 @@ vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
 vi.mock("@/lib/payouts/service", () => ({ addPayoutAccount }));
 vi.mock("@/lib/people/queries", () => ({ rememberPerson }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
-vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+/** Set to an admin's id to act as if that admin were viewing Meda as the person (issue #80). */
+const viewing = vi.hoisted(() => ({ by: null as string | null }));
+vi.mock("@/lib/auth/server", () => ({
+  getSignedInUser: signedInUser,
+  getSignedInSession: async () => {
+    const user = await signedInUser();
+    return user ? { user, impersonatedBy: viewing.by } : null;
+  },
+  SIGN_IN_PATH: "/auth/sign-in",
+}));
 vi.mock("@/lib/auth/account-settings", () => account);
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError }));
 vi.mock("next/cache", () => ({ refresh }));
@@ -31,6 +40,7 @@ function form(values: Record<string, string>): FormData {
 }
 
 beforeEach(() => {
+  viewing.by = null;
   vi.clearAllMocks();
   signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe", email: "abebe@example.com" });
   for (const fn of Object.values(account)) fn.mockResolvedValue({ ok: true });
@@ -148,6 +158,19 @@ describe("addPayoutAccountAction", () => {
   it("sends a signed-out visitor to sign in", async () => {
     signedInUser.mockResolvedValue(null);
     await expect(addPayoutAccountAction(null, form(details))).rejects.toThrow("redirect:/auth/sign-in");
+    expect(addPayoutAccount).not.toHaveBeenCalled();
+  });
+});
+
+describe("while a Meda admin views Meda as the person (issue #80)", () => {
+  it("refuses the password, account deletion and payout account, but still lets the name change", async () => {
+    viewing.by = "admin-1";
+    const blocked = { error: "That's off while a Meda admin is viewing Meda as this person." };
+    expect(await changePasswordAction(null, form({ currentPassword: "old-secret", newPassword: "new-secret" }))).toEqual(blocked);
+    expect(await deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).toEqual(blocked);
+    expect(await addPayoutAccountAction(null, form({ bankCode: "1", accountName: "A", accountNumber: "1000" }))).toEqual(blocked);
+    expect(account.changeAccountPassword).not.toHaveBeenCalled();
+    expect(account.deleteAccount).not.toHaveBeenCalled();
     expect(addPayoutAccount).not.toHaveBeenCalled();
   });
 });

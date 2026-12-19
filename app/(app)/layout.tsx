@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppHeader, AppHeaderFrame } from "@/app/(app)/_components/app-header";
+import { ViewingAsBanner } from "@/app/(app)/_components/viewing-as-banner";
 import { LocaleFrame } from "@/app/_components/locale-frame";
 import { ReaderSiteFooter } from "@/app/_components/site-footer";
 
@@ -13,6 +14,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <Suspense fallback={<AppHeaderFrame />}>
       <LocaleFrame>
+        {/* Only while an admin views Meda as this person (issue #80); nothing to hold space for otherwise. */}
+        <Suspense fallback={null}>
+          <ViewingAsBanner />
+        </Suspense>
         <AppHeader />
         {children}
         <ReaderSiteFooter />

@@ -8,6 +8,18 @@ export type SessionUser = {
   createdAt: string | Date;
 };
 
+/**
+ * Who is signed in, and, when a Meda admin is viewing Meda as them (issue #80), the admin's id:
+ * Neon Auth's admin plugin marks such sessions with `impersonatedBy`.
+ */
+export type SignedInSession = { user: SessionUser; impersonatedBy: string | null };
+
+/** Reads a get-session answer: null when there is no user. */
+export function toSignedInSession(data: { user?: SessionUser | null; session?: { impersonatedBy?: string | null } | null } | null | undefined): SignedInSession | null {
+  if (!data?.user) return null;
+  return { user: data.user, impersonatedBy: data.session?.impersonatedBy ?? null };
+}
+
 /** Neon Auth's session cookie is `__Secure-neon-auth.session_token`; match its end so a renamed prefix still works. */
 export const SESSION_COOKIE_SUFFIX = "neon-auth.session_token";
 
@@ -30,7 +42,7 @@ export function sessionTokenCookies(cookieHeader: string): string {
 export async function lookUpSession(
   { baseUrl, cookieHeader, origin }: { baseUrl: string; cookieHeader: string; origin: string },
   fetchImpl: typeof fetch = fetch,
-): Promise<SessionUser | null> {
+): Promise<SignedInSession | null> {
   const cookie = sessionTokenCookies(cookieHeader);
   if (!cookie) return null;
 
@@ -42,8 +54,6 @@ export async function lookUpSession(
   });
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) throw new Error(`Neon Auth get-session failed with HTTP ${response.status}`);
-  const body = (await response.json()) as {
-    user?: SessionUser | null;
-  } | null;
-  return body?.user ?? null;
+  const body = (await response.json()) as Parameters<typeof toSignedInSession>[0];
+  return toSignedInSession(body);
 }

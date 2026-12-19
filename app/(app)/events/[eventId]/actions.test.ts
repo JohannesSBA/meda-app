@@ -7,7 +7,16 @@ const cancelMyBooking = vi.fn();
 const refresh = vi.fn();
 const payForBooking = vi.fn();
 vi.mock("@/lib/payments/service", () => ({ payForBooking }));
-vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+/** Set to an admin's id to act as if that admin were viewing Meda as the person (issue #80). */
+const viewing = vi.hoisted(() => ({ by: null as string | null }));
+vi.mock("@/lib/auth/server", () => ({
+  getSignedInUser: signedInUser,
+  getSignedInSession: async () => {
+    const user = await signedInUser();
+    return user ? { user, impersonatedBy: viewing.by } : null;
+  },
+  SIGN_IN_PATH: "/auth/sign-in",
+}));
 vi.mock("@/lib/bookings/service", () => ({ bookSpots, cancelMyBooking }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("next/cache", () => ({ refresh }));
@@ -27,6 +36,7 @@ function form(values: Record<string, string>): FormData {
 }
 
 beforeEach(() => {
+  viewing.by = null;
   vi.clearAllMocks();
   signedInUser.mockResolvedValue({ id: "guest", name: "Tirunesh", email: "t@example.com" });
 });
@@ -99,5 +109,18 @@ describe("cancelBookingAction", () => {
   it("explains why it couldn't cancel", async () => {
     cancelMyBooking.mockResolvedValue({ ok: false, reason: "started" });
     expect(await cancelBookingAction({ error: null }, form({ eventId }))).toEqual({ error: "This event has already started." });
+  });
+});
+
+describe("while a Meda admin views Meda as the guest (issue #80)", () => {
+  it("refuses booking, paying and cancelling, without touching the booking", async () => {
+    viewing.by = "admin-1";
+    const blocked = { error: "That's off while a Meda admin is viewing Meda as this person." };
+    expect(await bookSpotsAction({ error: null }, form({ eventId, spots: "1" }))).toEqual(blocked);
+    expect(await payBookingAction({ error: null }, form({ eventId }))).toEqual(blocked);
+    expect(await cancelBookingAction({ error: null }, form({ eventId }))).toEqual(blocked);
+    expect(bookSpots).not.toHaveBeenCalled();
+    expect(payForBooking).not.toHaveBeenCalled();
+    expect(cancelMyBooking).not.toHaveBeenCalled();
   });
 });
