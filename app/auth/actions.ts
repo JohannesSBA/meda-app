@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import {
+  isBannedError,
   isExpectedAuthError,
   isExpectedCodeError,
   messageForAuthError,
@@ -61,6 +62,7 @@ export const signInAction = withErrorReporting(
       await rememberPendingEmail("verify-email", parsed.input.email);
       redirect(VERIFY_EMAIL_PATH);
     }
+    if (isBannedError(error)) return { error: AUTH_COPY[locale].errors.banned, values };
     if (error) {
       await reportUnexpected("sign_in", error, isExpectedAuthError(error.code));
       return { error: messageForAuthError(error.code, locale), values };

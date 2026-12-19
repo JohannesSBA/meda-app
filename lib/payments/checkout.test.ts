@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostPayoutAccounts, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, bookings, events, hostPayoutAccounts, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { savePayoutAccount } from "@/lib/payouts/queries";
 import { createTestDb } from "@/lib/db/test-db";
 import type { PaymentGateway } from "@/lib/payments/chapa";
@@ -53,6 +53,7 @@ describe("startCheckout and confirmPayment", () => {
   });
   beforeEach(async () => {
     await db.delete(payments);
+    await db.delete(accountBans);
     await db.delete(notifications);
     await db.delete(bookings);
     await db.delete(events);
@@ -132,6 +133,15 @@ describe("startCheckout and confirmPayment", () => {
     broken.startCheckout.mockRejectedValue(new Error("Chapa is down"));
     await expect(startCheckout(db, broken, { payer, eventId, now, urls, feeBasisPoints: 500 })).rejects.toThrow("Chapa is down");
     expect((await db.select().from(payments))[0].status).toBe("failed");
+  });
+
+  it("won't start a checkout for a held booking once an admin banned the host", async () => {
+    const eventId = await heldBooking();
+    await db.insert(accountBans).values({ userId: game.organizerId as string, reason: "Fake events", bannedBy: "admin", bannedAt: now });
+    const gateway = fakeGateway();
+    expect(await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 })).toEqual({ ok: false, reason: "host-banned" });
+    expect(gateway.startCheckout).not.toHaveBeenCalled();
+    expect(await db.select().from(payments)).toEqual([]);
   });
 
   it("confirms the booking only after Chapa verifies it, notifying guest and host, once", async () => {
@@ -242,6 +252,20 @@ describe("startCheckout and confirmPayment", () => {
 
     expect(result).toMatchObject({ outcome: "refund_due", settledNow: true });
     expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0].status).toBe("cancelled");
+  });
+
+  it("owes the money back, without confirming the booking, when an admin banned the host while the guest paid", async () => {
+    const eventId = await heldBooking(2);
+    const gateway = fakeGateway();
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
+    if (!started.ok) throw new Error("expected a checkout");
+    await db.insert(accountBans).values({ userId: game.organizerId as string, reason: "Fake events", bannedBy: "admin", bannedAt: now });
+
+    const result = await confirmPayment(db, gateway, { txRef: started.txRef, now });
+
+    expect(result).toMatchObject({ outcome: "refund_due", settledNow: true });
+    expect((await db.select().from(bookings).where(eq(bookings.userId, "guest")))[0].status).toBe("pending");
+    expect(await db.select().from(notifications).where(eq(notifications.kind, "payment_received"))).toEqual([]);
   });
 
   it("owes the money back when the guest rebooked more spots after an old checkout", async () => {

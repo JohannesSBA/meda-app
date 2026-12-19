@@ -67,11 +67,22 @@ export const SECURITY: LegalDocument = {
     {
       id: "admin-safeguards",
       heading: "Admin safeguards",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "Admin tools are open only to a short list of Meda staff; everyone else gets a page that says it doesn't exist. Every admin action is recorded, admins can't ban or delete other admins, and deleting an account or an event needs its name typed first.",
+        },
+      ],
+    },
+    {
+      id: "admin-viewing",
+      heading: "Admins viewing Meda as you",
       status: "building",
       blocks: [
         {
           kind: "p",
-          text: "Admin tools will be open only to a short list of Meda staff, and every admin action will be recorded. An admin viewing Meda as you won't be able to pay, delete your account or change your password.",
+          text: "Admins will be able to view Meda as a person sees it, to help with a support request. A banner will show it, it will end by itself within an hour, and the admin won't be able to pay, delete your account or change your password.",
         },
       ],
     },

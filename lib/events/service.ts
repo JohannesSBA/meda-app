@@ -1,7 +1,7 @@
 import "server-only";
 import { io } from "next/cache";
 import { cache } from "react";
-import { getDb } from "@/lib/db/client";
+import { getDb, type Database } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { getEventDetails, insertEvent } from "@/lib/events/queries";
@@ -120,29 +120,46 @@ export const saveEventEdit = withErrorReporting(
 /** Cancels the host's event: guests are notified and emailed, and the owner is alerted about refunds. */
 export const cancelEvent = withErrorReporting(
   ({ eventId, hostId }: { eventId: string; hostId: string; now: Date }) => ({ operation: "events.cancel", userId: hostId, details: { eventId } }),
-  async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }): Promise<CancelEventResult> => {
-    const db = getDb();
-    const details = await getEventDetails(db, eventId, now);
-    // Read before cancelling: afterwards their payments are refund_due, not paid.
-    const paidGuests = new Set((await listAttendees(db, eventId)).filter((row) => row.paid).map((row) => row.userId));
-    const result = await cancelHostedEvent(db, { eventId, hostId, now });
-    if (!result.ok || !details) return result;
-    if (result.refundDue.length > 0) {
-      await reportError(new Error("A host cancelled an event with paid bookings; refund them in Chapa"), {
-        operation: "payments.refund_due",
-        userId: hostId,
-        details: { eventId, txRefs: result.refundDue },
-      });
-    }
-    await emailGuests(
-      result.cancelledGuestIds,
-      ({ userId, name, email }) =>
-        eventCancelledEmail({ to: email, name, event: details.event, paid: paidGuests.has(userId), link: appUrl(EVENT_SEARCH_PATH) }),
-      eventId,
-    );
-    return result;
-  },
+  async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }): Promise<CancelEventResult> =>
+    cancelAndTellGuests({ eventId, actorId: hostId, now, cancel: (db) => cancelHostedEvent(db, { eventId, hostId, now }) }),
 );
+
+/**
+ * Runs `cancel`, then emails every guest it cancelled and alerts the owner about refunds owed.
+ * Shared by a host cancelling (above) and an admin deleting an event (lib/admin/service.ts).
+ */
+export async function cancelAndTellGuests<Result extends { ok: false } | (Extract<CancelEventResult, { ok: true }>)>({
+  eventId,
+  actorId,
+  now,
+  cancel,
+}: {
+  eventId: string;
+  actorId: string;
+  now: Date;
+  cancel: (db: Database) => Promise<Result>;
+}): Promise<Result> {
+  const db = getDb();
+  const details = await getEventDetails(db, eventId, now);
+  // Read before cancelling: afterwards their payments are refund_due, not paid.
+  const paidGuests = new Set((await listAttendees(db, eventId)).filter((row) => row.paid).map((row) => row.userId));
+  const result = await cancel(db);
+  if (!result.ok || !details) return result;
+  if (result.refundDue.length > 0) {
+    await reportError(new Error("An event with paid bookings was cancelled; refund them in Chapa"), {
+      operation: "payments.refund_due",
+      userId: actorId,
+      details: { eventId, txRefs: result.refundDue },
+    });
+  }
+  await emailGuests(
+    result.cancelledGuestIds,
+    ({ userId, name, email }) =>
+      eventCancelledEmail({ to: email, name, event: details.event, paid: paidGuests.has(userId), link: appUrl(EVENT_SEARCH_PATH) }),
+    eventId,
+  );
+  return result;
+}
 
 /**
  * Sends a short note from the host to everyone holding spots: saved for the event page, a

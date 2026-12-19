@@ -68,22 +68,30 @@ export async function cancelHostedEvent(
   return db.transaction(async (tx) => {
     const current = await lockHostedEvent(tx, { eventId, hostId });
     if (!current) return { ok: false, reason: "not-host" };
-    const decision = decideEventCancel(current, now);
-    if (!decision.ok) return decision;
-
-    await tx.update(events).set({ cancelledAt: now }).where(eq(events.id, eventId));
-    const cancelled = await tx
-      .update(bookings)
-      .set({ status: "cancelled", holdExpiresAt: null, cancelledAt: now, updatedAt: now })
-      .where(and(eq(bookings.eventId, eventId), liveBookingSql("bookings", now)))
-      .returning({ id: bookings.id, userId: bookings.userId });
-    const refundDue: string[] = [];
-    for (const booking of cancelled) {
-      refundDue.push(...(await markRefundDue(tx, { bookingId: booking.id, now })));
-      await notify(tx, { userId: booking.userId, kind: "event_cancelled", eventId });
-    }
-    return { ok: true, cancelledGuestIds: cancelled.map((booking) => booking.userId), refundDue };
+    return cancelLockedEvent(tx, current, now);
   });
+}
+
+/**
+ * Cancels an event whose row the caller locked: bookings cancelled, guests notified, paid ones owed
+ * a refund. Shared with an admin deleting an event (lib/admin/queries.ts).
+ */
+export async function cancelLockedEvent(tx: Database, current: EventRow, now: Date): Promise<CancelEventResult> {
+  const decision = decideEventCancel(current, now);
+  if (!decision.ok) return decision;
+
+  await tx.update(events).set({ cancelledAt: now }).where(eq(events.id, current.id));
+  const cancelled = await tx
+    .update(bookings)
+    .set({ status: "cancelled", holdExpiresAt: null, cancelledAt: now, updatedAt: now })
+    .where(and(eq(bookings.eventId, current.id), liveBookingSql("bookings", now)))
+    .returning({ id: bookings.id, userId: bookings.userId });
+  const refundDue: string[] = [];
+  for (const booking of cancelled) {
+    refundDue.push(...(await markRefundDue(tx, { bookingId: booking.id, now })));
+    await notify(tx, { userId: booking.userId, kind: "event_cancelled", eventId: current.id });
+  }
+  return { ok: true, cancelledGuestIds: cancelled.map((booking) => booking.userId), refundDue };
 }
 
 export type Attendee = {

@@ -14,6 +14,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import { ADMIN_ACTIONS, ADMIN_REASON_MAX, ADMIN_TARGETS } from "@/lib/admin/rules";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
@@ -465,3 +466,52 @@ export const userProfiles = pgTable(
 );
 
 export type UserProfileRow = typeof userProfiles.$inferSelect;
+
+/**
+ * Accounts a Meda admin banned (issue #80). Neon Auth blocks their sign-in and ends their
+ * sessions; this row is Meda's own record, which hides their upcoming events and says who banned
+ * them, when and why. Unbanning deletes the row. Deleted with their account.
+ */
+export const accountBans = pgTable(
+  "account_bans",
+  {
+    /** Neon Auth user id of the banned person. */
+    userId: text("user_id").primaryKey(),
+    reason: text("reason").notNull(),
+    /** Neon Auth user id of the admin. */
+    bannedBy: text("banned_by").notNull(),
+    bannedAt: timestamp("banned_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (table) => [
+    check("account_bans_reason_length", sql`length(trim(${table.reason})) between 1 and ${sql.raw(String(ADMIN_REASON_MAX))}`),
+  ],
+);
+
+export type AccountBanRow = typeof accountBans.$inferSelect;
+
+/**
+ * Every admin action, for the audit log (issue #80): who did what to which account, event or
+ * group, when and why. `targetLabel` is the name or title at the time, so the log still reads
+ * after the event or group is gone; it is cleared when the account it names is deleted.
+ */
+export const adminActions = pgTable(
+  "admin_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    adminId: text("admin_id").notNull(),
+    action: text("action", { enum: ADMIN_ACTIONS }).notNull(),
+    targetKind: text("target_kind", { enum: ADMIN_TARGETS }).notNull(),
+    targetId: text("target_id").notNull(),
+    targetLabel: text("target_label"),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("admin_actions_created_idx").on(table.createdAt),
+    index("admin_actions_target_idx").on(table.targetKind, table.targetId),
+    check("admin_actions_action_known", sql`${table.action} in (${sql.raw(ADMIN_ACTIONS.map((a) => `'${a}'`).join(", "))})`),
+    check("admin_actions_target_known", sql`${table.targetKind} in (${sql.raw(ADMIN_TARGETS.map((t) => `'${t}'`).join(", "))})`),
+  ],
+);
+
+export type AdminActionRow = typeof adminActions.$inferSelect;

@@ -53,6 +53,13 @@ describe("UserMenu", () => {
     expect(screen.getByRole("button", { name: menu.signOut })).toBeVisible();
   });
 
+  it("adds the admin page for admins only (issue #80)", async () => {
+    render(<UserMenu user={user} isAdmin />);
+    await userEvent.click(openButton());
+    const nav = screen.getByRole("navigation", { name: header.menuLabel });
+    expect(within(nav).getByRole("link", { name: menu.admin })).toHaveAttribute("href", "/admin");
+  });
+
   it("closes on Escape and gives focus back to the button", async () => {
     render(<UserMenu user={user} />);
     await userEvent.click(openButton());

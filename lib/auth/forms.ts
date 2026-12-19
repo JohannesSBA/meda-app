@@ -155,6 +155,17 @@ export function messageForAuthError(code: string | undefined, locale: Locale = D
   }
 }
 
+/**
+ * True when Neon Auth refused a sign-in because an admin banned the account (issue #80). Better
+ * Auth answers 403 with code BANNED_USER, which Neon's normalizer turns into a generic 403 code
+ * but keeps the message ("You have been banned from this application"), so both are checked.
+ */
+export function isBannedError(error: { code?: string; status?: number; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code?.toUpperCase() === "BANNED_USER") return true;
+  return error.status === 403 && /\bbanned\b/i.test(error.message ?? "");
+}
+
 /** Codes a person causes and can fix themselves. Anything else is our problem and gets reported. */
 const EXPECTED_AUTH_ERRORS: ReadonlySet<string> = new Set([
   "invalid_credentials",

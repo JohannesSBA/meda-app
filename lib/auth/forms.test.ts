@@ -4,6 +4,7 @@ import {
   isExpectedAuthError,
   isExpectedCodeError,
   maskEmail,
+  isBannedError,
   messageForAuthError,
   messageForCodeError,
   parseChangePassword,
@@ -227,5 +228,15 @@ describe("in Amharic", () => {
     expect(messageForAuthError("invalid_credentials", "am")).toBe(am.errors.wrongCredentials);
     expect(messageForCodeError("validation_failed", "am")).toBe(am.errors.codeWrong);
     expect(maskEmail("nobody", "am")).toBe(am.fields.emailFallback);
+  });
+});
+
+describe("isBannedError (issue #80)", () => {
+  it("spots Better Auth's banned refusal, by code or by Neon's normalized 403 and message", () => {
+    expect(isBannedError({ code: "BANNED_USER", status: 403 })).toBe(true);
+    expect(isBannedError({ code: "feature_not_supported", status: 403, message: "You have been banned from this application" })).toBe(true);
+    expect(isBannedError({ code: "invalid_credentials", status: 401, message: "Invalid email or password" })).toBe(false);
+    expect(isBannedError({ status: 403, message: "Forbidden" })).toBe(false);
+    expect(isBannedError(null)).toBe(false);
   });
 });

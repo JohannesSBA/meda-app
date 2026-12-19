@@ -50,7 +50,7 @@ export function decideBooking({
   spots,
   now,
 }: {
-  event: Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly"> | null;
+  event: (Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly"> & { hostBanned?: boolean }) | null;
   taken: number;
   existing: BookingState | null;
   userId: string;
@@ -60,7 +60,7 @@ export function decideBooking({
   now: Date;
 }): BookingDecision {
   if (!userId) throw new Error("decideBooking needs the person's id");
-  if (!event) return { ok: false, reason: "not-found" };
+  if (!event || event.hostBanned) return { ok: false, reason: "not-found" };
   if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (hasStarted(event, now)) return { ok: false, reason: "started" };
   if (event.organizerId === userId) return { ok: false, reason: "host" };

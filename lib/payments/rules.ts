@@ -121,7 +121,8 @@ export function judgeTransaction(
  * another payment already paid for the booking, when the booking now holds a different number of
  * spots than this payment charged for (the guest rebooked after an old checkout), when the spots
  * no longer fit beside everyone else's live bookings, or when the hold lapsed and the event has
- * started. Otherwise the booking is confirmed.
+ * started, or when an admin banned the host while the guest was paying. Otherwise the booking is
+ * confirmed.
  *
  * Capacity is always checked, even for a booking that still looks held: `now` is read before
  * Chapa is asked, so a hold can lapse, and its spots go to someone else, while verification runs.
@@ -137,7 +138,14 @@ export function settlePaidBooking({
   now,
 }: {
   booking: BookingState & { spots: number };
-  event: { capacity: number; startsAt: Date; cancelledAt: Date | null; priceSantim: number };
+  event: {
+    capacity: number;
+    startsAt: Date;
+    cancelledAt: Date | null;
+    priceSantim: number;
+    /** An admin banned the host: their events take no new money. */
+    hostBanned?: boolean;
+  };
   chargedSpots: number;
   /** What this payment charged, in santim. */
   chargedSantim: number;
@@ -147,6 +155,8 @@ export function settlePaidBooking({
 }): "confirm" | "refund_due" {
   // The host cancelled the event while the guest was paying: there is nothing to confirm.
   if (event.cancelledAt !== null) return "refund_due";
+  // An admin banned the host: the money goes back rather than to a host Meda stopped trusting.
+  if (event.hostBanned === true) return "refund_due";
   if (alreadyPaid || booking.spots !== chargedSpots) return "refund_due";
   // The host changed the price after this checkout started: it no longer pays for the booking.
   if (chargedSantim < booking.spots * event.priceSantim) return "refund_due";

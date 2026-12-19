@@ -76,7 +76,7 @@ Vercel → Project → Settings → Environment Variables → **Production**. Ev
 | `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` | step 5 |
 | `MEDA_FEE_PERCENT` | step 5 (optional, default 5) |
 | `TICKET_SIGNING_SECRET` | new: `openssl rand -base64 32`. Never change it after launch: old tickets stop scanning |
-| `ADMIN_USER_IDS` | your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users) |
+| `ADMIN_USER_IDS` | your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users). Then choose **Make admin** next to your account in Auth → Users, or banning from /admin is refused |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
 | `NEXT_PUBLIC_GEOAPIFY_API_KEY` | step 6 (once #62 is merged) |
 | `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY` | step 6b (main branch's bucket and keys) |
