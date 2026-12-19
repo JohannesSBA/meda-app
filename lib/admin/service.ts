@@ -2,6 +2,7 @@ import "server-only";
 import { cancelEventAsAdmin, findAccount, listAdminActions, recordAdminAction, removeBan, saveBan, searchAccounts, searchEventsForAdmin, type AdminAccount, type AdminEvent, type AdminLogEntry } from "@/lib/admin/queries";
 import { confirmsName, decideAccountAction, parseAdminReason, type AccountActionRefusal } from "@/lib/admin/rules";
 import { deleteAccountData } from "@/lib/account/queries";
+import { reportRefundsOwed } from "@/lib/account/refunds";
 import { banAuthUser, impersonateAuthUser, stopImpersonatingAuth, unbanAuthUser } from "@/lib/auth/admin-auth";
 import type { AccountChange } from "@/lib/auth/account-settings";
 import { deleteAuthUser, readNeonAdminConfig } from "@/lib/auth/neon-admin";
@@ -114,7 +115,8 @@ export const deleteAccountAsAdmin = withErrorReporting(
     }
     // The sign-in is gone and can't come back, so the deletion is on record before Meda's data goes.
     await recordAdminAction(db, { adminId, action: "delete_account", targetKind: "account", targetId: userId, reason, now });
-    await deleteAccountData(db, userId);
+    const { refundDue } = await deleteAccountData(db, { userId, now });
+    if (refundDue.length > 0) await reportRefundsOwed(userId, refundDue);
     await tellOwner("Admin deleted an account", `Admin ${adminId} deleted account ${userId}.\nReason: ${reason}`);
     return { ok: true };
   },

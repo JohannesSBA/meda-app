@@ -100,7 +100,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "list",
           items: [
-            "you cancel a paid booking before the event starts;",
+            "you cancel a paid booking before the event starts, or delete your account before it starts;",
             "the host cancels the event, or Meda removes it;",
             "your payment arrived but your spots couldn't be confirmed (see Paying);",
             "Meda finds the event didn't happen or wasn't as described, after a report (see the Buyer guarantee).",
@@ -109,10 +109,6 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "p",
           text: "Meda's team is alerted about every refund owed and sends it back through Chapa to the way you paid. Meda admins send Chapa refunds in one step from an admin page, which records who refunded what and when.",
-        },
-        {
-          kind: "p",
-          text: "Deleting your account does not cancel or refund your bookings. Cancel any paid bookings first if you want your money back.",
         },
         { kind: "pending", text: "How long a refund takes to reach you. It depends on Chapa and your bank or wallet." },
       ],
@@ -253,6 +249,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "list",
           items: [
+            "Your bookings for events that haven't started are cancelled first, as if you cancelled each one, so paid ones are refunded to the way you paid. Bookings for events that have started, or that you checked in to, are not refunded.",
             "Your sign-in, name, picture, bookings, group memberships and notifications are deleted.",
             "Records of payments you made are kept, because they are money records, but your name and email are removed from them.",
             "Reports you sent about events are kept for Meda's admins, without your name.",

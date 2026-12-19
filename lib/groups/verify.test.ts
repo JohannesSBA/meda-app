@@ -68,7 +68,7 @@ describe("verified groups (issue #79)", () => {
 
   it("keeps a group verified when the admin who verified it deletes their account, without their id", async () => {
     await setGroupVerified(db, { groupId, adminId: ADMIN, verified: true, reviewedName: "Kirkos runners", now: NOW });
-    await deleteAccountData(db, ADMIN);
+    await deleteAccountData(db, { userId: ADMIN, now: new Date() });
     expect(await row()).toMatchObject({ verifiedAt: NOW, verifiedBy: null });
   });
 

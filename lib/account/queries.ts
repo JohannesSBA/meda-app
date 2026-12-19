@@ -1,7 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
+import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { accountBans, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { markRefundDue } from "@/lib/payments/queries";
 
 /**
  * Removes what Meda keeps about a person whose account was deleted: their bookings, group
@@ -12,13 +14,20 @@ import { accountBans, bookings, eventReports, groupMembers, groups, hostLimits, 
  * member as organizer (issue #56), so no group is left unrun. Leaving refuses that case instead
  * (decideLeave), but a deleted account can't hand over first.
  *
- * One transaction: it first locks the person's groups, in id order, as lib/groups/members.ts
+ * Their live bookings on events that haven't started are cancelled first, as if they cancelled
+ * each one (issue #88): paid ones become refund_due, so the money goes back to the payment's
+ * method even though the account is gone. Returns those payments' tx_refs for the caller to
+ * alert the owner about.
+ *
+ * One transaction: it first locks the events of those bookings, in id order (event before
+ * booking, as booking does), then the person's groups, in id order, as lib/groups/members.ts
  * does for one group, so nobody leaves or is promoted while we pick the new organizer.
  * Every new table keyed by a user id should be added here.
  */
-export async function deleteAccountData(db: Database, userId: string): Promise<void> {
+export async function deleteAccountData(db: Database, { userId, now }: { userId: string; now: Date }): Promise<{ refundDue: string[] }> {
   if (!userId) throw new Error("deleteAccountData needs the person's id");
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    const refundDue = await cancelUpcomingBookings(tx, { userId, now });
     await tx.execute(sql`
       select ${groups.id} from ${groups}
       where ${groups.id} in (select ${groupMembers.groupId} from ${groupMembers} where ${groupMembers.userId} = ${userId})
@@ -35,7 +44,46 @@ export async function deleteAccountData(db: Database, userId: string): Promise<v
     await tx.update(eventReports).set({ dismissedBy: null }).where(eq(eventReports.dismissedBy, userId));
     // The admin log keeps that the account was acted on, but not their name (issue #80).
     await forgetAccountInLog(tx, userId);
+    return { refundDue };
   });
+}
+
+/**
+ * Cancels the person's live bookings on events that haven't started, with those events locked, and
+ * marks their paid payments refund_due. A booking already checked in is left alone: they came.
+ */
+async function cancelUpcomingBookings(tx: Database, { userId, now }: { userId: string; now: Date }): Promise<string[]> {
+  const upcoming = await tx
+    .select({ id: events.id })
+    .from(events)
+    .where(
+      and(
+        gt(events.startsAt, now),
+        inArray(
+          events.id,
+          tx.select({ eventId: bookings.eventId }).from(bookings).where(and(eq(bookings.userId, userId), liveBookingSql("bookings", now))),
+        ),
+      ),
+    )
+    .orderBy(events.id)
+    .for("update");
+  if (upcoming.length === 0) return [];
+  // Re-read under the locks: a booking can't change once its event is locked.
+  const cancelled = await tx
+    .update(bookings)
+    .set({ status: "cancelled", holdExpiresAt: null, cancelledAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(bookings.userId, userId),
+        inArray(bookings.eventId, upcoming.map((event) => event.id)),
+        isNull(bookings.checkedInAt),
+        liveBookingSql("bookings", now),
+      ),
+    )
+    .returning({ id: bookings.id });
+  const refundDue: string[] = [];
+  for (const booking of cancelled) refundDue.push(...(await markRefundDue(tx, { bookingId: booking.id, now })));
+  return refundDue;
 }
 
 async function removeEverything(tx: Database, userId: string): Promise<void> {
@@ -61,9 +109,10 @@ async function removeEverything(tx: Database, userId: string): Promise<void> {
     removed_ban as (
       delete from ${accountBans} where ${accountBans.userId} = ${userId}
     ),
-    -- Payments are money records and stay, without who paid.
+    -- Payments are money records and stay, without who paid. Their bookings go above, so the link
+    -- goes here too: in one statement this update, not the foreign key's set null, decides the row.
     anonymised_payments as (
-      update ${payments} set user_id = null, payer_email = null where ${payments.userId} = ${userId}
+      update ${payments} set user_id = null, payer_email = null, booking_id = null where ${payments.userId} = ${userId}
     ),
     -- Reports they sent stay, so a paused event's evidence isn't lost, without who sent them (issue #85).
     anonymised_reports as (

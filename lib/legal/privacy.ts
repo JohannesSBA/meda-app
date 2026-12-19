@@ -139,7 +139,7 @@ export const PRIVACY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "We keep your information while you have an account. When you delete your account in Settings, your sign-in, name, picture, bookings, group memberships and notifications are deleted. Payment records stay as money records, with your name and email removed. Reports you sent about events stay, without your name. Events you host stay up so guests keep their bookings.",
+          text: "We keep your information while you have an account. When you delete your account in Settings, your bookings for events that haven't started are cancelled and paid ones refunded, then your sign-in, name, picture, bookings, group memberships and notifications are deleted. Payment records stay as money records, with your name and email removed; a refund still goes back to the way you paid. Reports you sent about events stay, without your name. Events you host stay up so guests keep their bookings.",
         },
         { kind: "pending", text: "How long payment records and error reports are kept." },
       ],

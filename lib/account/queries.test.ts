@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
@@ -9,6 +9,7 @@ import { createGroup } from "@/lib/groups/queries";
 
 const ME = "user-me";
 const SOMEONE = "user-someone";
+const NOW = new Date("2026-12-19T12:00:00Z");
 
 let db: Database;
 let close: () => Promise<void>;
@@ -71,7 +72,7 @@ describe("deleteAccountData", () => {
       { eventId: event.id, reporterId: SOMEONE, reason: "unsafe", reporterBooked: false },
     ]);
 
-    await deleteAccountData(db, ME);
+    await deleteAccountData(db, { userId: ME, now: NOW });
 
     // Reports stay for admins, without who sent or dismissed them (issue #85).
     expect(await db.select({ reporterId: eventReports.reporterId, dismissedBy: eventReports.dismissedBy, reason: eventReports.reason }).from(eventReports).orderBy(eventReports.reason)).toEqual([
@@ -122,7 +123,7 @@ describe("deleteAccountData", () => {
       { groupId: coRun, userId: first, joinedAt: new Date("2026-12-01T09:00:00Z") },
     ]);
 
-    await deleteAccountData(db, leader);
+    await deleteAccountData(db, { userId: leader, now: NOW });
 
     const rolesIn = async (groupId: string) =>
       Object.fromEntries(
@@ -134,7 +135,74 @@ describe("deleteAccountData", () => {
     expect(await rolesIn(coRun)).toEqual({ [coLead]: "organizer", [first]: "member" });
   });
 
+  it("cancels upcoming live bookings first, so paid ones are owed back, and leaves started, checked-in and other people's alone (issue #88)", async () => {
+    const guest = "user-guest-88";
+    const other = "user-other-88";
+    const event = (title: string, startsAt: Date) => ({
+      title,
+      kind: "Concert",
+      venue: "Hall",
+      area: "Bole",
+      latitude: 8.99,
+      longitude: 38.78,
+      startsAt,
+      durationMinutes: 90,
+      priceSantim: 50000,
+      capacity: 100,
+      organizerId: "user-host-88",
+    });
+    const [upcoming, started, freeUpcoming] = await db
+      .insert(events)
+      .values([
+        event("Upcoming concert", new Date("2026-12-25T18:00:00Z")),
+        event("Started concert", new Date("2026-12-19T11:00:00Z")),
+        { ...event("Free run", new Date("2026-12-26T06:00:00Z")), priceSantim: 0 },
+      ])
+      .returning({ id: events.id });
+    const [paidUpcoming, paidStarted, , othersBooking] = await db
+      .insert(bookings)
+      .values([
+        { eventId: upcoming.id, userId: guest, spots: 2 },
+        { eventId: started.id, userId: guest, spots: 1 },
+        { eventId: freeUpcoming.id, userId: guest, spots: 1 },
+        { eventId: upcoming.id, userId: other, spots: 1 },
+      ])
+      .returning({ id: bookings.id });
+    await db.insert(payments).values([
+      { txRef: "meda-88-upcoming", bookingId: paidUpcoming.id, eventId: upcoming.id, userId: guest, amountSantim: 100000, spots: 2, status: "paid" },
+      { txRef: "meda-88-started", bookingId: paidStarted.id, eventId: started.id, userId: guest, amountSantim: 50000, spots: 1, status: "paid" },
+      { txRef: "meda-88-other", bookingId: othersBooking.id, eventId: upcoming.id, userId: other, amountSantim: 50000, spots: 1, status: "paid" },
+    ]);
+
+    expect(await deleteAccountData(db, { userId: guest, now: NOW })).toEqual({ refundDue: ["meda-88-upcoming"] });
+
+    const statuses = await db
+      .select({ txRef: payments.txRef, status: payments.status, userId: payments.userId })
+      .from(payments)
+      .where(inArray(payments.txRef, ["meda-88-upcoming", "meda-88-started", "meda-88-other"]))
+      .orderBy(payments.txRef);
+    expect(statuses).toEqual([
+      { txRef: "meda-88-other", status: "paid", userId: other },
+      { txRef: "meda-88-started", status: "paid", userId: null },
+      { txRef: "meda-88-upcoming", status: "refund_due", userId: null },
+    ]);
+    expect(await db.select({ userId: bookings.userId }).from(bookings).where(eq(bookings.eventId, upcoming.id))).toEqual([{ userId: other }]);
+  });
+
+  it("leaves a checked-in booking paid: they came", async () => {
+    const guest = "user-checked-in-88";
+    const [{ id: eventId }] = await db
+      .insert(events)
+      .values({ title: "Gala", kind: "Gala", venue: "Hall", area: "Bole", latitude: 8.99, longitude: 38.78, startsAt: new Date("2026-12-19T12:30:00Z"), durationMinutes: 120, priceSantim: 50000, capacity: 50, organizerId: "user-host-88" })
+      .returning({ id: events.id });
+    const [{ id: bookingId }] = await db.insert(bookings).values({ eventId, userId: guest, spots: 1, checkedInAt: NOW }).returning({ id: bookings.id });
+    await db.insert(payments).values({ txRef: "meda-88-checked-in", bookingId, eventId, userId: guest, amountSantim: 50000, spots: 1, status: "paid" });
+
+    expect(await deleteAccountData(db, { userId: guest, now: NOW })).toEqual({ refundDue: [] });
+    expect(await db.select({ status: payments.status }).from(payments).where(eq(payments.txRef, "meda-88-checked-in"))).toEqual([{ status: "paid" }]);
+  });
+
   it("needs a person", async () => {
-    await expect(deleteAccountData(db, "")).rejects.toThrow("needs the person's id");
+    await expect(deleteAccountData(db, { userId: "", now: NOW })).rejects.toThrow("needs the person's id");
   });
 });

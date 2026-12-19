@@ -11,6 +11,7 @@ const addPayoutAccount = vi.fn();
 const acceptHostTerms = vi.fn();
 vi.mock("@/lib/hosts/service", () => ({ acceptHostTerms }));
 vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/payouts/service", () => ({ addPayoutAccount }));
 vi.mock("@/lib/people/queries", () => ({ rememberPerson }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
@@ -46,6 +47,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe", email: "abebe@example.com" });
   for (const fn of Object.values(account)) fn.mockResolvedValue({ ok: true });
+  deleteAccountData.mockResolvedValue({ refundDue: [] });
 });
 
 describe("updateNameAction", () => {
@@ -94,7 +96,18 @@ describe("deleteAccountAction", () => {
   it("deletes and goes to the home page", async () => {
     await expect(deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).rejects.toThrow("redirect:/");
     expect(account.deleteAccount).toHaveBeenCalledWith("user-me", "secret");
-    expect(deleteAccountData).toHaveBeenCalledWith("db", "user-me");
+    expect(deleteAccountData).toHaveBeenCalledWith("db", { userId: "user-me", now: expect.any(Date) });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("alerts the owner about paid bookings the deletion left owed back (issue #88)", async () => {
+    deleteAccountData.mockResolvedValue({ refundDue: ["meda-1", "meda-2"] });
+    await expect(deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).rejects.toThrow("redirect:/");
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      operation: "payments.refund_due",
+      userId: "user-me",
+      details: { reason: "account-deleted", txRefs: ["meda-1", "meda-2"] },
+    });
   });
 
   it("keeps the person's data when the password is wrong", async () => {

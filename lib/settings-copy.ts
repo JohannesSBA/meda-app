@@ -73,7 +73,7 @@ const en = {
   },
   delete: {
     title: "Delete your account",
-    body: "This removes your account and signs you out everywhere. It can't be undone.",
+    body: "This removes your account and signs you out everywhere. It can't be undone. Bookings for events that haven't started are cancelled first, and paid ones are refunded to the way you paid.",
     password: "Your password",
     confirm: "I understand my account will be deleted for good",
     submit: "Delete my account",
@@ -161,7 +161,7 @@ export const SETTINGS_COPY = defineCopies(en, {
   },
   delete: {
     title: "መለያዎን ይሰርዙ",
-    body: "ይህ መለያዎን ያጠፋል፤ ከሁሉም ቦታ ያስወጣዎታል። መልሶ ማግኘት አይቻልም።",
+    body: "ይህ መለያዎን ያጠፋል፤ ከሁሉም ቦታ ያስወጣዎታል። መልሶ ማግኘት አይቻልም። ገና ላልጀመሩ ዝግጅቶች ያሉዎት ቦታ ማስያዣዎች መጀመሪያ ይሰረዛሉ፤ የተከፈለባቸው ገንዘብ በከፈሉበት መንገድ ይመለሳል።",
     password: "የይለፍ ቃልዎ",
     confirm: "መለያዬ ለዘለቄታው እንደሚሰረዝ ተረድቻለሁ",
     submit: "መለያዬን ሰርዝ",

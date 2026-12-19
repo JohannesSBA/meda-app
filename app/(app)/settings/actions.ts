@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteAccountData } from "@/lib/account/queries";
+import { reportRefundsOwed } from "@/lib/account/refunds";
 import { changeAccountPassword, deleteAccount, renameAccount, type AccountChange } from "@/lib/auth/account-settings";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDeleteAccount, parseName } from "@/lib/auth/forms";
@@ -107,7 +108,9 @@ export const deleteAccountAction = withErrorReporting(
     // Only once the account is gone (the password was right). The account can't come back, so a
     // failure here is reported for someone to clean up by hand, and the person still leaves.
     try {
-      await deleteAccountData(getDb(), userId);
+      const { refundDue } = await deleteAccountData(getDb(), { userId, now: new Date() });
+      // Their upcoming paid bookings were cancelled (issue #88): refunds aren't automated, so tell the owner.
+      if (refundDue.length > 0) await reportRefundsOwed(userId, refundDue);
     } catch (error) {
       await reportError(error, { operation: "settings.delete_account_data", userId });
     }
