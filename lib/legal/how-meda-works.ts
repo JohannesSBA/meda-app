@@ -145,7 +145,25 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "A host's event page (Manage) shows when the money Meda holds for them is due, and whether it's being checked.",
           ],
         },
-        { kind: "pending", text: "How long after an event held money is paid out (72 hours is proposed), and how many guests must be checked in for it to be paid out without a review." },
+        {
+          kind: "p",
+          text: "Held money is due 72 hours after the event ends, if at least 30% of its paid spots were scanned at the door. Otherwise an admin checks first.",
+        },
+      ],
+    },
+    {
+      id: "selling",
+      heading: "Selling paid tickets",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Free events are open to everyone. To sell paid tickets, a host first adds a payout account whose account name matches their name on Meda.",
+            "Hosts Meda hasn't approved yet can have up to 50 paid spots and 25,000 ETB of tickets on sale at once, across all their paid events. The limit doubles after each paid event whose money was paid out.",
+            "Meda admins can lift the limit for a host, and approve a host to be paid at checkout. Both are recorded in the admin log.",
+          ],
+        },
       ],
     },
     {
@@ -157,15 +175,13 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Checks before a host can sell paid tickets: a verified phone number and a payout account in the host's own name. Free events stay open to everyone.",
-            "Limits on a new host's first paid events, which rise after events that run without complaints.",
+            "A verified phone number before a host can sell paid tickets.",
             "A host card on each event page: verified badge, member since, events hosted and guests checked in.",
             "A \"Report this event\" button. Reports from several guests who booked pause ticket sales and the host's payout until an admin looks at it. The host isn't told who reported.",
             "Review of paid events that look risky before they go live, for example a brand-new account selling expensive tickets, or a date or place changed after tickets sold.",
             "A buyer guarantee: a full refund if an event doesn't happen or isn't as described.",
           ],
         },
-        { kind: "pending", text: "The exact limits for new hosts (50 tickets or 25,000 ETB for a first paid event is proposed)." },
       ],
     },
     {

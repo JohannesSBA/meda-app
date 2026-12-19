@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { banAccountAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } from "@/app/(app)/admin/actions";
+import { banAccountAction, changeHostSellingAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } from "@/app/(app)/admin/actions";
+import type { HostSellingChange } from "@/lib/hosts/service";
 import { ActionButton } from "@/components/ui/action-button";
 import { ADMIN_COPY, ADMIN_DONE_NOTICES, parseAdminNotice } from "@/lib/admin-copy";
 import type { AdminAccount, AdminEvent, AdminLogEntry } from "@/lib/admin/queries";
@@ -63,6 +64,22 @@ function ConfirmField({ copy, name }: { copy: Copy; name: string }) {
   );
 }
 
+/** One button that changes a host's selling (issue #83). */
+function SellingForm({ account, query, change, label, children }: { account: AdminAccount; query: string; change: HostSellingChange; label: string; children: string }) {
+  return (
+    <form action={changeHostSellingAction}>
+      <input type="hidden" name="userId" value={account.userId} />
+      <input type="hidden" name="q" value={query} />
+      <input type="hidden" name="change" value={change} />
+      {/* Approval is for the account the admin is looking at; a replaced one isn't approved. */}
+      {change === "approve-split" && account.payoutAccount ? <input type="hidden" name="subaccountId" value={account.payoutAccount.subaccountId} /> : null}
+      <ActionButton type="submit" variant="quiet" aria-label={label}>
+        {children}
+      </ActionButton>
+    </form>
+  );
+}
+
 function AccountRow({ account, adminId, query, copy, locale }: { account: AdminAccount; adminId: string; query: string; copy: Copy; locale: Locale }) {
   const c = copy.accounts;
   const protectedAccount = account.userId === adminId || isAdmin(account.userId);
@@ -79,6 +96,13 @@ function AccountRow({ account, adminId, query, copy, locale }: { account: AdminA
           <p className="text-base text-muted break-all">{account.email ?? c.noEmail}</p>
           <p className="font-mono text-sm text-muted break-all">{account.userId}</p>
           {account.ban ? <p className="text-base">{c.bannedOn(formatShortDate(account.ban.bannedAt.toISOString(), locale), account.ban.reason)}</p> : null}
+          <p className="text-base text-muted break-words">
+            {account.payoutAccount
+              ? `${c.payoutAccount(account.payoutAccount.accountName, account.payoutAccount.bankName)} · ${account.payoutAccount.splitApproved ? c.paidAtCheckout : c.paidAfterEvents}`
+              : c.noPayoutAccount}
+            {" · "}
+            {account.capsLifted || account.payoutAccount?.splitApproved ? c.capsOff : c.capsOn}
+          </p>
         </div>
         {protectedAccount ? (
           <p className="text-sm text-muted">{c.adminNote}</p>
@@ -113,6 +137,24 @@ function AccountRow({ account, adminId, query, copy, locale }: { account: AdminA
                   </ActionButton>
                 </form>
               </ActionPanel>
+            )}
+            {account.payoutAccount?.splitApproved ? (
+              <SellingForm account={account} query={query} change="revoke-split" label={c.revokeSplitLabel(account.name)}>
+                {c.revokeSplit}
+              </SellingForm>
+            ) : account.payoutAccount && !account.ban ? (
+              <SellingForm account={account} query={query} change="approve-split" label={c.approveSplitLabel(account.name)}>
+                {c.approveSplit}
+              </SellingForm>
+            ) : null}
+            {account.capsLifted ? (
+              <SellingForm account={account} query={query} change="restore-caps" label={c.restoreCapsLabel(account.name)}>
+                {c.restoreCaps}
+              </SellingForm>
+            ) : account.ban ? null : (
+              <SellingForm account={account} query={query} change="lift-caps" label={c.liftCapsLabel(account.name)}>
+                {c.liftCaps}
+              </SellingForm>
             )}
             <ActionPanel summary={c.delete} label={c.deleteLabel(account.name)} help={c.deleteHelp}>
               <form action={deleteAccountAction} className="grid gap-3">

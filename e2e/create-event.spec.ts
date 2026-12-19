@@ -16,6 +16,7 @@ test.describe("host an event", () => {
   test.afterAll(async () => {
     await database.db.delete(database.schema.events).where(eq(database.schema.events.organizerId, host));
     await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, host));
+    await database.db.delete(database.schema.hostPayoutAccounts).where(eq(database.schema.hostPayoutAccounts.userId, host));
     await database.close();
   });
 
@@ -53,6 +54,22 @@ test.describe("host an event", () => {
     await page.getByLabel("Start time (EAT)", { exact: true }).fill("18:00");
     await page.getByLabel("Length", { exact: true }).selectOption("60");
     await page.getByLabel("Price per spot (ETB)", { exact: true }).fill("200");
+    await page.getByLabel("Spots", { exact: true }).fill("60");
+    await page.getByRole("button", { name: "Publish event" }).click();
+
+    // Paid tickets need a payout account in the host's name first (issue #83).
+    await expect(page.getByText(/To sell tickets, add the bank account/)).toBeVisible();
+    await database.db.insert(database.schema.hostPayoutAccounts).values({
+      userId: host,
+      chapaSubaccountId: `sub-${host}`,
+      bankCode: "946",
+      bankName: "Commercial Bank of Ethiopia",
+      accountName: "HAILE GEBRSELASSIE",
+      accountLast4: "4321",
+    });
+    // A new host sells at most 50 spots at a time.
+    await page.getByRole("button", { name: "Publish event" }).click();
+    await expect(page.getByText("New hosts can sell up to 50 spots at a time. You have 50 left, so lower the spots.")).toBeVisible();
     await page.getByLabel("Spots", { exact: true }).fill("14");
     await page.getByRole("button", { name: "Publish event" }).click();
 

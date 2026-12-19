@@ -223,6 +223,19 @@ export const hostPayoutAccounts = pgTable("host_payout_accounts", {
 });
 
 export type HostPayoutAccountRow = typeof hostPayoutAccounts.$inferSelect;
+
+/**
+ * Selling limits an admin changed for a host (issue #83). No row means the default: capped while
+ * the host isn't approved for split payouts (lib/hosts/selling.ts).
+ */
+export const hostLimits = pgTable("host_limits", {
+  /** Neon Auth user id of the host. */
+  userId: text("user_id").primaryKey(),
+  /** When an admin lifted the new-host cap, and who; null while the cap applies. */
+  capsLiftedAt: timestamp("caps_lifted_at", { withTimezone: true, mode: "date" }),
+  capsLiftedBy: text("caps_lifted_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
 export type NewBookingRow = typeof bookings.$inferInsert;
 
 /** People who play or organize together again and again (kinds and roles: lib/group-rules.ts). */

@@ -2,7 +2,7 @@ import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import type { AdminAction, AdminTarget } from "@/lib/admin/rules";
 import type { Database } from "@/lib/db/client";
-import { accountBans, adminActions, events, userProfiles, type AdminActionRow } from "@/lib/db/schema";
+import { accountBans, adminActions, events, hostLimits, hostPayoutAccounts, userProfiles, type AdminActionRow } from "@/lib/db/schema";
 import { cancelLockedEvent, type CancelEventResult } from "@/lib/events/manage";
 import { isUuid } from "@/lib/uuid";
 
@@ -62,6 +62,9 @@ export type AdminAccount = {
   name: string;
   email: string | null;
   ban: { reason: string; bannedAt: Date; bannedBy: string } | null;
+  /** Their payout account and selling limits (issue #83). */
+  payoutAccount: { accountName: string; bankName: string; subaccountId: string; splitApproved: boolean } | null;
+  capsLifted: boolean;
 };
 
 /** True when `query` is in `column`, ignoring case. strpos, so `%` and `_` are plain characters. */
@@ -78,15 +81,24 @@ async function accountRows(db: Database, where: SQL | undefined, limit: number):
       banReason: accountBans.reason,
       bannedAt: accountBans.bannedAt,
       bannedBy: accountBans.bannedBy,
+      accountName: hostPayoutAccounts.accountName,
+      bankName: hostPayoutAccounts.bankName,
+      subaccountId: hostPayoutAccounts.chapaSubaccountId,
+      splitApprovedAt: hostPayoutAccounts.splitApprovedAt,
+      capsLiftedAt: hostLimits.capsLiftedAt,
     })
     .from(userProfiles)
     .leftJoin(accountBans, eq(accountBans.userId, userProfiles.userId))
+    .leftJoin(hostPayoutAccounts, eq(hostPayoutAccounts.userId, userProfiles.userId))
+    .leftJoin(hostLimits, eq(hostLimits.userId, userProfiles.userId))
     .where(where)
     .orderBy(sql`${accountBans.userId} is null`, asc(sql`lower(${userProfiles.name})`), asc(userProfiles.userId))
     .limit(limit);
-  return rows.map(({ banReason, bannedAt, bannedBy, ...account }) => ({
+  return rows.map(({ banReason, bannedAt, bannedBy, accountName, bankName, subaccountId, splitApprovedAt, capsLiftedAt, ...account }) => ({
     ...account,
     ban: banReason !== null && bannedAt !== null && bannedBy !== null ? { reason: banReason, bannedAt, bannedBy } : null,
+    payoutAccount: accountName !== null && bankName !== null && subaccountId !== null ? { accountName, bankName, subaccountId, splitApproved: splitApprovedAt !== null } : null,
+    capsLifted: capsLiftedAt !== null,
   }));
 }
 

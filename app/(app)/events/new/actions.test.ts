@@ -48,7 +48,15 @@ describe("createEventAction", () => {
       input: expect.objectContaining({ title: "Friday night 5-a-side", priceSantim: 15000, startsAt: new Date("2099-12-19T13:00:00Z") }),
       now: expect.any(Date),
       group: undefined,
+      locale: "en",
     });
+  });
+
+  it("shows why a paid event can't go on sale next to the field to change", async () => {
+    hostEvent.mockResolvedValue({ ok: false, reason: "cannot-sell", errors: { capacity: "New hosts can sell up to 50 spots at a time." } });
+    const state = await createEventAction(null, form());
+    expect(state).toMatchObject({ errors: { capacity: "New hosts can sell up to 50 spots at a time." }, values: expect.objectContaining({ priceEtb: "150" }) });
+    expect(state?.formError).toBeUndefined();
   });
 
   it("schedules a game for the group in the form, and explains when the host can't", async () => {

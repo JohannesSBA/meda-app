@@ -11,10 +11,13 @@ const notFound = vi.fn(() => {
 });
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/admin/service", () => service);
+const changeHostSelling = vi.fn();
+vi.mock("@/lib/hosts/service", async (original) => ({ ...(await original<typeof import("@/lib/hosts/service")>()), changeHostSelling }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("next/navigation", () => ({ redirect, notFound }));
 
-const { banAccountAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } = await import("@/app/(app)/admin/actions");
+const { banAccountAction, changeHostSellingAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } = await import("@/app/(app)/admin/actions");
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -27,6 +30,7 @@ beforeEach(() => {
   vi.stubEnv("ADMIN_USER_IDS", "admin-1");
   signedInUser.mockResolvedValue({ id: "admin-1" });
   for (const fn of Object.values(service)) fn.mockResolvedValue({ ok: true, guests: 0 });
+  changeHostSelling.mockResolvedValue({ ok: true });
 });
 
 describe("admin page actions (issue #80)", () => {
@@ -68,5 +72,29 @@ describe("admin page actions (issue #80)", () => {
     await expect(viewAsAction(form({ userId: "admin-2", q: "x" }))).rejects.toThrow("redirected to /admin?notice=admin&q=x");
     signedInUser.mockResolvedValue({ id: "guest" });
     await expect(viewAsAction(form({ userId: "host" }))).rejects.toThrow("not found");
+  });
+});
+
+describe("host selling actions (issue #83)", () => {
+  it("passes the change and the payout account the admin saw, and says what happened", async () => {
+    await expect(changeHostSellingAction(form({ userId: "host", change: "approve-split", subaccountId: "sub-1", q: "abebe" }))).rejects.toThrow(
+      "redirected to /admin?notice=split-approved&q=abebe",
+    );
+    expect(changeHostSelling).toHaveBeenCalledWith({ adminId: "admin-1", userId: "host", change: "approve-split", subaccountId: "sub-1", now: expect.any(Date) });
+    changeHostSelling.mockResolvedValue({ ok: false, reason: "banned" });
+    await expect(changeHostSellingAction(form({ userId: "host", change: "lift-caps" }))).rejects.toThrow("redirected to /admin?notice=host-banned");
+  });
+
+  it("refuses an unknown change, the admin's own account and other admins before touching anything", async () => {
+    await expect(changeHostSellingAction(form({ userId: "host", change: "delete" }))).rejects.toThrow("redirected to /admin?notice=unchanged");
+    await expect(changeHostSellingAction(form({ userId: "admin-1", change: "lift-caps" }))).rejects.toThrow("redirected to /admin?notice=self");
+    vi.stubEnv("ADMIN_USER_IDS", "admin-1,admin-2");
+    await expect(changeHostSellingAction(form({ userId: "admin-2", change: "lift-caps" }))).rejects.toThrow("redirected to /admin?notice=admin");
+    expect(changeHostSelling).not.toHaveBeenCalled();
+  });
+
+  it("is a 404 for anyone but an admin", async () => {
+    signedInUser.mockResolvedValue({ id: "host" });
+    await expect(changeHostSellingAction(form({ userId: "x", change: "lift-caps" }))).rejects.toThrow("not found");
   });
 });

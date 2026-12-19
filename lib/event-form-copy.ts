@@ -56,6 +56,12 @@ const event_form_copy_en = {
     belowBooked: (held: number) => `People already hold ${held} spots, so there must be at least ${held}.`,
     priceLocked: "People have already booked at this price, so it can't change.",
     tooLong: (max: number) => `Keep it under ${max} characters.`,
+    needsPayoutAccount: "To sell tickets, add the bank account you'll be paid into, under Settings, then publish. Free events don't need one.",
+    payoutNameMismatch: "The name on your payout account doesn't match your name on Meda. Use your full name as your bank has it, in your profile or on the account.",
+    overTicketCap: (left: number, cap: number) =>
+      left > 0 ? `New hosts can sell up to ${cap} spots at a time. You have ${left} left, so lower the spots.` : `New hosts can sell up to ${cap} spots at a time, and yours are all on sale. The limit grows after each paid event that's paid out.`,
+    overSalesCap: (left: string, cap: string) =>
+      `New hosts can sell up to ${cap} at a time; ${left} is left. Lower the price or the spots. The limit grows after each paid event that's paid out.`,
     summary: "Fix the highlighted fields and try again.",
   },
 } as const;
@@ -117,6 +123,12 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
     belowBooked: (held: number) => `ሰዎች አስቀድመው ${held} ቦታዎች ይዘዋል፤ ስለዚህ ቢያንስ ${held} መሆን አለበት።`,
     priceLocked: "ሰዎች በዚህ ዋጋ አስቀድመው ቦታ ይዘዋል፤ ስለዚህ ሊቀየር አይችልም።",
     tooLong: (max: number) => `ከ${max} ቁምፊዎች በታች ያድርጉት።`,
+    needsPayoutAccount: "ትኬት ለመሸጥ ገንዘቡ የሚገባበትን የባንክ ሂሳብ በቅንብሮች ውስጥ ያክሉ፣ ከዚያ ያትሙ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",
+    payoutNameMismatch: "በክፍያ ሂሳብዎ ላይ ያለው ስም በMeda ላይ ካለው ስምዎ ጋር አይዛመድም። ባንክዎ የያዘውን ሙሉ ስምዎን በመገለጫዎ ወይም በሂሳቡ ላይ ይጠቀሙ።",
+    overTicketCap: (left: number, cap: number) =>
+      left > 0 ? `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} ቦታዎች መሸጥ ይችላሉ። የቀረዎት ${left} ነው፤ ስለዚህ የቦታዎችን ብዛት ይቀንሱ።` : `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} ቦታዎች መሸጥ ይችላሉ፤ የእርስዎ ሁሉም በሽያጭ ላይ ናቸው። ክፍያው በተፈጸመ እያንዳንዱ የሚከፈልበት ዝግጅት በኋላ ገደቡ ያድጋል።`,
+    overSalesCap: (left: string, cap: string) =>
+      `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} መሸጥ ይችላሉ፤ የቀረው ${left} ነው። ዋጋውን ወይም የቦታዎችን ብዛት ይቀንሱ። ክፍያው በተፈጸመ እያንዳንዱ የሚከፈልበት ዝግጅት በኋላ ገደቡ ያድጋል።`,
     summary: "ምልክት የተደረገባቸውን መስኮች አስተካክለው እንደገና ይሞክሩ።",
   },
 });

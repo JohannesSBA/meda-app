@@ -47,8 +47,10 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
       take real money.
 - [ ] Decide Meda's fee (`MEDA_FEE_PERCENT`, 5 until you say otherwise) and update the pending note on
       How Meda works when you do.
-- [ ] Decide when held host payouts are paid (`MEDA_PAYOUT_DELAY_HOURS`, 72 until you say otherwise) and how
-      many paid spots must be checked in to skip an admin's review (`MEDA_PAYOUT_MIN_CHECK_IN_PERCENT`, 30).
+- [x] Held host payouts: 72 hours after the event, 30% of paid spots checked in (`MEDA_PAYOUT_DELAY_HOURS`,
+      `MEDA_PAYOUT_MIN_CHECK_IN_PERCENT`; owner confirmed 2026-12-19). Leave both unset to use them.
+- [ ] New-host limits (`MEDA_NEW_HOST_TICKET_CAP` 50, `MEDA_NEW_HOST_SALES_CAP_ETB` 25000, `MEDA_HOST_CAP_GROWTH` 2):
+      leave unset for the defaults, or change them and How Meda works ("Selling paid tickets") together.
 
 ## 6. Maps (Geoapify) (owner)
 
@@ -78,6 +80,7 @@ Vercel → Project → Settings → Environment Variables → **Production**. Ev
 | `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` | step 5 |
 | `MEDA_FEE_PERCENT` | step 5 (optional, default 5) |
 | `MEDA_PAYOUT_DELAY_HOURS`, `MEDA_PAYOUT_MIN_CHECK_IN_PERCENT` | step 5 (optional, defaults 72 and 30) |
+| `MEDA_NEW_HOST_TICKET_CAP`, `MEDA_NEW_HOST_SALES_CAP_ETB`, `MEDA_HOST_CAP_GROWTH` | step 5 (optional, defaults 50, 25000 and 2) |
 | `TICKET_SIGNING_SECRET` | new: `openssl rand -base64 32`. Never change it after launch: old tickets stop scanning |
 | `ADMIN_USER_IDS` | your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users). Then choose **Make admin** next to your account in Auth → Users, or banning from /admin is refused |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
