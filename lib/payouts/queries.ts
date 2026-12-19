@@ -106,21 +106,24 @@ export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(P
     })
     .from(payments)
     .where(eq(payments.eventId, eventId));
-  const [spots] = await tx
-    .select({
-      paidSpots: sql<number>`coalesce(sum(${bookings.spots}), 0)::int`,
-      checkedInSpots: sql<number>`coalesce(sum(${bookings.spots}) filter (where ${bookings.checkedInAt} is not null), 0)::int`,
-    })
+  // Paid spots come from the payments, which outlive a deleted guest's booking: counting bookings
+  // would let a no-show who deleted their account shrink the denominator and skip the review.
+  const [paid] = await tx
+    .select({ paidSpots: sql<number>`coalesce(sum(${payments.spots}), 0)::int` })
+    .from(payments)
+    .where(and(eq(payments.eventId, eventId), eq(payments.status, "paid")));
+  const [checkedIn] = await tx
+    .select({ checkedInSpots: sql<number>`coalesce(sum(${bookings.spots}), 0)::int` })
     .from(bookings)
-    .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "confirmed")));
+    .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "confirmed"), sql`${bookings.checkedInAt} is not null`));
   return {
     hostId: event.hostId,
     event: { startsAt: event.startsAt, durationMinutes: event.durationMinutes, cancelledAt: event.cancelledAt },
     hostBanned: event.hostBanned,
     owedSantim: Number(money?.owedSantim ?? 0),
     feeSantim: Number(money?.feeSantim ?? 0),
-    paidSpots: Number(spots?.paidSpots ?? 0),
-    checkedInSpots: Number(spots?.checkedInSpots ?? 0),
+    paidSpots: Number(paid?.paidSpots ?? 0),
+    checkedInSpots: Number(checkedIn?.checkedInSpots ?? 0),
   };
 }
 
@@ -171,7 +174,7 @@ export async function listPayoutsForReview(db: Database, limit = 50): Promise<Pa
     .select({
       payout: hostPayouts,
       eventTitle: events.title,
-      paidSpots: sql<number>`(select coalesce(sum(b.spots), 0)::int from ${bookings} b where b.event_id = host_payouts.event_id and b.status = 'confirmed')`,
+      paidSpots: sql<number>`(select coalesce(sum(p.spots), 0)::int from ${payments} p where p.event_id = host_payouts.event_id and p.status = 'paid')`,
       checkedInSpots: sql<number>`(select coalesce(sum(b.spots), 0)::int from ${bookings} b where b.event_id = host_payouts.event_id and b.status = 'confirmed' and b.checked_in_at is not null)`,
     })
     .from(hostPayouts)

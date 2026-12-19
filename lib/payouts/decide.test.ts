@@ -66,6 +66,15 @@ describe("decideHeldPayouts", () => {
     expect((await listPayoutsForReview(db)).map((row) => row.eventTitle)).toEqual(["Sunday run club", "Sunday run club"]);
   });
 
+  it("still sends a payout to review when a no-show guest deleted their account", async () => {
+    const eventId = await paidEvent({ spots: 4, checkedIn: 1 });
+    // Account deletion drops the booking but keeps the payment (lib/account/queries.ts).
+    await db.delete(bookings).where(eq(bookings.userId, "guest-3"));
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 1, cancelled: 0 });
+    expect(await findHostPayout(db, eventId)).toMatchObject({ status: "review", reviewReason: "few-check-ins" });
+    expect(await listPayoutsForReview(db)).toMatchObject([{ paidSpots: 4, checkedInSpots: 1 }]);
+  });
+
   it("never pays for a cancelled event, even one cancelled after the payout fell due", async () => {
     const early = await paidEvent();
     await db.update(events).set({ cancelledAt: STARTS });
