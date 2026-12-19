@@ -188,12 +188,23 @@ export async function listPayoutsForReview(db: Database, limit = 50): Promise<Pa
 export async function reviewPayout(
   tx: Database,
   { payoutId, adminId, release, now }: { payoutId: string; adminId: string; release: boolean; now: Date },
-): Promise<HostPayoutRow | null> {
+): Promise<{ payout: HostPayoutRow; refundsOwed: number } | null> {
   if (!isUuid(payoutId)) return null;
   const [row] = await tx
     .update(hostPayouts)
     .set({ status: release ? "due" : "cancelled", reviewedBy: adminId, reviewedAt: now, updatedAt: now })
     .where(and(eq(hostPayouts.id, payoutId), eq(hostPayouts.status, "review")))
     .returning();
-  return row ?? null;
+  if (!row) return null;
+  // Stopping means the event didn't happen: the guests' money is theirs again, and goes on the
+  // refunds list. The event is over, so cancelling it (which refunds too) is no longer possible.
+  if (release || !row.eventId) return { payout: row, refundsOwed: 0 };
+  // Lock the event like checkout does, so a payment settling right now can't slip past as paid.
+  await tx.select({ id: events.id }).from(events).where(eq(events.id, row.eventId)).for("update");
+  const owed = await tx
+    .update(payments)
+    .set({ status: "refund_due", updatedAt: now })
+    .where(and(eq(payments.eventId, row.eventId), eq(payments.status, "paid"), isNull(payments.payoutSubaccountId)))
+    .returning({ id: payments.id });
+  return { payout: row, refundsOwed: owed.length };
 }

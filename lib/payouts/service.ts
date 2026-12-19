@@ -118,8 +118,9 @@ export const reviewHeldPayout = withErrorReporting(
   ({ payoutId, adminId }: { payoutId: string; adminId: string; release: boolean; now: Date }) => ({ operation: "payouts.review", userId: adminId, details: { payoutId } }),
   async ({ payoutId, adminId, release, now }: { payoutId: string; adminId: string; release: boolean; now: Date }): Promise<{ ok: true } | { ok: false; reason: "not-in-review" }> => {
     const decided = await getDb().transaction(async (tx) => {
-      const row = await reviewPayout(tx, { payoutId, adminId, release, now });
-      if (!row) return null;
+      const reviewed = await reviewPayout(tx, { payoutId, adminId, release, now });
+      if (!reviewed) return null;
+      const row = reviewed.payout;
       await recordAdminAction(tx, {
         adminId,
         action: release ? "release_payout" : "stop_payout",
@@ -128,12 +129,14 @@ export const reviewHeldPayout = withErrorReporting(
         targetLabel: row.eventId ? null : "a deleted event",
         now,
       });
-      return row;
+      return reviewed;
     });
     if (!decided) return { ok: false, reason: "not-in-review" };
     const verb = release ? "released" : "stopped";
+    const { payout, refundsOwed } = decided;
+    const refunds = release ? "" : ` ${refundsOwed} payment(s) are now owed back to guests.`;
     await notifyOwner(
-      { subject: `Admin ${verb} a host payout`, text: `Admin ${adminId} ${verb} the payout ${decided.id} for event ${decided.eventId ?? "(deleted)"}: ${decided.amountSantim} santim.` },
+      { subject: `Admin ${verb} a host payout`, text: `Admin ${adminId} ${verb} the payout ${payout.id} for event ${payout.eventId ?? "(deleted)"}: ${payout.amountSantim} santim.${refunds}` },
       { logger },
     );
     return { ok: true };

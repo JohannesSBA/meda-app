@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { accountBans, bookings, events, hostPayouts, payments } from "@/lib/db/schema";
@@ -91,8 +92,27 @@ describe("reviewPayout", () => {
     const eventId = await paidEvent({ spots: 10, checkedIn: 0 });
     await decideHeldPayouts(db, { now: DUE, policy });
     const payout = await findHostPayout(db, eventId);
-    expect(await reviewPayout(db, { payoutId: payout!.id, adminId: "admin", release: true, now: DUE })).toMatchObject({ status: "due", reviewedBy: "admin", reviewedAt: DUE });
+    expect(await reviewPayout(db, { payoutId: payout!.id, adminId: "admin", release: true, now: DUE })).toMatchObject({
+      payout: { status: "due", reviewedBy: "admin", reviewedAt: DUE },
+      refundsOwed: 0,
+    });
     expect(await reviewPayout(db, { payoutId: payout!.id, adminId: "admin", release: false, now: DUE })).toBeNull();
     expect(await reviewPayout(db, { payoutId: "nonsense", adminId: "admin", release: true, now: DUE })).toBeNull();
+    const statuses = await db.select({ status: payments.status }).from(payments).where(eq(payments.eventId, eventId));
+    expect(statuses.every((row) => row.status === "paid")).toBe(true);
+  });
+
+  it("owes every guest's payment back when an admin stops the payout, even though the event is over", async () => {
+    const stopped = await paidEvent({ spots: 3, checkedIn: 0 });
+    const other = await paidEvent({ spots: 2, checkedIn: 2 });
+    await decideHeldPayouts(db, { now: DUE, policy });
+    const payout = await findHostPayout(db, stopped);
+
+    expect(await reviewPayout(db, { payoutId: payout!.id, adminId: "admin", release: false, now: DUE })).toMatchObject({ payout: { status: "cancelled" }, refundsOwed: 3 });
+
+    const owed = await db.select({ status: payments.status }).from(payments).where(eq(payments.eventId, stopped));
+    expect(owed.map((row) => row.status)).toEqual(["refund_due", "refund_due", "refund_due"]);
+    const untouched = await db.select({ status: payments.status }).from(payments).where(eq(payments.eventId, other));
+    expect(untouched.map((row) => row.status)).toEqual(["paid", "paid"]);
   });
 });
