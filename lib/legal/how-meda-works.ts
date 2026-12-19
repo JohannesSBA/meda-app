@@ -177,7 +177,6 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           kind: "list",
           items: [
             "A verified phone number before a host can sell paid tickets.",
-            "A host card on each event page: verified badge, member since, events hosted and guests checked in.",
             "A \"Report this event\" button. Reports from several guests who booked pause ticket sales and the host's payout until an admin looks at it. The host isn't told who reported.",
             "Review of paid events that look risky before they go live, for example a brand-new account selling expensive tickets, or a date or place changed after tickets sold.",
             "A buyer guarantee: a full refund if an event doesn't happen or isn't as described.",
