@@ -46,7 +46,7 @@ export function HostCard({ host, group, locale }: HostCardProps) {
       </div>
 
       {host ? (
-        host.eventsHosted === 0 && host.guestsCheckedIn === 0 ? (
+        host.eventsHosted === 0 ? (
           <p className="text-base">{words.newHost}</p>
         ) : (
           <dl className="grid grid-cols-2 gap-4">

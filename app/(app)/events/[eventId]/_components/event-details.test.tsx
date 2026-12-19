@@ -99,6 +99,8 @@ describe("EventDetails", () => {
       .returning({ id: groups.id });
     const [{ id }] = await db.insert(events).values({ ...game, groupId: group.id }).returning({ id: events.id });
     await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    // Guests checked in at an event that hasn't finished yet don't make the host any less new.
+    await db.insert(bookings).values({ eventId: id, userId: "early", spots: 2, status: "confirmed", checkedInAt: new Date("2026-12-19T09:00:00Z") });
 
     await show(id);
 
