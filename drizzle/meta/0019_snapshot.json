@@ -1077,13 +1077,13 @@
         },
         "amount_santim": {
           "name": "amount_santim",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "fee_santim": {
           "name": "fee_santim",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },

@@ -80,6 +80,13 @@ describe("decideHeldPayouts", () => {
     expect(await findHostPayout(db, late)).toMatchObject({ status: "cancelled" });
   });
 
+  it("records an event whose takings pass 2^31 santim", async () => {
+    const eventId = await paidEvent({ spots: 2 });
+    await db.update(payments).set({ amountSantim: 2_000_000_000, medaFeeSantim: 100_000_000 });
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 1, review: 0, cancelled: 0 });
+    expect(await findHostPayout(db, eventId)).toMatchObject({ amountSantim: 3_800_000_000, feeSantim: 200_000_000 });
+  });
+
   it("skips events whose money went straight to the host through a split payment", async () => {
     const eventId = await paidEvent({ split: true });
     expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 0, cancelled: 0 });

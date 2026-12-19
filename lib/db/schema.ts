@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   customType,
@@ -530,8 +531,9 @@ export const hostPayouts = pgTable(
     eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
     hostId: text("host_id"),
     /** What Meda pays the host, after its fee, in santim; and the fee it kept. */
-    amountSantim: integer("amount_santim").notNull(),
-    feeSantim: integer("fee_santim").notNull(),
+    /** A whole event's takings can pass integer's 2^31 santim, so event-level totals are bigint. */
+    amountSantim: bigint("amount_santim", { mode: "number" }).notNull(),
+    feeSantim: bigint("fee_santim", { mode: "number" }).notNull(),
     status: text("status", { enum: PAYOUT_STATUSES }).notNull(),
     reviewReason: text("review_reason", { enum: PAYOUT_REVIEW_REASONS }),
     dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }).notNull(),
