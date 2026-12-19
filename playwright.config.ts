@@ -50,6 +50,8 @@ export default defineConfig({
       APP_URL: BASE_URL,
       // The scheduled-job spec calls cron routes with this (e2e/hold-expiry.spec.ts).
       CRON_SECRET: E2E_CRON_SECRET,
+      // Event and group pictures go to Postgres, not Neon object storage (e2e/pictures.spec.ts).
+      PICTURE_STORAGE: "database",
     },
   },
 });

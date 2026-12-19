@@ -44,6 +44,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "Hosts can send a short message (up to 500 characters) to everyone booked. Guests get it by email and as a notification, and it shows on the event page under “From the host” for the host and everyone booked.",
             "When a host cancels an event, everyone booked is told by notification and email, and everyone who paid is owed a full refund.",
             "Hosts check guests in at the door by scanning the QR code on their ticket with any phone's camera, or by typing the code. The camera picture stays on the host's phone; only the code is sent to Meda.",
+            "Hosts can add up to 6 pictures to an event and pick one as the cover. Anyone who can open the event's page can see them, and the cover shows in lists. A picture is made smaller in the host's browser before it uploads. Removing a picture deletes it.",
           ],
         },
         {
@@ -176,6 +177,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "A group is people who meet again and again: a team, a run club or a weekly class.",
             "Whoever starts a group is its organizer. Organizers can invite people with a link, replace the link so the old one stops working, and schedule events for the group. Members are notified of each one.",
             "The last organizer can't leave a group while other people are still in it.",
+            "Organizers can add up to 6 pictures to a group and pick one as the cover. The group's members see them on its page.",
             "No two groups share a name, ignoring capital letters and spaces at the ends. Groups that already shared one before this rule kept it for the oldest group; the others got a number after their name, such as \u201c(2)\u201d, and their organizers can rename them.",
           ],
         },
@@ -189,7 +191,6 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Events and groups will have pictures.",
             "Meda admins will be able to mark a group as verified. Only admins can give or remove the badge.",
           ],
         },
@@ -206,7 +207,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           items: [
             "Your sign-in, name, picture, bookings, group memberships and notifications are deleted.",
             "Records of payments you made are kept, because they are money records, but your name and email are removed from them.",
-            "If you were the only organizer of a group, the member who has been in it longest becomes its organizer. A group with no one else in it is deleted.",
+            "If you were the only organizer of a group, the member who has been in it longest becomes its organizer. A group with no one else in it is deleted, with its pictures.",
             "Events you host stay up, so other people's bookings aren't lost.",
           ],
         },

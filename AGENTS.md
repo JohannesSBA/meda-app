@@ -274,6 +274,10 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - Server actions keep returning `{ error }` / `{ notice }`; the client turns new state into a toast. A message that must survive a redirect is passed as a short-lived flash and shown on the next screen.
 - Tests: assert the toast (by role and text) instead of an inline paragraph.
 
+**Pictures**
+- Event and group galleries (issue #78): up to `GALLERY_MAX` pictures each, one cover (`gallery_pictures`, unique cover per owner). The browser resizes before upload; the server sniffs the real type (`lib/pictures/rules.ts`). Files go through `PictureStore` (`lib/pictures/store.ts`): Neon object storage (public-read bucket, `PICTURE_*` env names, never the generic `AWS_*` ones) or, locally and in e2e, Postgres (`PICTURE_STORAGE=database`).
+- Removing a picture, or deleting its event or group, leaves the row with no owner (`on delete set null`); `sweepOrphanPictures` deletes the file, then the row (hourly via `.github/workflows/sweep-pictures.yml`). Never cascade-delete these rows: the storage key would be lost.
+
 **Home page graphics**
 - React Bits components are vendored, not installed: copied from github.com/DavidHDev/react-bits into `components/react-bits/` with its licence (MIT + Commons Clause: fine inside Meda, never resell the components) and a header naming the commit. Pick ones with no extra dependencies, mark Meda's edits with "Meda change", load heavy ones (WebGL) with `next/dynamic` only when they near the screen, and honor reduced motion and data saver.
 

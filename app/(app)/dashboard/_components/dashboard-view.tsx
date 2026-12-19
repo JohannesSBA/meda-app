@@ -12,6 +12,7 @@ import { GROUPS_COPY } from "@/lib/groups-copy";
 import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import { EVENT_SEARCH_PATH, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
+import { loadCovers } from "@/lib/pictures/service";
 
 const TEXT_LINK =
   "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -38,6 +39,7 @@ export async function DashboardView() {
   // What's next depends on the current time: read it per request, never in a prerender.
   await io();
   const view = await loadDashboard({ userId: user.id, now: new Date() });
+  const covers = await loadCovers({ kind: "event", ids: [...view.nextUp.map((item) => item.event.id), ...view.soon.map(({ event }) => event.id)] });
 
   return (
     <div className="grid gap-10">
@@ -64,7 +66,13 @@ export async function DashboardView() {
                 <ul className="divide-y divide-rule border-y border-rule">
                   {view.nextUp.map((item) => (
                     <li key={item.event.id}>
-                      <EventSummary event={item.event} note={MY_EVENTS_COPY[locale].role(item.role)} href={nextUpHref(item)} locale={locale} />
+                      <EventSummary
+                        event={item.event}
+                        note={MY_EVENTS_COPY[locale].role(item.role)}
+                        cover={covers.get(item.event.id) ?? null}
+                        href={nextUpHref(item)}
+                        locale={locale}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -88,6 +96,7 @@ export async function DashboardView() {
                     <EventSummary
                       event={event}
                       note={copy.soon.spotsLeft(spotsLeft(event.capacity, spotsTaken))}
+                      cover={covers.get(event.id) ?? null}
                       href={eventPath(event.id)}
                       locale={locale}
                     />

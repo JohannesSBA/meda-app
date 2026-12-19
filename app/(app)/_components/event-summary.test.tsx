@@ -28,4 +28,20 @@ describe("EventSummary", () => {
     expect(screen.getByText("ረጅም ሩጫ · Bole Medhanialem, Bole")).toBeInTheDocument();
     expect(screen.getByText("150 ብር")).toBeInTheDocument();
   });
+
+  it("starts with the cover picture when the list has room for one", () => {
+    const { container } = render(<EventSummary event={event} cover="https://pictures.example/run.webp" />);
+    expect(container.querySelector("img")).toHaveAttribute("src", "https://pictures.example/run.webp");
+  });
+
+  it("shows the type's first letters until the event has a cover", () => {
+    render(<EventSummary event={event} cover={null} />);
+    expect(screen.getByTestId("cover-fallback")).toHaveTextContent("LR");
+  });
+
+  it("leaves the picture out where the list didn't ask for one", () => {
+    const { container } = render(<EventSummary event={event} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.queryByTestId("cover-fallback")).toBeNull();
+  });
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CoverThumb } from "@/app/(app)/_components/cover-thumb";
 import { redirect } from "next/navigation";
 import { Pager } from "@/components/ui/pager";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
@@ -9,6 +10,7 @@ import { listMyGroups } from "@/lib/groups/queries";
 import { parsePage } from "@/lib/pagination";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
+import { loadCovers } from "@/lib/pictures/service";
 
 function hrefFor(page: number): string {
   return page > 1 ? `${SIGNED_IN_ROUTES.myGroups}?page=${page}` : SIGNED_IN_ROUTES.myGroups;
@@ -58,6 +60,7 @@ export async function MyGroupsList({ searchParams }: { searchParams: PageProps<"
     );
   }
 
+  const covers = await loadCovers({ kind: "group", ids: page.items.map((group) => group.id) });
   return (
     <section aria-label={copy.listLabel}>
       <ul className="divide-y divide-rule border-y border-rule">
@@ -65,15 +68,16 @@ export async function MyGroupsList({ searchParams }: { searchParams: PageProps<"
           <li key={group.id}>
             <Link
               href={`${SIGNED_IN_ROUTES.myGroups}/${group.id}`}
-              className="grid gap-1 py-4 transition-colors hover:bg-ink/4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:grid-cols-[1fr_auto] md:items-baseline md:gap-6 md:px-2"
+              className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-4 transition-colors hover:bg-ink/4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-6 md:px-2"
             >
+              <CoverThumb url={covers.get(group.id) ?? null} label={group.name} />
               <span className="min-w-0">
                 <span className="block text-lg font-semibold leading-snug">{group.name}</span>
                 <span className="block text-base text-muted">
                   {[copy.kinds[group.kind].label, group.area, copy.members(group.memberCount)].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              <span className="text-base font-medium">{copy.roles[group.role]}</span>
+              <span className="col-start-2 text-base font-medium md:col-start-auto">{copy.roles[group.role]}</span>
             </Link>
           </li>
         ))}

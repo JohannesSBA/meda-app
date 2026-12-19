@@ -53,6 +53,11 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
 - [ ] Create a Geoapify project and key (see `docs/local-setup.md`, Maps) and restrict it to the production
       domain.
 
+## 6b. Pictures (Neon object storage) (owner)
+
+- [ ] Neon Console → project `meda` → branch **main** → Storage: create a bucket `meda-pictures` with access
+      **public read**, and storage keys for it (see `docs/local-setup.md`, Pictures).
+
 ## 7. Vercel environment variables (owner)
 
 Vercel → Project → Settings → Environment Variables → **Production**. Every name is described in `.env.example`.
@@ -74,8 +79,9 @@ Vercel → Project → Settings → Environment Variables → **Production**. Ev
 | `ADMIN_USER_IDS` | your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users) |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
 | `NEXT_PUBLIC_GEOAPIFY_API_KEY` | step 6 (once #62 is merged) |
+| `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY` | step 6b (main branch's bucket and keys) |
 
-Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `CHAPA_API_URL`, `NEON_DEV_BRANCH_ID` and `AUTH_EMAILS_PUBLIC_URL` unset.
+Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `PICTURE_STORAGE`, `CHAPA_API_URL`, `NEON_DEV_BRANCH_ID` and `AUTH_EMAILS_PUBLIC_URL` unset.
 
 - [ ] All of the above set, then **Redeploy** (public `NEXT_PUBLIC_` values are built into the page).
 
@@ -83,7 +89,8 @@ Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `CHAPA_API_URL`, `NEON_DEV_BRANCH_ID` and
 
 - [ ] GitHub → Settings → Secrets and variables → Actions: add `APP_URL` and `CRON_SECRET` (same value as in
       Vercel). The **End lapsed holds** workflow then runs every 5 minutes; run it once by hand from the Actions
-      tab and check it answers with `{"events":…,"holds":…}`.
+      tab and check it answers with `{"events":…,"holds":…}`. The **Sweep removed pictures** workflow uses the
+      same secrets and runs hourly; run it once and check it answers `{"deleted":0}`.
 
 ## 9. Smoke test on production
 
@@ -92,6 +99,8 @@ Use two accounts (two browsers) and Chapa's test key first.
 - [ ] Sign up with a real inbox: the code arrives from your domain, not from Neon.
 - [ ] Sign in, sign out, reset the password.
 - [ ] Host: create a free event; it shows in the list and on the map, with map tiles loading.
+- [ ] Host: add two pictures on Manage event and make the second the cover; it shows on the event page and in
+      the events list. Remove one.
 - [ ] Guest: book the free event, get the confirmation email and the ticket; the host checks them in by scanning
       the QR code on a phone.
 - [ ] Host: create a paid event. Guest: book it, pay with a Chapa test number, get the ticket.

@@ -31,6 +31,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    // Event and group pictures upload through a server action, up to 1.5 MB (lib/pictures/rules.ts).
+    serverActions: { bodySizeLimit: "2mb" },
   },
   cacheComponents: true,
   partialPrefetching: true,

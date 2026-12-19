@@ -8,6 +8,7 @@ import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { eventFilterParams, hasFilters, NO_FILTERS, type EventFilters } from "@/lib/events/filters";
 import { searchEvents } from "@/lib/events/queries";
 import { getLocale } from "@/lib/i18n/server";
+import { loadCovers } from "@/lib/pictures/service";
 import { EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 
 /** A link to this search, with its filters, on another page. */
@@ -37,6 +38,7 @@ export async function EventSearchResults({ query, filters, page: pageNumber }: {
   // Results depend on the current time: read it per request, never in a prerender.
   await io();
   const page = await findEvents(getDb(), { query, filters, page: pageNumber, now: new Date() });
+  const covers = await loadCovers({ kind: "event", ids: page.items.map((event) => event.id) });
 
   return (
     <>
@@ -81,7 +83,7 @@ export async function EventSearchResults({ query, filters, page: pageNumber }: {
           <ul className="divide-y divide-rule border-y border-rule">
             {page.items.map((event) => (
               <li key={event.id}>
-                <EventSummary event={event} href={eventPath(event.id)} locale={locale} />
+                <EventSummary event={event} cover={covers.get(event.id) ?? null} href={eventPath(event.id)} locale={locale} />
               </li>
             ))}
           </ul>
