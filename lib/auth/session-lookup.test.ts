@@ -30,9 +30,10 @@ describe("lookUpSession", () => {
   it("asks Neon for the fresh session with only the token, skipping the cache", async () => {
     const fetchImpl = respond(200, { session: {}, user });
 
-    await expect(lookUpSession({ baseUrl, cookieHeader, origin: "https://meda.example" }, fetchImpl)).resolves.toEqual(
+    await expect(lookUpSession({ baseUrl, cookieHeader, origin: "https://meda.example" }, fetchImpl)).resolves.toEqual({
       user,
-    );
+      impersonatedBy: null,
+    });
 
     const [url, init] = fetchImpl.mock.calls[0] as [URL, RequestInit];
     expect(url.toString()).toBe(`${baseUrl}/get-session?disableCookieCache=true`);
@@ -42,6 +43,11 @@ describe("lookUpSession", () => {
       Origin: "https://meda.example",
       "x-neon-auth-proxy": "nextjs",
     });
+  });
+
+  it("passes on which admin is viewing as the person (issue #80)", async () => {
+    const fetchImpl = respond(200, { session: { impersonatedBy: "admin-1" }, user });
+    await expect(lookUpSession({ baseUrl, cookieHeader, origin: "" }, fetchImpl)).resolves.toEqual({ user, impersonatedBy: "admin-1" });
   });
 
   it("returns null without calling Neon when there is no session token", async () => {

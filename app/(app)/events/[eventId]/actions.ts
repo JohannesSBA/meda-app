@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { BOOKING_COPY } from "@/lib/booking-copy";
 import { getLocale } from "@/lib/i18n/server";
@@ -23,6 +24,8 @@ export const bookSpotsAction = withErrorReporting(
   async (_previous: BookingFormState, formData: FormData): Promise<BookingFormState> => {
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
 
     const spots = Number(formData.get("spots"));
     const result = await bookSpots({
@@ -49,6 +52,8 @@ export const payBookingAction = withErrorReporting(
   async (_previous: BookingFormState, formData: FormData): Promise<BookingFormState> => {
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
     return goToCheckout(user, readEventId(formData));
   },
 );
@@ -69,6 +74,8 @@ export const cancelBookingAction = withErrorReporting(
   async (_previous: BookingFormState, formData: FormData): Promise<BookingFormState> => {
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
 
     const result = await cancelMyBooking({ userId: user.id, eventId: readEventId(formData), now: new Date() });
     if (!result.ok) return { error: BOOKING_COPY[await getLocale()].refusals[result.reason] };

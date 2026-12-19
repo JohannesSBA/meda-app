@@ -7,6 +7,7 @@ export const ADMIN_NOTICES = [
   "unbanned",
   "account-deleted",
   "event-deleted",
+  "stopped-viewing",
   "self",
   "admin",
   "no-account",
@@ -23,7 +24,7 @@ export const ADMIN_NOTICES = [
 export type AdminNotice = (typeof ADMIN_NOTICES)[number];
 
 /** Notices that report something done, shown as a status; the rest are errors, shown as an alert. */
-export const ADMIN_DONE_NOTICES: ReadonlySet<AdminNotice> = new Set(["banned", "unbanned", "account-deleted", "event-deleted"]);
+export const ADMIN_DONE_NOTICES: ReadonlySet<AdminNotice> = new Set(["banned", "unbanned", "account-deleted", "event-deleted", "stopped-viewing"]);
 
 export function parseAdminNotice(value: unknown): AdminNotice | null {
   return typeof value === "string" && (ADMIN_NOTICES as readonly string[]).includes(value) ? (value as AdminNotice) : null;
@@ -55,6 +56,8 @@ const en = {
     banSubmit: "Ban account",
     unban: "Lift ban",
     unbanLabel: (name: string) => `Lift the ban on ${name}`,
+    viewAs: "View as",
+    viewAsLabel: (name: string) => `View Meda as ${name}`,
     delete: "Delete account",
     deleteLabel: (name: string) => `Delete the account of ${name}`,
     deleteHelp:
@@ -98,6 +101,7 @@ const en = {
     unbanned: "Ban lifted. They can sign in again.",
     "account-deleted": "Account deleted.",
     "event-deleted": "Event deleted. Its guests have been told.",
+    "stopped-viewing": "You're back in your own account.",
     self: "You can't do that to your own account.",
     admin: "Admins can't be banned or deleted here.",
     "no-account": "Meda doesn't know that account.",
@@ -112,6 +116,13 @@ const en = {
     cancelled: "That event was already cancelled.",
     started: "That event has started, so it stays on record.",
   } satisfies Record<AdminNotice, string>,
+  viewing: {
+    label: "Viewing as someone else",
+    text: (name: string) => `You're viewing Meda as ${name}.`,
+    limits: "Paying, booking, cancelling bookings, payout accounts, password changes and deleting the account are off. This ends by itself within an hour.",
+    stop: "Stop viewing",
+    blocked: "That's off while a Meda admin is viewing Meda as this person.",
+  },
   error: {
     title: "The admin page didn't load",
     body: "Something went wrong on our side and we've been told about it. Try again in a moment.",
@@ -145,6 +156,8 @@ export const ADMIN_COPY = defineCopies(en, {
     banSubmit: "መለያውን አግድ",
     unban: "እገዳውን አንሳ",
     unbanLabel: (name: string) => `በ${name} ላይ ያለውን እገዳ አንሳ`,
+    viewAs: "እንደ እሱ/እሷ ይመልከቱ",
+    viewAsLabel: (name: string) => `Medaን እንደ ${name} ይመልከቱ`,
     delete: "መለያውን ሰርዝ",
     deleteLabel: (name: string) => `የ${name}ን መለያ ሰርዝ`,
     deleteHelp: "እራሳቸው መለያቸውን ሲሰርዙ እንደሚሆነው መግቢያቸው፣ ቦታ ማስያዣዎቻቸው፣ የቡድን አባልነታቸው እና ማሳወቂያዎቻቸው ይሰረዛሉ። የሚያዘጋጇቸው ዝግጅቶች ይቀራሉ። ይህ ሊቀለበስ አይችልም።",
@@ -187,6 +200,7 @@ export const ADMIN_COPY = defineCopies(en, {
     unbanned: "እገዳው ተነስቷል። እንደገና መግባት ይችላሉ።",
     "account-deleted": "መለያው ተሰርዟል።",
     "event-deleted": "ዝግጅቱ ተሰርዟል። እንግዶቹ ተነግሯቸዋል።",
+    "stopped-viewing": "ወደ ራስዎ መለያ ተመልሰዋል።",
     self: "ይህን በራስዎ መለያ ላይ ማድረግ አይችሉም።",
     admin: "አስተዳዳሪዎች እዚህ ሊታገዱ ወይም ሊሰረዙ አይችሉም።",
     "no-account": "Meda ያንን መለያ አያውቀውም።",
@@ -199,6 +213,13 @@ export const ADMIN_COPY = defineCopies(en, {
     "no-event": "ያ ዝግጅት ከእንግዲህ የለም።",
     cancelled: "ያ ዝግጅት አስቀድሞ ተሰርዟል።",
     started: "ያ ዝግጅት ተጀምሯል፣ ስለዚህ በመዝገብ ይቀራል።",
+  },
+  viewing: {
+    label: "እንደ ሌላ ሰው በመመልከት ላይ",
+    text: (name: string) => `Medaን እንደ ${name} እየተመለከቱ ነው።`,
+    limits: "መክፈል፣ ቦታ መያዝ፣ ቦታ ማስያዣ መሰረዝ፣ የክፍያ መቀበያ መለያዎች፣ የይለፍ ቃል መቀየር እና መለያውን መሰረዝ ተዘግተዋል። ይህ በአንድ ሰዓት ውስጥ በራሱ ያበቃል።",
+    stop: "መመልከት አቁም",
+    blocked: "የMeda አስተዳዳሪ Medaን እንደዚህ ሰው እየተመለከተ ስለሆነ ይህ ተዘግቷል።",
   },
   error: {
     title: "የአስተዳዳሪ ገጹ አልተጫነም",

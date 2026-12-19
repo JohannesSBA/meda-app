@@ -154,4 +154,43 @@ test.describe("admin page", () => {
     await expect(me).toContainText("Admins can't be banned or deleted here.");
     await expect(me.locator("summary")).toHaveCount(0);
   });
+
+  test("an admin can open View as on someone, and while viewing, the banner shows and money and the account are off", async ({ browser }) => {
+    const adminContext = await browser.newContext();
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    const admin = await adminContext.newPage();
+    await admin.goto(`/admin?q=${encodeURIComponent(hostName)}`);
+    await expect(admin.getByRole("article", { name: hostName }).getByRole("button", { name: `View Meda as ${hostName}` })).toBeVisible();
+    await adminContext.close();
+
+    // Neon Auth can't be reached from the tests, so the viewing session is minted like signInAs does.
+    const title = `Viewed run ${tag}`;
+    const eventId = await addEvent(title);
+    const context = await browser.newContext();
+    await signInAs(context, { id: `viewed-${tag}`, name: "Hana Viewed", email: "hana@example.com", impersonatedBy: E2E_ADMIN_ID });
+    const page = await context.newPage();
+    await page.goto(`/events/${eventId}`);
+    const banner = page.getByRole("region", { name: "Viewing as someone else" });
+    await expect(banner).toContainText("You're viewing Meda as Hana Viewed.");
+    await expect(banner.getByRole("button", { name: "Stop viewing" })).toBeVisible();
+
+    await page.getByRole("button", { name: /^Book/ }).first().click();
+    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    const booked = await database.db.select().from(database.schema.bookings).where(eq(database.schema.bookings.eventId, eventId));
+    expect(booked).toEqual([]);
+
+    await page.goto("/settings");
+    await page.getByLabel("Current password").fill("old-secret-1");
+    await page.getByLabel("New password").fill("new-secret-1");
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    await context.close();
+  });
+
+  test("people using their own account see no banner", async ({ context, page }) => {
+    await signInAs(context, { id: `own-${tag}`, name: "Own Account", email: "own@example.com" });
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Viewing as someone else" })).toHaveCount(0);
+  });
 });

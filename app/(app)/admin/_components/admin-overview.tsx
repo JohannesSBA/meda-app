@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { banAccountAction, deleteAccountAction, deleteEventAction, unbanAccountAction } from "@/app/(app)/admin/actions";
+import { banAccountAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } from "@/app/(app)/admin/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { ADMIN_COPY, ADMIN_DONE_NOTICES, parseAdminNotice } from "@/lib/admin-copy";
 import type { AdminAccount, AdminEvent, AdminLogEntry } from "@/lib/admin/queries";
@@ -84,6 +84,13 @@ function AccountRow({ account, adminId, query, copy, locale }: { account: AdminA
           <p className="text-sm text-muted">{c.adminNote}</p>
         ) : (
           <div className="flex flex-wrap items-start gap-2">
+            <form action={viewAsAction}>
+              <input type="hidden" name="userId" value={account.userId} />
+              <input type="hidden" name="q" value={query} />
+              <ActionButton type="submit" variant="quiet" aria-label={c.viewAsLabel(account.name)}>
+                {c.viewAs}
+              </ActionButton>
+            </form>
             {account.ban ? (
               <form action={unbanAccountAction}>
                 <input type="hidden" name="userId" value={account.userId} />

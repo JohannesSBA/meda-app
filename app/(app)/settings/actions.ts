@@ -6,6 +6,7 @@ import { deleteAccountData } from "@/lib/account/queries";
 import { changeAccountPassword, deleteAccount, renameAccount, type AccountChange } from "@/lib/auth/account-settings";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDeleteAccount, parseName } from "@/lib/auth/forms";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { addPayoutAccount } from "@/lib/payouts/service";
 import { getDb } from "@/lib/db/client";
@@ -72,6 +73,8 @@ export const changePasswordAction = withErrorReporting(
   async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
     const userId = await requireUserId();
     const locale = await getLocale();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
     const parsed = parseChangePassword(formData, locale);
     if (!parsed.ok) return { error: parsed.error };
 
@@ -86,6 +89,8 @@ export const deleteAccountAction = withErrorReporting(
   async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
     const userId = await requireUserId();
     const locale = await getLocale();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
     const parsed = parseDeleteAccount(formData, locale);
     if (!parsed.ok) return { error: parsed.error };
 
@@ -118,6 +123,8 @@ export const addPayoutAccountAction = withErrorReporting(
   async (_previous: PayoutFormState, formData: FormData): Promise<PayoutFormState> => {
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
     const copy = SETTINGS_COPY[await getLocale()].payouts;
     const raw = { bankCode: formData.get("bankCode"), accountName: formData.get("accountName"), accountNumber: formData.get("accountNumber") };
     const result = await addPayoutAccount({ host: { id: user.id, name: user.name }, raw, now: new Date() });

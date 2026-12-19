@@ -3,10 +3,10 @@
 import { notFound, redirect } from "next/navigation";
 import type { AdminNotice } from "@/lib/admin-copy";
 import { isAdmin } from "@/lib/admin/rules";
-import { banAccount, deleteAccountAsAdmin, deleteEventAsAdmin, unbanAccount } from "@/lib/admin/service";
+import { banAccount, deleteAccountAsAdmin, deleteEventAsAdmin, startViewingAs, unbanAccount } from "@/lib/admin/service";
 import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
-import { ADMIN_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** The signed-in admin's id; anyone else, signed out too, gets the same 404 as a page that doesn't exist. */
 async function requireAdminId(): Promise<string> {
@@ -77,5 +77,19 @@ export const deleteEventAction = withErrorReporting(
       now: new Date(),
     });
     showNotice(formData, result.ok ? "event-deleted" : result.reason === "not-host" ? "no-event" : result.reason);
+  },
+);
+
+/**
+ * Starts viewing Meda as the person (issue #80, part 2) and opens their dashboard. The banner on
+ * every screen then says so and stops it. Admins only.
+ */
+export const viewAsAction = withErrorReporting(
+  (formData: FormData) => ({ operation: "admin.view_as_action", details: { target: formData.get("userId") } }),
+  async (formData: FormData): Promise<void> => {
+    const adminId = await requireAdminId();
+    const result = await startViewingAs({ adminId, userId: field(formData, "userId"), now: new Date() });
+    if (!result.ok) showNotice(formData, result.reason);
+    redirect(SIGNED_IN_ROUTES.dashboard);
   },
 );
