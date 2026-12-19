@@ -65,3 +65,10 @@ describe("createGroupAction", () => {
     expect(await db.select().from(groups)).toEqual([]);
   });
 });
+
+it("shows that a name is taken, keeping what was typed (issue #77)", async () => {
+  await expect(createGroupAction(null, form({ name: "Lions", kind: "team", area: "Bole" }))).rejects.toThrow(/^redirect:/);
+  const state = await createGroupAction(null, form({ name: " lions ", kind: "team", area: "Kirkos" }));
+  expect(state).toEqual({ error: "That name is taken. Try another.", values: { name: " lions ", kind: "team", area: "Kirkos" } });
+  expect(await db.select().from(groups)).toHaveLength(1);
+});

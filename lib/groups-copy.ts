@@ -36,6 +36,7 @@ const en = {
     errors: {
       nameRequired: "Give the group a name.",
       nameTooLong: "Keep the name to 60 characters or fewer.",
+      nameTaken: "That name is taken. Try another.",
       kindRequired: "Choose what kind of group it is.",
       areaTooLong: "Keep the area to 60 characters or fewer.",
     },
@@ -99,6 +100,7 @@ const en = {
       self: "To leave, use “Leave group” below.",
       organizer: "Organizers can't be removed. They can leave themselves.",
       "last-organizer": "Make someone else an organizer before you leave.",
+      "name-taken": "That name is taken. Try another.",
     },
   },
   join: {
@@ -153,6 +155,7 @@ export const GROUPS_COPY = defineCopies(en, {
     errors: {
       nameRequired: "ለቡድኑ ስም ይስጡት።",
       nameTooLong: "ስሙ ከ60 ቁምፊዎች መብለጥ የለበትም።",
+      nameTaken: "ይህ ስም ተይዟል። ሌላ ይሞክሩ።",
       kindRequired: "ምን ዓይነት ቡድን እንደሆነ ይምረጡ።",
       areaTooLong: "አካባቢው ከ60 ቁምፊዎች መብለጥ የለበትም።",
     },
@@ -216,6 +219,7 @@ export const GROUPS_COPY = defineCopies(en, {
       self: "ለመውጣት ከታች ያለውን “ከቡድኑ ውጣ” ይጠቀሙ።",
       organizer: "አስተባባሪዎችን ማስወገድ አይቻልም። ራሳቸው መውጣት ይችላሉ።",
       "last-organizer": "ከመውጣትዎ በፊት ሌላ ሰው አስተባባሪ ያድርጉ።",
+      "name-taken": "ይህ ስም ተይዟል። ሌላ ይሞክሩ።",
     },
   },
   join: {

@@ -4,6 +4,11 @@ import { inArray } from "drizzle-orm";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
+// Group names are unique across Meda (issue #77), so each worker uses its own.
+const tag = randomUUID().slice(0, 6);
+const RUN_CLUB = `Bole Tuesday run club ${tag}`;
+const SEVENS = `Kazanchis Thursday 7s ${tag}`;
+
 // Signed-out visitors never reach the group pages.
 for (const path of ["/my-groups", "/my-groups/00000000-0000-4000-8000-000000000000"]) {
   test(`sends signed-out visitors from ${path} to sign in`, async ({ page }) => {
@@ -30,24 +35,31 @@ test.describe("signed-in", () => {
     await page.goto("/my-groups");
     await expect(page.getByRole("heading", { name: "You're not in a group yet" })).toBeVisible();
 
-    await page.getByRole("textbox", { name: "Group name" }).fill("Bole Tuesday run club");
+    await page.getByRole("textbox", { name: "Group name" }).fill(RUN_CLUB);
     await page.getByRole("radio", { name: /Regular meetup/ }).check();
     await page.getByRole("textbox", { name: /Where do you usually meet/ }).fill("Bole");
     await page.getByRole("button", { name: "Start the group" }).click();
 
     await expect(page).toHaveURL(/\/my-groups\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bole Tuesday run club");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(RUN_CLUB);
     await expect(page.getByText("Meets in Bole")).toBeVisible();
 
     await page.getByRole("link", { name: "All your groups" }).click();
-    await expect(page.getByRole("link", { name: /Bole Tuesday run club/ })).toContainText("Regular meetup · Bole · 1 member");
+    await expect(page.getByRole("link", { name: RUN_CLUB })).toContainText("Regular meetup · Bole · 1 member");
+
+    // Nobody can start a second group with the same name, whatever its capitals or spaces.
+    await page.getByRole("textbox", { name: "Group name" }).fill(` ${RUN_CLUB.toUpperCase()} `);
+    await page.getByRole("radio", { name: /Regular meetup/ }).check();
+    await page.getByRole("button", { name: "Start the group" }).click();
+    await expect(page.getByText("That name is taken. Try another.")).toBeVisible();
+    await expect(page).toHaveURL(/\/my-groups$/);
   });
 
   test("hides a group from people outside it", async ({ context, page }) => {
     const { groups, groupMembers } = database.schema;
     const [group] = await database.db
       .insert(groups)
-      .values({ name: "Someone else's team", kind: "team", createdBy: ownerId })
+      .values({ name: `Someone else's team ${tag}`, kind: "team", createdBy: ownerId })
       .returning({ id: groups.id });
     await database.db.insert(groupMembers).values({ groupId: group.id, userId: ownerId, role: "organizer" });
 
@@ -55,7 +67,7 @@ test.describe("signed-in", () => {
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
     await page.goto(`/my-groups/${group.id}`);
     await expect(page.getByText("This page could not be found.")).toBeVisible();
-    await expect(page.getByText("Someone else's team")).toHaveCount(0);
+    await expect(page.getByText(`Someone else's team ${tag}`)).toHaveCount(0);
   });
 });
 
@@ -77,7 +89,7 @@ test.describe("invites and group games", () => {
     await signInAs(organizer, { id: organizerId, name: "Haile Gebrselassie", email: "haile@example.com" });
     const host = await organizer.newPage();
     await host.goto("/my-groups");
-    await host.getByRole("textbox", { name: "Group name" }).fill("Kazanchis Thursday 7s");
+    await host.getByRole("textbox", { name: "Group name" }).fill(SEVENS);
     await host.getByRole("radio", { name: /Team/ }).check();
     await host.getByRole("button", { name: "Start the group" }).click();
     await expect(host).toHaveURL(/\/my-groups\/[0-9a-f-]{36}$/);
@@ -92,9 +104,9 @@ test.describe("invites and group games", () => {
     await expect(friend).toHaveURL(new RegExp(`/auth/sign-in\\?next=${encodeURIComponent(invitePath)}$`));
     await signInAs(friendContext, { id: friendId, name: "Meseret Defar", email: "meseret@example.com" });
     await friend.goto(invitePath);
-    await expect(friend.getByRole("heading", { level: 1 })).toHaveText("Join Kazanchis Thursday 7s");
+    await expect(friend.getByRole("heading", { level: 1 })).toHaveText(`Join ${SEVENS}`);
     await friend.getByRole("button", { name: "Join group" }).click();
-    await expect(friend.getByRole("heading", { level: 1 })).toHaveText("Kazanchis Thursday 7s");
+    await expect(friend.getByRole("heading", { level: 1 })).toHaveText(SEVENS);
     await expect(friend.getByRole("region", { name: "Members" })).toContainText("Meseret Defar (you)");
 
     // The organizer schedules a members-only game.
@@ -102,7 +114,7 @@ test.describe("invites and group games", () => {
     await expect(host.getByRole("region", { name: "Members" })).toContainText("Meseret Defar");
     await organizer.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
     await host.getByRole("link", { name: "Schedule an event" }).click();
-    await expect(host.getByText("Members of Kazanchis Thursday 7s hear about it as soon as you publish.")).toBeVisible();
+    await expect(host.getByText(`Members of ${SEVENS} hear about it as soon as you publish.`)).toBeVisible();
     await host.getByLabel("Name", { exact: true }).fill("Thursday 7s");
     await host.getByLabel("Type", { exact: true }).selectOption("7-a-side");
     await host.getByLabel("Venue", { exact: true }).fill("Kazanchis turf");
@@ -115,7 +127,7 @@ test.describe("invites and group games", () => {
     await host.getByRole("checkbox", { name: /Only group members can book/ }).check();
     await host.getByRole("button", { name: "Publish event" }).click();
     await expect(host.getByRole("heading", { level: 1 })).toHaveText("Thursday 7s");
-    await expect(host.getByText("Kazanchis Thursday 7s (members only)")).toBeVisible();
+    await expect(host.getByText(`${SEVENS} (members only)`)).toBeVisible();
     const gamePath = new URL(host.url()).pathname;
 
     // The friend hears about it and can book; an outsider can't.

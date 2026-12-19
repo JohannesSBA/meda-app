@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
-import { createGroup as insertGroup } from "@/lib/groups/queries";
+import { startGroup as insertGroup } from "@/lib/groups/queries";
 import { parseNewGroup, type NewGroupFormState } from "@/lib/groups/rules";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
+import { GROUPS_COPY } from "@/lib/groups-copy";
 
 function typed(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -36,7 +37,11 @@ export const createGroupAction = withErrorReporting(
       return { error: parsed.error, values: { name: typed(formData, "name"), kind: typed(formData, "kind"), area: typed(formData, "area") } };
     }
 
-    const id = await createGroup(getDb(), { userId: user.id, input: parsed.input });
-    redirect(`${SIGNED_IN_ROUTES.myGroups}/${id}`);
+    const started = await createGroup(getDb(), { userId: user.id, input: parsed.input });
+    if (!started.ok) {
+      const errors = GROUPS_COPY[await getLocale()].form.errors;
+      return { error: errors.nameTaken, values: { name: typed(formData, "name"), kind: typed(formData, "kind"), area: typed(formData, "area") } };
+    }
+    redirect(`${SIGNED_IN_ROUTES.myGroups}/${started.groupId}`);
   },
 );

@@ -176,6 +176,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "A group is people who meet again and again: a team, a run club or a weekly class.",
             "Whoever starts a group is its organizer. Organizers can invite people with a link, replace the link so the old one stops working, and schedule events for the group. Members are notified of each one.",
             "The last organizer can't leave a group while other people are still in it.",
+            "No two groups share a name, ignoring capital letters and spaces at the ends. Groups that already shared one before this rule kept it for the oldest group; the others got a number after their name, such as \u201c(2)\u201d, and their organizers can rename them.",
           ],
         },
       ],
@@ -188,7 +189,6 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Group names will be unique, ignoring capital letters and spaces at the ends.",
             "Events and groups will have pictures.",
             "Meda admins will be able to mark a group as verified. Only admins can give or remove the badge.",
           ],

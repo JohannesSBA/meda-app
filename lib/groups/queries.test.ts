@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { groupMembers, groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { Database } from "@/lib/db/client";
-import { createGroup, getGroupForMember, listMyGroups } from "@/lib/groups/queries";
+import { createGroup, getGroupForMember, listMyGroups, startGroup } from "@/lib/groups/queries";
 import { PAGE_SIZE } from "@/lib/pagination";
 
 const ME = "user-me";
@@ -81,5 +81,31 @@ describe("groups in the database", () => {
   it("refuses to work without a person", async () => {
     await expect(listMyGroups(db, { userId: "", page: 1 })).rejects.toThrow(/signed-in person/);
     await expect(createGroup(db, { userId: "", input: { name: "x", kind: "team", area: "" } })).rejects.toThrow();
+  });
+
+  describe("unique names (issue #77)", () => {
+    const lions = { name: "Bole Lions", kind: "team" as const, area: "Bole" };
+
+    it("refuses a name another group has, ignoring case and outer spaces", async () => {
+      expect(await startGroup(db, { userId: ME, input: lions })).toMatchObject({ ok: true });
+      expect(await startGroup(db, { userId: SOMEONE, input: { ...lions, name: "  bole LIONS " } })).toEqual({ ok: false, reason: "name-taken" });
+      expect(await startGroup(db, { userId: SOMEONE, input: { ...lions, name: "Bole Lions FC" } })).toMatchObject({ ok: true });
+      expect(await db.select().from(groups)).toHaveLength(2);
+    });
+
+    it("lets only one of two people starting the same name at once have it", async () => {
+      const results = await Promise.all([
+        startGroup(db, { userId: ME, input: lions }),
+        startGroup(db, { userId: SOMEONE, input: { ...lions, name: "bole lions" } }),
+      ]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, reason: "name-taken" }]);
+      // The refused one left no organizer row behind.
+      expect(await db.select().from(groupMembers)).toHaveLength(1);
+    });
+
+    it("still fails loudly on other database errors", async () => {
+      await expect(startGroup(db, { userId: ME, input: { ...lions, kind: "not-a-kind" as never } })).rejects.toThrow();
+    });
   });
 });
