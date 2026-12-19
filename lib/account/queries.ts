@@ -19,21 +19,24 @@ import { markRefundDue } from "@/lib/payments/queries";
  * method even though the account is gone. Returns those payments' tx_refs for the caller to
  * alert the owner about.
  *
- * One transaction: it first locks the events of those bookings, in id order (event before
- * booking, as booking does), then the person's groups, in id order, as lib/groups/members.ts
- * does for one group, so nobody leaves or is promoted while we pick the new organizer.
+ * One transaction, locking in the order the rest of Meda does: first the person's groups (and
+ * groups they verified as an admin), in id order, as lib/groups/members.ts does for one group, so
+ * nobody leaves or is promoted while we pick the new organizer; then the events of those
+ * bookings, in id order; then bookings and payments. Groups come before events because deleting
+ * a group locks it and then updates its events (events.group_id is set null).
  * Every new table keyed by a user id should be added here.
  */
 export async function deleteAccountData(db: Database, { userId, now }: { userId: string; now: Date }): Promise<{ refundDue: string[] }> {
   if (!userId) throw new Error("deleteAccountData needs the person's id");
   return db.transaction(async (tx) => {
-    const refundDue = await cancelUpcomingBookings(tx, { userId, now });
     await tx.execute(sql`
       select ${groups.id} from ${groups}
       where ${groups.id} in (select ${groupMembers.groupId} from ${groupMembers} where ${groupMembers.userId} = ${userId})
+        or ${groups.verifiedBy} = ${userId}
       order by ${groups.id}
       for update
     `);
+    const refundDue = await cancelUpcomingBookings(tx, { userId, now });
     await removeEverything(tx, userId);
     // An admin who verified groups leaves: the groups stay verified, without who did it (issue #79).
     // Its own statement, after the deletes, so it never touches a row they just removed.

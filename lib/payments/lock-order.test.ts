@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, payments } from "@/lib/db/schema";
+import { bookings, events, groupMembers, groups, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { PaymentGateway } from "@/lib/payments/chapa";
 import { confirmPayment } from "@/lib/payments/checkout";
@@ -31,6 +31,7 @@ function lockSequence(): string[] {
       if (!locks) return null;
       if (/^update "payments"|from "payments".*for update/.test(lower)) return "payments";
       if (/from "events".*for update/.test(lower)) return "events";
+      if (/from "groups".*for update/.test(lower)) return "groups";
       if (lower.startsWith("with ") && lower.includes('update "payments"')) return "payments";
       return null;
     })
@@ -61,6 +62,7 @@ describe("event before payment", () => {
     await db.delete(payments);
     await db.delete(bookings);
     await db.delete(events);
+    await db.delete(groups);
     queries.length = 0;
   });
 
@@ -75,12 +77,17 @@ describe("event before payment", () => {
     expect(lockSequence().slice(0, 2)).toEqual(["events", "payments"]);
   });
 
-  it("deleting an account locks its events before touching its payments", async () => {
+  it("deleting an account locks its groups, then its events, before touching its payments", async () => {
+    // Codex on PR 115: deleting a group locks it, then updates its events (group_id set null), so
+    // account deletion must lock the person's groups before the events of their bookings.
     await seedHeldBooking(TX_2);
+    const [{ id: groupId }] = await db.insert(groups).values({ name: "Runners", kind: "club", area: "Bole", inviteCode: "c".repeat(32), createdBy: GUEST }).returning({ id: groups.id });
+    await db.insert(groupMembers).values({ groupId, userId: GUEST, role: "organizer" });
+    await db.update(events).set({ groupId });
     queries.length = 0;
     await deleteAccountData(db, { userId: GUEST, now: NOW });
     const sequence = lockSequence();
-    expect(sequence[0]).toBe("events");
+    expect(sequence.slice(0, 2)).toEqual(["groups", "events"]);
     expect(sequence).toContain("payments");
   });
 });
