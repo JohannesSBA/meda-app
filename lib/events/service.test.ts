@@ -11,7 +11,7 @@ let close: () => Promise<void>;
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 
-const { hostEvent, loadEventDetails } = await import("@/lib/events/service");
+const { hostEvent, loadEventDetails, loadHostCard } = await import("@/lib/events/service");
 
 const input = {
   title: "Friday night 5-a-side",
@@ -45,7 +45,8 @@ describe("hostEvent", () => {
     if (!result.ok) throw new Error("expected the event to be stored");
 
     const details = await loadEventDetails(result.eventId);
-    expect(details).toMatchObject({ hostName: "Abebe Bikila", spotsTaken: 0, event: { ...input, organizerId: "host-1" } });
+    expect(details).toMatchObject({ spotsTaken: 0, event: { ...input, organizerId: "host-1" } });
+    expect(await loadHostCard("host-1")).toMatchObject({ name: "Abebe Bikila", eventsHosted: 0 });
   });
 
   it("keeps nothing when the insert fails", async () => {

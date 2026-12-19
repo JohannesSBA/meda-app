@@ -87,3 +87,8 @@ export function formatLongDate(iso: string, locale: Locale = DEFAULT_LOCALE, tim
 export function formatMonthYear(iso: string, locale: Locale = DEFAULT_LOCALE, timeZone = ADDIS_ABABA_TIME_ZONE): string {
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "long", year: "numeric", timeZone }).format(new Date(iso));
 }
+
+/** A whole count with the reader's digit grouping: "1,250". */
+export function formatCount(count: number, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.NumberFormat(INTL_LOCALES[locale], { maximumFractionDigits: 0 }).format(count);
+}

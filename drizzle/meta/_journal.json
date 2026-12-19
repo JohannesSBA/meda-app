@@ -148,6 +148,13 @@
       "when": 1797644510307,
       "tag": "0020_add_host_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797694556789,
+      "tag": "0021_add_profile_created_at",
+      "breakpoints": true
     }
   ]
 }

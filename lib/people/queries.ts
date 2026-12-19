@@ -18,7 +18,7 @@ export async function rememberPerson(
   const address = email?.trim() || null;
   await db
     .insert(userProfiles)
-    .values({ userId, name: trimmed, email: address, updatedAt: now })
+    .values({ userId, name: trimmed, email: address, createdAt: now, updatedAt: now })
     .onConflictDoUpdate({
       target: userProfiles.userId,
       // An action without an email (renaming, say) keeps the one already known.

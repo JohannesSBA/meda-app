@@ -38,9 +38,8 @@ describe("getEventDetails", () => {
     await close();
   });
 
-  it("returns the event, the host's name and the spots held by live bookings (not cancelled or expired holds)", async () => {
+  it("returns the event and the spots held by live bookings (not cancelled or expired holds)", async () => {
     const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
-    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
     await db.insert(bookings).values([
       { eventId: id, userId: "a", spots: 2, status: "confirmed" },
       { eventId: id, userId: "b", spots: 3, status: "pending" },
@@ -51,14 +50,13 @@ describe("getEventDetails", () => {
     const details = await getEventDetails(db, id, now);
 
     expect(details?.event.title).toBe("Saturday 5-a-side");
-    expect(details?.hostName).toBe("Abebe Bikila");
     expect(details?.spotsTaken).toBe(5);
   });
 
-  it("has no host name when Meda doesn't know the host, and 0 spots taken without bookings", async () => {
+  it("has 0 spots taken without bookings", async () => {
     const [{ id }] = await db.insert(events).values({ ...game, organizerId: null }).returning({ id: events.id });
 
-    expect(await getEventDetails(db, id, now)).toMatchObject({ hostName: null, spotsTaken: 0 });
+    expect(await getEventDetails(db, id, now)).toMatchObject({ spotsTaken: 0 });
   });
 
   it("returns null for an unknown or malformed id", async () => {

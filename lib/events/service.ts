@@ -5,6 +5,7 @@ import { getDb, type Database } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import type { NewEventField, NewEventInput } from "@/lib/events/new-event";
 import { checkHostCanSell } from "@/lib/hosts/check";
+import { getHostCard } from "@/lib/hosts/card-queries";
 import { getEventDetails, insertEvent } from "@/lib/events/queries";
 import { appUrl } from "@/lib/app-url";
 import { appEmailSender } from "@/lib/email/app-sender";
@@ -28,6 +29,18 @@ export const loadEventDetails = cache(
       // Spots held depend on the clock (pending holds expire), so read it at request time.
       await io();
       return getEventDetails(getDb(), eventId, new Date());
+    },
+  ),
+);
+
+/** The host card for an event page (issue #84): who hosts it and their track record on Meda. */
+export const loadHostCard = cache(
+  withErrorReporting(
+    (hostId: string) => ({ operation: "events.host_card", details: { hostId } }),
+    async (hostId: string) => {
+      // "Events hosted" counts events that have ended, which depends on the clock.
+      await io();
+      return getHostCard(getDb(), hostId, new Date());
     },
   ),
 );

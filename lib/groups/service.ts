@@ -15,7 +15,7 @@ import {
   resetInviteCode,
   type GroupMember,
 } from "@/lib/groups/members";
-import { getGroupForMember, listGroupsForAdmin, setGroupVerified, type MyGroup } from "@/lib/groups/queries";
+import { getGroupForMember, isMemberOf, listGroupsForAdmin, setGroupVerified, type MyGroup } from "@/lib/groups/queries";
 import type { NewGroupInput } from "@/lib/groups/rules";
 import { joinPath } from "@/lib/routes";
 
@@ -43,6 +43,12 @@ export const loadGroupPage = withErrorReporting(
     ]);
     return { group, members, games, inviteUrl: group.role === "organizer" ? appUrl(joinPath(group.inviteCode)) : null };
   },
+);
+
+/** Whether `userId` belongs to the group, so a page only links members to it (its page 404s for anyone else). */
+export const loadIsGroupMember = withErrorReporting(
+  ({ groupId, userId }: { groupId: string; userId: string }) => ({ operation: "groups.is_member", userId, details: { groupId } }),
+  async ({ groupId, userId }: { groupId: string; userId: string }): Promise<boolean> => isMemberOf(getDb(), { groupId, userId }),
 );
 
 export const loadInvite = withErrorReporting(
