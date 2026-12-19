@@ -204,6 +204,11 @@ export async function reviewPayout(
   { payoutId, adminId, release, now }: { payoutId: string; adminId: string; release: boolean; now: Date },
 ): Promise<{ payout: HostPayoutRow; refundsOwed: number } | null> {
   if (!isUuid(payoutId)) return null;
+  // Event first, then the payout row: the order account deletion and checkout use, so none of
+  // them can deadlock with this. A payout's event never changes, so reading it unlocked is safe.
+  const [target] = await tx.select({ eventId: hostPayouts.eventId }).from(hostPayouts).where(eq(hostPayouts.id, payoutId));
+  if (!target) return null;
+  if (target.eventId) await tx.select({ id: events.id }).from(events).where(eq(events.id, target.eventId)).for("update");
   const [row] = await tx
     .update(hostPayouts)
     .set({ status: release ? "due" : "cancelled", reviewedBy: adminId, reviewedAt: now, updatedAt: now })
@@ -212,9 +217,8 @@ export async function reviewPayout(
   if (!row) return null;
   // Stopping means the event didn't happen: the guests' money is theirs again, and goes on the
   // refunds list. The event is over, so cancelling it (which refunds too) is no longer possible.
+  // The event lock above also keeps a payment settling right now from slipping past as paid.
   if (release || !row.eventId) return { payout: row, refundsOwed: 0 };
-  // Lock the event like checkout does, so a payment settling right now can't slip past as paid.
-  await tx.select({ id: events.id }).from(events).where(eq(events.id, row.eventId)).for("update");
   const owed = await tx
     .update(payments)
     .set({ status: "refund_due", updatedAt: now })

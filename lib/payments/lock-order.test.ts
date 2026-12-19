@@ -3,10 +3,11 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, groupMembers, groups, payments } from "@/lib/db/schema";
+import { bookings, events, groupMembers, groups, hostPayouts, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import type { PaymentGateway } from "@/lib/payments/chapa";
 import { confirmPayment } from "@/lib/payments/checkout";
+import { reviewPayout } from "@/lib/payouts/queries";
 
 /**
  * Every path that locks both an event and a payment must lock the event first, or two of them
@@ -33,6 +34,7 @@ function lockSequence(): string[] {
       if (/^update "payments"|from "payments".*for update/.test(lower)) return "payments";
       if (/from "events".*for update/.test(lower)) return "events";
       if (/from "groups".*for update/.test(lower)) return "groups";
+      if (lower.startsWith('update "host_payouts"')) return "host_payouts";
       if (lower.startsWith("with ") && lower.includes('update "payments"')) return "payments";
       return null;
     })
@@ -60,6 +62,7 @@ async function seedHeldBooking(txRef: string) {
 
 describe("event before payment", () => {
   beforeEach(async () => {
+    await db.delete(hostPayouts);
     await db.delete(payments);
     await db.delete(bookings);
     await db.delete(events);
@@ -76,6 +79,19 @@ describe("event before payment", () => {
     queries.length = 0;
     expect((await confirmPayment(db, gateway, { txRef: TX_1, now: NOW })).outcome).toBe("paid");
     expect(lockSequence().slice(0, 2)).toEqual(["events", "payments"]);
+  });
+
+  it("reviewing a payout locks its event before the payout row", async () => {
+    // Codex on PR 115: account deletion locks a host's group events, then updates their payouts.
+    await seedHeldBooking(TX_1);
+    const [{ id: eventId }] = await db.select({ id: events.id }).from(events);
+    const [{ id: payoutId }] = await db
+      .insert(hostPayouts)
+      .values({ eventId, hostId: "user-host", amountSantim: 47500, feeSantim: 2500, status: "review", reviewReason: "few-check-ins", dueAt: NOW })
+      .returning({ id: hostPayouts.id });
+    queries.length = 0;
+    expect(await reviewPayout(db, { payoutId, adminId: "admin", release: false, now: NOW })).toMatchObject({ payout: { status: "cancelled" } });
+    expect(lockSequence().slice(0, 2)).toEqual(["events", "host_payouts"]);
   });
 
   it("deleting an account locks its groups' events with its booked events, in one ordered statement", async () => {
