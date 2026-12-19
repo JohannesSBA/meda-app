@@ -87,7 +87,8 @@ export async function makeGalleryCover(
   { owner, userId, pictureId }: { owner: PictureOwner; userId: string; pictureId: string },
 ): Promise<GalleryChangeResult> {
   if (!(await canEditGallery(db, owner, userId))) return { ok: false, reason: "not-allowed" };
-  return (await setGalleryCover(db, { owner, pictureId })) ? { ok: true } : { ok: false, reason: "no-picture" };
+  const result = await setGalleryCover(db, { owner, userId, pictureId });
+  return result === "ok" ? { ok: true } : { ok: false, reason: result };
 }
 
 /** The gallery as pages show it: cover first. Empty while storage is off (there is nowhere to read from). */

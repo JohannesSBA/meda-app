@@ -120,20 +120,27 @@ export async function detachGalleryPicture(
   });
 }
 
-/** Makes this picture the gallery's cover. False when the picture isn't in this gallery. */
-export async function setGalleryCover(db: Database, { owner, pictureId }: { owner: PictureOwner; pictureId: string }): Promise<boolean> {
-  if (!isUuid(pictureId) || !isUuid(owner.id)) return false;
+/**
+ * Makes this picture the gallery's cover, if `userId` may still edit the gallery once it is locked
+ * (an organizer who leaves meanwhile takes the same lock). "no-picture" when it isn't in this gallery.
+ */
+export async function setGalleryCover(
+  db: Database,
+  { owner, userId, pictureId }: { owner: PictureOwner; userId: string; pictureId: string },
+): Promise<"ok" | "not-allowed" | "no-picture"> {
+  if (!isUuid(pictureId) || !isUuid(owner.id)) return "no-picture";
   return db.transaction(async (tx) => {
-    if (!(await lockOwner(tx, owner))) return false;
+    if (!(await lockOwner(tx, owner))) return "no-picture";
+    if (!(await canEditGallery(tx, owner, userId))) return "not-allowed";
     const [picture] = await tx
       .select({ id: galleryPictures.id })
       .from(galleryPictures)
       .where(and(eq(galleryPictures.id, pictureId), eq(ownerColumn(owner), owner.id)));
-    if (!picture) return false;
+    if (!picture) return "no-picture";
     // Unset first: the unique index allows one cover per gallery at every moment.
     await tx.update(galleryPictures).set({ isCover: false }).where(and(eq(ownerColumn(owner), owner.id), eq(galleryPictures.isCover, true)));
     await tx.update(galleryPictures).set({ isCover: true }).where(eq(galleryPictures.id, pictureId));
-    return true;
+    return "ok";
   });
 }
 

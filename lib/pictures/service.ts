@@ -14,20 +14,36 @@ import type { PictureOwner } from "@/lib/pictures/rules";
 import { pictureStorageConfig, type PictureStorageConfig } from "@/lib/pictures/store-config";
 import { pictureStoreFor } from "@/lib/pictures/store";
 
+/** Why the storage settings were refused, if they were; reported once, on first use. */
+let storageConfigError: unknown = null;
+
 /**
  * Picture storage as the environment sets it up (lib/pictures/store-config.ts). Half-set storage
- * keys turn uploads off and log why, rather than taking every page down.
+ * keys turn uploads off rather than taking every page down, and the owner is told (below).
  */
 export const PICTURE_STORAGE: PictureStorageConfig = (() => {
   try {
     return pictureStorageConfig(process.env);
   } catch (error) {
     console.error(error);
+    storageConfigError = error;
     return { driver: "off" };
   }
 })();
 
+/**
+ * Sends the refused-settings error to error reporting the first time pictures are used in this
+ * process: at module load there's no request yet, and the build reads this module too.
+ */
+function reportStorageConfigOnce(): void {
+  if (storageConfigError === null) return;
+  const error = storageConfigError;
+  storageConfigError = null;
+  void reportError(error, { operation: "pictures.config", details: { fallback: "storage off" } });
+}
+
 function deps(): GalleryDeps {
+  reportStorageConfigOnce();
   const db = getDb();
   return {
     db,

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { setGalleryCover } from "@/lib/pictures/queries";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
@@ -195,6 +196,14 @@ describe("galleries", () => {
     expect(result).toEqual({ ok: false, reason: "not-allowed" });
     expect(await db.select().from(galleryPictures)).toEqual([]);
     expect(memory.files.size).toBe(0);
+  });
+
+  it("won't change the cover for an organizer who left after the first check", async () => {
+    await upload(group, ORGANIZER);
+    const [picture] = await loadGallery(deps, group);
+    await db.update(groupMembers).set({ role: "member" }).where(eq(groupMembers.userId, ORGANIZER));
+    // makeGalleryCover checked before they left; the write rechecks once it holds the group's lock.
+    expect(await setGalleryCover(db, { owner: group, userId: ORGANIZER, pictureId: picture.id })).toBe("not-allowed");
   });
 
   it("cleans up a deleted group's pictures in the next sweep", async () => {
