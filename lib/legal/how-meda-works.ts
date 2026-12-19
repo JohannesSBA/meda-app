@@ -212,7 +212,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           items: [
             "see every refund owed and send it through Chapa, or record one done by hand;",
             "find accounts, events and groups;",
-            "ban an account: the person is signed out everywhere, can't sign in, and their upcoming events are hidden and can't be booked. Admins can lift a ban, and the events show again;",
+            "ban an account: the person is signed out everywhere, can't sign in, and their upcoming events are hidden and can't be booked. A guest who was paying for one of those events at that moment is owed the money back instead of getting the booking. Admins can lift a ban, and the events show again;",
             "delete an account, as if the person deleted it themselves;",
             "delete an event. It works like the host cancelling it: guests are told and paid guests are owed a refund. Events that have started can't be deleted;",
             "verify groups.",
