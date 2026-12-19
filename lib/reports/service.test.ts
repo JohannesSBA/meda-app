@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { adminActions, bookings, eventReports, events, notifications, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { adminActions, bookings, eventReports, events, hostPayouts, notifications, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
 let db: Database;
@@ -47,6 +47,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   notifyOwner.mockClear();
+  await db.delete(hostPayouts);
   await db.delete(events);
   await db.delete(notifications);
   await db.delete(adminActions);
@@ -99,6 +100,23 @@ describe("reportEvent", () => {
     // A day later the limit starts again.
     const tomorrow = new Date(NOW.getTime() + 24 * 3_600_000 + 1);
     expect(await reportEvent({ userId: "a", eventId: others[4].id, reason: "other", note: "", now: tomorrow, policy })).toMatchObject({ ok: true });
+  });
+
+  it("sends a payout Meda already decided to pay back to an admin, but not one already sent", async () => {
+    const [{ id: other }] = await db.insert(events).values({ ...game, title: "Already paid" }).returning({ id: events.id });
+    await db.insert(hostPayouts).values([
+      { eventId, hostId: "host", amountSantim: 100, feeSantim: 5, status: "due", dueAt: NOW, reviewedBy: "admin", reviewedAt: NOW },
+      { eventId: other, hostId: "host", amountSantim: 100, feeSantim: 5, status: "paid", dueAt: NOW },
+    ]);
+    for (const guest of ["a", "b", "c"]) await book(guest);
+    for (const guest of ["a", "b", "c"]) await report(guest);
+    for (const guest of ["a", "b", "c"]) {
+      await db.insert(bookings).values({ eventId: other, userId: guest, spots: 1, status: "confirmed" });
+      await reportEvent({ userId: guest, eventId: other, reason: "fake", note: "", now: NOW, policy });
+    }
+    const rows = await db.select({ eventId: hostPayouts.eventId, status: hostPayouts.status, reason: hostPayouts.reviewReason, by: hostPayouts.reviewedBy }).from(hostPayouts);
+    expect(rows.find((row) => row.eventId === eventId)).toEqual({ eventId, status: "review", reason: "reported", by: null });
+    expect(rows.find((row) => row.eventId === other)).toMatchObject({ status: "paid", reason: null });
   });
 
   it("refuses a cancelled event", async () => {

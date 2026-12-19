@@ -9,8 +9,10 @@ import {
   dismissReports as dismissOpenReports,
   hasConfirmedBooking,
   hasReported,
+  holdPayoutForReports,
   insertReport,
   listReportedEvents,
+  lockReporter,
   openBookedReports,
   pauseSales,
   reportsSince,
@@ -58,6 +60,8 @@ export const reportEvent = withErrorReporting(
     if (!isUuid(eventId)) return { ok: false, reason: "not-found" };
 
     const outcome = await getDb().transaction(async (tx) => {
+      // The reporter first, so their daily count can't be read twice at once; then the event, as everywhere.
+      await lockReporter(tx, userId);
       const event = await lockEventForBooking(tx, eventId);
       const decision = decideReport({
         event,
@@ -70,6 +74,7 @@ export const reportEvent = withErrorReporting(
       const reporterBooked = await hasConfirmedBooking(tx, { eventId, userId });
       await insertReport(tx, { eventId, userId, input, reporterBooked, now });
       const paused = shouldPauseSales(await openBookedReports(tx, eventId), policy) && (await pauseSales(tx, { eventId, now }));
+      if (paused) await holdPayoutForReports(tx, { eventId, now });
       if (paused && event.organizerId) await notify(tx, { userId: event.organizerId, kind: "sales_paused", eventId });
       return { ok: true, paused, title: event.title } as const;
     });

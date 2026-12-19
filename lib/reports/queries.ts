@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, eventReports, events, userProfiles } from "@/lib/db/schema";
+import { bookings, eventReports, events, hostPayouts, userProfiles } from "@/lib/db/schema";
 import type { ReportInput, ReportReason } from "@/lib/reports/rules";
 
 /** Whether `userId` already reported the event (dismissed reports included: one report per person). */
@@ -44,6 +44,28 @@ export async function openBookedReports(db: Database, eventId: string): Promise<
     .from(eventReports)
     .where(and(eq(eventReports.eventId, eventId), isNull(eventReports.dismissedAt), eq(eventReports.reporterBooked, true)));
   return row?.count ?? 0;
+}
+
+/**
+ * Serializes one person's reports (issue #85): their reports on different events lock different
+ * event rows, so without this two at once could both pass the daily limit. Call first in the transaction.
+ */
+export async function lockReporter(tx: Database, userId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`event-report:${userId}`}))`);
+}
+
+/**
+ * A payout Meda already decided to send but hasn't (due, or a failed transfer to retry) goes back
+ * to an admin once the event is reported. One already being sent or paid can't be stopped here.
+ * Call under the event lock.
+ */
+export async function holdPayoutForReports(tx: Database, { eventId, now }: { eventId: string; now: Date }): Promise<boolean> {
+  const rows = await tx
+    .update(hostPayouts)
+    .set({ status: "review", reviewReason: "reported", reviewedBy: null, reviewedAt: null, updatedAt: now })
+    .where(and(eq(hostPayouts.eventId, eventId), inArray(hostPayouts.status, ["due", "failed"])))
+    .returning({ id: hostPayouts.id });
+  return rows.length > 0;
 }
 
 /** Pauses sales once; returns true only for the call that paused them, so the host is told once. */
