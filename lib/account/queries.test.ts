@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 
@@ -66,8 +66,18 @@ describe("deleteAccountData", () => {
     await db.insert(hostMessages).values([{ eventId: event.id, hostId: ME, body: "Mine" }, { eventId: event.id, hostId: SOMEONE, body: "Theirs" }]);
     const theirs = await createGroup(db, { userId: SOMEONE, input: { name: "Theirs", kind: "pickup", area: "" } });
     await db.insert(hostPayouts).values({ eventId: event.id, hostId: ME, amountSantim: 14250, feeSantim: 750, status: "review", reviewReason: "few-check-ins", dueAt: new Date(), reviewedBy: ME });
+    await db.insert(eventReports).values([
+      { eventId: event.id, reporterId: ME, reason: "fake", reporterBooked: true, dismissedAt: new Date(), dismissedBy: ME },
+      { eventId: event.id, reporterId: SOMEONE, reason: "unsafe", reporterBooked: false },
+    ]);
 
     await deleteAccountData(db, ME);
+
+    // Reports stay for admins, without who sent or dismissed them (issue #85).
+    expect(await db.select({ reporterId: eventReports.reporterId, dismissedBy: eventReports.dismissedBy, reason: eventReports.reason }).from(eventReports).orderBy(eventReports.reason)).toEqual([
+      { reporterId: null, dismissedBy: null, reason: "fake" },
+      { reporterId: SOMEONE, dismissedBy: null, reason: "unsafe" },
+    ]);
 
     expect(await db.select({ userId: bookings.userId }).from(bookings)).toEqual([{ userId: SOMEONE }]);
     expect((await db.select({ id: groups.id }).from(groups)).map((row) => row.id).sort()).toEqual([shared, theirs].sort());

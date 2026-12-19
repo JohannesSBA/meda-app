@@ -11,6 +11,7 @@ const facts = (overrides: Partial<PayoutFacts> = {}): PayoutFacts => ({
   paidSpots: 10,
   checkedInSpots: 8,
   hostBanned: false,
+  salesPaused: false,
   ...overrides,
 });
 
@@ -43,6 +44,7 @@ describe("decidePayout", () => {
     expect(decidePayout(facts({ checkedInSpots: 2 }), due, policy)).toEqual({ kind: "review", reason: "few-check-ins", dueAt: due });
     expect(decidePayout(facts({ paidSpots: 0, checkedInSpots: 0 }), due, policy)).toEqual({ kind: "review", reason: "few-check-ins", dueAt: due });
     expect(decidePayout(facts({ hostBanned: true }), due, policy)).toEqual({ kind: "review", reason: "host-banned", dueAt: due });
+    expect(decidePayout(facts({ salesPaused: true }), due, policy)).toEqual({ kind: "review", reason: "reported", dueAt: due });
   });
 
   it("never pays the host for a cancelled event, and does nothing when Meda holds nothing", () => {

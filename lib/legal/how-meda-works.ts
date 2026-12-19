@@ -148,7 +148,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         },
         {
           kind: "p",
-          text: "Held money is due 72 hours after the event ends, if at least 30% of its paid spots were scanned at the door. Otherwise an admin checks first.",
+          text: "Held money is due 72 hours after the event ends, if at least 30% of its paid spots were scanned at the door and guests haven't reported the event. Otherwise an admin checks first.",
         },
       ],
     },
@@ -168,6 +168,23 @@ export const HOW_MEDA_WORKS: LegalDocument = {
       ],
     },
     {
+      id: "reporting",
+      heading: "Reporting an event",
+      status: "live",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            "Anyone signed in, except the host, can report an event from its page: they pick what's wrong and can add a note. Each person can report an event once, and send up to 5 reports a day.",
+            "When 3 different guests holding a confirmed booking report an event, Meda pauses it: nobody can book or pay, a payment that finishes after that is owed back, and Meda holds the host's payout for an admin to check. Reports from people who didn't book are still read by admins but don't pause the event.",
+            "The host is told that sales are paused, and when they reopen, but never who reported.",
+            "Admins see every open report with the reporter's name, whether they booked, the reason and the note. They can dismiss the reports, which reopens sales, or remove the event, which works like the host cancelling it and owes every paid guest a refund.",
+            "Hosts who are paid at checkout get their share straight away, so a pause can't hold money that was already sent to them.",
+          ],
+        },
+      ],
+    },
+    {
       id: "safety",
       heading: "Protection from fake events",
       status: "building",
@@ -177,7 +194,6 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           kind: "list",
           items: [
             "A verified phone number before a host can sell paid tickets.",
-            "A \"Report this event\" button. Reports from several guests who booked pause ticket sales and the host's payout until an admin looks at it. The host isn't told who reported.",
             "Review of paid events that look risky before they go live, for example a brand-new account selling expensive tickets, or a date or place changed after tickets sold.",
             "A buyer guarantee: a full refund if an event doesn't happen or isn't as described.",
           ],
@@ -213,6 +229,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           items: [
             "Your sign-in, name, picture, bookings, group memberships and notifications are deleted.",
             "Records of payments you made are kept, because they are money records, but your name and email are removed from them.",
+            "Reports you sent about events are kept for Meda's admins, without your name.",
             "If you were the only organizer of a group, the member who has been in it longest becomes its organizer. A group with no one else in it is deleted, with its pictures.",
             "Events you host stay up, so other people's bookings aren't lost.",
           ],
@@ -234,6 +251,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "delete an account, as if the person deleted it themselves;",
             "delete an event. It works like the host cancelling it: guests are told and paid guests are owed a refund. Events that have started can't be deleted;",
             "verify groups;",
+            "review reported events: dismiss the reports, or remove the event;",
             "view Meda as a person sees it, to help with a support request. A banner on every screen shows this is happening and has a button to stop. It ends by itself within an hour and can't be used on other admins. While it lasts, the admin can't pay, book, cancel bookings, add a payout account, change, message or cancel a hosted event, change the password or delete the account.",
           ],
         },
@@ -248,7 +266,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
       heading: "More admin tools",
       status: "building",
       blocks: [
-        { kind: "p", text: "Admins will also be able to verify hosts and review reported events." },
+        { kind: "p", text: "Admins will also be able to verify hosts." },
       ],
     },
     {

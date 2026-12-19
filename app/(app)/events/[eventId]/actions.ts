@@ -9,6 +9,8 @@ import { getLocale } from "@/lib/i18n/server";
 import { bookSpots, cancelMyBooking } from "@/lib/bookings/service";
 import { withErrorReporting } from "@/lib/errors";
 import { payForBooking } from "@/lib/payments/service";
+import { REPORT_COPY } from "@/lib/report-copy";
+import { reportEvent } from "@/lib/reports/service";
 
 /** What the booking form shows after a try: nothing, or why it didn't work. */
 export type BookingFormState = { error: string | null };
@@ -81,5 +83,30 @@ export const cancelBookingAction = withErrorReporting(
     if (!result.ok) return { error: BOOKING_COPY[await getLocale()].refusals[result.reason] };
     refresh();
     return { error: null };
+  },
+);
+
+/** What the report form shows after a try: nothing yet, sent, or why it didn't work. */
+export type ReportFormState = { sent: boolean; error: string | null };
+
+/** Sends the signed-in person's report on the event (issue #85). */
+export const reportEventAction = withErrorReporting(
+  { operation: "reports.report_action" },
+  async (_previous: ReportFormState, formData: FormData): Promise<ReportFormState> => {
+    const user = await getSignedInUser();
+    if (!user) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { sent: false, error: blocked };
+    const result = await reportEvent({
+      userId: user.id,
+      eventId: readEventId(formData),
+      reason: formData.get("reason"),
+      note: formData.get("note"),
+      now: new Date(),
+    });
+    if (!result.ok) return { sent: false, error: REPORT_COPY[await getLocale()].refusals[result.reason] };
+    // A report that paused sales changes what the page offers everyone.
+    if (result.paused) refresh();
+    return { sent: true, error: null };
   },
 );

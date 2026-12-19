@@ -20,6 +20,7 @@ const en = {
   reasons: {
     "few-check-ins": (scanned: string) => `Few tickets scanned at the door${scanned}`,
     "host-banned": () => "The host is banned",
+    reported: () => "Guests reported the event",
   } satisfies Record<PayoutReviewReason, (scanned: string) => string>,
   deletedEvent: "A deleted event",
   amount: (amount: string, fee: string) => `${amount} to the host (Meda's fee ${fee})`,
@@ -51,6 +52,7 @@ const am: typeof en = {
   reasons: {
     "few-check-ins": (scanned: string) => `በበሩ ላይ የተቃኙ ትኬቶች ጥቂት ናቸው${scanned}`,
     "host-banned": () => "አዘጋጁ ታግዷል",
+    reported: () => "እንግዶች ዝግጅቱን ሪፖርት አድርገዋል",
   },
   deletedEvent: "የተሰረዘ ዝግጅት",
   amount: (amount: string, fee: string) => `${amount} ለአዘጋጁ (የMeda ክፍያ ${fee})`,

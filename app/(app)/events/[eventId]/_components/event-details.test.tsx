@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, events, groupMembers, groups, hostMessages, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, bookings, eventReports, events, groupMembers, groups, hostMessages, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
 // A real (in-memory) database with every migration applied, and whoever is signed in.
@@ -11,7 +11,7 @@ const signedInUser = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
-vi.mock("@/app/(app)/events/[eventId]/actions", () => ({ bookSpotsAction: vi.fn(), cancelBookingAction: vi.fn(), payBookingAction: vi.fn() }));
+vi.mock("@/app/(app)/events/[eventId]/actions", () => ({ bookSpotsAction: vi.fn(), cancelBookingAction: vi.fn(), payBookingAction: vi.fn(), reportEventAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   notFound: () => {
@@ -126,6 +126,36 @@ describe("EventDetails", () => {
     const card = within(screen.getByRole("region", { name: "Your host" }));
     expect(card.getByText("A Meda host")).toBeInTheDocument();
     expect(card.queryByText("Events hosted")).not.toBeInTheDocument();
+  });
+
+  it("lets signed-in guests report the event, but not the host or signed-out visitors (issue #85)", async () => {
+    const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
+    await show(id);
+    expect(screen.queryByText("Report this event")).not.toBeInTheDocument();
+    cleanup();
+
+    signedInUser.mockResolvedValue({ id: "host", name: "Abebe Bikila", email: "abebe@example.com" });
+    await show(id);
+    expect(screen.queryByText("Report this event")).not.toBeInTheDocument();
+    cleanup();
+
+    signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "guest@example.com" });
+    await show(id);
+    expect(screen.getByText("Report this event")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "It looks fake or like a scam" })).toBeInTheDocument();
+    cleanup();
+
+    await db.insert(eventReports).values({ eventId: id, reporterId: "guest", reason: "fake", reporterBooked: false });
+    await show(id);
+    expect(screen.getByText("You reported this event. Meda will look into it.")).toHaveAttribute("role", "status");
+  });
+
+  it("offers no booking while reports have paused sales", async () => {
+    const [{ id }] = await db.insert(events).values({ ...game, salesPausedAt: new Date("2026-12-01T00:00:00Z") }).returning({ id: events.id });
+    signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "guest@example.com" });
+    await show(id);
+    expect(screen.getByText("Guests reported this event, so Meda paused bookings and payments while it looks into it.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Book/ })).not.toBeInTheDocument();
   });
 
   it("asks signed-out visitors to sign in to book", async () => {

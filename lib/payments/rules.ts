@@ -145,6 +145,8 @@ export function settlePaidBooking({
     priceSantim: number;
     /** An admin banned the host: their events take no new money. */
     hostBanned?: boolean;
+    /** Guests reported the event (issue #85): it takes no new money until an admin clears it. */
+    salesPausedAt?: Date | null;
   };
   chargedSpots: number;
   /** What this payment charged, in santim. */
@@ -157,6 +159,8 @@ export function settlePaidBooking({
   if (event.cancelledAt !== null) return "refund_due";
   // An admin banned the host: the money goes back rather than to a host Meda stopped trusting.
   if (event.hostBanned === true) return "refund_due";
+  // Sales were paused after the guest started paying: owe it back rather than sell into a reported event.
+  if (event.salesPausedAt) return "refund_due";
   if (alreadyPaid || booking.spots !== chargedSpots) return "refund_due";
   // The host changed the price after this checkout started: it no longer pays for the booking.
   if (chargedSantim < booking.spots * event.priceSantim) return "refund_due";

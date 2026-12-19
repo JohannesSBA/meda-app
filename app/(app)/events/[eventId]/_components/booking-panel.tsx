@@ -17,6 +17,7 @@ import { formatTime } from "@/lib/format";
  * cancel a used ticket (lib/bookings/queries.ts, markBookingCancelled). `booking` must already be live (lib/bookings/rules.ts, isLiveBooking) or null.
  * `locked` once the event has started: the booking is shown, without ways to change it.
  * `hostBanned` when an admin banned the host (issue #80): a held booking can be cancelled, not paid.
+ * `salesPaused` when guests reported the event (issue #85): no new bookings, and a hold can't be paid.
  */
 export function BookingPanel({
   eventId,
@@ -25,6 +26,7 @@ export function BookingPanel({
   booking,
   locked,
   hostBanned = false,
+  salesPaused = false,
   locale = DEFAULT_LOCALE,
 }: {
   eventId: string;
@@ -33,10 +35,11 @@ export function BookingPanel({
   booking: MyBooking | null;
   locked: boolean;
   hostBanned?: boolean;
+  salesPaused?: boolean;
   locale?: Locale;
 }) {
   const copy = BOOKING_COPY[locale];
-  if (!booking) return <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />;
+  if (!booking) return salesPaused ? <p className="text-base text-muted">{copy.salesPausedNote}</p> : <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />;
   const confirmed = booking.status === "confirmed";
   const checkedInAt = booking.checkedInAt;
   return (
@@ -63,6 +66,8 @@ export function BookingPanel({
         </Link>
       ) : locked ? null : hostBanned ? (
         <p className="text-base text-muted">{copy.hostBannedNote}</p>
+      ) : salesPaused ? (
+        <p className="text-base text-muted">{copy.salesPausedNote}</p>
       ) : (
         <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />
       )}

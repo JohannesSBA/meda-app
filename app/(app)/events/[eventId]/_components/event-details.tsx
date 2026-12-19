@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BookingPanel } from "@/app/(app)/events/[eventId]/_components/booking-panel";
 import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-action";
 import { HostCard } from "@/app/(app)/events/[eventId]/_components/host-card";
+import { ReportEventForm } from "@/app/(app)/events/[eventId]/_components/report-event-form";
 import { GalleryView } from "@/app/(app)/_components/gallery-view";
 import { getSignedInUser } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
@@ -13,6 +14,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
 import { loadEventDetails, loadHostCard, loadHostMessages } from "@/lib/events/service";
 import { loadIsGroupMember } from "@/lib/groups/service";
+import { loadHasReported } from "@/lib/reports/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { groupPath } from "@/lib/routes";
 import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
@@ -44,12 +46,15 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   if (details.hostBanned && !booking) notFound();
   const started = hasStarted(event, now);
   // The host's notes are for the people coming (issue #60), not for anyone browsing.
-  const [messages, pictures, host, inGroup] = await Promise.all([
+  // Signed-in people other than the host can report a live event (issue #85).
+  const canReport = user !== null && role !== "host" && event.cancelledAt === null;
+  const [messages, pictures, host, inGroup, reported] = await Promise.all([
     role === "host" || booking ? loadHostMessages(event.id) : Promise.resolve([]),
     loadPictures({ kind: "event", id: event.id }),
     event.organizerId ? loadHostCard(event.organizerId) : Promise.resolve(null),
     // A group's page is for its members only, so the host card links only them to it.
     event.groupId && user ? loadIsGroupMember({ groupId: event.groupId, userId: user.id }) : Promise.resolve(false),
+    canReport ? loadHasReported({ eventId: event.id, userId: user.id }) : Promise.resolve(false),
   ]);
   const group =
     event.groupId && groupName
@@ -97,11 +102,12 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
           <EventAction
             state={state}
             locale={locale}
-            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} locale={locale} />}
+            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} salesPaused={event.salesPausedAt !== null} locale={locale} />}
           />
         </div>
 
         <HostCard host={host} group={group} locale={locale} />
+        {canReport ? <ReportEventForm eventId={event.id} alreadyReported={reported} /> : null}
 
         {messages.length > 0 ? (
           <section aria-labelledby="host-messages" className="grid gap-3">

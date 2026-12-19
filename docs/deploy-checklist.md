@@ -51,6 +51,8 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
       `MEDA_PAYOUT_MIN_CHECK_IN_PERCENT`; owner confirmed 2026-12-19). Leave both unset to use them.
 - [ ] New-host limits (`MEDA_NEW_HOST_TICKET_CAP` 50, `MEDA_NEW_HOST_SALES_CAP_ETB` 25000, `MEDA_HOST_CAP_GROWTH` 2):
       leave unset for the defaults, or change them and How Meda works ("Selling paid tickets") together.
+- [ ] Reported events (`MEDA_REPORT_PAUSE_THRESHOLD` 3, `MEDA_REPORTS_PER_DAY` 5): leave unset for the
+      defaults, or change them and How Meda works ("Reporting an event") together.
 
 ## 6. Maps (Geoapify) (owner)
 
@@ -81,6 +83,7 @@ Vercel → Project → Settings → Environment Variables → **Production**. Ev
 | `MEDA_FEE_PERCENT` | step 5 (optional, default 5) |
 | `MEDA_PAYOUT_DELAY_HOURS`, `MEDA_PAYOUT_MIN_CHECK_IN_PERCENT` | step 5 (optional, defaults 72 and 30) |
 | `MEDA_NEW_HOST_TICKET_CAP`, `MEDA_NEW_HOST_SALES_CAP_ETB`, `MEDA_HOST_CAP_GROWTH` | step 5 (optional, defaults 50, 25000 and 2) |
+| `MEDA_REPORT_PAUSE_THRESHOLD`, `MEDA_REPORTS_PER_DAY` | step 5 (optional, defaults 3 and 5) |
 | `TICKET_SIGNING_SECRET` | new: `openssl rand -base64 32`. Never change it after launch: old tickets stop scanning |
 | `ADMIN_USER_IDS` | your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users). Then choose **Make admin** next to your account in Auth → Users, or banning from /admin is refused |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
