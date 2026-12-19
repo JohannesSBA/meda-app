@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, groupMembers, groups, hostMessages, hostPayoutAccounts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { bookings, events, groupMembers, groups, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 
@@ -64,6 +64,7 @@ describe("deleteAccountData", () => {
     await db.insert(hostPayoutAccounts).values([{ userId: ME, ...payout }, { userId: SOMEONE, ...payout }]);
     await db.insert(hostMessages).values([{ eventId: event.id, hostId: ME, body: "Mine" }, { eventId: event.id, hostId: SOMEONE, body: "Theirs" }]);
     const theirs = await createGroup(db, { userId: SOMEONE, input: { name: "Theirs", kind: "pickup", area: "" } });
+    await db.insert(hostPayouts).values({ eventId: event.id, hostId: ME, amountSantim: 14250, feeSantim: 750, status: "review", reviewReason: "few-check-ins", dueAt: new Date(), reviewedBy: ME });
 
     await deleteAccountData(db, ME);
 
@@ -85,6 +86,10 @@ describe("deleteAccountData", () => {
     ).toEqual([
       { txRef: "meda-mine", userId: null, payerEmail: null, bookingId: null },
       { txRef: "meda-theirs", userId: SOMEONE, payerEmail: "s@example.com", bookingId: null },
+    ]);
+    // Payouts stay as money records, without the host or the reviewing admin (issue #82).
+    expect(await db.select({ hostId: hostPayouts.hostId, reviewedBy: hostPayouts.reviewedBy, amountSantim: hostPayouts.amountSantim }).from(hostPayouts)).toEqual([
+      { hostId: null, reviewedBy: null, amountSantim: 14250 },
     ]);
     // Their hosted event stays, with the other person's booking.
     expect(await db.select({ id: events.id }).from(events)).toHaveLength(1);

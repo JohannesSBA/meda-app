@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ADMIN_COPY } from "@/lib/admin-copy";
 import { ADMIN_GROUPS_COPY } from "@/lib/admin-groups-copy";
+import { ADMIN_PAYOUTS_COPY } from "@/lib/admin-payouts-copy";
 import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
 import { AUTH_COPY } from "@/lib/auth/copy";
@@ -25,6 +26,7 @@ import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
 const TRANSLATED: Record<string, Copies<unknown>> = {
   ADMIN_COPY,
   ADMIN_GROUPS_COPY,
+  ADMIN_PAYOUTS_COPY,
   ADMIN_REFUNDS_COPY,
   PICTURES_COPY,
   AUTH_COPY,

@@ -134,6 +134,13 @@
       "when": 1797638889559,
       "tag": "0018_add_admin_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797642110702,
+      "tag": "0019_add_host_payouts",
+      "breakpoints": true
     }
   ]
 }

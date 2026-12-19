@@ -38,6 +38,7 @@ test.describe("host payouts", () => {
   });
 
   test.afterAll(async () => {
+    await database.db.delete(database.schema.hostPayouts).where(eq(database.schema.hostPayouts.eventId, eventId));
     await database.db.delete(database.schema.payments).where(eq(database.schema.payments.eventId, eventId));
     await database.db.delete(database.schema.events).where(eq(database.schema.events.id, eventId));
     await database.db.delete(database.schema.hostPayoutAccounts).where(eq(database.schema.hostPayoutAccounts.userId, host));
@@ -54,7 +55,8 @@ test.describe("host payouts", () => {
     await expect(money).toContainText("Your share142.50 ETB");
     await expect(money).toContainText("Owed back to guests150 ETB");
     await expect(money).toContainText("Refunded to guests150 ETB");
-    await expect(money).toContainText("Meda is holding 142.50 ETB of your share and sends it to your bank account after the event.");
+    // Due 72 hours after the event ends (issue #82): it ends 08:30 on 9 January in Addis Ababa.
+    await expect(money).toContainText(/Meda is holding 142\.50 ETB of your share and sends it to your bank account from .*12.*8:30.*, once the event has shown it took place\./);
     await money.getByRole("link", { name: "Add a bank account" }).click();
 
     const section = page.getByRole("region", { name: "Getting paid" });

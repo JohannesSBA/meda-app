@@ -1,7 +1,10 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { hostBannedSql } from "@/lib/admin/ban-sql";
 import type { Database } from "@/lib/db/client";
-import { hostPayoutAccounts, payments, type HostPayoutAccountRow } from "@/lib/db/schema";
+import { bookings, events, hostPayoutAccounts, hostPayouts, payments, type HostPayoutAccountRow, type HostPayoutRow } from "@/lib/db/schema";
 import { OPEN_REFUND_STATUSES } from "@/lib/payments/rules";
+import { isUuid } from "@/lib/uuid";
+import type { PayoutFacts, PayoutReviewReason } from "@/lib/payouts/release";
 import type { Earnings } from "@/lib/payouts/rules";
 
 /** Host payout accounts and earnings (issue #59). */
@@ -50,4 +53,163 @@ export async function eventEarnings(db: Database, eventId: string): Promise<Earn
     refundsSantim: Number(row?.refundsSantim ?? 0),
     refundedSantim: Number(row?.refundedSantim ?? 0),
   };
+}
+
+/** Paid payments whose money reached Meda rather than the host (no subaccount on the checkout). */
+const heldByMedaSql = sql`${payments.status} = 'paid' and ${payments.payoutSubaccountId} is null`;
+
+/**
+ * Events Meda holds a host share for (paid minus fee, above zero) that have no payout decision yet and are ready for one:
+ * cancelled, or over at least `delayHours` ago (issue #82). Oldest first, at most `limit`.
+ */
+export async function eventsAwaitingPayoutDecision(db: Database, { now, delayHours, limit }: { now: Date; delayHours: number; limit: number }): Promise<string[]> {
+  const rows = await db
+    .select({ id: events.id })
+    .from(events)
+    .leftJoin(hostPayouts, eq(hostPayouts.eventId, events.id))
+    .where(
+      and(
+        isNull(hostPayouts.id),
+        sql`${events.organizerId} is not null`,
+        // Only events with a host share left to decide: one whose fee took everything gets no
+        // decision row, so it must not keep a place in every batch ahead of later payouts.
+        sql`(select coalesce(sum(${payments.amountSantim} - ${payments.medaFeeSantim}), 0) from ${payments} where ${payments.eventId} = ${events.id} and ${heldByMedaSql}) > 0`,
+        sql`(${events.cancelledAt} is not null or ${events.startsAt} + make_interval(mins => ${events.durationMinutes}) + make_interval(hours => ${delayHours}) <= ${now})`,
+      ),
+    )
+    .orderBy(asc(events.startsAt))
+    .limit(limit);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Locks the event row (the same first step as booking, cancelling and settling a payment) and
+ * gathers what decidePayout needs. Null when the event is gone or has no host.
+ */
+export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(PayoutFacts & { hostId: string; feeSantim: number }) | null> {
+  const [event] = await tx
+    .select({
+      hostId: events.organizerId,
+      startsAt: events.startsAt,
+      durationMinutes: events.durationMinutes,
+      cancelledAt: events.cancelledAt,
+      hostBanned: hostBannedSql(),
+    })
+    .from(events)
+    .where(eq(events.id, eventId))
+    .for("update", { of: events });
+  if (!event?.hostId) return null;
+  const [money] = await tx
+    .select({
+      owedSantim: sql<number>`coalesce(sum(${payments.amountSantim} - ${payments.medaFeeSantim}) filter (where ${heldByMedaSql}), 0)::bigint`,
+      feeSantim: sql<number>`coalesce(sum(${payments.medaFeeSantim}) filter (where ${heldByMedaSql}), 0)::bigint`,
+    })
+    .from(payments)
+    .where(eq(payments.eventId, eventId));
+  // Paid spots come from the payments, which outlive a deleted guest's booking: counting bookings
+  // would let a no-show who deleted their account shrink the denominator and skip the review.
+  const [paid] = await tx
+    .select({ paidSpots: sql<number>`coalesce(sum(${payments.spots}), 0)::int` })
+    .from(payments)
+    .where(and(eq(payments.eventId, eventId), eq(payments.status, "paid")));
+  const [checkedIn] = await tx
+    .select({ checkedInSpots: sql<number>`coalesce(sum(${bookings.spots}), 0)::int` })
+    .from(bookings)
+    .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "confirmed"), sql`${bookings.checkedInAt} is not null`));
+  return {
+    hostId: event.hostId,
+    event: { startsAt: event.startsAt, durationMinutes: event.durationMinutes, cancelledAt: event.cancelledAt },
+    hostBanned: event.hostBanned,
+    owedSantim: Number(money?.owedSantim ?? 0),
+    feeSantim: Number(money?.feeSantim ?? 0),
+    paidSpots: Number(paid?.paidSpots ?? 0),
+    checkedInSpots: Number(checkedIn?.checkedInSpots ?? 0),
+  };
+}
+
+/** Records the decision for an event once; a second run finds the row and leaves it. */
+export async function savePayoutDecision(
+  tx: Database,
+  row: { eventId: string; hostId: string; amountSantim: number; feeSantim: number; status: "review" | "due" | "cancelled"; reviewReason: PayoutReviewReason | null; dueAt: Date; now: Date },
+): Promise<boolean> {
+  const { now, ...values } = row;
+  const inserted = await tx
+    .insert(hostPayouts)
+    .values({ ...values, createdAt: now, updatedAt: now })
+    .onConflictDoNothing({ target: hostPayouts.eventId })
+    .returning({ id: hostPayouts.id });
+  return inserted.length > 0;
+}
+
+/**
+ * Payouts not yet sent whose event was cancelled after the decision: that money goes to the
+ * guests' refunds (#58), never to the host. Returns how many changed.
+ */
+export async function cancelPayoutsForCancelledEvents(db: Database, now: Date): Promise<number> {
+  const changed = await db
+    .update(hostPayouts)
+    .set({ status: "cancelled", updatedAt: now })
+    .where(
+      and(
+        inArray(hostPayouts.status, ["review", "due"]),
+        // Qualified by hand: Drizzle leaves columns bare in an update's raw SQL (AGENTS.md §17).
+        sql`exists (select 1 from ${events} e where e.id = host_payouts.event_id and e.cancelled_at is not null)`,
+      ),
+    )
+    .returning({ id: hostPayouts.id });
+  return changed.length;
+}
+
+/** The payout recorded for an event, if Meda has decided one. */
+export async function findHostPayout(db: Database, eventId: string): Promise<HostPayoutRow | null> {
+  const [row] = await db.select().from(hostPayouts).where(eq(hostPayouts.eventId, eventId));
+  return row ?? null;
+}
+
+export type PayoutForReview = HostPayoutRow & { eventTitle: string | null; paidSpots: number; checkedInSpots: number };
+
+/** Payouts an admin must look at, oldest due first, with the door count that sent them here. */
+export async function listPayoutsForReview(db: Database, limit = 50): Promise<PayoutForReview[]> {
+  const rows = await db
+    .select({
+      payout: hostPayouts,
+      eventTitle: events.title,
+      paidSpots: sql<number>`(select coalesce(sum(p.spots), 0)::int from ${payments} p where p.event_id = host_payouts.event_id and p.status = 'paid')`,
+      checkedInSpots: sql<number>`(select coalesce(sum(b.spots), 0)::int from ${bookings} b where b.event_id = host_payouts.event_id and b.status = 'confirmed' and b.checked_in_at is not null)`,
+    })
+    .from(hostPayouts)
+    .leftJoin(events, eq(events.id, hostPayouts.eventId))
+    .where(eq(hostPayouts.status, "review"))
+    .orderBy(asc(hostPayouts.dueAt))
+    .limit(limit);
+  return rows.map(({ payout, eventTitle, paidSpots, checkedInSpots }) => ({ ...payout, eventTitle, paidSpots: Number(paidSpots), checkedInSpots: Number(checkedInSpots) }));
+}
+
+/**
+ * An admin's call on a payout under review: release it (it becomes due) or stop it (cancelled;
+ * the admin then deletes the event so the guests are owed refunds). Only a payout still under
+ * review changes. Returns the row, or null if it wasn't under review.
+ */
+export async function reviewPayout(
+  tx: Database,
+  { payoutId, adminId, release, now }: { payoutId: string; adminId: string; release: boolean; now: Date },
+): Promise<{ payout: HostPayoutRow; refundsOwed: number } | null> {
+  if (!isUuid(payoutId)) return null;
+  const [row] = await tx
+    .update(hostPayouts)
+    .set({ status: release ? "due" : "cancelled", reviewedBy: adminId, reviewedAt: now, updatedAt: now })
+    .where(and(eq(hostPayouts.id, payoutId), eq(hostPayouts.status, "review")))
+    .returning();
+  if (!row) return null;
+  // Stopping means the event didn't happen: the guests' money is theirs again, and goes on the
+  // refunds list. The event is over, so cancelling it (which refunds too) is no longer possible.
+  if (release || !row.eventId) return { payout: row, refundsOwed: 0 };
+  // Lock the event like checkout does, so a payment settling right now can't slip past as paid.
+  await tx.select({ id: events.id }).from(events).where(eq(events.id, row.eventId)).for("update");
+  const owed = await tx
+    .update(payments)
+    .set({ status: "refund_due", updatedAt: now })
+    .where(and(eq(payments.eventId, row.eventId), eq(payments.status, "paid"), isNull(payments.payoutSubaccountId)))
+    .returning({ id: payments.id });
+  return { payout: row, refundsOwed: owed.length };
 }

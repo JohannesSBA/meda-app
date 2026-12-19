@@ -38,7 +38,7 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
 
   const { event, attendees, spotsTaken } = view;
   const owner: PictureOwner = { kind: "event", id: event.id };
-  const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ eventId, hostId: user.id }), loadPictures(owner)]);
+  const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: user.id }), loadPictures(owner)]);
   const copy = MANAGE_COPY[locale];
   const editable = !event.cancelledAt && !hasStarted(event, now);
   const hasGuests = attendees.some((row) => isLiveBooking(row, now));
@@ -95,9 +95,7 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
               </div>
             ))}
           </dl>
-          {money.earnings.owedByMedaSantim > 0 ? (
-            <p className="max-w-prose text-base">{copy.earnings.heldByMeda(formatEtb(money.earnings.owedByMedaSantim, locale))}</p>
-          ) : null}
+          {money.payout ? <p className="max-w-prose text-base">{copy.earnings.payout(money.payout, formatEtb(money.earnings.owedByMedaSantim, locale), locale)}</p> : null}
           {money.hasPayoutAccount ? null : (
             <div className="grid gap-2">
               <p className="max-w-prose text-base text-muted">{copy.earnings.noAccount}</p>

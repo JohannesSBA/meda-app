@@ -1,8 +1,11 @@
 import "server-only";
 import { getDb } from "@/lib/db/client";
-import { reportError, withErrorReporting } from "@/lib/errors";
+import { logger, reportError, withErrorReporting } from "@/lib/errors";
 import { ChapaError, createChapaGateway, readChapaConfig, type ChapaBank, type PayoutGateway } from "@/lib/payments/chapa";
-import { eventEarnings, findPayoutAccount, savePayoutAccount } from "@/lib/payouts/queries";
+import { recordAdminAction } from "@/lib/admin/queries";
+import { notifyOwner } from "@/lib/notify-owner";
+import { eventEarnings, findHostPayout, findPayoutAccount, listPayoutsForReview, reviewPayout, savePayoutAccount, type PayoutForReview } from "@/lib/payouts/queries";
+import { hostPayoutStage, readPayoutPolicy, type HostPayoutStage } from "@/lib/payouts/release";
 import { chapaSplitValue, lastFour, parsePayoutAccount, readFeeBasisPoints, type Earnings, type PayoutAccountField } from "@/lib/payouts/rules";
 import type { HostPayoutAccountRow } from "@/lib/db/schema";
 
@@ -87,12 +90,55 @@ export const addPayoutAccount = withErrorReporting(
   },
 );
 
-/** An event's earnings for its host's manage screen. Call only after checking they host it. */
+type HostEarningsInput = { event: { id: string; startsAt: Date; durationMinutes: number; cancelledAt: Date | null }; hostId: string };
+
+/**
+ * An event's earnings for its host's manage screen, and where the money Meda holds for them
+ * stands (issue #82). Call only after checking they host it.
+ */
 export const loadHostEarnings = withErrorReporting(
-  ({ eventId, hostId }: { eventId: string; hostId: string }) => ({ operation: "payouts.earnings", userId: hostId, details: { eventId } }),
-  async ({ eventId, hostId }: { eventId: string; hostId: string }): Promise<{ earnings: Earnings; hasPayoutAccount: boolean }> => {
+  ({ event, hostId }: HostEarningsInput) => ({ operation: "payouts.earnings", userId: hostId, details: { eventId: event.id } }),
+  async ({ event, hostId }: HostEarningsInput): Promise<{ earnings: Earnings; hasPayoutAccount: boolean; payout: HostPayoutStage | null }> => {
     const db = getDb();
-    const [earnings, account] = await Promise.all([eventEarnings(db, eventId), findPayoutAccount(db, hostId)]);
-    return { earnings, hasPayoutAccount: account !== null };
+    const [earnings, account, recorded] = await Promise.all([eventEarnings(db, event.id), findPayoutAccount(db, hostId), findHostPayout(db, event.id)]);
+    const payout = hostPayoutStage(recorded, event, earnings.owedByMedaSantim, readPayoutPolicy());
+    return { earnings, hasPayoutAccount: account !== null, payout };
+  },
+);
+
+/** Payouts held for an admin to look at (issue #82). Call only after checking the admin. */
+export const loadPayoutsForReview = withErrorReporting({ operation: "payouts.review_list" }, (): Promise<PayoutForReview[]> => listPayoutsForReview(getDb()));
+
+/**
+ * An admin releases a payout under review (it becomes due) or stops it (the money stays for the
+ * guests' refunds). Logged with the admin's name on it, and the owner is emailed. Call only after
+ * checking the admin. "not-in-review" when someone else decided it first, or it doesn't exist.
+ */
+export const reviewHeldPayout = withErrorReporting(
+  ({ payoutId, adminId }: { payoutId: string; adminId: string; release: boolean; now: Date }) => ({ operation: "payouts.review", userId: adminId, details: { payoutId } }),
+  async ({ payoutId, adminId, release, now }: { payoutId: string; adminId: string; release: boolean; now: Date }): Promise<{ ok: true } | { ok: false; reason: "not-in-review" }> => {
+    const decided = await getDb().transaction(async (tx) => {
+      const reviewed = await reviewPayout(tx, { payoutId, adminId, release, now });
+      if (!reviewed) return null;
+      const row = reviewed.payout;
+      await recordAdminAction(tx, {
+        adminId,
+        action: release ? "release_payout" : "stop_payout",
+        targetKind: "event",
+        targetId: row.eventId ?? row.id,
+        targetLabel: row.eventId ? null : "a deleted event",
+        now,
+      });
+      return reviewed;
+    });
+    if (!decided) return { ok: false, reason: "not-in-review" };
+    const verb = release ? "released" : "stopped";
+    const { payout, refundsOwed } = decided;
+    const refunds = release ? "" : ` ${refundsOwed} payment(s) are now owed back to guests.`;
+    await notifyOwner(
+      { subject: `Admin ${verb} a host payout`, text: `Admin ${adminId} ${verb} the payout ${payout.id} for event ${payout.eventId ?? "(deleted)"}: ${payout.amountSantim} santim.${refunds}` },
+      { logger },
+    );
+    return { ok: true };
   },
 );

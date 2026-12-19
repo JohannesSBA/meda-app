@@ -47,6 +47,8 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
       take real money.
 - [ ] Decide Meda's fee (`MEDA_FEE_PERCENT`, 5 until you say otherwise) and update the pending note on
       How Meda works when you do.
+- [ ] Decide when held host payouts are paid (`MEDA_PAYOUT_DELAY_HOURS`, 72 until you say otherwise) and how
+      many paid spots must be checked in to skip an admin's review (`MEDA_PAYOUT_MIN_CHECK_IN_PERCENT`, 30).
 
 ## 6. Maps (Geoapify) (owner)
 
@@ -75,6 +77,7 @@ Vercel → Project → Settings → Environment Variables → **Production**. Ev
 | `MEDA_CONTACT_EMAIL` | public contact address |
 | `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` | step 5 |
 | `MEDA_FEE_PERCENT` | step 5 (optional, default 5) |
+| `MEDA_PAYOUT_DELAY_HOURS`, `MEDA_PAYOUT_MIN_CHECK_IN_PERCENT` | step 5 (optional, defaults 72 and 30) |
 | `TICKET_SIGNING_SECRET` | new: `openssl rand -base64 32`. Never change it after launch: old tickets stop scanning |
 | `ADMIN_USER_IDS` | your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users). Then choose **Make admin** next to your account in Auth → Users, or banning from /admin is refused |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
