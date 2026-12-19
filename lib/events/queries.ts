@@ -1,6 +1,7 @@
 import { and, asc, between, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { bookings, events, groups, userProfiles, type EventRow } from "@/lib/db/schema";
 import { liveBookingSql } from "@/lib/bookings/queries";
+import { hostBannedSql, hostNotBannedSql } from "@/lib/admin/ban-sql";
 import type { Database } from "@/lib/db/client";
 import { myEventRole, type MyEvent } from "@/lib/events/rules";
 import { isUuid } from "@/lib/uuid";
@@ -70,6 +71,7 @@ export async function searchEvents(
         sql`not ${finishedSql(now)}`,
         isNull(events.cancelledAt),
         eq(events.membersOnly, false),
+        hostNotBannedSql(),
         ...searchWords(query).map(wordMatches),
         ...eventFiltersSql(filters, now),
       ),
@@ -154,6 +156,8 @@ export type EventDetails = {
   groupName: string | null;
   /** Whether that group carries Meda's verified badge (issue #79). */
   groupVerified: boolean;
+  /** Whether an admin banned the host (issue #80): the event page then shows nothing. */
+  hostBanned: boolean;
 };
 
 /** The event with this id, or null when there is none (a malformed id included). */
@@ -166,6 +170,7 @@ export async function getEventDetails(db: Database, eventId: string, now: Date):
       hostName: userProfiles.name,
       groupName: groups.name,
       groupVerified: sql<boolean>`coalesce(${groups.verifiedAt} is not null, false)`,
+      hostBanned: hostBannedSql(),
     })
     .from(events)
     .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
@@ -229,6 +234,7 @@ export async function listEventsInArea(
         sql`not ${finishedSql(now)}`,
         isNull(events.cancelledAt),
         eq(events.membersOnly, false),
+        hostNotBannedSql(),
         ...eventFiltersSql(filters, now),
       ),
     )
@@ -259,6 +265,7 @@ export async function listHappeningSoon(
         gt(events.startsAt, now),
         isNull(events.cancelledAt),
         eq(events.membersOnly, false),
+        hostNotBannedSql(),
         or(isNull(events.organizerId), ne(events.organizerId, userId)),
         sql`${taken} < ${events.capacity}`,
         sql`not exists (
@@ -279,7 +286,7 @@ export async function listGroupGames(
   return db
     .select({ event: events, spotsTaken: spotsTakenSql(now) })
     .from(events)
-    .where(and(eq(events.groupId, groupId), isNull(events.cancelledAt), sql`not ${finishedSql(now)}`))
+    .where(and(eq(events.groupId, groupId), isNull(events.cancelledAt), sql`not ${finishedSql(now)}`, hostNotBannedSql()))
     .orderBy(asc(events.startsAt), asc(events.id))
     .limit(limit);
 }

@@ -6,16 +6,21 @@ import { ChevronDownIcon } from "@/app/(app)/_components/icons";
 import { UserAvatar, type AvatarUser } from "@/app/(app)/_components/user-avatar";
 import { signOutAction } from "@/app/auth/actions";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
-import { SIGNED_IN_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { useLocale } from "@/lib/i18n/locale-context";
 
-const MENU_LINKS = [
+type MenuLink = { href: string; name: "hostEvent" | "myEvents" | "myGroups" | "profile" | "settings" | "admin" };
+
+const MENU_LINKS: readonly MenuLink[] = [
   { href: SIGNED_IN_ROUTES.newEvent, name: "hostEvent" },
   { href: SIGNED_IN_ROUTES.myEvents, name: "myEvents" },
   { href: SIGNED_IN_ROUTES.myGroups, name: "myGroups" },
   { href: SIGNED_IN_ROUTES.profile, name: "profile" },
   { href: SIGNED_IN_ROUTES.settings, name: "settings" },
-] as const;
+];
+
+/** Only admins see it (issue #80); the admin page itself 404s for everyone else anyway. */
+const ADMIN_LINK: MenuLink = { href: ADMIN_ROUTES.home, name: "admin" };
 
 const ITEM =
   "flex min-h-11 w-full items-center rounded-md px-3 text-left text-base transition-colors hover:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink";
@@ -25,7 +30,7 @@ const ITEM =
  * account links and the log-out button. Closes on Escape (returning focus to the button),
  * on a click outside, and when a link is followed.
  */
-export function UserMenu({ user }: { user: AvatarUser }) {
+export function UserMenu({ user, isAdmin = false }: { user: AvatarUser; isAdmin?: boolean }) {
   const copy = DASHBOARD_COPY[useLocale()];
   const [isOpen, setIsOpen] = useState(false);
   const [signOutState, signOut, isSigningOut] = useActionState(signOutAction, null);
@@ -81,7 +86,7 @@ export function UserMenu({ user }: { user: AvatarUser }) {
         </div>
         <nav aria-label={copy.header.menuLabel} className="border-t border-rule pt-2">
           <ul className="grid gap-0.5">
-            {MENU_LINKS.map(({ href, name }) => (
+            {(isAdmin ? [...MENU_LINKS, ADMIN_LINK] : MENU_LINKS).map(({ href, name }) => (
               <li key={href}>
                 <Link href={href} onClick={() => setIsOpen(false)} className={ITEM}>
                   {copy.menu[name]}

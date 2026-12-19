@@ -127,6 +127,13 @@
       "when": 1797638316263,
       "tag": "0017_add_group_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797638889559,
+      "tag": "0018_add_admin_tools",
+      "breakpoints": true
     }
   ]
 }

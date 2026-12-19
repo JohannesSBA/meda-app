@@ -1,10 +1,11 @@
 import { eq, sql } from "drizzle-orm";
+import { forgetAccountInLog } from "@/lib/admin/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, groupMembers, groups, hostMessages, hostPayoutAccounts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { accountBans, bookings, groupMembers, groups, hostMessages, hostPayoutAccounts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 
 /**
  * Removes what Meda keeps about a person whose account was deleted: their bookings, group
- * memberships, notifications, profile picture, payout account (their Chapa subaccount stays with Chapa) and remembered name, and who made their payments, and any group that has no one left in it. Events they host stay, so other
+ * memberships, notifications, profile picture, ban record, payout account (their Chapa subaccount stays with Chapa) and remembered name, and who made their payments, and any group that has no one left in it. Events they host stay, so other
  * people's bookings survive.
  *
  * A group they were the only organizer of, with others still in it, gets its longest-standing
@@ -28,6 +29,8 @@ export async function deleteAccountData(db: Database, userId: string): Promise<v
     // An admin who verified groups leaves: the groups stay verified, without who did it (issue #79).
     // Its own statement, after the deletes, so it never touches a row they just removed.
     await tx.update(groups).set({ verifiedBy: null }).where(eq(groups.verifiedBy, userId));
+    // The admin log keeps that the account was acted on, but not their name (issue #80).
+    await forgetAccountInLog(tx, userId);
   });
 }
 
@@ -47,6 +50,9 @@ async function removeEverything(tx: Database, userId: string): Promise<void> {
     ),
     removed_picture as (
       delete from ${profilePictures} where ${profilePictures.userId} = ${userId}
+    ),
+    removed_ban as (
+      delete from ${accountBans} where ${accountBans.userId} = ${userId}
     ),
     -- Payments are money records and stay, without who paid.
     anonymised_payments as (

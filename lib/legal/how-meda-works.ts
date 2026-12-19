@@ -204,21 +204,39 @@ export const HOW_MEDA_WORKS: LegalDocument = {
     {
       id: "admins",
       heading: "Meda admins",
-      status: "building",
+      status: "live",
       blocks: [
-        { kind: "p", text: "A small list of Meda staff are admins. They will be able to:" },
+        { kind: "p", text: "A small list of Meda staff are admins. They can:" },
         {
           kind: "list",
           items: [
             "see every refund owed and send it through Chapa, or record one done by hand;",
             "find accounts, events and groups;",
-            "ban an account: the person is signed out everywhere, can't sign in, and their upcoming events are hidden. Admins can lift a ban;",
-            "delete an account or an event. Deleting an event works like a host cancelling it: guests are told and paid guests are owed a refund;",
-            "view Meda as a person sees it, to help with a support request. A banner shows this is happening. It ends by itself, can't be used on other admins, and can't make payments, delete the account or change the password;",
-            "verify groups and hosts, and review reported events.",
+            "ban an account: the person is signed out everywhere, can't sign in, and their upcoming events are hidden and can't be booked. Admins can lift a ban, and the events show again;",
+            "delete an account, as if the person deleted it themselves;",
+            "delete an event. It works like the host cancelling it: guests are told and paid guests are owed a refund. Events that have started can't be deleted;",
+            "verify groups.",
           ],
         },
-        { kind: "p", text: "Every admin action is recorded with who did it, to whom, when and why." },
+        {
+          kind: "p",
+          text: "Admins can't ban or delete their own account or another admin's. Every admin action is recorded with who did it, to whom, when and why, and Meda's owner is emailed about each ban and deletion.",
+        },
+      ],
+    },
+    {
+      id: "admins-coming",
+      heading: "More admin tools",
+      status: "building",
+      blocks: [
+        { kind: "p", text: "Admins will also be able to:" },
+        {
+          kind: "list",
+          items: [
+            "view Meda as a person sees it, to help with a support request. A banner shows this is happening. It ends by itself, can't be used on other admins, and can't make payments, delete the account or change the password;",
+            "verify hosts, and review reported events.",
+          ],
+        },
       ],
     },
     {

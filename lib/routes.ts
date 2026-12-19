@@ -31,6 +31,8 @@ export const SIGNED_IN_ROUTES = {
  * gets the same 404 as a page that doesn't exist, never a sign-in page that says they're there.
  */
 export const ADMIN_ROUTES = {
+  /** Find accounts and events, ban, delete, and the audit log (issue #80). */
+  home: "/admin",
   /** Payments owed back (issue #58). */
   refunds: "/admin/refunds",
   /** Verify groups (issue #79). */

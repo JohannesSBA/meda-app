@@ -2,6 +2,7 @@ import { and, asc, eq, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle
 import type { Database } from "@/lib/db/client";
 import { bookings, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import type { BookingState } from "@/lib/bookings/rules";
+import { hostBannedSql } from "@/lib/admin/ban-sql";
 
 /**
  * SQL twin of `isLiveBooking` (lib/bookings/rules.ts) for the booking table aliased `alias`:
@@ -16,7 +17,10 @@ export function liveBookingSql(alias: string, now: Date): SQL<boolean> {
 export type BookableEvent = Pick<
   EventRow,
   "id" | "organizerId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly"
->;
+> & {
+  /** An admin banned the host (issue #80): the event is hidden and can't be booked. */
+  hostBanned?: boolean;
+};
 
 /**
  * Reads the event and locks its row until the transaction ends, so two people booking the last
@@ -36,6 +40,7 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
       cancelledAt: events.cancelledAt,
       groupId: events.groupId,
       membersOnly: events.membersOnly,
+      hostBanned: hostBannedSql(),
     })
     .from(events)
     .where(eq(events.id, eventId))

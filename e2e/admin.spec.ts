@@ -1,0 +1,137 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { eq, inArray } from "drizzle-orm";
+import { E2E_ADMIN_ID, openTestDatabase } from "./database";
+import { signInAs } from "./session";
+
+/** The admin page (issue #80): find, ban and delete, with every action logged. */
+test.describe("admin page", () => {
+  const database = openTestDatabase();
+  const tag = randomUUID().slice(0, 8);
+  const hostId = `admin-host-${tag}`;
+  const hostName = `Dawit ${tag}`;
+  const eventIds: string[] = [];
+
+  async function addEvent(title: string): Promise<string> {
+    const [row] = await database.db
+      .insert(database.schema.events)
+      .values({
+        title,
+        kind: "running",
+        venue: "Friendship Park",
+        area: "Bole",
+        latitude: 8.99,
+        longitude: 38.78,
+        startsAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+        durationMinutes: 60,
+        priceSantim: 0,
+        capacity: 20,
+        organizerId: hostId,
+      })
+      .returning({ id: database.schema.events.id });
+    eventIds.push(row.id);
+    return row.id;
+  }
+
+  test.beforeAll(async () => {
+    await database.db.insert(database.schema.userProfiles).values({ userId: hostId, name: hostName, email: `${hostId}@example.com` });
+  });
+
+  test.afterAll(async () => {
+    const { accountBans, adminActions, events, userProfiles } = database.schema;
+    if (eventIds.length) {
+      await database.db.delete(adminActions).where(inArray(adminActions.targetId, eventIds));
+      await database.db.delete(events).where(inArray(events.id, eventIds));
+    }
+    await database.db.delete(adminActions).where(eq(adminActions.targetId, hostId));
+    await database.db.delete(accountBans).where(eq(accountBans.userId, hostId));
+    await database.db.delete(userProfiles).where(eq(userProfiles.userId, hostId));
+    await database.close();
+  });
+
+  test("is a 404 for everyone else, and only admins get the menu link", async ({ browser }) => {
+    const context = await browser.newContext();
+    await signInAs(context, { id: hostId, name: hostName, email: "host@example.com" });
+    const page = await context.newPage();
+    await page.goto("/admin");
+    // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
+    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Open your account menu" }).click();
+    await expect(page.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+    await context.close();
+
+    const adminContext = await browser.newContext();
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    const admin = await adminContext.newPage();
+    await admin.goto("/dashboard");
+    await admin.getByRole("button", { name: "Open your account menu" }).click();
+    await admin.getByRole("link", { name: "Admin", exact: true }).click();
+    await expect(admin.getByRole("heading", { level: 1, name: "Admin" })).toBeVisible();
+    await expect(admin.getByRole("link", { name: "Refunds" })).toHaveAttribute("href", "/admin/refunds");
+    await adminContext.close();
+  });
+
+  test("deletes an event only once its title is typed, and logs it", async ({ context, page }) => {
+    const title = `Fake run ${tag}`;
+    const eventId = await addEvent(title);
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await page.goto(`/admin?q=${encodeURIComponent(title)}`);
+
+    const row = page.getByRole("article", { name: title });
+    await row.locator("summary").click();
+    await row.getByLabel("Reason").fill("Not a real event");
+    await row.getByLabel(`Type “${title}” to confirm`).fill("Fake run");
+    await row.getByRole("button", { name: "Delete event for good" }).click();
+    await expect(page.getByText("The name you typed doesn't match, so nothing was deleted.")).toHaveAttribute("role", "alert");
+
+    const again = page.getByRole("article", { name: title });
+    await again.locator("summary").click();
+    await again.getByLabel("Reason").fill("Not a real event");
+    await again.getByLabel(`Type “${title}” to confirm`).fill(title.toUpperCase());
+    await again.getByRole("button", { name: "Delete event for good" }).click();
+    await expect(page.getByRole("status")).toHaveText("Event deleted. Its guests have been told.");
+    await expect(page.getByRole("article", { name: title })).toContainText("Cancelled");
+    await expect(page.getByRole("region", { name: "Recent admin actions" })).toContainText(`Deleted the event ${title}`);
+
+    const [saved] = await database.db.select().from(database.schema.events).where(eq(database.schema.events.id, eventId));
+    expect(saved.cancelledAt).not.toBeNull();
+  });
+
+  test("a banned host's events disappear for everyone, and the admin page says why", async ({ browser }) => {
+    const title = `Hidden run ${tag}`;
+    const eventId = await addEvent(title);
+    await database.db.insert(database.schema.accountBans).values({ userId: hostId, reason: "Fake events", bannedBy: E2E_ADMIN_ID, bannedAt: new Date() });
+
+    const guestContext = await browser.newContext();
+    const guest = await guestContext.newPage();
+    await guest.goto(`/events/${eventId}`);
+    await expect(guest.getByRole("heading", { level: 1, name: "We couldn't find that event" })).toBeVisible();
+    await guest.goto(`/events?q=${encodeURIComponent(title)}`);
+    await expect(guest.getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
+    await guestContext.close();
+
+    const adminContext = await browser.newContext();
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    const admin = await adminContext.newPage();
+    await admin.goto(`/admin?q=${encodeURIComponent(tag)}`);
+    const account = admin.getByRole("article", { name: hostName });
+    await expect(account).toContainText("Banned");
+    await expect(account).toContainText("Fake events");
+    await expect(account.getByRole("button", { name: `Lift the ban on ${hostName}` })).toBeVisible();
+    await expect(admin.getByRole("article", { name: title })).toContainText("Hidden: host is banned");
+    await adminContext.close();
+  });
+
+  test("won't let admins ban or delete themselves", async ({ context, page }) => {
+    await database.db
+      .insert(database.schema.userProfiles)
+      .values({ userId: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" })
+      .onConflictDoNothing();
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await page.goto(`/admin?q=${E2E_ADMIN_ID}`);
+    const me = page.getByRole("article", { name: "Meda Owner" });
+    await expect(me).toContainText("Admins can't be banned or deleted here.");
+    await expect(me.locator("summary")).toHaveCount(0);
+  });
+});

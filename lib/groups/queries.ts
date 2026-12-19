@@ -1,3 +1,4 @@
+import { recordAdminAction } from "@/lib/admin/queries";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { groupMembers, groups, type GroupRow } from "@/lib/db/schema";
@@ -117,7 +118,7 @@ export type VerifyResult = { ok: true } | { ok: false; reason: "no-group" | "ren
 
 /**
  * Gives the group Meda's verified badge, recording when and which admin, or takes it away.
- * The caller checks that `adminId` is an admin (lib/admin/rules.ts).
+ * The caller checks that `adminId` is an admin (lib/admin/rules.ts). Logged for the admin page (issue #80).
  */
 export async function setGroupVerified(
   db: Database,
@@ -139,18 +140,30 @@ export async function setGroupVerified(
   if (!adminId) throw new Error("setGroupVerified needs the admin's id");
   if (!isUuid(groupId)) return { ok: false, reason: "no-group" };
   if (verified && !reviewedName?.trim()) return { ok: false, reason: "renamed" };
-  // One conditional update, so a rename between the admin's check and this write can't slip past.
-  const updated = await db
-    .update(groups)
-    .set(verified ? { verifiedAt: now, verifiedBy: adminId } : { verifiedAt: null, verifiedBy: null })
-    .where(
-      and(
-        eq(groups.id, groupId),
-        verified ? sql`lower(btrim(${groups.name})) = lower(btrim(${reviewedName ?? ""}))` : undefined,
-      ),
-    )
-    .returning({ id: groups.id });
-  if (updated.length > 0) return { ok: true };
-  const [exists] = await db.select({ id: groups.id }).from(groups).where(eq(groups.id, groupId));
-  return { ok: false, reason: exists ? "renamed" : "no-group" };
+  return db.transaction(async (tx) => {
+    // One conditional update, so a rename between the admin's check and this write can't slip past.
+    const updated = await tx
+      .update(groups)
+      .set(verified ? { verifiedAt: now, verifiedBy: adminId } : { verifiedAt: null, verifiedBy: null })
+      .where(
+        and(
+          eq(groups.id, groupId),
+          verified ? sql`lower(btrim(${groups.name})) = lower(btrim(${reviewedName ?? ""}))` : undefined,
+        ),
+      )
+      .returning({ id: groups.id, name: groups.name });
+    if (updated.length === 0) {
+      const [exists] = await tx.select({ id: groups.id }).from(groups).where(eq(groups.id, groupId));
+      return { ok: false, reason: exists ? "renamed" : "no-group" };
+    }
+    await recordAdminAction(tx, {
+      adminId,
+      action: verified ? "verify_group" : "unverify_group",
+      targetKind: "group",
+      targetId: groupId,
+      targetLabel: updated[0].name,
+      now,
+    });
+    return { ok: true };
+  });
 }
