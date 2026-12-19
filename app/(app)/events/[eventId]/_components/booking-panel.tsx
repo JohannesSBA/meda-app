@@ -16,6 +16,7 @@ import { formatTime } from "@/lib/format";
  * to book. A guest who has been checked in sees when instead of Cancel: the server refuses to
  * cancel a used ticket (lib/bookings/queries.ts, markBookingCancelled). `booking` must already be live (lib/bookings/rules.ts, isLiveBooking) or null.
  * `locked` once the event has started: the booking is shown, without ways to change it.
+ * `hostBanned` when an admin banned the host (issue #80): a held booking can be cancelled, not paid.
  */
 export function BookingPanel({
   eventId,
@@ -23,6 +24,7 @@ export function BookingPanel({
   spotsLeft,
   booking,
   locked,
+  hostBanned = false,
   locale = DEFAULT_LOCALE,
 }: {
   eventId: string;
@@ -30,6 +32,7 @@ export function BookingPanel({
   spotsLeft: number;
   booking: MyBooking | null;
   locked: boolean;
+  hostBanned?: boolean;
   locale?: Locale;
 }) {
   const copy = BOOKING_COPY[locale];
@@ -58,7 +61,9 @@ export function BookingPanel({
         <Link href={ticketPath(booking.id)} className={actionClassName("primary", "justify-self-start")}>
           {TICKET_COPY[locale].showTicket}
         </Link>
-      ) : locked ? null : (
+      ) : locked ? null : hostBanned ? (
+        <p className="text-base text-muted">{copy.hostBannedNote}</p>
+      ) : (
         <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />
       )}
       {locked || checkedInAt ? null : <CancelBookingForm eventId={eventId} />}

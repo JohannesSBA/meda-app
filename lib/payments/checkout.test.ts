@@ -135,6 +135,15 @@ describe("startCheckout and confirmPayment", () => {
     expect((await db.select().from(payments))[0].status).toBe("failed");
   });
 
+  it("won't start a checkout for a held booking once an admin banned the host", async () => {
+    const eventId = await heldBooking();
+    await db.insert(accountBans).values({ userId: game.organizerId as string, reason: "Fake events", bannedBy: "admin", bannedAt: now });
+    const gateway = fakeGateway();
+    expect(await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 })).toEqual({ ok: false, reason: "host-banned" });
+    expect(gateway.startCheckout).not.toHaveBeenCalled();
+    expect(await db.select().from(payments)).toEqual([]);
+  });
+
   it("confirms the booking only after Chapa verifies it, notifying guest and host, once", async () => {
     const eventId = await heldBooking();
     const gateway = fakeGateway();

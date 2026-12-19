@@ -102,7 +102,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
           <EventAction
             state={state}
             locale={locale}
-            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} locale={locale} />}
+            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} locale={locale} />}
           />
         </div>
 

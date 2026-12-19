@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostMessages, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, bookings, events, hostMessages, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
 // A real (in-memory) database with every migration applied, and whoever is signed in.
@@ -47,6 +47,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.delete(events);
   await db.delete(userProfiles);
+  await db.delete(accountBans);
   signedInUser.mockResolvedValue(null);
 });
 
@@ -160,6 +161,17 @@ describe("EventDetails", () => {
     await show(id);
     expect(screen.getByRole("button", { name: "Book 1 spot" })).toBeInTheDocument();
     expect(screen.getByText("10 of 10 left")).toBeInTheDocument();
+  });
+
+  it("lets a guest of a banned host cancel a held booking, but not pay for it", async () => {
+    const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
+    await db.insert(bookings).values({ eventId: id, userId: "guest", spots: 1, status: "pending", holdExpiresAt: new Date(Date.now() + 10 * 60_000) });
+    await db.insert(accountBans).values({ userId: "host", reason: "Fake events", bannedBy: "admin", bannedAt: new Date() });
+    signedInUser.mockResolvedValue({ id: "guest", name: "Tirunesh", email: "t@example.com" });
+    await show(id);
+    expect(screen.getByText(/host was removed from Meda, so it can't take payments/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Pay / })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Cancel/ })).toBeInTheDocument();
   });
 
   it("closes booking once the event starts, but still shows a guest their booking without Cancel", async () => {
