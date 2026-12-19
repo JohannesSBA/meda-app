@@ -99,6 +99,7 @@ export const reportEventAction = withErrorReporting(
     if (blocked) return { sent: false, error: blocked };
     const result = await reportEvent({
       userId: user.id,
+      name: user.name,
       eventId: readEventId(formData),
       reason: formData.get("reason"),
       note: formData.get("note"),

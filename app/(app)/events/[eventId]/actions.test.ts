@@ -141,7 +141,7 @@ describe("reportEventAction (issue #85)", () => {
     signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "guest@example.com" });
     reportEvent.mockResolvedValue({ ok: true, paused: false });
     expect(await reportEventAction({ sent: false, error: null }, form({ eventId, reason: "fake", note: "No such venue" }))).toEqual({ sent: true, error: null });
-    expect(reportEvent).toHaveBeenCalledWith({ userId: "guest", eventId, reason: "fake", note: "No such venue", now: expect.any(Date) });
+    expect(reportEvent).toHaveBeenCalledWith({ userId: "guest", name: "Guest", eventId, reason: "fake", note: "No such venue", now: expect.any(Date) });
     expect(refresh).not.toHaveBeenCalled();
 
     reportEvent.mockResolvedValue({ ok: true, paused: true });

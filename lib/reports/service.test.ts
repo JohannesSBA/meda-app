@@ -36,7 +36,7 @@ async function book(userId: string, status: "confirmed" | "pending" = "confirmed
   await db.insert(bookings).values({ eventId, userId, spots: 1, status, holdExpiresAt: status === "pending" ? new Date(NOW.getTime() + 600_000) : null });
 }
 const report = (userId: string, extra: { reason?: string; note?: string; now?: Date } = {}) =>
-  reportEvent({ userId, eventId, reason: extra.reason ?? "fake", note: extra.note ?? "", now: extra.now ?? NOW, policy });
+  reportEvent({ userId, name: `Name ${userId}`, eventId, reason: extra.reason ?? "fake", note: extra.note ?? "", now: extra.now ?? NOW, policy });
 const pausedAt = async () => (await db.select({ at: events.salesPausedAt }).from(events).where(eq(events.id, eventId)))[0].at;
 
 beforeAll(async () => {
@@ -83,7 +83,7 @@ describe("reportEvent", () => {
   it("refuses the host, a second report, an unknown reason or event, and more than the day's limit", async () => {
     expect(await report("host")).toEqual({ ok: false, reason: "host" });
     expect(await report("a", { reason: "rude" })).toEqual({ ok: false, reason: "invalid" });
-    expect(await reportEvent({ userId: "a", eventId: "not-a-uuid", reason: "fake", note: "", now: NOW, policy })).toEqual({ ok: false, reason: "not-found" });
+    expect(await reportEvent({ userId: "a", name: "Name a", eventId: "not-a-uuid", reason: "fake", note: "", now: NOW, policy })).toEqual({ ok: false, reason: "not-found" });
     expect(await report("a")).toEqual({ ok: true, paused: false });
     expect(await report("a")).toEqual({ ok: false, reason: "already-reported" });
     expect(await loadHasReported({ eventId, userId: "a" })).toBe(true);
@@ -94,12 +94,12 @@ describe("reportEvent", () => {
       .values(Array.from({ length: 5 }, (_, i) => ({ ...game, title: `Other ${i}` })))
       .returning({ id: events.id });
     for (const other of others.slice(0, 4)) {
-      expect(await reportEvent({ userId: "a", eventId: other.id, reason: "other", note: "", now: NOW, policy })).toMatchObject({ ok: true });
+      expect(await reportEvent({ userId: "a", name: "Name a", eventId: other.id, reason: "other", note: "", now: NOW, policy })).toMatchObject({ ok: true });
     }
-    expect(await reportEvent({ userId: "a", eventId: others[4].id, reason: "other", note: "", now: NOW, policy })).toEqual({ ok: false, reason: "too-many" });
+    expect(await reportEvent({ userId: "a", name: "Name a", eventId: others[4].id, reason: "other", note: "", now: NOW, policy })).toEqual({ ok: false, reason: "too-many" });
     // A day later the limit starts again.
     const tomorrow = new Date(NOW.getTime() + 24 * 3_600_000 + 1);
-    expect(await reportEvent({ userId: "a", eventId: others[4].id, reason: "other", note: "", now: tomorrow, policy })).toMatchObject({ ok: true });
+    expect(await reportEvent({ userId: "a", name: "Name a", eventId: others[4].id, reason: "other", note: "", now: tomorrow, policy })).toMatchObject({ ok: true });
   });
 
   it("sends a payout Meda already decided to pay back to an admin, but not one already sent", async () => {
@@ -112,7 +112,7 @@ describe("reportEvent", () => {
     for (const guest of ["a", "b", "c"]) await report(guest);
     for (const guest of ["a", "b", "c"]) {
       await db.insert(bookings).values({ eventId: other, userId: guest, spots: 1, status: "confirmed" });
-      await reportEvent({ userId: guest, eventId: other, reason: "fake", note: "", now: NOW, policy });
+      await reportEvent({ userId: guest, name: guest, eventId: other, reason: "fake", note: "", now: NOW, policy });
     }
     const rows = await db.select({ eventId: hostPayouts.eventId, status: hostPayouts.status, reason: hostPayouts.reviewReason, by: hostPayouts.reviewedBy }).from(hostPayouts);
     expect(rows.find((row) => row.eventId === eventId)).toEqual({ eventId, status: "review", reason: "reported", by: null });
@@ -128,8 +128,7 @@ describe("reportEvent", () => {
 describe("loadReportedEvents and dismissEventReports", () => {
   it("lists paused events first with their reports, and dismissing reopens sales, tells the host and logs it", async () => {
     const [{ id: quiet }] = await db.insert(events).values({ ...game, title: "Quiet run" }).returning({ id: events.id });
-    await reportEvent({ userId: "z", eventId: quiet, reason: "wrong-details", note: "Wrong venue", now: new Date(NOW.getTime() + 60_000), policy });
-    await db.insert(userProfiles).values({ userId: "a", name: "Abebe" });
+    await reportEvent({ userId: "z", name: "Name z", eventId: quiet, reason: "wrong-details", note: "Wrong venue", now: new Date(NOW.getTime() + 60_000), policy });
     for (const guest of ["a", "b", "c"]) await book(guest);
     for (const guest of ["a", "b", "c"]) await report(guest);
 
@@ -138,8 +137,9 @@ describe("loadReportedEvents and dismissEventReports", () => {
       ["Too-good-to-be-true concert", true, 3],
       ["Quiet run", false, 1],
     ]);
-    expect(listed[0].reports.find((row) => row.reporterName === "Abebe")).toMatchObject({ reason: "fake", reporterBooked: true });
-    expect(listed[1].reports[0]).toMatchObject({ reason: "wrong-details", note: "Wrong venue", reporterName: null, reporterBooked: false });
+    expect(listed[0].reports.find((row) => row.reporterName === "Name a")).toMatchObject({ reason: "fake", reporterBooked: true });
+    // A reporter whose first action on Meda was the report is still named for admins.
+    expect(listed[1].reports[0]).toMatchObject({ reason: "wrong-details", note: "Wrong venue", reporterName: "Name z", reporterBooked: false });
 
     expect(await dismissEventReports({ adminId: "admin", eventId, now: NOW })).toEqual({ ok: true });
     expect(await pausedAt()).toBeNull();
