@@ -15,8 +15,10 @@ export const LANDING_COPY = {
     { href: "#guests", label: "How it works" },
     { href: "#payments", label: "Payments" },
     { href: "#organizers", label: "Host an event" },
-    { href: "/auth/sign-in", label: "Sign in" },
   ],
+  signIn: { href: "/auth/sign-in", label: "Sign in" },
+  /** The button that opens the section links on phones. */
+  menu: "Menu",
   opening: {
     context:
       "Run clubs, yoga mornings, five-a-side, open mics and workshops across Ethiopia, listed with time, place and price, booked and paid for in one place.",

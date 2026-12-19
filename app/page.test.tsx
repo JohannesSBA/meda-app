@@ -64,6 +64,8 @@ describe("landing page", () => {
   it("shows the main navigation", () => {
     render(<Home />);
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(LANDING_COPY.nav.length);
+    // Each section link appears twice (inline on large screens, in the menu on small ones), plus sign in.
+    const hrefs = within(nav).getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(new Set(hrefs)).toEqual(new Set([...LANDING_COPY.nav.map((link) => link.href), LANDING_COPY.signIn.href]));
   });
 });

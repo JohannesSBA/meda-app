@@ -60,6 +60,30 @@ test.describe("landing page", () => {
     await expect(page).toHaveURL(/\/events\?kind=running$/);
   });
 
+  test("keeps the top bar slim and reaches every section from it", async ({ page }) => {
+    const nav = page.getByRole("navigation", { name: "Main" });
+    expect((await nav.boundingBox())!.height).toBeLessThan(80);
+    const kinds = nav.getByRole("link", { name: "Kinds of event" });
+    if (!(await kinds.first().isVisible())) {
+      // Small screens fold the section links behind "Menu".
+      await nav.getByText("Menu", { exact: true }).click();
+    }
+    await nav.getByRole("link", { name: "Kinds of event" }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/#kinds$/);
+    await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
+  });
+
+  test("keeps the open menu inside the screen on the narrowest phones", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await nav.getByText("Menu", { exact: true }).click();
+    for (const link of await nav.getByRole("link").filter({ visible: true }).all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  });
+
   test("never scrolls sideways", async ({ page }) => {
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

@@ -12,75 +12,95 @@ type SiteOpeningProps = {
 
 const copy = LANDING_COPY.opening;
 
+const NAV_LINK =
+  "rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+const PAGE_X = "px-[clamp(1.25rem,4vw,6rem)]";
+
+function SectionLinks({ className }: { className: string }) {
+  return (
+    <ul className={className}>
+      {LANDING_COPY.nav.map((link) => (
+        <li key={link.href}>
+          <a href={link.href} className={NAV_LINK}>
+            {link.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The top of the home page: a slim bar (brand, section links, sign in), then the heading, what
+ * Meda is, the two actions and the next event. Sized to fit one screen without filling it, so the
+ * schedule starts within reach on large displays too.
+ */
 export function SiteOpening({ next, later }: SiteOpeningProps) {
   return (
-    <header className="grid min-h-[min(96svh,78vw)] content-end gap-x-8 gap-y-[clamp(1rem,1.65vw,2rem)] p-[clamp(1.25rem,3.8vw,6rem)] md:grid-cols-[3fr_2fr_2fr]">
-      <div className="flex flex-wrap items-start justify-between gap-6 self-start md:col-span-3">
-        <div className="flex max-w-[34rem] flex-col gap-3">
-          <Link href="/" rel="home" className="font-title text-3xl md:text-4xl">
-            {LANDING_COPY.brand}
-          </Link>
-          <p className="hidden text-lg leading-snug text-muted md:block lg:text-xl">{copy.context}</p>
-        </div>
-        <nav aria-label="Main">
-          <ul className="flex flex-col items-end gap-1.5 text-right text-base">
-            {LANDING_COPY.nav.map((link) => (
-              <li key={link.href}>
-                <a
-                  href={link.href}
-                  className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+    <header className="mx-auto grid w-full max-w-[110rem]">
+      <div className={`relative flex items-center justify-between gap-6 py-5 ${PAGE_X}`}>
+        <Link href="/" rel="home" className="font-title text-3xl">
+          {LANDING_COPY.brand}
+        </Link>
+        <nav aria-label="Main" className="flex items-center gap-6 text-base">
+          <SectionLinks className="hidden items-center gap-6 lg:flex" />
+          {/* Phones and tablets fold the section links behind one button; no script needed. */}
+          <details className="group lg:hidden">
+            <summary className={`cursor-pointer list-none py-2 [&::-webkit-details-marker]:hidden ${NAV_LINK}`}>
+              {LANDING_COPY.menu}
+            </summary>
+            {/* Anchored to the whole bar, not the button, so it stays on screen on the narrowest phones. */}
+            <SectionLinks className="absolute inset-x-[clamp(1.25rem,4vw,6rem)] top-full z-10 grid gap-3 rounded-xl border border-rule bg-paper p-4 shadow-sm sm:left-auto sm:w-64" />
+          </details>
+          <ActionLink href={LANDING_COPY.signIn.href} variant="quiet">
+            {LANDING_COPY.signIn.label}
+          </ActionLink>
         </nav>
       </div>
 
-      <h1 className="font-title mt-[clamp(2rem,8vh,6rem)] text-[clamp(3rem,12.7vw,13rem)] md:col-span-3 md:text-[clamp(3rem,8.4vw,12rem)]">
-        <span className="sr-only">{copy.title}</span>
-        {/* Shown instead: "Find a", the board of kinds, then "Book your spot." */}
-        <span aria-hidden="true" className="grid gap-[0.08em]">
-          <span className="flex flex-wrap items-center gap-x-[0.25em] gap-y-[0.12em]">
-            <span>{copy.titleLead}</span>
-            <KindBoard kinds={copy.board} />
+      <div className={`grid gap-[clamp(1.5rem,3vw,2.5rem)] pt-[clamp(2.5rem,7vh,5rem)] pb-[clamp(1.5rem,4vh,3rem)] ${PAGE_X}`}>
+        <h1 className="font-title text-[clamp(2.75rem,11vw,7.5rem)] lg:text-[clamp(4rem,6.4vw,7.5rem)]">
+          <span className="sr-only">{copy.title}</span>
+          {/* Shown instead: "Find a", the board of kinds, then "Book your spot." */}
+          <span aria-hidden="true" className="grid gap-[0.08em]">
+            <span className="flex flex-wrap items-center gap-x-[0.25em] gap-y-[0.12em]">
+              <span>{copy.titleLead}</span>
+              <KindBoard kinds={copy.board} />
+            </span>
+            <span>{copy.titleEnd}</span>
           </span>
-          <span>{copy.titleEnd}</span>
-        </span>
-      </h1>
+        </h1>
 
-      <p className="text-lg leading-snug text-muted md:hidden">{copy.context}</p>
+        <div className="grid gap-6 md:grid-cols-[minmax(0,46ch)_auto] md:items-end md:justify-between">
+          <p className="text-lg leading-snug text-muted md:text-xl">{copy.context}</p>
+          <div className="flex flex-wrap gap-3">
+            <ActionLink href={copy.primaryAction.href}>{copy.primaryAction.label}</ActionLink>
+            <ActionLink href={copy.secondaryAction.href} variant="quiet">
+              {copy.secondaryAction.label}
+            </ActionLink>
+          </div>
+        </div>
 
-      <div className="grid gap-5 border-t border-rule pt-5 md:col-span-3 md:grid-cols-[1fr_auto] md:items-end">
-        <div className="grid gap-1">
-          <p className="text-[clamp(1.35rem,2.6vw,2.75rem)] leading-tight font-medium">
+        <div className="grid gap-3 border-t border-rule pt-5 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-baseline lg:gap-x-12">
+          <p className="text-xl leading-tight font-medium md:text-2xl">
             <span className="text-muted">{copy.nextLabel}</span> {formatWeekday(next.startsAt)} {formatTime(next.startsAt)}{" "}
             <span className="text-muted">{ADDIS_ABABA_ZONE_LABEL}</span>
             <span className="block">
               {next.title}, {next.area} · {formatEtb(next.priceSantim)}
             </span>
           </p>
+          <div className="grid gap-2">
+            <p className="hidden text-sm font-medium text-muted lg:block">{copy.laterLabel}</p>
+            <ul className="hidden flex-wrap gap-x-8 gap-y-1 tabular-nums lg:flex">
+              {later.map((event) => (
+                <li key={event.id}>
+                  {formatShortWeekday(event.startsAt)} {formatTime(event.startsAt)} · {event.title}
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-muted">{copy.sampleNote}</p>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <ActionLink href={copy.primaryAction.href}>{copy.primaryAction.label}</ActionLink>
-          <ActionLink href={copy.secondaryAction.href} variant="quiet">
-            {copy.secondaryAction.label}
-          </ActionLink>
-        </div>
-        <p className="text-sm text-muted lg:hidden">{copy.sampleNote}</p>
-      </div>
-
-      <div className="hidden gap-3 md:col-span-3 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-8">
-        <p className="text-sm font-medium text-muted">{copy.laterLabel}</p>
-        <ul className="flex flex-wrap gap-x-8 gap-y-2 tabular-nums">
-          {later.map((event) => (
-            <li key={event.id}>
-              {formatShortWeekday(event.startsAt)} {formatTime(event.startsAt)} · {event.title}
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm text-muted lg:ml-auto">{copy.sampleNote}</p>
       </div>
     </header>
   );
