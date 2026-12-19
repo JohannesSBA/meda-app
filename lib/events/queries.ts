@@ -152,13 +152,21 @@ export type EventDetails = {
   hostName: string | null;
   /** The name of the group this is a game of, if any (issue #34). */
   groupName: string | null;
+  /** Whether that group carries Meda's verified badge (issue #79). */
+  groupVerified: boolean;
 };
 
 /** The event with this id, or null when there is none (a malformed id included). */
 export async function getEventDetails(db: Database, eventId: string, now: Date): Promise<EventDetails | null> {
   if (!isUuid(eventId)) return null;
   const [row] = await db
-    .select({ event: events, spotsTaken: spotsTakenSql(now), hostName: userProfiles.name, groupName: groups.name })
+    .select({
+      event: events,
+      spotsTaken: spotsTakenSql(now),
+      hostName: userProfiles.name,
+      groupName: groups.name,
+      groupVerified: sql<boolean>`coalesce(${groups.verifiedAt} is not null, false)`,
+    })
     .from(events)
     .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
     .leftJoin(groups, eq(groups.id, events.groupId))

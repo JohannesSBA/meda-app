@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { ADMIN_GROUPS_COPY } from "@/lib/admin-groups-copy";
 import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
+import { PICTURES_COPY } from "@/lib/pictures-copy";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { BOOKING_COPY } from "@/lib/booking-copy";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
@@ -20,7 +22,9 @@ import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
 
 /** Every area translated so far. Add an area here when its copy file gets an Amharic version. */
 const TRANSLATED: Record<string, Copies<unknown>> = {
+  ADMIN_GROUPS_COPY,
   ADMIN_REFUNDS_COPY,
+  PICTURES_COPY,
   AUTH_COPY,
   BOOKING_COPY,
   CHECK_IN_COPY,

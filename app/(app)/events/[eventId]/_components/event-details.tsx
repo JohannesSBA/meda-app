@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { BookingPanel } from "@/app/(app)/events/[eventId]/_components/booking-panel";
 import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-action";
 import { GalleryView } from "@/app/(app)/_components/gallery-view";
+import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import { getSignedInUser } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { loadMyBooking } from "@/lib/bookings/service";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { kindName } from "@/lib/events/categories";
+import { GROUPS_COPY } from "@/lib/groups-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
 import { loadEventDetails, loadHostMessages } from "@/lib/events/service";
@@ -27,7 +29,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   if (!details) notFound();
   const copy = EVENT_PAGE_COPY[locale];
 
-  const { event, spotsTaken, hostName, groupName } = details;
+  const { event, spotsTaken, hostName, groupName, groupVerified } = details;
   const now = new Date();
   const iso = event.startsAt.toISOString();
   const left = spotsLeft(event.capacity, spotsTaken);
@@ -85,7 +87,10 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
           {groupName ? (
             <div>
               <dt className="text-base text-muted">{copy.group}</dt>
-              <dd className="font-medium">{event.membersOnly ? copy.membersOnlyGame(groupName) : groupName}</dd>
+              <dd className="font-medium">
+                {event.membersOnly ? copy.membersOnlyGame(groupName) : groupName}{" "}
+                {groupVerified ? <VerifiedBadge {...GROUPS_COPY[locale].verified} /> : null}
+              </dd>
             </div>
           ) : null}
         </dl>

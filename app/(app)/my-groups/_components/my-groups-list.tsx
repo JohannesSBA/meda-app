@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CoverThumb } from "@/app/(app)/_components/cover-thumb";
+import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import { redirect } from "next/navigation";
 import { Pager } from "@/components/ui/pager";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
@@ -72,7 +73,9 @@ export async function MyGroupsList({ searchParams }: { searchParams: PageProps<"
             >
               <CoverThumb url={covers.get(group.id) ?? null} label={group.name} />
               <span className="min-w-0">
-                <span className="block text-lg font-semibold leading-snug">{group.name}</span>
+                <span className="block text-lg font-semibold leading-snug">
+                  {group.name} {group.verifiedAt ? <VerifiedBadge variant="inline" {...copy.verified} /> : null}
+                </span>
                 <span className="block text-base text-muted">
                   {[copy.kinds[group.kind].label, group.area, copy.members(group.memberCount)].filter(Boolean).join(" · ")}
                 </span>

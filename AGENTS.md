@@ -247,6 +247,7 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - Host messages (issue #60): `postHostMessage` saves the note (`host_messages`) and notifies (`host_message`) everyone holding spots under the event lock; email goes on top. The event page shows the latest three to the host and to guests with a live booking only.
 - Rules that refuse an action (`decideBooking`, `decideCancel`, `decideCheckIn`, group `decide*`) return a reason string that maps to copy, never throw.
 - A "first time" result (first check-in, first join) comes from the conditional update's `returning`, not from a read before it, so two requests at once can't both win.
+- Verified groups (issue #79): `groups.verified_at`/`verified_by`, set only by admins at `/admin/groups` (`setGroupVerified`). A real rename (not just case or outer spaces) clears both in `editGroup`. Show the badge with `VerifiedBadge`; use `variant="inline"` inside links, where a button isn't allowed.
 - Members-only events (`events.members_only`) are hidden from every public list and map and can only be booked by members of their group. Group changes lock the group row.
 
 **Language (i18n)**

@@ -15,7 +15,7 @@ import {
   resetInviteCode,
   type GroupMember,
 } from "@/lib/groups/members";
-import { getGroupForMember, type MyGroup } from "@/lib/groups/queries";
+import { getGroupForMember, listGroupsForAdmin, setGroupVerified, type MyGroup } from "@/lib/groups/queries";
 import type { NewGroupInput } from "@/lib/groups/rules";
 import { joinPath } from "@/lib/routes";
 
@@ -87,4 +87,20 @@ export const deleteMyGroup = withErrorReporting(
 export const editMyGroup = withErrorReporting(
   ({ groupId, userId }: Mine & { input: NewGroupInput }) => ({ operation: "groups.edit", userId, details: { groupId } }),
   (input: Mine & { input: NewGroupInput }) => editGroup(getDb(), input),
+);
+
+/** Gives or takes away a group's verified badge (issue #79). The caller has checked `adminId` is an admin. */
+export const verifyGroup = withErrorReporting(
+  ({ groupId, adminId, verified }: { groupId: string; adminId: string; verified: boolean; reviewedName?: string; now: Date }) => ({
+    operation: verified ? "groups.verify" : "groups.unverify",
+    userId: adminId,
+    details: { groupId },
+  }),
+  (input: { groupId: string; adminId: string; verified: boolean; reviewedName?: string; now: Date }) => setGroupVerified(getDb(), input),
+);
+
+/** Groups for the admin verification list, a page at a time. */
+export const findGroupsForAdmin = withErrorReporting(
+  ({ query, page }: { query: string; page: number }) => ({ operation: "groups.admin_list", details: { query, page } }),
+  (input: { query: string; page: number }) => listGroupsForAdmin(getDb(), input),
 );

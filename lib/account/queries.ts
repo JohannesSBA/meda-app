@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { bookings, groupMembers, groups, hostMessages, hostPayoutAccounts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 
@@ -25,6 +25,9 @@ export async function deleteAccountData(db: Database, userId: string): Promise<v
       for update
     `);
     await removeEverything(tx, userId);
+    // An admin who verified groups leaves: the groups stay verified, without who did it (issue #79).
+    // Its own statement, after the deletes, so it never touches a row they just removed.
+    await tx.update(groups).set({ verifiedBy: null }).where(eq(groups.verifiedBy, userId));
   });
 }
 
