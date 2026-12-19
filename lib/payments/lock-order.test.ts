@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
@@ -75,6 +76,24 @@ describe("event before payment", () => {
     queries.length = 0;
     expect((await confirmPayment(db, gateway, { txRef: TX_1, now: NOW })).outcome).toBe("paid");
     expect(lockSequence().slice(0, 2)).toEqual(["events", "payments"]);
+  });
+
+  it("deleting an account locks its groups' events with its booked events, in one ordered statement", async () => {
+    // Codex on PR 115: deleting a group left empty updates its events (group_id set null). Locking
+    // those later, after the booked events, could deadlock with another deletion.
+    const [{ id: groupId }] = await db.insert(groups).values({ name: "Walkers", kind: "club", area: "Bole", inviteCode: "d".repeat(32), createdBy: GUEST }).returning({ id: groups.id });
+    await db.insert(groupMembers).values({ groupId, userId: GUEST, role: "organizer" });
+    const event = { kind: "Walk", venue: "Park", area: "Bole", latitude: 8.99, longitude: 38.78, durationMinutes: 60, priceSantim: 0, capacity: 10, organizerId: "user-host" };
+    const [{ id: groupEvent }] = await db.insert(events).values({ ...event, title: "Group walk", startsAt: new Date("2026-12-10T06:00:00Z"), groupId }).returning({ id: events.id });
+    const [{ id: bookedEvent }] = await db.insert(events).values({ ...event, title: "Other walk", startsAt: new Date("2026-12-26T06:00:00Z") }).returning({ id: events.id });
+    await db.insert(bookings).values({ eventId: bookedEvent, userId: GUEST, spots: 1 });
+    queries.length = 0;
+    await deleteAccountData(db, { userId: GUEST, now: NOW });
+    expect(lockSequence().filter((table) => table === "events")).toEqual(["events"]);
+    const eventLock = queries.find((query) => /from "events".*for update/.test(query.replaceAll("\n", " "))) ?? "";
+    expect(eventLock).toMatch(/order by "events"\."id"/i);
+    expect(eventLock).toContain('"group_id" in');
+    expect(await db.select({ id: events.id, groupId: events.groupId }).from(events).where(eq(events.id, groupEvent))).toEqual([{ id: groupEvent, groupId: null }]);
   });
 
   it("deleting an account locks its groups, then its events, before touching its payments", async () => {

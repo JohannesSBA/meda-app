@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
@@ -52,37 +52,30 @@ export async function deleteAccountData(db: Database, { userId, now }: { userId:
 }
 
 /**
- * Cancels the person's live bookings on events that haven't started, with those events locked, and
- * marks their paid payments refund_due. A booking already checked in is left alone: they came.
+ * Cancels the person's live bookings on events that haven't started and marks their paid payments
+ * refund_due. A booking already checked in is left alone: they came.
+ *
+ * Every event this deletion will write is locked here, in one statement in id order: those
+ * bookings' events, and the events of the person's groups, which removeEverything updates
+ * (group_id set null) if it deletes a group left empty. Locking more events later, out of order,
+ * could deadlock with another deletion.
  */
 async function cancelUpcomingBookings(tx: Database, { userId, now }: { userId: string; now: Date }): Promise<string[]> {
-  const upcoming = await tx
-    .select({ id: events.id })
+  const myGroups = tx.select({ groupId: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, userId));
+  const myLiveBookings = tx.select({ eventId: bookings.eventId }).from(bookings).where(and(eq(bookings.userId, userId), liveBookingSql("bookings", now)));
+  const locked = await tx
+    .select({ id: events.id, startsAt: events.startsAt })
     .from(events)
-    .where(
-      and(
-        gt(events.startsAt, now),
-        inArray(
-          events.id,
-          tx.select({ eventId: bookings.eventId }).from(bookings).where(and(eq(bookings.userId, userId), liveBookingSql("bookings", now))),
-        ),
-      ),
-    )
+    .where(or(inArray(events.id, myLiveBookings), inArray(events.groupId, myGroups)))
     .orderBy(events.id)
     .for("update");
+  const upcoming = locked.filter((event) => event.startsAt.getTime() > now.getTime()).map((event) => event.id);
   if (upcoming.length === 0) return [];
   // Re-read under the locks: a booking can't change once its event is locked.
   const cancelled = await tx
     .update(bookings)
     .set({ status: "cancelled", holdExpiresAt: null, cancelledAt: now, updatedAt: now })
-    .where(
-      and(
-        eq(bookings.userId, userId),
-        inArray(bookings.eventId, upcoming.map((event) => event.id)),
-        isNull(bookings.checkedInAt),
-        liveBookingSql("bookings", now),
-      ),
-    )
+    .where(and(eq(bookings.userId, userId), inArray(bookings.eventId, upcoming), isNull(bookings.checkedInAt), liveBookingSql("bookings", now)))
     .returning({ id: bookings.id });
   const refundDue: string[] = [];
   for (const booking of cancelled) refundDue.push(...(await markRefundDue(tx, { bookingId: booking.id, now })));
