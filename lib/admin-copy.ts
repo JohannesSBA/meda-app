@@ -21,11 +21,17 @@ export const ADMIN_NOTICES = [
   "no-event",
   "cancelled",
   "started",
+  "caps-lifted",
+  "caps-restored",
+  "split-approved",
+  "split-revoked",
+  "host-banned",
+  "unchanged",
 ] as const;
 export type AdminNotice = (typeof ADMIN_NOTICES)[number];
 
 /** Notices that report something done, shown as a status; the rest are errors, shown as an alert. */
-export const ADMIN_DONE_NOTICES: ReadonlySet<AdminNotice> = new Set(["banned", "unbanned", "account-deleted", "event-deleted", "stopped-viewing"]);
+export const ADMIN_DONE_NOTICES: ReadonlySet<AdminNotice> = new Set(["banned", "unbanned", "account-deleted", "event-deleted", "stopped-viewing", "caps-lifted", "caps-restored", "split-approved", "split-revoked"]);
 
 export function parseAdminNotice(value: unknown): AdminNotice | null {
   return typeof value === "string" && (ADMIN_NOTICES as readonly string[]).includes(value) ? (value as AdminNotice) : null;
@@ -64,6 +70,20 @@ const en = {
     deleteHelp:
       "Their sign-in, bookings, group memberships and notifications are deleted, as when they delete their account themselves. Events they host stay. This can't be undone.",
     deleteSubmit: "Delete account for good",
+    payoutAccount: (name: string, bank: string) => `Payout account: ${name}, ${bank}`,
+    noPayoutAccount: "No payout account, so no paid events",
+    paidAtCheckout: "Paid at checkout",
+    paidAfterEvents: "Paid after each event",
+    capsOn: "New-host limit on",
+    capsOff: "New-host limit lifted",
+    approveSplit: "Pay at checkout",
+    approveSplitLabel: (name: string) => `Pay ${name} at checkout instead of after each event`,
+    revokeSplit: "Pay after events",
+    revokeSplitLabel: (name: string) => `Hold ${name}'s ticket money until after each event`,
+    liftCaps: "Lift limit",
+    liftCapsLabel: (name: string) => `Lift the new-host limit for ${name}`,
+    restoreCaps: "Restore limit",
+    restoreCapsLabel: (name: string) => `Put the new-host limit back for ${name}`,
   },
   events: {
     heading: "Events",
@@ -97,6 +117,10 @@ const en = {
       impersonate_stop: "Stopped viewing as",
       release_payout: "Released the payout for",
       stop_payout: "Stopped the payout for",
+      lift_host_caps: "Lifted the new-host limit for",
+      restore_host_caps: "Put the new-host limit back for",
+      approve_split_payouts: "Approved paying at checkout for",
+      revoke_split_payouts: "Stopped paying at checkout for",
     } satisfies Record<AdminAction, string>,
   },
   notices: {
@@ -119,6 +143,12 @@ const en = {
     "no-event": "That event no longer exists.",
     cancelled: "That event was already cancelled.",
     started: "That event has started, so it stays on record.",
+    "caps-lifted": "New-host limit lifted. They can sell as many tickets as their events hold.",
+    "caps-restored": "New-host limit is back on.",
+    "split-approved": "Approved. Their ticket money now goes to their bank account at checkout.",
+    "split-revoked": "Ticket money for their events is held by Meda again and paid after each event.",
+    "host-banned": "That account is banned. Lift the ban first.",
+    unchanged: "Nothing changed: it was already that way, or their payout account changed. Reload and check.",
   } satisfies Record<AdminNotice, string>,
   viewing: {
     label: "Viewing as someone else",
@@ -166,6 +196,20 @@ export const ADMIN_COPY = defineCopies(en, {
     deleteLabel: (name: string) => `የ${name}ን መለያ ሰርዝ`,
     deleteHelp: "እራሳቸው መለያቸውን ሲሰርዙ እንደሚሆነው መግቢያቸው፣ ቦታ ማስያዣዎቻቸው፣ የቡድን አባልነታቸው እና ማሳወቂያዎቻቸው ይሰረዛሉ። የሚያዘጋጇቸው ዝግጅቶች ይቀራሉ። ይህ ሊቀለበስ አይችልም።",
     deleteSubmit: "መለያውን በቋሚነት ሰርዝ",
+    payoutAccount: (name: string, bank: string) => `የክፍያ ሂሳብ፦ ${name}፣ ${bank}`,
+    noPayoutAccount: "የክፍያ ሂሳብ የለም፤ ስለዚህ የሚከፈልበት ዝግጅት የለም",
+    paidAtCheckout: "በክፍያ ጊዜ ይከፈላል",
+    paidAfterEvents: "ከእያንዳንዱ ዝግጅት በኋላ ይከፈላል",
+    capsOn: "የአዲስ አዘጋጅ ገደብ አለ",
+    capsOff: "የአዲስ አዘጋጅ ገደብ ተነስቷል",
+    approveSplit: "በክፍያ ጊዜ ክፈል",
+    approveSplitLabel: (name: string) => `ለ${name} ከእያንዳንዱ ዝግጅት በኋላ ሳይሆን በክፍያ ጊዜ ክፈል`,
+    revokeSplit: "ከዝግጅቶች በኋላ ክፈል",
+    revokeSplitLabel: (name: string) => `የ${name}ን የትኬት ገንዘብ ከእያንዳንዱ ዝግጅት በኋላ ድረስ ያዝ`,
+    liftCaps: "ገደቡን አንሳ",
+    liftCapsLabel: (name: string) => `ለ${name} የአዲስ አዘጋጅ ገደቡን አንሳ`,
+    restoreCaps: "ገደቡን መልስ",
+    restoreCapsLabel: (name: string) => `ለ${name} የአዲስ አዘጋጅ ገደቡን መልስ`,
   },
   events: {
     heading: "ዝግጅቶች",
@@ -199,6 +243,10 @@ export const ADMIN_COPY = defineCopies(en, {
       impersonate_stop: "እንደ እሱ/እሷ መመልከት አቆመ፦",
       release_payout: "ክፍያውን ለቀቀ፦",
       stop_payout: "ክፍያውን አቆመ፦",
+      lift_host_caps: "የአዲስ አዘጋጅ ገደቡን አነሳ፦",
+      restore_host_caps: "የአዲስ አዘጋጅ ገደቡን መለሰ፦",
+      approve_split_payouts: "በክፍያ ጊዜ መክፈልን ፈቀደ፦",
+      revoke_split_payouts: "በክፍያ ጊዜ መክፈልን አቆመ፦",
     },
   },
   notices: {
@@ -220,6 +268,12 @@ export const ADMIN_COPY = defineCopies(en, {
     "no-event": "ያ ዝግጅት ከእንግዲህ የለም።",
     cancelled: "ያ ዝግጅት አስቀድሞ ተሰርዟል።",
     started: "ያ ዝግጅት ተጀምሯል፣ ስለዚህ በመዝገብ ይቀራል።",
+    "caps-lifted": "የአዲስ አዘጋጅ ገደቡ ተነስቷል። ዝግጅቶቻቸው የሚይዙትን ያህል ትኬቶች መሸጥ ይችላሉ።",
+    "caps-restored": "የአዲስ አዘጋጅ ገደቡ ተመልሷል።",
+    "split-approved": "ጸድቋል። የትኬት ገንዘባቸው አሁን በክፍያ ጊዜ ወደ ባንክ ሂሳባቸው ይገባል።",
+    "split-revoked": "የዝግጅቶቻቸው የትኬት ገንዘብ እንደገና በMeda ይያዛል፣ ከእያንዳንዱ ዝግጅት በኋላም ይከፈላል።",
+    "host-banned": "ያ መለያ ታግዷል። መጀመሪያ እገዳውን ያንሱ።",
+    unchanged: "ምንም አልተለወጠም፤ ቀድሞውንም እንዲያ ነበር፣ ወይም የክፍያ ሂሳባቸው ተቀይሯል። ገጹን አድሰው ያረጋግጡ።",
   },
   viewing: {
     label: "እንደ ሌላ ሰው በመመልከት ላይ",

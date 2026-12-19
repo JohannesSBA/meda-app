@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostMessages, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, hostMessages, hostPayoutAccounts, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage } from "@/lib/events/manage";
 import type { NewEventInput } from "@/lib/events/new-event";
@@ -51,6 +51,7 @@ describe("host manage", () => {
     await db.delete(bookings);
     await db.delete(events);
     await db.delete(userProfiles);
+    await db.delete(hostPayoutAccounts);
     [{ id: eventId }] = await db.insert(events).values(game).returning({ id: events.id });
     const rows = await db
       .insert(bookings)
@@ -74,6 +75,20 @@ describe("host manage", () => {
     expect(moved).toEqual({ ok: true, notifiedGuestIds: expect.arrayContaining(["paid", "held"]) });
     expect(await db.select({ kind: notifications.kind }).from(notifications)).toHaveLength(2);
     expect((await db.select().from(events))[0]).toMatchObject({ title: "Saturday 5-a-side", startsAt: new Date("2026-12-19T15:00:00Z") });
+  });
+
+  it("checks the host may sell more only when an edit adds spots (issue #83)", async () => {
+    // No payout account: renaming is fine, adding spots to the paid event isn't.
+    expect(await editHostedEvent(db, { eventId, hostId: "host", input: input({ title: "Renamed" }), now })).toMatchObject({ ok: true });
+    expect(await editHostedEvent(db, { eventId, hostId: "host", input: input({ capacity: 20 }), now })).toMatchObject({
+      ok: false,
+      errors: { priceEtb: expect.stringMatching(/add the bank account/) },
+    });
+    await db.insert(userProfiles).values({ userId: "host", name: "Haile Gebrselassie" });
+    await db.insert(hostPayoutAccounts).values({ userId: "host", chapaSubaccountId: "sub-1", bankCode: "946", bankName: "CBE", accountName: "HAILE GEBRSELASSIE", accountLast4: "1234" });
+    // Its own 10 spots don't count twice: 50 in all is fine, 51 is over.
+    expect(await editHostedEvent(db, { eventId, hostId: "host", input: input({ capacity: 50 }), now })).toMatchObject({ ok: true });
+    expect(await editHostedEvent(db, { eventId, hostId: "host", input: input({ capacity: 51 }), now })).toMatchObject({ ok: false, errors: { capacity: expect.any(String) } });
   });
 
   it("refuses other people, capacity below held spots and a new price after bookings", async () => {

@@ -6,6 +6,7 @@ import { isAdmin } from "@/lib/admin/rules";
 import { banAccount, deleteAccountAsAdmin, deleteEventAsAdmin, startViewingAs, unbanAccount } from "@/lib/admin/service";
 import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
+import { changeHostSelling, parseHostSellingChange, type HostSellingChange } from "@/lib/hosts/service";
 import { ADMIN_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** The signed-in admin's id; anyone else, signed out too, gets the same 404 as a page that doesn't exist. */
@@ -91,5 +92,26 @@ export const viewAsAction = withErrorReporting(
     const result = await startViewingAs({ adminId, userId: field(formData, "userId"), now: new Date() });
     if (!result.ok) showNotice(formData, result.reason);
     redirect(SIGNED_IN_ROUTES.dashboard);
+  },
+);
+
+const SELLING_DONE: Record<HostSellingChange, AdminNotice> = {
+  "lift-caps": "caps-lifted",
+  "restore-caps": "caps-restored",
+  "approve-split": "split-approved",
+  "revoke-split": "split-revoked",
+};
+
+/** Lifts or restores a host's new-host limit, or approves or revokes paying them at checkout (issue #83). Admins only. */
+export const changeHostSellingAction = withErrorReporting(
+  (formData: FormData) => ({ operation: "admin.host_selling_action", details: { target: formData.get("userId"), change: formData.get("change") } }),
+  async (formData: FormData): Promise<void> => {
+    const adminId = await requireAdminId();
+    const change = parseHostSellingChange(formData.get("change"));
+    if (!change) showNotice(formData, "unchanged");
+    if (field(formData, "userId") === adminId) showNotice(formData, "self");
+    if (isAdmin(field(formData, "userId"))) showNotice(formData, "admin");
+    const result = await changeHostSelling({ adminId, userId: field(formData, "userId"), change, subaccountId: field(formData, "subaccountId") || null, now: new Date() });
+    showNotice(formData, result.ok ? SELLING_DONE[change] : result.reason === "banned" ? "host-banned" : result.reason);
   },
 );

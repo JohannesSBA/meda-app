@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, groupMembers, groups, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { bookings, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 
@@ -62,6 +62,7 @@ describe("deleteAccountData", () => {
     await db.insert(userProfiles).values([{ userId: ME, name: "Me" }, { userId: SOMEONE, name: "Someone" }]);
     const payout = { chapaSubaccountId: "sub", bankCode: "128", bankName: "CBE", accountName: "X", accountLast4: "1234" };
     await db.insert(hostPayoutAccounts).values([{ userId: ME, ...payout }, { userId: SOMEONE, ...payout }]);
+    await db.insert(hostLimits).values([{ userId: ME, capsLiftedAt: new Date(), capsLiftedBy: "admin" }, { userId: SOMEONE }]);
     await db.insert(hostMessages).values([{ eventId: event.id, hostId: ME, body: "Mine" }, { eventId: event.id, hostId: SOMEONE, body: "Theirs" }]);
     const theirs = await createGroup(db, { userId: SOMEONE, input: { name: "Theirs", kind: "pickup", area: "" } });
     await db.insert(hostPayouts).values({ eventId: event.id, hostId: ME, amountSantim: 14250, feeSantim: 750, status: "review", reviewReason: "few-check-ins", dueAt: new Date(), reviewedBy: ME });
@@ -79,6 +80,7 @@ describe("deleteAccountData", () => {
     expect(await db.select({ userId: profilePictures.userId }).from(profilePictures)).toEqual([{ userId: SOMEONE }]);
     expect(await db.select({ userId: userProfiles.userId }).from(userProfiles)).toEqual([{ userId: SOMEONE }]);
     expect(await db.select({ userId: hostPayoutAccounts.userId }).from(hostPayoutAccounts)).toEqual([{ userId: SOMEONE }]);
+    expect(await db.select({ userId: hostLimits.userId }).from(hostLimits)).toEqual([{ userId: SOMEONE }]);
     expect(await db.select({ hostId: hostMessages.hostId }).from(hostMessages)).toEqual([{ hostId: SOMEONE }]);
     // Payments stay as money records, without who paid or the deleted booking.
     expect(

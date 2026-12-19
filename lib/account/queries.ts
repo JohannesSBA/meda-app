@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, groupMembers, groups, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { accountBans, bookings, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 
 /**
  * Removes what Meda keeps about a person whose account was deleted: their bookings, group
@@ -49,6 +49,9 @@ async function removeEverything(tx: Database, userId: string): Promise<void> {
     ),
     removed_payout_account as (
       delete from ${hostPayoutAccounts} where ${hostPayoutAccounts.userId} = ${userId}
+    ),
+    removed_host_limits as (
+      delete from ${hostLimits} where ${hostLimits.userId} = ${userId}
     ),
     removed_picture as (
       delete from ${profilePictures} where ${profilePictures.userId} = ${userId}

@@ -8,7 +8,7 @@
  * - Check-ins are the proof the event happened (#31): when fewer than PAYOUT_MIN_CHECK_IN_PERCENT
  *   of its paid spots were scanned, or its host is banned, an admin looks before anything is sent.
  *
- * The 72 hours and 30% are the issue's suggestions; the owner hasn't set them yet, so both can be
+ * The owner confirmed 72 hours and 30% on 2026-12-19; both can still be
  * changed with MEDA_PAYOUT_DELAY_HOURS and MEDA_PAYOUT_MIN_CHECK_IN_PERCENT.
  */
 

@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, groupMembers, notifications, userProfiles } from "@/lib/db/schema";
+import { events, groupMembers, hostLimits, hostPayoutAccounts, hostPayouts, notifications, payments, userProfiles } from "@/lib/db/schema";
 import { createGroup } from "@/lib/groups/queries";
 import { createTestDb } from "@/lib/db/test-db";
 
@@ -26,6 +26,10 @@ const input = {
   capacity: 10,
 };
 
+function payoutAccount(accountName: string) {
+  return { chapaSubaccountId: `sub-${accountName}`, bankCode: "946", bankName: "Commercial Bank of Ethiopia", accountName, accountLast4: "1234" };
+}
+
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
 });
@@ -36,6 +40,7 @@ afterAll(async () => {
 
 describe("hostEvent", () => {
   it("stores the event with its host and remembers the host's name", async () => {
+    await db.insert(hostPayoutAccounts).values({ userId: "host-1", ...payoutAccount("ABEBE BIKILA DEMISSIE") });
     const result = await hostEvent({ host: { id: "host-1", name: "Abebe Bikila" }, input, now: new Date("2026-12-18T09:00:00Z") });
     if (!result.ok) throw new Error("expected the event to be stored");
 
@@ -45,7 +50,7 @@ describe("hostEvent", () => {
 
   it("keeps nothing when the insert fails", async () => {
     await expect(
-      hostEvent({ host: { id: "host-2", name: "Tirunesh" }, input: { ...input, capacity: 0 }, now: new Date() }),
+      hostEvent({ host: { id: "host-2", name: "Tirunesh" }, input: { ...input, priceSantim: 0, capacity: 0 }, now: new Date() }),
     ).rejects.toThrow();
     expect(await db.select().from(userProfiles).where(eq(userProfiles.userId, "host-2"))).toHaveLength(0);
     expect(await db.select().from(events)).toHaveLength(1);
@@ -59,12 +64,13 @@ describe("hostEvent", () => {
     ]);
     const now = new Date("2026-12-18T09:00:00Z");
 
-    expect(await hostEvent({ host: { id: "member-1", name: "Member" }, input, now, group: { id: groupId, membersOnly: true } })).toEqual({
+    const free = { ...input, priceSantim: 0 };
+    expect(await hostEvent({ host: { id: "member-1", name: "Member" }, input: free, now, group: { id: groupId, membersOnly: true } })).toEqual({
       ok: false,
       reason: "not-organizer",
     });
 
-    const result = await hostEvent({ host: { id: "org", name: "Organizer" }, input, now, group: { id: groupId, membersOnly: true } });
+    const result = await hostEvent({ host: { id: "org", name: "Organizer" }, input: free, now, group: { id: groupId, membersOnly: true } });
     if (!result.ok) throw new Error("expected the game to be stored");
     const [game] = await db.select().from(events).where(eq(events.id, result.eventId));
     expect(game).toMatchObject({ groupId, membersOnly: true });
@@ -74,5 +80,53 @@ describe("hostEvent", () => {
       { userId: "member-2", kind: "group_game" },
     ]);
     expect((await loadEventDetails(result.eventId))?.groupName).toBe("Bole Lions");
+  });
+});
+
+describe("hostEvent selling checks (issue #83)", () => {
+  const now = new Date("2026-12-18T09:00:00Z");
+  const paid = { ...input, capacity: 30, priceSantim: 50000 };
+
+  it("needs a payout account in the host's name before a paid event, but not a free one", async () => {
+    expect(await hostEvent({ host: { id: "seller-1", name: "Almaz Ayana" }, input: paid, now })).toMatchObject({ ok: false, reason: "cannot-sell", errors: { priceEtb: expect.stringMatching(/add the bank account/) } });
+    expect(await hostEvent({ host: { id: "seller-1", name: "Almaz Ayana" }, input: { ...paid, priceSantim: 0 }, now })).toMatchObject({ ok: true });
+
+    await db.insert(hostPayoutAccounts).values({ userId: "seller-1", ...payoutAccount("Meseret Defar") });
+    expect(await hostEvent({ host: { id: "seller-1", name: "Almaz Ayana" }, input: paid, now })).toMatchObject({ ok: false, errors: { priceEtb: expect.stringMatching(/doesn't match/) } });
+    await db.update(hostPayoutAccounts).set({ accountName: "ALMAZ AYANA ESHETU" }).where(eq(hostPayoutAccounts.userId, "seller-1"));
+    expect(await hostEvent({ host: { id: "seller-1", name: "Almaz Ayana" }, input: paid, now })).toMatchObject({ ok: true });
+  });
+
+  it("caps a new host across open paid events, grows the cap after a paid-out event, and lifts it for admins' picks", async () => {
+    await db.insert(hostPayoutAccounts).values({ userId: "seller-2", ...payoutAccount("Derartu Tulu") });
+    const host = { id: "seller-2", name: "Derartu Tulu" };
+    const first = await hostEvent({ host, input: paid, now });
+    if (!first.ok) throw new Error("expected the first paid event");
+    // 30 spots on sale; 21 more would pass 50.
+    expect(await hostEvent({ host, input: { ...paid, capacity: 21, priceSantim: 100 }, now })).toMatchObject({ ok: false, errors: { capacity: expect.stringMatching(/up to 50 spots.*20 left/) } });
+    // 1,500,000 santim on sale; 20 spots at 600 ETB would pass 25,000 ETB.
+    expect(await hostEvent({ host, input: { ...paid, capacity: 20, priceSantim: 60000 }, now })).toMatchObject({ ok: false, errors: { priceEtb: expect.stringMatching(/up to 25,000 ETB/) } });
+
+    // Once the first event is paid out it no longer counts as open, and the cap doubles.
+    await db.insert(hostPayouts).values({ eventId: first.eventId, hostId: host.id, amountSantim: 1_425_000, feeSantim: 75_000, status: "due", dueAt: now });
+    expect(await hostEvent({ host, input: { ...paid, capacity: 100, priceSantim: 10000 }, now })).toMatchObject({ ok: true });
+    expect(await hostEvent({ host, input: { ...paid, capacity: 1, priceSantim: 100 }, now })).toMatchObject({ ok: false });
+
+    await db.insert(hostLimits).values({ userId: host.id, capsLiftedAt: now, capsLiftedBy: "admin" });
+    expect(await hostEvent({ host, input: { ...paid, capacity: 500, priceSantim: 100000 }, now })).toMatchObject({ ok: true });
+  });
+
+  it("frees the cap once an event that sold nothing is over, but not one Meda still holds money for", async () => {
+    await db.insert(hostPayoutAccounts).values({ userId: "seller-3", ...payoutAccount("Tirunesh Dibaba") });
+    const host = { id: "seller-3", name: "Tirunesh Dibaba" };
+    const past = { ...paid, capacity: 50, startsAt: new Date("2026-12-10T08:00:00Z") };
+    const [unsold] = await db.insert(events).values({ ...past, organizerId: host.id }).returning({ id: events.id });
+    expect(await hostEvent({ host, input: paid, now })).toMatchObject({ ok: true });
+    await db.delete(events).where(eq(events.organizerId, host.id));
+
+    const [held] = await db.insert(events).values({ ...past, organizerId: host.id }).returning({ id: events.id });
+    await db.insert(payments).values({ txRef: `meda-held-${held.id}`, eventId: held.id, amountSantim: 50000, spots: 1, status: "paid", medaFeeSantim: 2500 });
+    expect(await hostEvent({ host, input: paid, now })).toMatchObject({ ok: false, reason: "cannot-sell" });
+    expect(unsold.id).not.toBe(held.id);
   });
 });

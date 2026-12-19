@@ -3,7 +3,8 @@ import { io } from "next/cache";
 import { cache } from "react";
 import { getDb, type Database } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
-import type { NewEventInput } from "@/lib/events/new-event";
+import type { NewEventField, NewEventInput } from "@/lib/events/new-event";
+import { checkHostCanSell } from "@/lib/hosts/check";
 import { getEventDetails, insertEvent } from "@/lib/events/queries";
 import { appUrl } from "@/lib/app-url";
 import { appEmailSender } from "@/lib/email/app-sender";
@@ -35,14 +36,18 @@ export const loadEventDetails = cache(
  * Publishes an event hosted by `host` (issue #26): remembers the host's name so the event page
  * can show it, and stores the event, in one transaction. Returns the new event's id.
  */
-export type HostEventResult = { ok: true; eventId: string } | { ok: false; reason: "not-organizer" };
+export type HostEventResult =
+  | { ok: true; eventId: string }
+  | { ok: false; reason: "not-organizer" }
+  /** The host can't sell this paid event yet (issue #83): errors per form field. */
+  | { ok: false; reason: "cannot-sell"; errors: Partial<Record<NewEventField, string>> };
 
 /**
  * Publishes the event with `host` as its host. With `group`, it is a game of that group: only its
  * organizers may schedule one, and every other member is notified (issue #34).
  */
 export const hostEvent = withErrorReporting(
-  ({ host, group }: { host: { id: string; name: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean } }) => ({
+  ({ host, group }: { host: { id: string; name: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; locale?: Locale }) => ({
     operation: "events.create",
     userId: host.id,
     details: group ? { groupId: group.id } : undefined,
@@ -52,11 +57,13 @@ export const hostEvent = withErrorReporting(
     input,
     now,
     group,
+    locale,
   }: {
     host: { id: string; name: string };
     input: NewEventInput;
     now: Date;
     group?: { id: string; membersOnly: boolean };
+    locale?: Locale;
   }): Promise<HostEventResult> =>
     getDb().transaction(async (tx) => {
       const members = group ? await listMembers(tx, group.id) : [];
@@ -64,6 +71,8 @@ export const hostEvent = withErrorReporting(
         return { ok: false, reason: "not-organizer" };
       }
       await rememberPerson(tx, { userId: host.id, name: host.name, now });
+      const errors = await checkHostCanSell(tx, { hostId: host.id, input, now, locale });
+      if (errors) return { ok: false, reason: "cannot-sell", errors };
       const eventId = await insertEvent(tx, { organizerId: host.id, input, group });
       for (const member of members) {
         if (member.userId !== host.id) await notify(tx, { userId: member.userId, kind: "group_game", eventId });

@@ -24,6 +24,10 @@ export const ADMIN_ACTIONS = [
   "impersonate_stop",
   "release_payout",
   "stop_payout",
+  "lift_host_caps",
+  "restore_host_caps",
+  "approve_split_payouts",
+  "revoke_split_payouts",
 ] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 

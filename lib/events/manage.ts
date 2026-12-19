@@ -7,6 +7,7 @@ import type { NewEventInput } from "@/lib/events/new-event";
 import { notify } from "@/lib/notifications/queries";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
+import { checkHostCanSell } from "@/lib/hosts/check";
 import type { Locale } from "@/lib/i18n/locales";
 
 /**
@@ -44,6 +45,11 @@ export async function editHostedEvent(
     const guests = await liveGuestIds(tx, { eventId, now });
     const decision = decideEventEdit({ current, input, heldSpots, hasBookings: guests.length > 0, now, locale });
     if (!decision.ok) return decision;
+    // More spots or a higher price puts more on sale: the host must be allowed to sell it (issue #83).
+    if (input.capacity > current.capacity || input.priceSantim > current.priceSantim) {
+      const errors = await checkHostCanSell(tx, { hostId, input, exceptEventId: eventId, now, locale });
+      if (errors) return { ok: false, errors };
+    }
 
     await tx.update(events).set(input).where(eq(events.id, eventId));
     if (!decision.notifyGuests) return { ok: true, notifiedGuestIds: [] };
