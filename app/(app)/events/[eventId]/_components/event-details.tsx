@@ -60,7 +60,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
     event.groupId && groupName
       ? { name: groupName, verified: groupVerified, membersOnly: event.membersOnly, href: inGroup ? groupPath(event.groupId) : null }
       : null;
-  const state = { role, eventId: event.id, isCancelled: event.cancelledAt !== null, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null };
+  const state = { role, eventId: event.id, isCancelled: event.cancelledAt !== null, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null, inReview: event.reviewHeldAt !== null };
 
   return (
     <article className="grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
@@ -102,7 +102,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
           <EventAction
             state={state}
             locale={locale}
-            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} salesPaused={event.salesPausedAt !== null} locale={locale} />}
+            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} salesPaused={event.salesPausedAt !== null} inReview={event.reviewHeldAt !== null} locale={locale} />}
           />
         </div>
 

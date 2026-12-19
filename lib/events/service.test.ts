@@ -5,11 +5,14 @@ import type { Database } from "@/lib/db/client";
 import { events, groupMembers, hostLimits, hostPayoutAccounts, hostPayouts, notifications, payments, userProfiles } from "@/lib/db/schema";
 import { createGroup } from "@/lib/groups/queries";
 import { createTestDb } from "@/lib/db/test-db";
+import { searchEvents } from "@/lib/events/queries";
 
 let db: Database;
 let close: () => Promise<void>;
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
-vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
+const notifyOwner = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/notify-owner", () => ({ notifyOwner }));
+vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, logger: { info: vi.fn(), error: vi.fn() } }));
 
 const { hostEvent, loadEventDetails, loadHostCard } = await import("@/lib/events/service");
 
@@ -129,5 +132,33 @@ describe("hostEvent selling checks (issue #83)", () => {
     await db.insert(payments).values({ txRef: `meda-held-${held.id}`, eventId: held.id, amountSantim: 50000, spots: 1, status: "paid", medaFeeSantim: 2500 });
     expect(await hostEvent({ host, input: paid, now })).toMatchObject({ ok: false, reason: "cannot-sell" });
     expect(unsold.id).not.toBe(held.id);
+  });
+});
+
+describe("hostEvent red-flag review (issue #86)", () => {
+  const now = new Date("2026-12-18T09:00:00Z");
+
+  it("holds a brand-new host's high-priced event out of search, tells the host once and emails the owner", async () => {
+    notifyOwner.mockClear();
+    await db.insert(hostPayoutAccounts).values({ userId: "flag-1", ...payoutAccount("Kenenisa Bekele") });
+    const host = { id: "flag-1", name: "Kenenisa Bekele" };
+    const result = await hostEvent({ host, input: { ...input, title: "Gala night", priceSantim: 150_000, capacity: 10 }, now });
+    expect(result).toMatchObject({ ok: true, inReview: ["new-account-high-price"] });
+    if (!result.ok) throw new Error("expected the event to be stored");
+
+    const [row] = await db.select().from(events).where(eq(events.id, result.eventId));
+    expect(row).toMatchObject({ reviewHeldAt: now, reviewFlags: ["new-account-high-price"] });
+    expect(await db.select({ kind: notifications.kind }).from(notifications).where(eq(notifications.userId, "flag-1"))).toEqual([{ kind: "event_in_review" }]);
+    expect(notifyOwner).toHaveBeenCalledWith(expect.objectContaining({ subject: "Event held for review: Gala night" }), expect.anything());
+    const found = await searchEvents(db, { query: "Gala", page: 1, now });
+    expect(found.items).toEqual([]);
+
+    // A cheaper event from the same host goes straight on sale.
+    expect(await hostEvent({ host, input: { ...input, title: "Cheap run", priceSantim: 5000, capacity: 5 }, now })).toMatchObject({ ok: true, inReview: [] });
+  });
+
+  it("lets a host verified for split payouts skip the listing checks", async () => {
+    await db.insert(hostPayoutAccounts).values({ userId: "flag-2", ...payoutAccount("Haile Gebrselassie"), splitApprovedAt: now, splitApprovedBy: "admin" });
+    expect(await hostEvent({ host: { id: "flag-2", name: "Haile Gebrselassie" }, input: { ...input, priceSantim: 150_000 }, now })).toMatchObject({ ok: true, inReview: [] });
   });
 });

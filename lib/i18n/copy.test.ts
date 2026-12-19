@@ -20,6 +20,7 @@ import { PAGER_COPY } from "@/lib/pagination";
 import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
 import { PROFILE_COPY } from "@/lib/profile-copy";
 import { REPORT_COPY } from "@/lib/report-copy";
+import { REVIEW_COPY } from "@/lib/review-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
 
@@ -46,6 +47,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   PAYMENT_RETURN_COPY,
   PROFILE_COPY,
   REPORT_COPY,
+  REVIEW_COPY,
   SETTINGS_COPY,
   TICKET_COPY,
 };

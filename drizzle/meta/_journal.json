@@ -162,6 +162,13 @@
       "when": 1797695730318,
       "tag": "0022_add_event_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797697556404,
+      "tag": "0023_add_event_review",
+      "breakpoints": true
     }
   ]
 }

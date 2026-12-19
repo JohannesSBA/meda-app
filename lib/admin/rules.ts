@@ -29,6 +29,7 @@ export const ADMIN_ACTIONS = [
   "approve_split_payouts",
   "revoke_split_payouts",
   "dismiss_reports",
+  "clear_review",
 ] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 

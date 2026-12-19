@@ -58,6 +58,11 @@ describe("decideBooking", () => {
     expect(decideBooking({ ...base, event: { ...event, salesPausedAt: null } }).ok).toBe(true);
   });
 
+  it("refuses new spots while a red flag holds the event for review (issue #86)", () => {
+    expect(decideBooking({ ...base, event: { ...event, reviewHeldAt: new Date("2026-12-01T00:00:00Z") } })).toEqual({ ok: false, reason: "in-review" });
+    expect(decideBooking({ ...base, event: { ...event, reviewHeldAt: null } }).ok).toBe(true);
+  });
+
   it("refuses unknown, started and own events, double bookings and bad spot counts", () => {
     expect(decideBooking({ ...base, event: null })).toEqual({ ok: false, reason: "not-found" });
     expect(decideBooking({ ...base, now: event.startsAt })).toEqual({ ok: false, reason: "started" });

@@ -70,11 +70,25 @@ describe("host manage", () => {
   });
 
   it("renames without notifying, and notifies everyone holding spots when the time changes", async () => {
-    expect(await editHostedEvent(db, { eventId, hostId: "host", input: input({ title: "Renamed" }), now })).toEqual({ ok: true, notifiedGuestIds: [] });
+    expect(await editHostedEvent(db, { eventId, hostId: "host", input: input({ title: "Renamed" }), now })).toEqual({ ok: true, notifiedGuestIds: [], inReview: [] });
     const moved = await editHostedEvent(db, { eventId, hostId: "host", input: input({ startsAt: new Date("2026-12-19T15:00:00Z") }), now });
-    expect(moved).toEqual({ ok: true, notifiedGuestIds: expect.arrayContaining(["paid", "held"]) });
-    expect(await db.select({ kind: notifications.kind }).from(notifications)).toHaveLength(2);
-    expect((await db.select().from(events))[0]).toMatchObject({ title: "Saturday 5-a-side", startsAt: new Date("2026-12-19T15:00:00Z") });
+    // A guest had paid, so the move also sends the event to an admin (issue #86).
+    expect(moved).toEqual({ ok: true, notifiedGuestIds: expect.arrayContaining(["paid", "held"]), inReview: ["changed-after-sales"] });
+    const sent = await db.select({ userId: notifications.userId, kind: notifications.kind }).from(notifications);
+    expect(sent).toEqual(
+      expect.arrayContaining([
+        { userId: "paid", kind: "event_changed" },
+        { userId: "held", kind: "event_changed" },
+        { userId: "host", kind: "event_in_review" },
+      ]),
+    );
+    expect(sent).toHaveLength(3);
+    expect((await db.select().from(events))[0]).toMatchObject({
+      title: "Saturday 5-a-side",
+      startsAt: new Date("2026-12-19T15:00:00Z"),
+      reviewHeldAt: now,
+      reviewFlags: ["changed-after-sales"],
+    });
   });
 
   it("checks the host may sell more only when an edit adds spots (issue #83)", async () => {

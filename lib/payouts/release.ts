@@ -22,7 +22,7 @@ export const PAYOUT_STATUSES = ["review", "due", "sending", "paid", "failed", "c
 export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
 
 /** Why an admin must look before a payout goes out. */
-export const PAYOUT_REVIEW_REASONS = ["few-check-ins", "host-banned", "reported"] as const;
+export const PAYOUT_REVIEW_REASONS = ["few-check-ins", "host-banned", "reported", "in-review"] as const;
 export type PayoutReviewReason = (typeof PAYOUT_REVIEW_REASONS)[number];
 
 function wholeNumber(env: Env, name: string, fallback: number, max: number): number {
@@ -64,6 +64,8 @@ export type PayoutFacts = {
   hostBanned: boolean;
   /** Guests reported the event and an admin hasn't cleared it (issue #85). */
   salesPaused: boolean;
+  /** A red flag sent the event to an admin and no admin has cleared it yet (issue #86). */
+  inReview: boolean;
 };
 
 export type PayoutDecision =
@@ -81,6 +83,7 @@ export function decidePayout(facts: PayoutFacts, now: Date, policy: PayoutPolicy
   if (now < dueAt) return { kind: "wait", dueAt };
   if (facts.hostBanned) return { kind: "review", reason: "host-banned", dueAt };
   if (facts.salesPaused) return { kind: "review", reason: "reported", dueAt };
+  if (facts.inReview) return { kind: "review", reason: "in-review", dueAt };
   if (!hasEnoughCheckIns(facts, policy)) return { kind: "review", reason: "few-check-ins", dueAt };
   return { kind: "due", dueAt };
 }

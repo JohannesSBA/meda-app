@@ -20,6 +20,7 @@ import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
+import { REVIEW_FLAGS } from "@/lib/review/rules";
 import { PAYOUT_REVIEW_REASONS, PAYOUT_STATUSES } from "@/lib/payouts/release";
 import { PAYMENT_STATUSES, REFUND_METHODS } from "@/lib/payments/rules";
 import { GALLERY_PICTURE_MAX_BYTES, GALLERY_PICTURE_TYPES } from "@/lib/pictures/rules";
@@ -69,6 +70,13 @@ export const events = pgTable(
      * and Meda holds the host's payout for an admin. Cleared when an admin dismisses the reports.
      */
     salesPausedAt: timestamp("sales_paused_at", { withTimezone: true, mode: "date" }),
+    /**
+     * When a red flag sent this paid event to an admin (issue #86, lib/review/rules.ts): it stays out
+     * of public lists, and no one can book or pay, until an admin lets it go live (clears this) or
+     * removes it. `reviewFlags` says why; it is kept after an admin clears the hold, for the record.
+     */
+    reviewHeldAt: timestamp("review_held_at", { withTimezone: true, mode: "date" }),
+    reviewFlags: text("review_flags", { enum: REVIEW_FLAGS }).array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
@@ -78,6 +86,7 @@ export const events = pgTable(
     index("events_group_idx").on(table.groupId, table.startsAt),
     index("events_location_idx").on(table.latitude, table.longitude),
     index("events_organizer_idx").on(table.organizerId, table.startsAt),
+    index("events_review_held_idx").on(table.reviewHeldAt).where(sql`${table.reviewHeldAt} is not null`),
     check("events_title_not_blank", sql`length(trim(${table.title})) > 0`),
     check("events_duration_positive", sql`${table.durationMinutes} > 0`),
     check("events_price_not_negative", sql`${table.priceSantim} >= 0`),

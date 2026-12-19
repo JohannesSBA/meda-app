@@ -72,6 +72,8 @@ export async function searchEvents(
         isNull(events.cancelledAt),
         eq(events.membersOnly, false),
         hostNotBannedSql(),
+        // Waiting for an admin after a red flag (issue #86): not listed until it goes live.
+        isNull(events.reviewHeldAt),
         ...searchWords(query).map(wordMatches),
         ...eventFiltersSql(filters, now),
       ),
@@ -231,6 +233,8 @@ export async function listEventsInArea(
         isNull(events.cancelledAt),
         eq(events.membersOnly, false),
         hostNotBannedSql(),
+        // Waiting for an admin after a red flag (issue #86): not listed until it goes live.
+        isNull(events.reviewHeldAt),
         ...eventFiltersSql(filters, now),
       ),
     )
@@ -262,6 +266,8 @@ export async function listHappeningSoon(
         isNull(events.cancelledAt),
         eq(events.membersOnly, false),
         hostNotBannedSql(),
+        // Waiting for an admin after a red flag (issue #86): not listed until it goes live.
+        isNull(events.reviewHeldAt),
         or(isNull(events.organizerId), ne(events.organizerId, userId)),
         sql`${taken} < ${events.capacity}`,
         sql`not exists (
