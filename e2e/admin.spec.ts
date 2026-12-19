@@ -12,7 +12,7 @@ test.describe("admin page", () => {
   const hostName = `Dawit ${tag}`;
   const eventIds: string[] = [];
 
-  async function addEvent(title: string): Promise<string> {
+  async function addEvent(title: string, organizerId = hostId): Promise<string> {
     const [row] = await database.db
       .insert(database.schema.events)
       .values({
@@ -26,7 +26,7 @@ test.describe("admin page", () => {
         durationMinutes: 60,
         priceSantim: 0,
         capacity: 20,
-        organizerId: hostId,
+        organizerId,
       })
       .returning({ id: database.schema.events.id });
     eventIds.push(row.id);
@@ -185,6 +185,15 @@ test.describe("admin page", () => {
     await page.getByLabel("New password").fill("new-secret-1");
     await page.getByRole("button", { name: "Change password" }).click();
     await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+
+    // Cancelling an event the person hosts would owe its guests refunds, so it's off too.
+    const hostedId = await addEvent(`Viewed host run ${tag}`, `viewed-${tag}`);
+    await page.goto(`/events/${hostedId}/manage`);
+    await page.getByLabel("I understand: cancel the event for everyone").check();
+    await page.getByRole("button", { name: "Cancel event" }).click();
+    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    const [hosted] = await database.db.select().from(database.schema.events).where(eq(database.schema.events.id, hostedId));
+    expect(hosted.cancelledAt).toBeNull();
     await context.close();
   });
 

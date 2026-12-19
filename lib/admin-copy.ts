@@ -121,7 +121,7 @@ const en = {
   viewing: {
     label: "Viewing as someone else",
     text: (name: string) => `You're viewing Meda as ${name}.`,
-    limits: "Paying, booking, cancelling bookings, payout accounts, password changes and deleting the account are off. This ends by itself within an hour.",
+    limits: "Paying, booking, cancelling bookings, payout accounts, changing, messaging or cancelling hosted events, password changes and deleting the account are off. This ends by itself within an hour.",
     stop: "Stop viewing",
     blocked: "That's off while a Meda admin is viewing Meda as this person.",
   },
@@ -220,7 +220,7 @@ export const ADMIN_COPY = defineCopies(en, {
   viewing: {
     label: "እንደ ሌላ ሰው በመመልከት ላይ",
     text: (name: string) => `Medaን እንደ ${name} እየተመለከቱ ነው።`,
-    limits: "መክፈል፣ ቦታ መያዝ፣ ቦታ ማስያዣ መሰረዝ፣ የክፍያ መቀበያ መለያዎች፣ የይለፍ ቃል መቀየር እና መለያውን መሰረዝ ተዘግተዋል። ይህ በአንድ ሰዓት ውስጥ በራሱ ያበቃል።",
+    limits: "መክፈል፣ ቦታ መያዝ፣ ቦታ ማስያዣ መሰረዝ፣ የክፍያ መቀበያ መለያዎች፣ የሚያዘጋጇቸውን ዝግጅቶች መቀየር፣ መልዕክት መላክ ወይም መሰረዝ፣ የይለፍ ቃል መቀየር እና መለያውን መሰረዝ ተዘግተዋል። ይህ በአንድ ሰዓት ውስጥ በራሱ ያበቃል።",
     stop: "መመልከት አቁም",
     blocked: "የMeda አስተዳዳሪ Medaን እንደዚህ ሰው እየተመለከተ ስለሆነ ይህ ተዘግቷል።",
   },

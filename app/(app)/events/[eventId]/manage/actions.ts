@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
@@ -24,6 +25,8 @@ export const editEventAction = withErrorReporting(
   (...[eventId]: [string, NewEventFormState, FormData]) => ({ operation: "events.edit_action", details: { eventId } }),
   async (eventId: string, _previous: NewEventFormState, formData: FormData): Promise<NewEventFormState> => {
     const user = await requireHost();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { errors: {}, values: Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"], formError: blocked };
     const now = new Date();
     const locale = await getLocale();
     const copy = MANAGE_COPY[locale];
@@ -45,6 +48,8 @@ export const messageGuestsAction = withErrorReporting(
   async (eventId: string, _previous: ManageNotice, formData: FormData): Promise<ManageNotice> => {
     const copy = MANAGE_COPY[await getLocale()];
     const user = await requireHost();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { tone: "error", message: blocked };
     const note = String(formData.get("note") ?? "");
     const result = await messageGuests({ eventId, hostId: user.id, note, now: new Date() });
     if (!result.ok) return { tone: "error", message: result.reason === "empty" ? copy.messageEmpty(HOST_MESSAGE_MAX) : copy.refusals["not-host"] };
@@ -57,6 +62,9 @@ export const cancelEventAction = withErrorReporting(
   async (eventId: string, _previous: ManageNotice, formData: FormData): Promise<ManageNotice> => {
     const copy = MANAGE_COPY[await getLocale()];
     const user = await requireHost();
+    // Cancelling owes every paid guest a refund, so a support viewing session can't do it.
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { tone: "error", message: blocked };
     if (formData.get("confirm") !== "yes") return { tone: "error", message: copy.cancelConfirm };
     const result = await cancelEvent({ eventId, hostId: user.id, now: new Date() });
     if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
