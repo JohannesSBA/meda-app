@@ -9,7 +9,7 @@ let close: () => Promise<void>;
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, logger: { info: vi.fn(), error: vi.fn() } }));
-const notifyOwner = vi.hoisted(() => vi.fn(async () => {}));
+const notifyOwner = vi.hoisted(() => vi.fn<(message: { subject: string; text: string }, options?: unknown) => Promise<void>>(async () => {}));
 vi.mock("@/lib/notify-owner", () => ({ notifyOwner }));
 
 const { changeHostSelling, parseHostSellingChange } = await import("@/lib/hosts/service");
@@ -46,7 +46,7 @@ describe("changeHostSelling", () => {
     expect(await changeHostSelling({ adminId: "admin", userId: "host", change: "restore-caps", now: NOW })).toEqual({ ok: false, reason: "unchanged" });
     expect(await logged()).toEqual(["lift_host_caps", "restore_host_caps"]);
     // The owner hears about each change that happened, not the ones that changed nothing.
-    expect(notifyOwner.mock.calls.map(([message]) => (message as { subject: string }).subject)).toEqual([
+    expect(notifyOwner.mock.calls.map(([message]) => message.subject)).toEqual([
       "Admin lifted the new-host limit for Abebe Bikila",
       "Admin put the new-host limit back for Abebe Bikila",
     ]);
