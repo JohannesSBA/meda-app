@@ -18,6 +18,7 @@ import { ADMIN_ACTIONS, ADMIN_REASON_MAX, ADMIN_TARGETS } from "@/lib/admin/rule
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
+import { PAYOUT_REVIEW_REASONS, PAYOUT_STATUSES } from "@/lib/payouts/release";
 import { PAYMENT_STATUSES, REFUND_METHODS } from "@/lib/payments/rules";
 import { GALLERY_PICTURE_MAX_BYTES, GALLERY_PICTURE_TYPES } from "@/lib/pictures/rules";
 import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile/picture-rules";
@@ -515,3 +516,44 @@ export const adminActions = pgTable(
 );
 
 export type AdminActionRow = typeof adminActions.$inferSelect;
+
+/**
+ * Money Meda held for a host, once the event is over and Meda has decided what to do with it
+ * (issue #82; statuses and reasons in lib/payouts/release.ts). One row per event. Before the
+ * event ends there is no row: the manage screen works out the due date from the event.
+ * `host_id` is cleared when the host deletes their account; the row stays as a money record.
+ */
+export const hostPayouts = pgTable(
+  "host_payouts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
+    hostId: text("host_id"),
+    /** What Meda pays the host, after its fee, in santim; and the fee it kept. */
+    amountSantim: integer("amount_santim").notNull(),
+    feeSantim: integer("fee_santim").notNull(),
+    status: text("status", { enum: PAYOUT_STATUSES }).notNull(),
+    reviewReason: text("review_reason", { enum: PAYOUT_REVIEW_REASONS }),
+    dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }).notNull(),
+    /** Neon Auth user id of the admin who released or stopped a payout under review. */
+    reviewedBy: text("reviewed_by"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
+    /** Meda's reference for the Chapa transfer, unique in Meda's Chapa account. */
+    transferReference: text("transfer_reference"),
+    paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("host_payouts_event_idx").on(table.eventId),
+    uniqueIndex("host_payouts_transfer_reference_idx").on(table.transferReference),
+    index("host_payouts_status_idx").on(table.status),
+    index("host_payouts_host_idx").on(table.hostId),
+    check("host_payouts_amount_positive", sql`${table.amountSantim} > 0`),
+    check("host_payouts_fee_not_negative", sql`${table.feeSantim} >= 0`),
+    check("host_payouts_status_known", sql`${table.status} in (${sql.raw(PAYOUT_STATUSES.map((s) => `'${s}'`).join(", "))})`),
+    check("host_payouts_review_has_reason", sql`${table.status} <> 'review' or ${table.reviewReason} is not null`),
+  ],
+);
+
+export type HostPayoutRow = typeof hostPayouts.$inferSelect;

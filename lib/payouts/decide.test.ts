@@ -1,0 +1,98 @@
+// @vitest-environment node
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Database } from "@/lib/db/client";
+import { accountBans, bookings, events, hostPayouts, payments } from "@/lib/db/schema";
+import { createTestDb } from "@/lib/db/test-db";
+import { decideHeldPayouts } from "@/lib/payouts/decide";
+import { findHostPayout, listPayoutsForReview, reviewPayout } from "@/lib/payouts/queries";
+
+const policy = { delayHours: 72, minCheckInPercent: 30 };
+const STARTS = new Date("2026-12-20T04:00:00Z");
+const DUE = new Date("2026-12-23T05:30:00Z");
+let db: Database;
+let close: () => Promise<void>;
+
+beforeAll(async () => {
+  ({ db, close } = await createTestDb());
+});
+
+afterAll(async () => {
+  await close();
+});
+
+beforeEach(async () => {
+  await db.delete(hostPayouts);
+  await db.delete(payments);
+  await db.delete(bookings);
+  await db.delete(accountBans);
+  await db.delete(events);
+});
+
+/** A paid event with `spots` paid guests, `checkedIn` of them scanned, and Meda holding the money. */
+async function paidEvent({ spots = 4, checkedIn = 4, host = "host", split = false }: { spots?: number; checkedIn?: number; host?: string; split?: boolean } = {}): Promise<string> {
+  const [{ id: eventId }] = await db
+    .insert(events)
+    .values({ title: "Sunday run club", kind: "Run club", venue: "Meskel Square", area: "Kirkos", latitude: 9.01, longitude: 38.76, startsAt: STARTS, durationMinutes: 90, priceSantim: 10000, capacity: 20, organizerId: host })
+    .returning({ id: events.id });
+  for (let i = 0; i < spots; i += 1) {
+    const [booking] = await db
+      .insert(bookings)
+      .values({ eventId, userId: `guest-${i}`, spots: 1, status: "confirmed", checkedInAt: i < checkedIn ? STARTS : null })
+      .returning({ id: bookings.id });
+    await db.insert(payments).values({ txRef: `meda-${eventId}-${i}`, bookingId: booking.id, eventId, amountSantim: 10000, spots: 1, status: "paid", medaFeeSantim: 500, payoutSubaccountId: split ? "sub-1" : null });
+  }
+  return eventId;
+}
+
+describe("decideHeldPayouts", () => {
+  it("leaves events alone until the wait is over, then makes the payout due once", async () => {
+    const eventId = await paidEvent();
+    expect(await decideHeldPayouts(db, { now: new Date(DUE.getTime() - 1000), policy })).toEqual({ due: 0, review: 0, cancelled: 0 });
+    expect(await findHostPayout(db, eventId)).toBeNull();
+
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 1, review: 0, cancelled: 0 });
+    expect(await findHostPayout(db, eventId)).toMatchObject({ hostId: "host", amountSantim: 38000, feeSantim: 2000, status: "due", dueAt: DUE, reviewReason: null });
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 0, cancelled: 0 });
+  });
+
+  it("holds the payout for an admin when almost nobody was checked in, or the host is banned", async () => {
+    const quiet = await paidEvent({ spots: 10, checkedIn: 2 });
+    const banned = await paidEvent({ host: "fake-host" });
+    await db.insert(accountBans).values({ userId: "fake-host", reason: "Fake events", bannedBy: "admin", bannedAt: STARTS });
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 2, cancelled: 0 });
+    expect(await findHostPayout(db, quiet)).toMatchObject({ status: "review", reviewReason: "few-check-ins" });
+    expect(await findHostPayout(db, banned)).toMatchObject({ status: "review", reviewReason: "host-banned" });
+    expect((await listPayoutsForReview(db)).map((row) => row.eventTitle)).toEqual(["Sunday run club", "Sunday run club"]);
+  });
+
+  it("never pays for a cancelled event, even one cancelled after the payout fell due", async () => {
+    const early = await paidEvent();
+    await db.update(events).set({ cancelledAt: STARTS });
+    expect(await decideHeldPayouts(db, { now: STARTS, policy })).toEqual({ due: 0, review: 0, cancelled: 1 });
+    expect(await findHostPayout(db, early)).toMatchObject({ status: "cancelled" });
+
+    const late = await paidEvent();
+    await decideHeldPayouts(db, { now: DUE, policy });
+    expect(await findHostPayout(db, late)).toMatchObject({ status: "due" });
+    await db.update(events).set({ cancelledAt: DUE });
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 0, cancelled: 1 });
+    expect(await findHostPayout(db, late)).toMatchObject({ status: "cancelled" });
+  });
+
+  it("skips events whose money went straight to the host through a split payment", async () => {
+    const eventId = await paidEvent({ split: true });
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 0, cancelled: 0 });
+    expect(await findHostPayout(db, eventId)).toBeNull();
+  });
+});
+
+describe("reviewPayout", () => {
+  it("releases or stops only a payout still under review", async () => {
+    const eventId = await paidEvent({ spots: 10, checkedIn: 0 });
+    await decideHeldPayouts(db, { now: DUE, policy });
+    const payout = await findHostPayout(db, eventId);
+    expect(await reviewPayout(db, { payoutId: payout!.id, adminId: "admin", release: true, now: DUE })).toMatchObject({ status: "due", reviewedBy: "admin", reviewedAt: DUE });
+    expect(await reviewPayout(db, { payoutId: payout!.id, adminId: "admin", release: false, now: DUE })).toBeNull();
+    expect(await reviewPayout(db, { payoutId: "nonsense", adminId: "admin", release: true, now: DUE })).toBeNull();
+  });
+});

@@ -22,6 +22,8 @@ export const ADMIN_ACTIONS = [
   "unverify_group",
   "impersonate_start",
   "impersonate_stop",
+  "release_payout",
+  "stop_payout",
 ] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 

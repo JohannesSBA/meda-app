@@ -1,5 +1,14 @@
 import type { EditRefusal } from "@/lib/events/manage-rules";
+import { formatShortDate, formatTime } from "@/lib/format";
 import { defineCopies } from "@/lib/i18n/copy";
+import type { Locale } from "@/lib/i18n/locales";
+import type { HostPayoutStage } from "@/lib/payouts/release";
+
+/** A day and time in Addis Ababa, as the payout lines say it. */
+function dayAndTime(date: Date, locale: Locale): string {
+  const iso = date.toISOString();
+  return `${formatShortDate(iso, locale)}, ${formatTime(iso, locale)}`;
+}
 
 /** Words on the host's manage screen (issue #32), in one place so they can be translated later. */
 const manage_copy_en = {
@@ -31,7 +40,20 @@ const manage_copy_en = {
     yours: "Your share",
     refunds: "Owed back to guests",
     refunded: "Refunded to guests",
-    heldByMeda: (amount: string) => `Meda is holding ${amount} of your share and sends it to your bank account after the event.`,
+    payout: (stage: HostPayoutStage, amount: string, locale: Locale) => {
+      switch (stage.kind) {
+        case "held":
+          return `Meda is holding ${amount} of your share and sends it to your bank account from ${dayAndTime(stage.dueAt, locale)}, once the event has shown it took place.`;
+        case "review":
+          return `Meda is holding ${amount} of your share while it checks the event, because few tickets were scanned at the door. It's paid out once that's done.`;
+        case "due":
+          return `Your share of ${amount} is on its way to your bank account.`;
+        case "paid":
+          return `Meda sent your share to your bank account on ${formatShortDate(stage.paidAt.toISOString(), locale)}.`;
+        case "cancelled":
+          return "The event was cancelled, so the money Meda held goes back to your guests.";
+      }
+    },
     noAccount: "Add a bank account so Meda knows where to send your share.",
     addAccount: "Add a bank account",
   },
@@ -81,7 +103,20 @@ export const MANAGE_COPY = defineCopies(manage_copy_en, {
     yours: "የእርስዎ ድርሻ",
     refunds: "ለእንግዶች የሚመለስ",
     refunded: "ለእንግዶች የተመለሰ",
-    heldByMeda: (amount: string) => `Meda ከድርሻዎ ${amount} ይዞልዎታል፤ ከዝግጅቱ በኋላ ወደ ባንክ ሂሳብዎ ይልካል።`,
+    payout: (stage: HostPayoutStage, amount: string, locale: Locale) => {
+      switch (stage.kind) {
+        case "held":
+          return `Meda ከድርሻዎ ${amount} ይዞልዎታል፤ ዝግጅቱ መካሄዱ ከታየ በኋላ ከ${dayAndTime(stage.dueAt, locale)} ጀምሮ ወደ ባንክ ሂሳብዎ ይልካል።`;
+        case "review":
+          return `በበሩ ላይ የተቃኙ ትኬቶች ጥቂት ስለሆኑ Meda ዝግጅቱን እስኪያጣራ ድረስ ከድርሻዎ ${amount} ይዞልዎታል። ሲጠናቀቅ ይከፈላል።`;
+        case "due":
+          return `የ${amount} ድርሻዎ ወደ ባንክ ሂሳብዎ በመላክ ላይ ነው።`;
+        case "paid":
+          return `Meda ድርሻዎን በ${formatShortDate(stage.paidAt.toISOString(), locale)} ወደ ባንክ ሂሳብዎ ልኳል።`;
+        case "cancelled":
+          return "ዝግጅቱ ስለተሰረዘ Meda የያዘው ገንዘብ ለእንግዶችዎ ይመለሳል።";
+      }
+    },
     noAccount: "Meda ድርሻዎን የት እንደሚልክ እንዲያውቅ የባንክ ሂሳብ ያክሉ።",
     addAccount: "የባንክ ሂሳብ ያክሉ",
   },

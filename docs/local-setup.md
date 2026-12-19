@@ -206,6 +206,14 @@ Removing a picture deletes its file at once. Files left behind (a failed delete,
 cleaned up by `/api/cron/sweep-pictures`, which `.github/workflows/sweep-pictures.yml` calls hourly with
 `CRON_SECRET`.
 
+Held host payouts (issue #82) are decided by `/api/cron/decide-payouts` (hourly, from
+`.github/workflows/decide-payouts.yml`): due `MEDA_PAYOUT_DELAY_HOURS` after the event, or held for an admin
+at `/admin/payouts` when few tickets were scanned. To try it locally, finish an event with a paid booking, then:
+
+```sh
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/decide-payouts
+```
+
 ## 11. Tests
 
 ```bash

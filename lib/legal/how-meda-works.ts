@@ -141,6 +141,8 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           kind: "list",
           items: [
             "Money Meda holds for a host will be paid out through Chapa after the event. If the event is cancelled, the money goes back to the guests instead.",
+            "Tickets scanned at the door are the proof an event happened. When few of its paid tickets were scanned, or its host has been banned, a Meda admin checks the event before anything is paid out, and can stop the payout so the guests are refunded.",
+            "A host's event page (Manage) shows when the money Meda holds for them is due, and whether it's being checked.",
           ],
         },
         { kind: "pending", text: "How long after an event held money is paid out (72 hours is proposed), and how many guests must be checked in for it to be paid out without a review." },
