@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "@/lib/db/client";
-import { withErrorReporting } from "@/lib/errors";
+import { reportError, withErrorReporting } from "@/lib/errors";
 import {
   loadCoverUrls,
   loadGallery,
@@ -29,7 +29,14 @@ export const PICTURE_STORAGE: PictureStorageConfig = (() => {
 
 function deps(): GalleryDeps {
   const db = getDb();
-  return { db, store: pictureStoreFor(PICTURE_STORAGE, db), storageOn: PICTURE_STORAGE.driver !== "off" };
+  return {
+    db,
+    store: pictureStoreFor(PICTURE_STORAGE, db),
+    storageOn: PICTURE_STORAGE.driver !== "off",
+    report: async (error, details) => {
+      await reportError(error, { operation: "pictures.cleanup", details });
+    },
+  };
 }
 
 type Change = { owner: PictureOwner; userId: string; pictureId: string };

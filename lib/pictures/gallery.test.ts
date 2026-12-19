@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { events, galleryPictures, groupMembers, groups, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
@@ -59,6 +59,7 @@ describe("galleries", () => {
   let close: () => Promise<void>;
   let memory: ReturnType<typeof memoryStore>;
   let deps: GalleryDeps;
+  const report = vi.fn(async () => {});
   let event: PictureOwner;
   let group: PictureOwner;
 
@@ -70,7 +71,8 @@ describe("galleries", () => {
     await db.delete(events);
     await db.delete(groups);
     memory = memoryStore();
-    deps = { db, store: memory.store, storageOn: true };
+    report.mockClear();
+    deps = { db, store: memory.store, storageOn: true, report };
     const [{ id }] = await db.insert(events).values(sampleEvent).returning({ id: events.id });
     event = { kind: "event", id };
     group = { kind: "group", id: await createGroup(db, { userId: ORGANIZER, input: { name: "Kirkos runners", kind: "club", area: "Kirkos" } }) };
@@ -164,12 +166,35 @@ describe("galleries", () => {
     expect(await removeGalleryPicture(deps, { owner: event, userId: HOST, pictureId: picture.id })).toEqual({ ok: true });
     expect(await loadGallery(deps, event)).toEqual([]);
     expect(memory.files.size).toBe(1);
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/storage is down/) }), expect.objectContaining({ pictureId: picture.id }));
     await expect(sweepOrphanPictures(deps)).rejects.toThrow(/storage is down/);
 
     memory.state.failRemove = false;
     expect(await sweepOrphanPictures(deps)).toEqual({ deleted: 1 });
     expect(memory.files.size).toBe(0);
     expect(await db.select().from(galleryPictures)).toEqual([]);
+  });
+
+  it("keeps orphan rows while storage is off, so their files can still be deleted later", async () => {
+    await upload(event, HOST);
+    const [picture] = await loadGallery(deps, event);
+    memory.state.failRemove = true;
+    await removeGalleryPicture(deps, { owner: event, userId: HOST, pictureId: picture.id });
+    memory.state.failRemove = false;
+    expect(await sweepOrphanPictures({ ...deps, storageOn: false })).toEqual({ deleted: 0 });
+    expect(await db.select().from(galleryPictures)).toHaveLength(1);
+    expect(await sweepOrphanPictures(deps)).toEqual({ deleted: 1 });
+  });
+
+  it("refuses a picture from an organizer who left while it uploaded", async () => {
+    const slowStore = { ...memory.store, put: async (...args: Parameters<typeof memory.store.put>) => {
+      await db.update(groupMembers).set({ role: "member" }).where(eq(groupMembers.userId, ORGANIZER));
+      return memory.store.put(...args);
+    } };
+    const result = await uploadGalleryPicture({ ...deps, store: slowStore }, { owner: group, userId: ORGANIZER, data: JPEG, now: NOW });
+    expect(result).toEqual({ ok: false, reason: "not-allowed" });
+    expect(await db.select().from(galleryPictures)).toEqual([]);
+    expect(memory.files.size).toBe(0);
   });
 
   it("cleans up a deleted group's pictures in the next sweep", async () => {

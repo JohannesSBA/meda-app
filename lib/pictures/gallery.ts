@@ -25,11 +25,17 @@ export type UploadResult =
   | { ok: true; isCover: boolean }
   | { ok: false; reason: "not-allowed" | "full" | "missing" | "too-large" | "not-an-image" | "storage-off" };
 
-export type GalleryDeps = { db: Database; store: PictureStore; storageOn: boolean };
+export type GalleryDeps = {
+  db: Database;
+  store: PictureStore;
+  storageOn: boolean;
+  /** Reports an error that was recovered from (lib/errors reportError in the app). */
+  report: (error: unknown, details: Record<string, unknown>) => Promise<void>;
+};
 
 /** Checks the file, stores it, then records it. A file whose row can't be written is deleted again. */
 export async function uploadGalleryPicture(
-  { db, store, storageOn }: GalleryDeps,
+  { db, store, storageOn, report }: GalleryDeps,
   { owner, userId, data, now }: { owner: PictureOwner; userId: string; data: Uint8Array; now: Date },
 ): Promise<UploadResult> {
   if (!(await canEditGallery(db, owner, userId))) return { ok: false, reason: "not-allowed" };
@@ -43,14 +49,16 @@ export async function uploadGalleryPicture(
   const storageKey = pictureKey(owner, id, check.contentType);
   await store.put(storageKey, data, check.contentType);
   try {
-    const added = await addGalleryPicture(db, { owner, id, storageKey, contentType: check.contentType, now });
+    const added = await addGalleryPicture(db, { owner, userId, id, storageKey, contentType: check.contentType, now });
     if (!added.ok) {
       await store.remove([storageKey]);
       return { ok: false, reason: added.reason === "full" ? "full" : "not-allowed" };
     }
     return added;
   } catch (error) {
-    await store.remove([storageKey]).catch(() => undefined);
+    // The row failure is what gets reported (rethrown below). A file that also won't delete is
+    // left in storage with no row pointing at it, so it is reported on its own.
+    await store.remove([storageKey]).catch((cleanup: unknown) => report(cleanup, { owner, storageKey }));
     throw error;
   }
 }
@@ -63,10 +71,14 @@ export async function removeGalleryPicture(
   { owner, userId, pictureId }: { owner: PictureOwner; userId: string; pictureId: string },
 ): Promise<GalleryChangeResult> {
   if (!(await canEditGallery(deps.db, owner, userId))) return { ok: false, reason: "not-allowed" };
-  if (!(await detachGalleryPicture(deps.db, { owner, pictureId }))) return { ok: false, reason: "no-picture" };
-  // The picture is already gone from the page. If its file won't delete now, the scheduled sweep
-  // (/api/cron/sweep-pictures) tries again and reports the error.
-  await sweepOrphanPictures(deps).catch(() => undefined);
+  if (!(await detachGalleryPicture(deps.db, { owner, userId, pictureId }))) return { ok: false, reason: "no-picture" };
+  // The picture is already gone from the page. If its file won't delete now, it is reported and
+  // its row stays, so the scheduled sweep (/api/cron/sweep-pictures) tries again.
+  try {
+    await sweepOrphanPictures(deps);
+  } catch (error) {
+    await deps.report(error, { owner, pictureId });
+  }
   return { ok: true };
 }
 
@@ -103,7 +115,10 @@ export const SWEEP_BATCH = 200;
  * Deletes the stored files of pictures that lost their event or group (removed by a host, or the
  * group was deleted), then their rows. A file that fails to delete keeps its row for the next sweep.
  */
-export async function sweepOrphanPictures({ db, store }: Pick<GalleryDeps, "db" | "store">): Promise<{ deleted: number }> {
+export async function sweepOrphanPictures({ db, store, storageOn }: Pick<GalleryDeps, "db" | "store" | "storageOn">): Promise<{ deleted: number }> {
+  // With storage off there is no way to delete the files, so the rows (the only record of their
+  // keys) must stay until it is set up again.
+  if (!storageOn) return { deleted: 0 };
   const orphans = await listOrphanPictures(db, SWEEP_BATCH);
   if (orphans.length === 0) return { deleted: 0 };
   await store.remove(orphans.map((orphan) => orphan.storageKey));

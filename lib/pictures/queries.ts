@@ -57,15 +57,18 @@ export async function countGallery(db: Database, owner: PictureOwner): Promise<n
   return row.count;
 }
 
-export type AddPictureResult = { ok: true; isCover: boolean } | { ok: false; reason: "no-owner" | "full" };
+export type AddPictureResult = { ok: true; isCover: boolean } | { ok: false; reason: "no-owner" | "full" | "not-allowed" };
 
 /** Records a stored file in the gallery. The first picture becomes the cover. */
 export async function addGalleryPicture(
   db: Database,
-  input: { owner: PictureOwner; id: string; storageKey: string; contentType: GalleryPictureType; now: Date },
+  input: { owner: PictureOwner; userId: string; id: string; storageKey: string; contentType: GalleryPictureType; now: Date },
 ): Promise<AddPictureResult> {
   return db.transaction(async (tx) => {
     if (!(await lockOwner(tx, input.owner))) return { ok: false, reason: "no-owner" };
+    // Checked again under the lock: an organizer who left (or a host who lost the event) while the
+    // file uploaded must not publish it. Group changes take the same lock.
+    if (!(await canEditGallery(tx, input.owner, input.userId))) return { ok: false, reason: "not-allowed" };
     const count = await countGallery(tx, input.owner);
     if (count >= GALLERY_MAX) return { ok: false, reason: "full" };
     const isCover = count === 0;
@@ -84,12 +87,16 @@ export async function addGalleryPicture(
 /**
  * Takes a picture out of the gallery. The row stays, with no owner, until sweepOrphanPictures has
  * deleted the stored file. If it was the cover, the oldest picture left becomes the cover.
- * False when the picture isn't in this gallery.
+ * False when the picture isn't in this gallery, or `userId` can no longer change it (checked under the lock).
  */
-export async function detachGalleryPicture(db: Database, { owner, pictureId }: { owner: PictureOwner; pictureId: string }): Promise<boolean> {
+export async function detachGalleryPicture(
+  db: Database,
+  { owner, userId, pictureId }: { owner: PictureOwner; userId: string; pictureId: string },
+): Promise<boolean> {
   if (!isUuid(pictureId) || !isUuid(owner.id)) return false;
   return db.transaction(async (tx) => {
     if (!(await lockOwner(tx, owner))) return false;
+    if (!(await canEditGallery(tx, owner, userId))) return false;
     const [removed] = await tx
       .update(galleryPictures)
       .set({ eventId: null, groupId: null, isCover: false })

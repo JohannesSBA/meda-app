@@ -73,7 +73,11 @@ export const offPictureStore: PictureStore = {
   async put() {
     throw new Error("Picture storage isn't set up (docs/local-setup.md).");
   },
-  async remove() {},
+  // Refuses rather than pretending: a "deleted" file whose row is then dropped would stay public
+  // and be forgotten (sweepOrphanPictures also skips while storage is off).
+  async remove(keys) {
+    if (keys.length > 0) throw new Error("Picture storage isn't set up, so stored pictures can't be deleted.");
+  },
   url: () => "",
 };
 

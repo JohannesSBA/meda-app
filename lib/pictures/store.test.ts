@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { storedPictureFiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import { databasePictureStore, s3PictureStore } from "@/lib/pictures/store";
+import { databasePictureStore, offPictureStore, s3PictureStore } from "@/lib/pictures/store";
 
 const CONFIG = {
   driver: "s3" as const,
@@ -70,5 +70,12 @@ describe("databasePictureStore", () => {
     expect(store.url("events/a/b.jpg")).toBe("/api/pictures/events/a/b.jpg");
     await store.remove(["events/a/b.jpg", "events/a/missing.jpg"]);
     expect(await db.select().from(storedPictureFiles)).toEqual([]);
+  });
+});
+
+describe("offPictureStore", () => {
+  it("refuses to delete stored files instead of pretending it did, so their rows are kept", async () => {
+    await expect(offPictureStore.remove(["events/x/y.jpg"])).rejects.toThrow(/isn't set up/);
+    await expect(offPictureStore.remove([])).resolves.toBeUndefined();
   });
 });
