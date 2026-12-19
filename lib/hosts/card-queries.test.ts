@@ -1,0 +1,84 @@
+// @vitest-environment node
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Database } from "@/lib/db/client";
+import { bookings, events, profilePictures, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { createTestDb } from "@/lib/db/test-db";
+import { getHostCard } from "@/lib/hosts/card-queries";
+
+let db: Database;
+let close: () => Promise<void>;
+
+const NOW = new Date("2026-12-19T12:00:00Z");
+const hoursFromNow = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000);
+
+const run: NewEventRow = {
+  title: "Morning run",
+  kind: "Run club",
+  venue: "Meskel Square",
+  area: "Kirkos",
+  latitude: 9.01,
+  longitude: 38.76,
+  startsAt: hoursFromNow(-48),
+  durationMinutes: 60,
+  priceSantim: 0,
+  capacity: 20,
+  organizerId: "host",
+};
+
+async function addEvent(values: Partial<NewEventRow>): Promise<string> {
+  const [{ id }] = await db.insert(events).values({ ...run, ...values }).returning({ id: events.id });
+  return id;
+}
+
+beforeAll(async () => {
+  ({ db, close } = await createTestDb());
+});
+afterAll(async () => {
+  await close();
+});
+beforeEach(async () => {
+  await db.delete(events);
+  await db.delete(userProfiles);
+  await db.delete(profilePictures);
+});
+
+describe("getHostCard", () => {
+  it("counts the host's finished events and every checked-in spot", async () => {
+    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila", createdAt: new Date("2026-03-02T08:00:00Z") });
+    const finished = await addEvent({});
+    const alsoFinished = await addEvent({ startsAt: hoursFromNow(-200) });
+    await addEvent({ startsAt: hoursFromNow(-72), cancelledAt: hoursFromNow(-100) });
+    await addEvent({ startsAt: hoursFromNow(24) });
+    // Still running: it hasn't finished, so it isn't counted yet.
+    await addEvent({ startsAt: hoursFromNow(-0.5) });
+    // Someone else's event.
+    const other = await addEvent({ organizerId: "someone-else" });
+    await db.insert(bookings).values([
+      { eventId: finished, userId: "a", spots: 3, status: "confirmed", checkedInAt: hoursFromNow(-47) },
+      { eventId: finished, userId: "b", spots: 2, status: "confirmed" },
+      { eventId: alsoFinished, userId: "c", spots: 1, status: "confirmed", checkedInAt: hoursFromNow(-199) },
+      { eventId: other, userId: "d", spots: 4, status: "confirmed", checkedInAt: hoursFromNow(-47) },
+    ]);
+
+    expect(await getHostCard(db, "host", NOW)).toEqual({
+      name: "Abebe Bikila",
+      image: null,
+      onMedaSince: new Date("2026-03-02T08:00:00Z"),
+      eventsHosted: 2,
+      guestsCheckedIn: 4,
+    });
+  });
+
+  it("links the host's uploaded picture, versioned by when it changed", async () => {
+    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    const uploaded = new Date("2026-12-01T00:00:00Z");
+    await db.insert(profilePictures).values({ userId: "host", contentType: "image/png", data: new Uint8Array([1, 2, 3]), updatedAt: uploaded });
+
+    expect(await getHostCard(db, "host", NOW)).toMatchObject({ image: `/api/profile-pictures/host?v=${uploaded.getTime()}`, eventsHosted: 0, guestsCheckedIn: 0 });
+  });
+
+  it("is null when Meda doesn't know the host", async () => {
+    expect(await getHostCard(db, "nobody", NOW)).toBeNull();
+    expect(await getHostCard(db, "", NOW)).toBeNull();
+  });
+});

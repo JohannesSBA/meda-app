@@ -2,18 +2,19 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { BookingPanel } from "@/app/(app)/events/[eventId]/_components/booking-panel";
 import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-action";
+import { HostCard } from "@/app/(app)/events/[eventId]/_components/host-card";
 import { GalleryView } from "@/app/(app)/_components/gallery-view";
-import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import { getSignedInUser } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { loadMyBooking } from "@/lib/bookings/service";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { kindName } from "@/lib/events/categories";
-import { GROUPS_COPY } from "@/lib/groups-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
-import { loadEventDetails, loadHostMessages } from "@/lib/events/service";
+import { loadEventDetails, loadHostCard, loadHostMessages } from "@/lib/events/service";
+import { loadIsGroupMember } from "@/lib/groups/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
+import { groupPath } from "@/lib/routes";
 import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
 import { GEOAPIFY_API_KEY, TILE_REFERRER_POLICY } from "@/lib/maps/tiles";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
@@ -29,7 +30,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   if (!details) notFound();
   const copy = EVENT_PAGE_COPY[locale];
 
-  const { event, spotsTaken, hostName, groupName, groupVerified } = details;
+  const { event, spotsTaken, groupName, groupVerified } = details;
   const now = new Date();
   const iso = event.startsAt.toISOString();
   const left = spotsLeft(event.capacity, spotsTaken);
@@ -43,10 +44,17 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   if (details.hostBanned && !booking) notFound();
   const started = hasStarted(event, now);
   // The host's notes are for the people coming (issue #60), not for anyone browsing.
-  const [messages, pictures] = await Promise.all([
+  const [messages, pictures, host, inGroup] = await Promise.all([
     role === "host" || booking ? loadHostMessages(event.id) : Promise.resolve([]),
     loadPictures({ kind: "event", id: event.id }),
+    event.organizerId ? loadHostCard(event.organizerId) : Promise.resolve(null),
+    // A group's page is for its members only, so the host card links only them to it.
+    event.groupId && user ? loadIsGroupMember({ groupId: event.groupId, userId: user.id }) : Promise.resolve(false),
   ]);
+  const group =
+    event.groupId && groupName
+      ? { name: groupName, verified: groupVerified, membersOnly: event.membersOnly, href: inGroup ? groupPath(event.groupId) : null }
+      : null;
   const state = { role, eventId: event.id, isCancelled: event.cancelledAt !== null, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null };
 
   return (
@@ -83,19 +91,6 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
             <dt className="text-base text-muted">{copy.spots}</dt>
             <dd className="font-medium tabular-nums">{copy.spotsLeft(left, event.capacity)}</dd>
           </div>
-          <div>
-            <dt className="text-base text-muted">{copy.host}</dt>
-            <dd className="font-medium">{hostName ?? copy.unknownHost}</dd>
-          </div>
-          {groupName ? (
-            <div>
-              <dt className="text-base text-muted">{copy.group}</dt>
-              <dd className="font-medium">
-                {event.membersOnly ? copy.membersOnlyGame(groupName) : groupName}{" "}
-                {groupVerified ? <VerifiedBadge {...GROUPS_COPY[locale].verified} /> : null}
-              </dd>
-            </div>
-          ) : null}
         </dl>
 
         <div className="grid gap-3">
@@ -105,6 +100,8 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
             booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} locale={locale} />}
           />
         </div>
+
+        <HostCard host={host} group={group} locale={locale} />
 
         {messages.length > 0 ? (
           <section aria-labelledby="host-messages" className="grid gap-3">

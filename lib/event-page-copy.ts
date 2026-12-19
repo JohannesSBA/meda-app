@@ -15,9 +15,7 @@ const event_page_copy_en = {
   where: "Where",
   price: "Price",
   spots: "Spots",
-  host: "Host",
   unknownHost: "A Meda host",
-  group: "Group",
   membersOnlyGame: (group: string) => `${group} (members only)`,
   pricePerSpot: (santim: number) => (santim === 0 ? "Free" : `${formatEtb(santim)} a spot`),
   spotsLeft: (left: number, capacity: number) =>
@@ -31,6 +29,15 @@ const event_page_copy_en = {
   mapTitle: (venue: string) => `Map of ${venue}`,
   directions: "Directions",
   hostMessages: "From the host",
+  hostCard: {
+    heading: "Your host",
+    onMedaSince: (monthYear: string) => `On Meda since ${monthYear}`,
+    eventsHosted: "Events hosted",
+    guestsCheckedIn: "Guests checked in",
+    newHost: "New on Meda: this host has no finished events yet.",
+    groupOf: (group: string) => `Hosting for ${group}`,
+    seeGroup: "See the group",
+  },
   actions: {
     signInToBook: "Sign in to book",
     hosting: "You're hosting this event.",
@@ -66,9 +73,7 @@ export const EVENT_PAGE_COPY = defineCopies(event_page_copy_en, {
   where: "የት",
   price: "ዋጋ",
   spots: "ቦታዎች",
-  host: "አዘጋጅ",
   unknownHost: "የMeda አዘጋጅ",
-  group: "ቡድን",
   membersOnlyGame: (group: string) => `${group} (ለአባላት ብቻ)`,
   pricePerSpot: (santim: number) => (santim === 0 ? "ነጻ" : `በአንድ ቦታ ${formatEtb(santim, "am")}`),
   spotsLeft: (left: number, capacity: number) =>
@@ -82,6 +87,15 @@ export const EVENT_PAGE_COPY = defineCopies(event_page_copy_en, {
   mapTitle: (venue: string) => `የ${venue} ካርታ`,
   directions: "አቅጣጫ",
   hostMessages: "ከአዘጋጁ",
+  hostCard: {
+    heading: "አዘጋጅዎ",
+    onMedaSince: (monthYear: string) => `ከ${monthYear} ጀምሮ በMeda`,
+    eventsHosted: "ያዘጋጃቸው ዝግጅቶች",
+    guestsCheckedIn: "የገቡ እንግዶች",
+    newHost: "በMeda አዲስ፦ ይህ አዘጋጅ እስካሁን የተጠናቀቀ ዝግጅት የለውም።",
+    groupOf: (group: string) => `ለ${group} የሚያዘጋጅ`,
+    seeGroup: "ቡድኑን ይመልከቱ",
+  },
   actions: {
     signInToBook: "ቦታ ለመያዝ ይግቡ",
     hosting: "ይህን ዝግጅት እርስዎ ያዘጋጁታል።",

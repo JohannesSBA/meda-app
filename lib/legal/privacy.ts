@@ -18,7 +18,7 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Your account: name, email address, and your password, stored only as a scrambled form that can't be turned back into the password.",
+            "Your account: name, email address, when Meda first saw you, and your password, stored only as a scrambled form that can't be turned back into the password.",
             "Your picture, if you upload one, made small in your browser before it reaches us.",
             "Your bookings: which events, how many spots, when you booked, cancelled or were checked in.",
             "Payments: amount, Chapa's reference, the email the receipt went to, and whether it was paid or refunded. When you pay, you enter your card, bank or mobile money details on Chapa's page; Meda never receives them.",
@@ -76,7 +76,8 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Anyone can see public events, including the host's name, the venue and how many spots are left.",
+            "Anyone can see public events, including the venue and how many spots are left.",
+            "Each event page shows a card about its host: their name and picture, the month Meda first saw them, how many of their events have finished, and how many guests were checked in at their events in total. It doesn't show who those guests were.",
             "A host sees the names of people who booked their event, how many spots each booked, whether they paid and whether they were checked in. Hosts don't see guests' email addresses.",
             "Group members see the group's other members.",
             "Meda's admins can see account and payment records to help with support, refunds and safety. Every admin action is recorded with who did it, to whom, when and why. If an admin bans an account, Meda keeps the reason, who banned it and when, until the ban is lifted or the account is deleted. When an account is deleted, the admin record keeps the account's id but drops its name.",

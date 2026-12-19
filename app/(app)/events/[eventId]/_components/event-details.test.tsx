@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, events, hostMessages, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, bookings, events, groupMembers, groups, hostMessages, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
 // A real (in-memory) database with every migration applied, and whoever is signed in.
@@ -46,6 +46,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.delete(events);
+  await db.delete(groups);
   await db.delete(userProfiles);
   await db.delete(accountBans);
   signedInUser.mockResolvedValue(null);
@@ -71,6 +72,58 @@ describe("EventDetails", () => {
     expect(screen.getByText("Abebe Bikila")).toBeInTheDocument();
     expect(screen.getByTitle("Map of Bole community pitch")).toHaveAttribute("loading", "lazy");
     expect(screen.getByRole("link", { name: "Directions" })).toHaveAttribute("href", expect.stringContaining("google.com/maps"));
+  });
+
+  it("shows the host card: how long they've been on Meda and their record", async () => {
+    const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
+    const [{ id: past }] = await db
+      .insert(events)
+      .values({ ...game, startsAt: new Date("2026-01-10T13:00:00Z") })
+      .returning({ id: events.id });
+    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila", createdAt: new Date("2025-11-20T09:00:00Z") });
+    await db.insert(bookings).values({ eventId: past, userId: "a", spots: 3, status: "confirmed", checkedInAt: new Date("2026-01-10T13:05:00Z") });
+
+    await show(id);
+
+    const card = within(screen.getByRole("region", { name: "Your host" }));
+    expect(card.getByText("Abebe Bikila")).toBeInTheDocument();
+    expect(card.getByText("On Meda since November 2025")).toBeInTheDocument();
+    expect(card.getByText("Events hosted").nextElementSibling).toHaveTextContent("1");
+    expect(card.getByText("Guests checked in").nextElementSibling).toHaveTextContent("3");
+  });
+
+  it("tells guests when the host has no finished events yet, and links group members to the verified group", async () => {
+    const [group] = await db
+      .insert(groups)
+      .values({ name: "Bole Lions", kind: "team", createdBy: "host", verifiedAt: new Date("2026-12-01T00:00:00Z") })
+      .returning({ id: groups.id });
+    const [{ id }] = await db.insert(events).values({ ...game, groupId: group.id }).returning({ id: events.id });
+    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+
+    await show(id);
+
+    const card = within(screen.getByRole("region", { name: "Your host" }));
+    expect(card.getByText("New on Meda: this host has no finished events yet.")).toBeInTheDocument();
+    expect(card.getByText(/Hosting for Bole Lions/)).toBeInTheDocument();
+    expect(card.getByRole("button", { name: /^Verified/ })).toBeInTheDocument();
+    // The group's page is for members only: a visitor gets no link to a 404.
+    expect(card.queryByRole("link", { name: "See the group" })).not.toBeInTheDocument();
+    cleanup();
+
+    await db.insert(groupMembers).values({ groupId: group.id, userId: "member", role: "member" });
+    signedInUser.mockResolvedValue({ id: "member", name: "Member", email: "member@example.com" });
+    await show(id);
+    expect(screen.getByRole("link", { name: "See the group" })).toHaveAttribute("href", `/my-groups/${group.id}`);
+  });
+
+  it("names an unknown host plainly, with no record", async () => {
+    const [{ id }] = await db.insert(events).values({ ...game, organizerId: null }).returning({ id: events.id });
+
+    await show(id);
+
+    const card = within(screen.getByRole("region", { name: "Your host" }));
+    expect(card.getByText("A Meda host")).toBeInTheDocument();
+    expect(card.queryByText("Events hosted")).not.toBeInTheDocument();
   });
 
   it("asks signed-out visitors to sign in to book", async () => {
