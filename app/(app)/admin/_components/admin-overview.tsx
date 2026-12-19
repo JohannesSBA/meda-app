@@ -84,13 +84,16 @@ function AccountRow({ account, adminId, query, copy, locale }: { account: AdminA
           <p className="text-sm text-muted">{c.adminNote}</p>
         ) : (
           <div className="flex flex-wrap items-start gap-2">
-            <form action={viewAsAction}>
-              <input type="hidden" name="userId" value={account.userId} />
-              <input type="hidden" name="q" value={query} />
-              <ActionButton type="submit" variant="quiet" aria-label={c.viewAsLabel(account.name)}>
-                {c.viewAs}
-              </ActionButton>
-            </form>
+            {/* A banned account counts as signed out, so there's nothing to view as them. */}
+            {account.ban ? null : (
+              <form action={viewAsAction}>
+                <input type="hidden" name="userId" value={account.userId} />
+                <input type="hidden" name="q" value={query} />
+                <ActionButton type="submit" variant="quiet" aria-label={c.viewAsLabel(account.name)}>
+                  {c.viewAs}
+                </ActionButton>
+              </form>
+            )}
             {account.ban ? (
               <form action={unbanAccountAction}>
                 <input type="hidden" name="userId" value={account.userId} />

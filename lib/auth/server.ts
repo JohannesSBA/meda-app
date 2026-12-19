@@ -79,14 +79,14 @@ export async function getSignedInSession(): Promise<SignedInSession | null> {
   // No session cookie means nobody can be signed in. Skip Neon Auth, which getSession would ask
   // on every request: public screens (event browsing) get many signed-out visitors.
   if (!(await hasSessionCookie())) return null;
-  const user = await lookUpSignedInUser();
+  const session = await lookUpSignedInSession();
   // Neon revokes a banned person's sessions, but the SDK's signed cookie cache can still vouch
   // for them for a few minutes, so Meda's own record of bans and admin deletions has the last word (issue #80).
-  if (user && (await isAccountShutOut(user.id))) return null;
-  return user;
+  if (session && (await isAccountShutOut(session.user.id))) return null;
+  return session;
 }
 
-async function lookUpSignedInUser(): Promise<SessionUser | null> {
+async function lookUpSignedInSession(): Promise<SignedInSession | null> {
   if (await wasCachedSessionForgotten()) return lookUpSessionNow();
   try {
     const { data } = await getAuth().getSession();

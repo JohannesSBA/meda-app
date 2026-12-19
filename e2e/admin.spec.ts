@@ -139,6 +139,7 @@ test.describe("admin page", () => {
     await expect(account).toContainText("Banned");
     await expect(account).toContainText("Fake events");
     await expect(account.getByRole("button", { name: `Lift the ban on ${hostName}` })).toBeVisible();
+    await expect(account.getByRole("button", { name: `View Meda as ${hostName}` })).toHaveCount(0);
     await expect(admin.getByRole("article", { name: title })).toContainText("Hidden: host is banned");
     await adminContext.close();
   });

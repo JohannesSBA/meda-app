@@ -191,6 +191,8 @@ describe("admin service (issue #80)", () => {
       expect(await startViewingAs({ adminId: ADMIN, userId: ADMIN, now: NOW })).toEqual({ ok: false, reason: "self" });
       expect(await startViewingAs({ adminId: ADMIN, userId: "admin-2", now: NOW })).toEqual({ ok: false, reason: "admin" });
       expect(await startViewingAs({ adminId: ADMIN, userId: "nobody", now: NOW })).toEqual({ ok: false, reason: "no-account" });
+      await db.insert(accountBans).values({ userId: "guest", reason: "Spam", bannedBy: ADMIN, bannedAt: NOW });
+      expect(await startViewingAs({ adminId: ADMIN, userId: "guest", now: NOW })).toEqual({ ok: false, reason: "view-banned" });
       expect(impersonateAuthUser).not.toHaveBeenCalled();
     });
 

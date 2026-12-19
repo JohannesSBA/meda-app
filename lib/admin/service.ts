@@ -143,7 +143,7 @@ export const deleteEventAsAdmin = withErrorReporting(
   },
 );
 
-export type ViewAsResult = { ok: true } | { ok: false; reason: AccountActionRefusal | "no-account" | "neon-role" | "neon-failed" };
+export type ViewAsResult = { ok: true } | { ok: false; reason: AccountActionRefusal | "no-account" | "view-banned" | "neon-role" | "neon-failed" };
 
 /**
  * Starts viewing Meda as the person (issue #80, part 2), for support. Never another admin or
@@ -158,6 +158,8 @@ export const startViewingAs = withErrorReporting(
     const db = getDb();
     const account = await findAccount(db, userId);
     if (!account) return { ok: false, reason: "no-account" };
+    // A banned account counts as signed out everywhere, so the admin would land signed out with no way back.
+    if (account.ban) return { ok: false, reason: "view-banned" };
 
     const neon = await impersonateAuthUser(userId);
     if (isMissingNeonRole(neon)) return { ok: false, reason: "neon-role" };
