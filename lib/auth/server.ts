@@ -2,7 +2,7 @@ import "server-only";
 import { createNeonAuth } from "@neon/auth/next/server";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
-import { isAccountBanned } from "@/lib/admin/ban-check";
+import { isAccountShutOut } from "@/lib/admin/ban-check";
 import { readAuthConfig } from "@/lib/auth/config";
 import { lookUpSession, SESSION_COOKIE_SUFFIX, type SessionUser } from "@/lib/auth/session-lookup";
 import { wasCachedSessionForgotten } from "@/lib/auth/session-cache";
@@ -64,7 +64,7 @@ async function lookUpSessionNow(): Promise<SessionUser | null> {
  *   the old copy from the request headers while `refresh()` re-renders the page);
  * - the SDK had to ask Neon and Neon wanted to set cookies, which a render can't do (a revoked
  *   session on a page proxy.ts doesn't cover, such as sign-in).
- * A person a Meda admin banned counts as signed out.
+ * A person a Meda admin banned or deleted counts as signed out.
  */
 export async function getSignedInUser(): Promise<SessionUser | null> {
   await connection();
@@ -73,8 +73,8 @@ export async function getSignedInUser(): Promise<SessionUser | null> {
   if (!(await hasSessionCookie())) return null;
   const user = await lookUpSignedInUser();
   // Neon revokes a banned person's sessions, but the SDK's signed cookie cache can still vouch
-  // for them for a few minutes, so Meda's own ban record has the last word (issue #80).
-  if (user && (await isAccountBanned(user.id))) return null;
+  // for them for a few minutes, so Meda's own record of bans and admin deletions has the last word (issue #80).
+  if (user && (await isAccountShutOut(user.id))) return null;
   return user;
 }
 

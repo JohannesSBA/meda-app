@@ -174,6 +174,22 @@ export async function isBanned(db: Database, userId: string): Promise<boolean> {
   return Boolean(row);
 }
 
+/**
+ * Whether a Meda admin shut this account out: banned, or deleted (the deletion stays in the audit
+ * log by id, and Neon never reuses ids). Auth asks this on every signed-in request.
+ */
+export async function isShutOut(db: Database, userId: string): Promise<boolean> {
+  const [banned, deleted] = await Promise.all([
+    isBanned(db, userId),
+    db
+      .select({ id: adminActions.id })
+      .from(adminActions)
+      .where(and(eq(adminActions.targetKind, "account"), eq(adminActions.targetId, userId), eq(adminActions.action, "delete_account")))
+      .limit(1),
+  ]);
+  return banned || deleted.length > 0;
+}
+
 /** Log entries that name a deleted account lose the name (the id stays, for the record). */
 export async function forgetAccountInLog(db: Database, userId: string): Promise<void> {
   await db
