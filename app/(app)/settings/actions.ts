@@ -9,6 +9,7 @@ import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDel
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { addPayoutAccount } from "@/lib/payouts/service";
+import { acceptHostTerms } from "@/lib/hosts/service";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { rememberPerson } from "@/lib/people/queries";
@@ -134,5 +135,20 @@ export const addPayoutAccountAction = withErrorReporting(
     }
     const error = result.reason === "invalid" ? result.fields.map((field) => copy.errors[field]).join(" ") : copy.errors[result.reason];
     return { error };
+  },
+);
+
+/** The host accepts Meda's current host terms before their first paid event (issue #87). */
+export const acceptHostTermsAction = withErrorReporting(
+  { operation: "settings.accept_host_terms" },
+  async (): Promise<SettingsFormState> => {
+    const user = await getSignedInUser();
+    if (!user) redirect(SIGN_IN_PATH);
+    // Agreeing to terms is the person's own act: an admin viewing as them can't do it.
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    await acceptHostTerms({ userId: user.id, name: user.name, now: new Date() });
+    refresh();
+    return { notice: SETTINGS_COPY[await getLocale()].hostTerms.accepted };
   },
 );

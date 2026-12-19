@@ -2,6 +2,7 @@
  * Who may sell paid tickets, and how many (issue #83, owner's hybrid model). Pure: no database.
  *
  * - Free events stay open to everyone.
+ * - Before a paid event: the current host terms, accepted in Settings (issue #87).
  * - Before a paid event: a payout account whose account name matches the host's name on Meda
  *   (Chapa already checks the bank's name against the account).
  * - A host Meda hasn't approved for split payouts sells under a cap: at most `ticketCap` paid spots
@@ -70,6 +71,8 @@ export function namesMatch(hostName: string, accountName: string): boolean {
 
 export type SellingFacts = {
   hostName: string | null;
+  /** The host accepted the current host terms (lib/hosts/terms.ts). */
+  acceptedHostTerms: boolean;
   payoutAccountName: string | null;
   caps: HostCaps;
   /** Paid spots and sales (santim) on the host's other open paid events. */
@@ -77,7 +80,7 @@ export type SellingFacts = {
   openSalesSantim: number;
 };
 
-export type SellingRefusal = "needs-payout-account" | "payout-name-mismatch" | "over-ticket-cap" | "over-sales-cap";
+export type SellingRefusal = "needs-host-terms" | "needs-payout-account" | "payout-name-mismatch" | "over-ticket-cap" | "over-sales-cap";
 
 export type SellingDecision = { ok: true } | { ok: false; reason: SellingRefusal; caps: HostCaps; openSpots: number; openSalesSantim: number };
 
@@ -85,6 +88,7 @@ export type SellingDecision = { ok: true } | { ok: false; reason: SellingRefusal
 export function decidePaidEvent(input: { capacity: number; priceSantim: number }, facts: SellingFacts): SellingDecision {
   if (input.priceSantim <= 0) return { ok: true };
   const refuse = (reason: SellingRefusal): SellingDecision => ({ ok: false, reason, caps: facts.caps, openSpots: facts.openSpots, openSalesSantim: facts.openSalesSantim });
+  if (!facts.acceptedHostTerms) return refuse("needs-host-terms");
   if (!facts.payoutAccountName) return refuse("needs-payout-account");
   if (!facts.hostName || !namesMatch(facts.hostName, facts.payoutAccountName)) return refuse("payout-name-mismatch");
   if (!facts.caps) return { ok: true };

@@ -38,11 +38,13 @@ describe("namesMatch", () => {
 });
 
 describe("decidePaidEvent", () => {
-  const facts: SellingFacts = { hostName: "Abebe Kebede", payoutAccountName: "ABEBE KEBEDE TESFAYE", caps: { tickets: 50, salesSantim: 2_500_000 }, openSpots: 20, openSalesSantim: 1_000_000 };
+  const facts: SellingFacts = { hostName: "Abebe Kebede", acceptedHostTerms: true, payoutAccountName: "ABEBE KEBEDE TESFAYE", caps: { tickets: 50, salesSantim: 2_500_000 }, openSpots: 20, openSalesSantim: 1_000_000 };
   it("lets anyone publish a free event", () => {
     expect(decidePaidEvent({ capacity: 500, priceSantim: 0 }, { ...facts, payoutAccountName: null })).toEqual({ ok: true });
   });
   it("needs a payout account in the host's name before a paid event", () => {
+    expect(decidePaidEvent({ capacity: 10, priceSantim: 10000 }, { ...facts, acceptedHostTerms: false })).toMatchObject({ ok: false, reason: "needs-host-terms" });
+    expect(decidePaidEvent({ capacity: 10, priceSantim: 0 }, { ...facts, acceptedHostTerms: false })).toEqual({ ok: true });
     expect(decidePaidEvent({ capacity: 10, priceSantim: 10000 }, { ...facts, payoutAccountName: null })).toMatchObject({ ok: false, reason: "needs-payout-account" });
     expect(decidePaidEvent({ capacity: 10, priceSantim: 10000 }, { ...facts, payoutAccountName: "Almaz Bekele" })).toMatchObject({ ok: false, reason: "payout-name-mismatch" });
     expect(decidePaidEvent({ capacity: 10, priceSantim: 10000 }, { ...facts, hostName: null })).toMatchObject({ ok: false, reason: "payout-name-mismatch" });

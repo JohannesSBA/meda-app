@@ -3,7 +3,8 @@ import { findAccount, recordAdminAction } from "@/lib/admin/queries";
 import type { AdminAction } from "@/lib/admin/rules";
 import { getDb } from "@/lib/db/client";
 import { logger, withErrorReporting } from "@/lib/errors";
-import { setHostCapsLifted, setSplitApproved } from "@/lib/hosts/queries";
+import { acceptHostTerms as recordHostTerms, hostTermsAcceptedAt, setHostCapsLifted, setSplitApproved } from "@/lib/hosts/queries";
+import { rememberPerson } from "@/lib/people/queries";
 import { notifyOwner } from "@/lib/notify-owner";
 
 /** What an admin can change about a host's selling (issue #83). */
@@ -62,5 +63,26 @@ export const changeHostSelling = withErrorReporting(
       await notifyOwner({ subject: `Admin ${DONE[change]} ${account.name}`, text: `Admin ${adminId} ${DONE[change]} ${account.name} (${userId}).` }, { logger });
     }
     return result;
+  },
+);
+
+/** When the host accepted the current host terms (issue #87), for Settings; null when they haven't. */
+export const loadHostTermsAcceptedAt = withErrorReporting(
+  (userId: string) => ({ operation: "hosts.terms_accepted_at", userId }),
+  async (userId: string): Promise<Date | null> => hostTermsAcceptedAt(getDb(), userId),
+);
+
+/**
+ * The host accepts the current host terms (issue #87). Remembers their name first, so a host whose
+ * first action on Meda is this still has a profile to record it on. Accepting again keeps the date.
+ */
+export const acceptHostTerms = withErrorReporting(
+  ({ userId }: { userId: string; name: string; now: Date }) => ({ operation: "hosts.accept_terms", userId }),
+  async ({ userId, name, now }: { userId: string; name: string; now: Date }): Promise<void> => {
+    if (!userId) throw new Error("acceptHostTerms needs the host's id");
+    await getDb().transaction(async (tx) => {
+      await rememberPerson(tx, { userId, name, now });
+      await recordHostTerms(tx, { userId, now });
+    });
   },
 );

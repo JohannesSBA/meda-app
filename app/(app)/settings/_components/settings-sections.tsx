@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { addPayoutAccountAction, changePasswordAction, deleteAccountAction, updateNameAction } from "@/app/(app)/settings/actions";
+import Link from "next/link";
+import { acceptHostTermsAction, addPayoutAccountAction, changePasswordAction, deleteAccountAction, updateNameAction } from "@/app/(app)/settings/actions";
+import { HostTermsForm } from "@/app/(app)/settings/_components/host-terms-form";
+import { loadHostTermsAcceptedAt } from "@/lib/hosts/service";
+import { HOST_TERMS_ANCHOR } from "@/lib/hosts/terms";
+import { formatShortDate } from "@/lib/format";
+import { legalPath } from "@/lib/routes";
 import { PayoutAccountForm } from "@/app/(app)/settings/_components/payout-account-form";
 import { loadPayoutSettings, type PayoutSettings } from "@/lib/payouts/service";
 import { formatFeePercent } from "@/lib/payouts/rules";
@@ -59,12 +65,40 @@ function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Local
   );
 }
 
+const TEXT_LINK =
+  "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+/** Whether the host accepted the host terms (issue #87), with the way to accept them. */
+function HostTerms({ acceptedAt, locale }: { acceptedAt: Date | null; locale: Locale }) {
+  const copy = SETTINGS_COPY[locale].hostTerms;
+  const link = (
+    <Link href={`${legalPath("terms")}#${HOST_TERMS_ANCHOR}`} className={TEXT_LINK}>
+      {copy.read}
+    </Link>
+  );
+  if (acceptedAt) {
+    return (
+      <>
+        <p className="text-base">{copy.acceptedOn(formatShortDate(acceptedAt.toISOString(), locale))}</p>
+        <p className="text-base">{link}</p>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="text-base text-muted">{copy.intro}</p>
+      <p className="text-base">{link}</p>
+      <HostTermsForm action={acceptHostTermsAction} />
+    </>
+  );
+}
+
 /** Every account setting the signed-in person can change, one section each. */
 export async function SettingsSections() {
   const [user, locale] = await Promise.all([getSignedInUser(), getLocale()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
-  const payouts = await loadPayoutSettings(user.id);
+  const [payouts, hostTermsAt] = await Promise.all([loadPayoutSettings(user.id), loadHostTermsAcceptedAt(user.id)]);
   const copy = SETTINGS_COPY[locale];
 
   return (
@@ -85,6 +119,9 @@ export async function SettingsSections() {
       </Section>
       <Section id="settings-payouts-title" title={copy.payouts.title}>
         <Payouts settings={payouts} locale={locale} />
+      </Section>
+      <Section id="settings-host-terms-title" title={copy.hostTerms.title}>
+        <HostTerms acceptedAt={hostTermsAt} locale={locale} />
       </Section>
       <Section id="settings-notifications-title" title={copy.notifications.title}>
         <p className="text-base text-muted">{copy.notifications.body}</p>

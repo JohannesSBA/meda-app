@@ -58,6 +58,15 @@ const en = {
       "banks-unavailable": "We couldn't reach Chapa just now. Try again in a moment.",
     },
   },
+  hostTerms: {
+    title: "Host terms",
+    intro: "Before you host your first paid event, read and accept Meda's host terms: when you're paid, when Meda can hold or take back a payout, and Meda's fee. Free events don't need them.",
+    read: "Read the host terms",
+    accept: "I accept the host terms",
+    pending: "Saving…",
+    accepted: "Thanks. You can host paid events now.",
+    acceptedOn: (date: string) => `You accepted the host terms on ${date}.`,
+  },
   notifications: {
     title: "Notifications",
     body: "Choices about which notifications you get will appear here once notifications arrive.",
@@ -136,6 +145,15 @@ export const SETTINGS_COPY = defineCopies(en, {
       "payments-off": "የኦንላይን ክፍያ ገና አልተከፈተም።",
       "banks-unavailable": "አሁን ቻፓን ማግኘት አልቻልንም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
     },
+  },
+  hostTerms: {
+    title: "የአዘጋጅ ውሎች",
+    intro: "የመጀመሪያ የሚከፈልበት ዝግጅትዎን ከማዘጋጀትዎ በፊት የMedaን የአዘጋጅ ውሎች አንብበው ይቀበሉ፦ መቼ እንደሚከፈልዎ፣ Meda ክፍያን መቼ ሊይዝ ወይም ሊመልስ እንደሚችል እና የMeda ክፍያ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",
+    read: "የአዘጋጅ ውሎችን ያንብቡ",
+    accept: "የአዘጋጅ ውሎችን እቀበላለሁ",
+    pending: "በማስቀመጥ ላይ…",
+    accepted: "እናመሰግናለን። አሁን የሚከፈልባቸው ዝግጅቶችን ማዘጋጀት ይችላሉ።",
+    acceptedOn: (date: string) => `የአዘጋጅ ውሎችን በ${date} ተቀብለዋል።`,
   },
   notifications: {
     title: "ማሳወቂያዎች",

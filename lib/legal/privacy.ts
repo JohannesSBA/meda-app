@@ -25,6 +25,7 @@ export const PRIVACY: LegalDocument = {
             "Events you host, including the venue and its place on the map, pictures you add, and messages you send to guests.",
             "Your groups and your role in them, pictures you add to a group as an organizer, and your notifications.",
             "Reports you send about an event: the reason, your note, whether you had booked it, and when.",
+            "If you host paid events: which version of the host terms you accepted, and when.",
             "Your language choice.",
           ],
         },

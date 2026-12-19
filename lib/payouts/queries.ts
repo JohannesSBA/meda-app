@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostPayoutAccounts, hostPayouts, payments, type HostPayoutAccountRow, type HostPayoutRow } from "@/lib/db/schema";
+import { bookings, eventReports, events, hostPayoutAccounts, hostPayouts, payments, type HostPayoutAccountRow, type HostPayoutRow } from "@/lib/db/schema";
 import { OPEN_REFUND_STATUSES } from "@/lib/payments/rules";
 import { isUuid } from "@/lib/uuid";
 import type { PayoutFacts, PayoutReviewReason } from "@/lib/payouts/release";
@@ -118,12 +118,17 @@ export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(P
     .select({ checkedInSpots: sql<number>`coalesce(sum(${bookings.spots}), 0)::int` })
     .from(bookings)
     .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "confirmed"), sql`${bookings.checkedInAt} is not null`));
+  const [reports] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(eventReports)
+    .where(and(eq(eventReports.eventId, eventId), eq(eventReports.reporterBooked, true), isNull(eventReports.dismissedAt)));
   return {
     hostId: event.hostId,
     event: { startsAt: event.startsAt, durationMinutes: event.durationMinutes, cancelledAt: event.cancelledAt },
     hostBanned: event.hostBanned,
     salesPaused: event.salesPausedAt !== null,
     inReview: event.reviewHeldAt !== null,
+    openBookedReports: Number(reports?.count ?? 0),
     owedSantim: Number(money?.owedSantim ?? 0),
     feeSantim: Number(money?.feeSantim ?? 0),
     paidSpots: Number(paid?.paidSpots ?? 0),

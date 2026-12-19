@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { events, hostLimits, hostPayoutAccounts, hostPayouts, payments, userProfiles } from "@/lib/db/schema";
 import { hostCaps, type HostCapPolicy, type SellingFacts } from "@/lib/hosts/selling";
+import { HOST_TERMS_VERSION, hasAcceptedHostTerms } from "@/lib/hosts/terms";
 
 /** Payout outcomes that count as a paid event that ran: the cap grows with each one (issue #83). */
 const PAID_OUT = ["due", "sending", "paid"] as const;
@@ -15,7 +16,10 @@ export async function loadSellingFacts(
   db: Database,
   { hostId, exceptEventId, policy, now }: { hostId: string; exceptEventId?: string; policy: HostCapPolicy; now: Date },
 ): Promise<SellingFacts> {
-  const [profile] = await db.select({ name: userProfiles.name }).from(userProfiles).where(eq(userProfiles.userId, hostId));
+  const [profile] = await db
+    .select({ name: userProfiles.name, hostTermsVersion: userProfiles.hostTermsVersion })
+    .from(userProfiles)
+    .where(eq(userProfiles.userId, hostId));
   const [account] = await db
     .select({ accountName: hostPayoutAccounts.accountName, splitApprovedAt: hostPayoutAccounts.splitApprovedAt })
     .from(hostPayoutAccounts)
@@ -47,6 +51,7 @@ export async function loadSellingFacts(
   const uncapped = Boolean(account?.splitApprovedAt) || Boolean(limits?.capsLiftedAt);
   return {
     hostName: profile?.name ?? null,
+    acceptedHostTerms: hasAcceptedHostTerms(profile?.hostTermsVersion),
     payoutAccountName: account?.accountName ?? null,
     caps: hostCaps({ paidOutEvents: Number(record?.paidOut ?? 0), uncapped, policy }),
     openSpots: Number(open?.spots ?? 0),
@@ -94,4 +99,27 @@ export async function setSplitApproved(
     )
     .returning({ userId: hostPayoutAccounts.userId });
   return rows.length > 0;
+}
+
+/**
+ * Records that the host accepted the current host terms (issue #87). Their profile row must exist
+ * (call rememberPerson first in the same transaction). Returns false when they had already
+ * accepted this version, so the first acceptance date is kept.
+ */
+export async function acceptHostTerms(db: Database, { userId, now }: { userId: string; now: Date }): Promise<boolean> {
+  const rows = await db
+    .update(userProfiles)
+    .set({ hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: now, updatedAt: now })
+    .where(and(eq(userProfiles.userId, userId), sql`${userProfiles.hostTermsVersion} is distinct from ${HOST_TERMS_VERSION}`))
+    .returning({ userId: userProfiles.userId });
+  return rows.length > 0;
+}
+
+/** When the host accepted the current host terms, or null when they haven't. */
+export async function hostTermsAcceptedAt(db: Database, userId: string): Promise<Date | null> {
+  const [row] = await db
+    .select({ version: userProfiles.hostTermsVersion, acceptedAt: userProfiles.hostTermsAcceptedAt })
+    .from(userProfiles)
+    .where(eq(userProfiles.userId, userId));
+  return row && hasAcceptedHostTerms(row.version) ? row.acceptedAt : null;
 }

@@ -527,6 +527,12 @@ export const userProfiles = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
+    /**
+     * Which version of the host terms they accepted, and when (issue #87, lib/hosts/terms.ts).
+     * A paid event needs the current version; null until they accept.
+     */
+    hostTermsVersion: text("host_terms_version"),
+    hostTermsAcceptedAt: timestamp("host_terms_accepted_at", { withTimezone: true, mode: "date" }),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),

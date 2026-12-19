@@ -8,6 +8,8 @@ const refresh = vi.fn();
 const deleteAccountData = vi.fn();
 const rememberPerson = vi.fn();
 const addPayoutAccount = vi.fn();
+const acceptHostTerms = vi.fn();
+vi.mock("@/lib/hosts/service", () => ({ acceptHostTerms }));
 vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
 vi.mock("@/lib/payouts/service", () => ({ addPayoutAccount }));
 vi.mock("@/lib/people/queries", () => ({ rememberPerson }));
@@ -31,7 +33,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { addPayoutAccountAction, changePasswordAction, deleteAccountAction, updateNameAction } = await import("@/app/(app)/settings/actions");
+const { acceptHostTermsAction, addPayoutAccountAction, changePasswordAction, deleteAccountAction, updateNameAction } = await import("@/app/(app)/settings/actions");
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -172,5 +174,25 @@ describe("while a Meda admin views Meda as the person (issue #80)", () => {
     expect(account.changeAccountPassword).not.toHaveBeenCalled();
     expect(account.deleteAccount).not.toHaveBeenCalled();
     expect(addPayoutAccount).not.toHaveBeenCalled();
+  });
+});
+
+describe("acceptHostTermsAction (issue #87)", () => {
+  it("records the person's acceptance and refreshes", async () => {
+    expect(await acceptHostTermsAction()).toEqual({ notice: "Thanks. You can host paid events now." });
+    expect(acceptHostTerms).toHaveBeenCalledWith({ userId: "user-me", name: "Abebe", now: expect.any(Date) });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("can't be done by an admin viewing as the person", async () => {
+    viewing.by = "admin-1";
+    expect(await acceptHostTermsAction()).toMatchObject({ error: expect.any(String) });
+    expect(acceptHostTerms).not.toHaveBeenCalled();
+  });
+
+  it("sends a signed-out visitor to sign in", async () => {
+    signedInUser.mockResolvedValue(null);
+    await expect(acceptHostTermsAction()).rejects.toThrow("redirect:/auth/sign-in");
+    expect(acceptHostTerms).not.toHaveBeenCalled();
   });
 });

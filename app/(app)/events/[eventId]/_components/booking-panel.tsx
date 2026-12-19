@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { actionClassName } from "@/components/ui/action-styles";
-import { ticketPath } from "@/lib/routes";
+import { legalPath, ticketPath } from "@/lib/routes";
 import { TICKET_COPY } from "@/lib/ticket-copy";
 import { BookForm } from "@/app/(app)/events/[eventId]/_components/book-form";
 import { PayForm } from "@/app/(app)/events/[eventId]/_components/pay-form";
@@ -20,6 +20,9 @@ import { formatTime } from "@/lib/format";
  * `salesPaused` when guests reported the event (issue #85): no new bookings, and a hold can't be paid.
  * `inReview` when a red flag sent the event to Meda (issue #86): the same, with its own note.
  */
+const GUARANTEE_LINK =
+  "rounded-sm font-semibold text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
 export function BookingPanel({
   eventId,
   priceSantim,
@@ -43,7 +46,25 @@ export function BookingPanel({
 }) {
   const copy = BOOKING_COPY[locale];
   const pausedNote = salesPaused ? copy.salesPausedNote : inReview ? copy.inReviewNote : null;
-  if (!booking) return pausedNote ? <p className="text-base text-muted">{pausedNote}</p> : <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />;
+  // Next to every way to pay (issue #87): what Meda promises if the event doesn't happen.
+  const guarantee =
+    priceSantim > 0 ? (
+      <p className="text-sm text-muted">
+        {copy.guarantee}{" "}
+        <Link href={legalPath("buyer-guarantee")} className={GUARANTEE_LINK}>
+          {copy.guaranteeLink}
+        </Link>
+      </p>
+    ) : null;
+  if (!booking) {
+    if (pausedNote) return <p className="text-base text-muted">{pausedNote}</p>;
+    return (
+      <div className="grid gap-3">
+        <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />
+        {guarantee}
+      </div>
+    );
+  }
   const confirmed = booking.status === "confirmed";
   const checkedInAt = booking.checkedInAt;
   return (
@@ -73,7 +94,10 @@ export function BookingPanel({
       ) : pausedNote ? (
         <p className="text-base text-muted">{pausedNote}</p>
       ) : (
-        <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />
+        <>
+          <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />
+          {guarantee}
+        </>
       )}
       {locked || checkedInAt ? null : <CancelBookingForm eventId={eventId} />}
     </div>

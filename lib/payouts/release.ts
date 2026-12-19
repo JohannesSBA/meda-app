@@ -66,6 +66,12 @@ export type PayoutFacts = {
   salesPaused: boolean;
   /** A red flag sent the event to an admin and no admin has cleared it yet (issue #86). */
   inReview: boolean;
+  /**
+   * Open (not dismissed) reports from guests who booked (issue #85). Any one of them sends the
+   * payout to an admin: the buyer guarantee (issue #87) promises a report filed before the payout
+   * is decided is looked at before the host is paid.
+   */
+  openBookedReports: number;
 };
 
 export type PayoutDecision =
@@ -82,7 +88,7 @@ export function decidePayout(facts: PayoutFacts, now: Date, policy: PayoutPolicy
   const dueAt = payoutDueAt(facts.event, policy);
   if (now < dueAt) return { kind: "wait", dueAt };
   if (facts.hostBanned) return { kind: "review", reason: "host-banned", dueAt };
-  if (facts.salesPaused) return { kind: "review", reason: "reported", dueAt };
+  if (facts.salesPaused || facts.openBookedReports > 0) return { kind: "review", reason: "reported", dueAt };
   if (facts.inReview) return { kind: "review", reason: "in-review", dueAt };
   if (!hasEnoughCheckIns(facts, policy)) return { kind: "review", reason: "few-check-ins", dueAt };
   return { kind: "due", dueAt };

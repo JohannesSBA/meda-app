@@ -14,6 +14,7 @@ const en = {
     time: "Times shown in East Africa Time (UTC+3).",
     links: {
       "how-meda-works": "How Meda works",
+      "buyer-guarantee": "Buyer guarantee",
       terms: "Terms",
       privacy: "Privacy",
       security: "Security",
@@ -39,6 +40,7 @@ const am = {
     time: "ሰዓቶች በምሥራቅ አፍሪካ ሰዓት (UTC+3) ይታያሉ።",
     links: {
       "how-meda-works": "Meda እንዴት እንደሚሠራ",
+      "buyer-guarantee": "የገዢ ዋስትና",
       terms: "ውሎች",
       privacy: "ግላዊነት",
       security: "ደህንነት",
