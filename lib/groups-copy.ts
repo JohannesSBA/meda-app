@@ -15,6 +15,10 @@ const en = {
   } satisfies Record<GroupKind, { label: string; hint: string }>,
   roles: { organizer: "You organize this group", member: "Member" } satisfies Record<GroupRole, string>,
   members: (count: number) => (count === 1 ? "1 member" : `${count} members`),
+  verified: {
+    label: "Verified",
+    explain: "Verified by Meda: a Meda admin checked this group. Renaming it removes the badge until it is checked again.",
+  },
   empty: {
     title: "You're not in a group yet",
     body: "A group is the people you meet again and again: your team, your run club, or the Tuesday night class. Start one below and you'll organize it. To join someone else's, ask its organizer to add you.",
@@ -134,6 +138,10 @@ export const GROUPS_COPY = defineCopies(en, {
   },
   roles: { organizer: "ይህን ቡድን እርስዎ ያስተባብራሉ", member: "አባል" },
   members: (count: number) => (count === 1 ? "1 አባል" : `${count} አባላት`),
+  verified: {
+    label: "የተረጋገጠ",
+    explain: "በMeda የተረጋገጠ፦ የMeda አስተዳዳሪ ይህን ቡድን አረጋግጧል። ስሙን መቀየር እንደገና እስኪረጋገጥ ድረስ ምልክቱን ያስወግዳል።",
+  },
   empty: {
     title: "እስካሁን ቡድን ውስጥ የሉም",
     body: "ቡድን ማለት በተደጋጋሚ የሚያገኟቸው ሰዎች ናቸው፦ ቡድንዎ፣ የሩጫ ክለብዎ ወይም የማክሰኞ ምሽት ክፍልዎ። ከታች አንዱን ይጀምሩ፤ እርስዎ ያስተባብሩታል። የሌላ ሰውን ለመቀላቀል አስተባባሪውን እንዲጨምርዎ ይጠይቁ።",

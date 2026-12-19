@@ -5,6 +5,7 @@ import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app
 import { EventSummary } from "@/app/(app)/_components/event-summary";
 import { GalleryEditor } from "@/app/(app)/_components/gallery-editor";
 import { GalleryView } from "@/app/(app)/_components/gallery-view";
+import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import {
   deleteGroupAction,
   editGroupAction,
@@ -61,7 +62,9 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
         <GalleryView pictures={pictures} title={group.name} copy={picturesCopy} />
         <div className="grid gap-2">
           <p className="text-base font-medium text-muted">{copy.kinds[group.kind].label}</p>
-          <h1 className="font-title text-4xl break-words md:text-5xl">{group.name}</h1>
+          <h1 className="font-title text-4xl break-words md:text-5xl">
+            {group.name} {group.verifiedAt ? <VerifiedBadge {...copy.verified} /> : null}
+          </h1>
         </div>
         <ul className="grid gap-x-8 gap-y-3 border-t border-rule pt-5 text-lg sm:grid-cols-3">
           {group.area ? <li>{detail.playsIn(group.area)}</li> : null}

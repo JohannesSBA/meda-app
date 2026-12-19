@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EventSummary } from "@/app/(app)/_components/event-summary";
+import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import { actionClassName } from "@/components/ui/action-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
@@ -125,7 +126,10 @@ export async function DashboardView() {
                       href={`${SIGNED_IN_ROUTES.myGroups}/${group.id}`}
                       className="grid gap-0.5 py-3 transition-colors hover:bg-ink/4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                     >
-                      <span className="text-base font-semibold leading-snug">{group.name}</span>
+                      <span className="text-base font-semibold leading-snug">
+                        {group.name}{" "}
+                        {group.verifiedAt ? <VerifiedBadge variant="inline" {...GROUPS_COPY[locale].verified} /> : null}
+                      </span>
                       <span className="text-sm text-muted">
                         {[GROUPS_COPY[locale].kinds[group.kind].label, GROUPS_COPY[locale].members(group.memberCount)].join(" · ")}
                       </span>

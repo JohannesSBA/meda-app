@@ -243,9 +243,17 @@ export const groups = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
+    /**
+     * When a Meda admin verified the group (issue #79); null when it isn't verified. Renaming the
+     * group clears it, so a verified name can't be swapped for another.
+     */
+    verifiedAt: timestamp("verified_at", { withTimezone: true, mode: "date" }),
+    /** Neon Auth id of the admin who verified it. Cleared if that admin deletes their account. */
+    verifiedBy: text("verified_by"),
   },
   (table) => [
     uniqueIndex("groups_invite_code_idx").on(table.inviteCode),
+    check("groups_verified_by_needs_verified_at", sql`${table.verifiedBy} is null or ${table.verifiedAt} is not null`),
     /** No two groups share a name, ignoring case and outer spaces (issue #77). Named in GROUP_NAME_UNIQUE_INDEX. */
     uniqueIndex("groups_name_unique_idx").on(sql`lower(btrim(${table.name}))`),
     check("groups_name_not_blank", sql`length(trim(${table.name})) > 0`),

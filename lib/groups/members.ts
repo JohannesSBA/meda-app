@@ -151,7 +151,8 @@ async function asOrganizer(
 export type EditGroupResult = OrganizerResult | { ok: false; reason: "name-taken" };
 
 /**
- * Renames the group or changes its kind or area. Organizers only. A name another group already
+ * Renames the group or changes its kind or area. Organizers only. A new name clears the verified
+ * badge (issue #79). A name another group already
  * has (ignoring case and outer spaces) is refused with "name-taken" (issue #77).
  */
 export async function editGroup(
@@ -160,7 +161,17 @@ export async function editGroup(
 ): Promise<EditGroupResult> {
   try {
     return await asOrganizer(db, { groupId, userId }, async (tx) => {
-      await tx.update(groups).set(input).where(eq(groups.id, groupId));
+      // A new name loses the verified badge (issue #79) until an admin checks it again; a change
+      // of case or outer spaces keeps it, as those names count as the same (issue #77).
+      const sameName = sql`lower(btrim(${groups.name})) = lower(btrim(${input.name}))`;
+      await tx
+        .update(groups)
+        .set({
+          ...input,
+          verifiedAt: sql`case when ${sameName} then ${groups.verifiedAt} end`,
+          verifiedBy: sql`case when ${sameName} then ${groups.verifiedBy} end`,
+        })
+        .where(eq(groups.id, groupId));
     });
   } catch (error) {
     if (isUniqueViolation(error, GROUP_NAME_UNIQUE_INDEX)) return { ok: false, reason: "name-taken" };

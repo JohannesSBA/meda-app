@@ -33,6 +33,8 @@ export const SIGNED_IN_ROUTES = {
 export const ADMIN_ROUTES = {
   /** Payments owed back (issue #58). */
   refunds: "/admin/refunds",
+  /** Verify groups (issue #79). */
+  groups: "/admin/groups",
 } as const;
 
 /** A group's own page. */

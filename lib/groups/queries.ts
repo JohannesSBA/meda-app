@@ -92,3 +92,43 @@ export async function isMemberOf(db: Database, { groupId, userId }: { groupId: s
     .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)));
   return row !== undefined;
 }
+
+/** A group as an admin sees it in the verification list (issue #79). */
+export type AdminGroup = Pick<GroupRow, "id" | "name" | "kind" | "area" | "createdAt" | "verifiedAt"> & { memberCount: number };
+
+/**
+ * Every group, a page at a time, verified ones last, for admins to verify (issue #79). With `query`,
+ * only names containing it (ignoring case).
+ */
+export async function listGroupsForAdmin(db: Database, { query, page }: { query: string; page: number }): Promise<Page<AdminGroup>> {
+  const { limit, offset } = pageWindow(page);
+  const term = query.trim();
+  const rows = await db
+    .select({ id: groups.id, name: groups.name, kind: groups.kind, area: groups.area, createdAt: groups.createdAt, verifiedAt: groups.verifiedAt, memberCount })
+    .from(groups)
+    .where(term ? sql`strpos(lower(${groups.name}), lower(${term})) > 0` : undefined)
+    .orderBy(sql`${groups.verifiedAt} is not null`, asc(sql`lower(${groups.name})`), asc(groups.id))
+    .limit(limit)
+    .offset(offset);
+  return toPage(rows, page);
+}
+
+export type VerifyResult = { ok: true } | { ok: false; reason: "no-group" };
+
+/**
+ * Gives the group Meda's verified badge, recording when and which admin, or takes it away.
+ * The caller checks that `adminId` is an admin (lib/admin/rules.ts).
+ */
+export async function setGroupVerified(
+  db: Database,
+  { groupId, adminId, verified, now }: { groupId: string; adminId: string; verified: boolean; now: Date },
+): Promise<VerifyResult> {
+  if (!adminId) throw new Error("setGroupVerified needs the admin's id");
+  if (!isUuid(groupId)) return { ok: false, reason: "no-group" };
+  const updated = await db
+    .update(groups)
+    .set(verified ? { verifiedAt: now, verifiedBy: adminId } : { verifiedAt: null, verifiedBy: null })
+    .where(eq(groups.id, groupId))
+    .returning({ id: groups.id });
+  return updated.length > 0 ? { ok: true } : { ok: false, reason: "no-group" };
+}

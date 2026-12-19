@@ -178,20 +178,8 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "Whoever starts a group is its organizer. Organizers can invite people with a link, replace the link so the old one stops working, and schedule events for the group. Members are notified of each one.",
             "The last organizer can't leave a group while other people are still in it.",
             "Organizers can add up to 6 pictures to a group and pick one as the cover. The group's members see them on its page.",
+            "Some groups carry Meda's verified badge: a Meda admin checked who runs them. Only admins can give or remove it; organizers can't. Renaming a group removes its badge until an admin checks it again. The badge shows next to the group's name on its page, in group lists and on its events.",
             "No two groups share a name, ignoring capital letters and spaces at the ends. Groups that already shared one before this rule kept it for the oldest group; the others got a number after their name, such as \u201c(2)\u201d, and their organizers can rename them.",
-          ],
-        },
-      ],
-    },
-    {
-      id: "groups-coming",
-      heading: "Groups: what's coming",
-      status: "building",
-      blocks: [
-        {
-          kind: "list",
-          items: [
-            "Meda admins will be able to mark a group as verified. Only admins can give or remove the badge.",
           ],
         },
       ],
