@@ -2,8 +2,9 @@ import "server-only";
 import { findAccount, recordAdminAction } from "@/lib/admin/queries";
 import type { AdminAction } from "@/lib/admin/rules";
 import { getDb } from "@/lib/db/client";
-import { withErrorReporting } from "@/lib/errors";
+import { logger, withErrorReporting } from "@/lib/errors";
 import { setHostCapsLifted, setSplitApproved } from "@/lib/hosts/queries";
+import { notifyOwner } from "@/lib/notify-owner";
 
 /** What an admin can change about a host's selling (issue #83). */
 export const HOST_SELLING_CHANGES = ["lift-caps", "restore-caps", "approve-split", "revoke-split"] as const;
@@ -12,6 +13,14 @@ export type HostSellingChange = (typeof HOST_SELLING_CHANGES)[number];
 export function parseHostSellingChange(value: unknown): HostSellingChange | null {
   return typeof value === "string" && (HOST_SELLING_CHANGES as readonly string[]).includes(value) ? (value as HostSellingChange) : null;
 }
+
+/** How the owner's email describes each change. */
+const DONE: Record<HostSellingChange, string> = {
+  "lift-caps": "lifted the new-host limit for",
+  "restore-caps": "put the new-host limit back for",
+  "approve-split": "approved paying at checkout for",
+  "revoke-split": "stopped paying at checkout for",
+};
 
 const ACTIONS: Record<HostSellingChange, AdminAction> = {
   "lift-caps": "lift_host_caps",
@@ -39,7 +48,7 @@ export const changeHostSelling = withErrorReporting(
     if (!account) return { ok: false, reason: "no-account" };
     const giving = change === "lift-caps" || change === "approve-split";
     if (giving && account.ban) return { ok: false, reason: "banned" };
-    return db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx): Promise<HostSellingResult> => {
       const changed =
         change === "lift-caps" || change === "restore-caps"
           ? await setHostCapsLifted(tx, { hostId: userId, adminId, lifted: change === "lift-caps", now })
@@ -48,5 +57,10 @@ export const changeHostSelling = withErrorReporting(
       await recordAdminAction(tx, { adminId, action: ACTIONS[change], targetKind: "account", targetId: userId, targetLabel: account.name, now });
       return { ok: true };
     });
+    // Every admin action is emailed to the owner (AGENTS.md §17), after it is saved.
+    if (result.ok) {
+      await notifyOwner({ subject: `Admin ${DONE[change]} ${account.name}`, text: `Admin ${adminId} ${DONE[change]} ${account.name} (${userId}).` }, { logger });
+    }
+    return result;
   },
 );

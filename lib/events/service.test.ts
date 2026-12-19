@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, groupMembers, hostLimits, hostPayoutAccounts, hostPayouts, notifications, userProfiles } from "@/lib/db/schema";
+import { events, groupMembers, hostLimits, hostPayoutAccounts, hostPayouts, notifications, payments, userProfiles } from "@/lib/db/schema";
 import { createGroup } from "@/lib/groups/queries";
 import { createTestDb } from "@/lib/db/test-db";
 
@@ -114,5 +114,19 @@ describe("hostEvent selling checks (issue #83)", () => {
 
     await db.insert(hostLimits).values({ userId: host.id, capsLiftedAt: now, capsLiftedBy: "admin" });
     expect(await hostEvent({ host, input: { ...paid, capacity: 500, priceSantim: 100000 }, now })).toMatchObject({ ok: true });
+  });
+
+  it("frees the cap once an event that sold nothing is over, but not one Meda still holds money for", async () => {
+    await db.insert(hostPayoutAccounts).values({ userId: "seller-3", ...payoutAccount("Tirunesh Dibaba") });
+    const host = { id: "seller-3", name: "Tirunesh Dibaba" };
+    const past = { ...paid, capacity: 50, startsAt: new Date("2026-12-10T08:00:00Z") };
+    const [unsold] = await db.insert(events).values({ ...past, organizerId: host.id }).returning({ id: events.id });
+    expect(await hostEvent({ host, input: paid, now })).toMatchObject({ ok: true });
+    await db.delete(events).where(eq(events.organizerId, host.id));
+
+    const [held] = await db.insert(events).values({ ...past, organizerId: host.id }).returning({ id: events.id });
+    await db.insert(payments).values({ txRef: `meda-held-${held.id}`, eventId: held.id, amountSantim: 50000, spots: 1, status: "paid", medaFeeSantim: 2500 });
+    expect(await hostEvent({ host, input: paid, now })).toMatchObject({ ok: false, reason: "cannot-sell" });
+    expect(unsold.id).not.toBe(held.id);
   });
 });

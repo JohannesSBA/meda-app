@@ -17,12 +17,13 @@ export async function checkHostCanSell(
     hostId,
     input,
     exceptEventId,
+    now,
     locale,
     policy = readHostCapPolicy(),
-  }: { hostId: string; input: { capacity: number; priceSantim: number }; exceptEventId?: string; locale?: Locale; policy?: HostCapPolicy },
+  }: { hostId: string; input: { capacity: number; priceSantim: number }; exceptEventId?: string; now: Date; locale?: Locale; policy?: HostCapPolicy },
 ): Promise<Partial<Record<NewEventField, string>> | null> {
   if (input.priceSantim <= 0) return null;
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"host-selling:" + hostId}))`);
-  const decision = decidePaidEvent(input, await loadSellingFacts(tx, { hostId, exceptEventId, policy }));
+  const decision = decidePaidEvent(input, await loadSellingFacts(tx, { hostId, exceptEventId, policy, now }));
   return decision.ok ? null : sellingErrors(decision, locale);
 }

@@ -47,7 +47,7 @@ export async function editHostedEvent(
     if (!decision.ok) return decision;
     // More spots or a higher price puts more on sale: the host must be allowed to sell it (issue #83).
     if (input.capacity > current.capacity || input.priceSantim > current.priceSantim) {
-      const errors = await checkHostCanSell(tx, { hostId, input, exceptEventId: eventId, locale });
+      const errors = await checkHostCanSell(tx, { hostId, input, exceptEventId: eventId, now, locale });
       if (errors) return { ok: false, errors };
     }
 

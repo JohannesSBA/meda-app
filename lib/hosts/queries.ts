@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { events, hostLimits, hostPayoutAccounts, hostPayouts, userProfiles } from "@/lib/db/schema";
+import { events, hostLimits, hostPayoutAccounts, hostPayouts, payments, userProfiles } from "@/lib/db/schema";
 import { hostCaps, type HostCapPolicy, type SellingFacts } from "@/lib/hosts/selling";
 
 /** Payout outcomes that count as a paid event that ran: the cap grows with each one (issue #83). */
@@ -8,11 +8,12 @@ const PAID_OUT = ["due", "sending", "paid"] as const;
 
 /**
  * What decidePaidEvent needs about a host. Open events are their paid events that aren't cancelled
- * and have no payout decision yet (#82), other than `exceptEventId` (the one being edited).
+ * and have no payout decision yet (#82), and either haven't ended or still have money Meda holds,
+ * other than `exceptEventId` (the one being edited).
  */
 export async function loadSellingFacts(
   db: Database,
-  { hostId, exceptEventId, policy }: { hostId: string; exceptEventId?: string; policy: HostCapPolicy },
+  { hostId, exceptEventId, policy, now }: { hostId: string; exceptEventId?: string; policy: HostCapPolicy; now: Date },
 ): Promise<SellingFacts> {
   const [profile] = await db.select({ name: userProfiles.name }).from(userProfiles).where(eq(userProfiles.userId, hostId));
   const [account] = await db
@@ -37,6 +38,9 @@ export async function loadSellingFacts(
         gt(events.priceSantim, 0),
         isNull(events.cancelledAt),
         isNull(hostPayouts.id),
+        // An event that is over counts only while Meda still holds money for it: one that sold
+        // nothing never gets a payout row, and must not use up the cap for good.
+        sql`(${events.startsAt} + make_interval(mins => ${events.durationMinutes}) > ${now} or exists (select 1 from ${payments} p where p.event_id = ${events.id} and p.status = 'paid' and p.payout_subaccount_id is null))`,
         exceptEventId ? ne(events.id, exceptEventId) : undefined,
       ),
     );

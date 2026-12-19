@@ -71,7 +71,7 @@ export const hostEvent = withErrorReporting(
         return { ok: false, reason: "not-organizer" };
       }
       await rememberPerson(tx, { userId: host.id, name: host.name, now });
-      const errors = await checkHostCanSell(tx, { hostId: host.id, input, locale });
+      const errors = await checkHostCanSell(tx, { hostId: host.id, input, now, locale });
       if (errors) return { ok: false, reason: "cannot-sell", errors };
       const eventId = await insertEvent(tx, { organizerId: host.id, input, group });
       for (const member of members) {
