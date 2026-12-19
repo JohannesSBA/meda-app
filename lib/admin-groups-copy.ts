@@ -1,7 +1,7 @@
 import { defineCopies } from "@/lib/i18n/copy";
 
 /** What the admin groups page can report after a change (issue #79). */
-export const GROUP_VERIFY_NOTICES = ["verified", "unverified", "no-group"] as const;
+export const GROUP_VERIFY_NOTICES = ["verified", "unverified", "no-group", "renamed"] as const;
 export type GroupVerifyNotice = (typeof GROUP_VERIFY_NOTICES)[number];
 
 export function parseGroupVerifyNotice(value: unknown): GroupVerifyNotice | null {
@@ -29,6 +29,7 @@ const en = {
     verified: "Group verified.",
     unverified: "Badge removed.",
     "no-group": "That group no longer exists.",
+    renamed: "That group was renamed after you opened this list. Check its new name, then verify it again.",
   } satisfies Record<GroupVerifyNotice, string>,
   empty: { title: "No groups yet", search: (query: string) => `No group names contain “${query}”.` },
   pastEnd: { title: (page: number) => `There's no page ${page}`, firstPage: "Go to the first page" },
@@ -60,6 +61,7 @@ export const ADMIN_GROUPS_COPY = defineCopies(en, {
     verified: "ቡድኑ ተረጋግጧል።",
     unverified: "ምልክቱ ተወግዷል።",
     "no-group": "ያ ቡድን ከእንግዲህ የለም።",
+    renamed: "ይህን ዝርዝር ከከፈቱ በኋላ ቡድኑ ተሰይሟል። አዲሱን ስሙን ይመልከቱ፣ ከዚያ እንደገና ያረጋግጡት።",
   },
   empty: { title: "ገና ቡድኖች የሉም", search: (query: string) => `“${query}” የያዘ የቡድን ስም የለም።` },
   pastEnd: { title: (page: number) => `ገጽ ${page} የለም`, firstPage: "ወደ መጀመሪያው ገጽ ይሂዱ" },

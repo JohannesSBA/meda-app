@@ -33,10 +33,10 @@ beforeEach(() => {
 
 describe("admin group verification", () => {
   it("verifies as the signed-in admin and returns to the same search and page", async () => {
-    await expect(verifyGroupAction(form({ q: "runners", page: "2" }))).rejects.toThrow(
+    await expect(verifyGroupAction(form({ q: "runners", page: "2", name: "Kirkos runners" }))).rejects.toThrow(
       "redirected to /admin/groups?notice=verified&q=runners&page=2",
     );
-    expect(verifyGroup).toHaveBeenCalledWith({ groupId: GROUP, adminId: "admin-1", verified: true, now: expect.any(Date) });
+    expect(verifyGroup).toHaveBeenCalledWith({ groupId: GROUP, adminId: "admin-1", verified: true, reviewedName: "Kirkos runners", now: expect.any(Date) });
   });
 
   it("removes the badge, and says when the group is gone", async () => {

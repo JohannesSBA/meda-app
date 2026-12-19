@@ -91,12 +91,12 @@ export const editMyGroup = withErrorReporting(
 
 /** Gives or takes away a group's verified badge (issue #79). The caller has checked `adminId` is an admin. */
 export const verifyGroup = withErrorReporting(
-  ({ groupId, adminId, verified }: { groupId: string; adminId: string; verified: boolean; now: Date }) => ({
+  ({ groupId, adminId, verified }: { groupId: string; adminId: string; verified: boolean; reviewedName?: string; now: Date }) => ({
     operation: verified ? "groups.verify" : "groups.unverify",
     userId: adminId,
     details: { groupId },
   }),
-  (input: { groupId: string; adminId: string; verified: boolean; now: Date }) => setGroupVerified(getDb(), input),
+  (input: { groupId: string; adminId: string; verified: boolean; reviewedName?: string; now: Date }) => setGroupVerified(getDb(), input),
 );
 
 /** Groups for the admin verification list, a page at a time. */

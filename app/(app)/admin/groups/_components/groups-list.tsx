@@ -100,6 +100,8 @@ export async function GroupsList({ searchParams }: { searchParams: PageProps<"/a
                     </div>
                     <form action={verified ? unverifyGroupAction : verifyGroupAction}>
                       <input type="hidden" name="groupId" value={group.id} />
+                      {/* The name the admin is looking at: verifying is refused if it changed meanwhile. */}
+                      <input type="hidden" name="name" value={group.name} />
                       <input type="hidden" name="q" value={query} />
                       <input type="hidden" name="page" value={String(page.page)} />
                       <ActionButton

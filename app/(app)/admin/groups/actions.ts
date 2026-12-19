@@ -32,7 +32,7 @@ function showNotice(formData: FormData, notice: GroupVerifyNotice): never {
 
 async function setVerified(formData: FormData, verified: boolean): Promise<never> {
   const adminId = await requireAdminId();
-  const result = await verifyGroup({ groupId: field(formData, "groupId"), adminId, verified, now: new Date() });
+  const result = await verifyGroup({ groupId: field(formData, "groupId"), adminId, verified, reviewedName: field(formData, "name"), now: new Date() });
   showNotice(formData, result.ok ? (verified ? "verified" : "unverified") : result.reason);
 }
 

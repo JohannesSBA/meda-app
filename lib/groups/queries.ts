@@ -113,7 +113,7 @@ export async function listGroupsForAdmin(db: Database, { query, page }: { query:
   return toPage(rows, page);
 }
 
-export type VerifyResult = { ok: true } | { ok: false; reason: "no-group" };
+export type VerifyResult = { ok: true } | { ok: false; reason: "no-group" | "renamed" };
 
 /**
  * Gives the group Meda's verified badge, recording when and which admin, or takes it away.
@@ -121,14 +121,36 @@ export type VerifyResult = { ok: true } | { ok: false; reason: "no-group" };
  */
 export async function setGroupVerified(
   db: Database,
-  { groupId, adminId, verified, now }: { groupId: string; adminId: string; verified: boolean; now: Date },
+  {
+    groupId,
+    adminId,
+    verified,
+    reviewedName,
+    now,
+  }: {
+    groupId: string;
+    adminId: string;
+    verified: boolean;
+    /** The name the admin saw. Verifying needs it to still be the group's name, ignoring case and outer spaces. */
+    reviewedName?: string;
+    now: Date;
+  },
 ): Promise<VerifyResult> {
   if (!adminId) throw new Error("setGroupVerified needs the admin's id");
   if (!isUuid(groupId)) return { ok: false, reason: "no-group" };
+  if (verified && !reviewedName?.trim()) return { ok: false, reason: "renamed" };
+  // One conditional update, so a rename between the admin's check and this write can't slip past.
   const updated = await db
     .update(groups)
     .set(verified ? { verifiedAt: now, verifiedBy: adminId } : { verifiedAt: null, verifiedBy: null })
-    .where(eq(groups.id, groupId))
+    .where(
+      and(
+        eq(groups.id, groupId),
+        verified ? sql`lower(btrim(${groups.name})) = lower(btrim(${reviewedName ?? ""}))` : undefined,
+      ),
+    )
     .returning({ id: groups.id });
-  return updated.length > 0 ? { ok: true } : { ok: false, reason: "no-group" };
+  if (updated.length > 0) return { ok: true };
+  const [exists] = await db.select({ id: groups.id }).from(groups).where(eq(groups.id, groupId));
+  return { ok: false, reason: exists ? "renamed" : "no-group" };
 }
