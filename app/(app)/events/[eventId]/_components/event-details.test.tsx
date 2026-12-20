@@ -158,6 +158,25 @@ describe("EventDetails", () => {
     expect(screen.queryByRole("button", { name: /Book/ })).not.toBeInTheDocument();
   });
 
+  it("says a held event is being checked: to the host, to guests and to visitors (issue #86)", async () => {
+    const [{ id }] = await db.insert(events).values({ ...game, reviewHeldAt: new Date("2026-12-01T00:00:00Z"), reviewFlags: ["new-account-high-price"] }).returning({ id: events.id });
+    signedInUser.mockResolvedValue({ id: "host", name: "Abebe", email: "a@example.com" });
+    await show(id);
+    expect(screen.getByText(/Meda is checking this event before it goes live/)).toHaveAttribute("role", "status");
+    cleanup();
+
+    signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "guest@example.com" });
+    await show(id);
+    expect(screen.getByText("Meda is checking this event before it takes bookings. Check back soon.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Book/ })).not.toBeInTheDocument();
+    cleanup();
+
+    signedInUser.mockResolvedValue(null);
+    await show(id);
+    expect(screen.getByText("Meda is checking this event before it takes bookings. Check back soon.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Sign in to book" })).not.toBeInTheDocument();
+  });
+
   it("asks signed-out visitors to sign in to book", async () => {
     const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
     await show(id);

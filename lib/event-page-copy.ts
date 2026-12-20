@@ -41,6 +41,8 @@ const event_page_copy_en = {
   actions: {
     signInToBook: "Sign in to book",
     hosting: "You're hosting this event.",
+    hostInReview: "Meda is checking this event before it goes live. It isn't listed and can't take bookings yet. You'll get a notification when it's live.",
+    inReview: "Meda is checking this event before it takes bookings. Check back soon.",
     yourEvents: "See your events",
     checkIn: "Check people in",
     manage: "Manage event",
@@ -99,6 +101,8 @@ export const EVENT_PAGE_COPY = defineCopies(event_page_copy_en, {
   actions: {
     signInToBook: "ቦታ ለመያዝ ይግቡ",
     hosting: "ይህን ዝግጅት እርስዎ ያዘጋጁታል።",
+    hostInReview: "Meda ይህን ዝግጅት ይፋ ከማድረጉ በፊት እያጣራ ነው። እስካሁን በዝርዝሩ ላይ አይታይም፤ ቦታም ማስያዝ አይቻልም። ይፋ ሲሆን ማሳወቂያ ይደርስዎታል።",
+    inReview: "Meda ይህን ዝግጅት ቦታ ማስያዝ ከመጀመሩ በፊት እያጣራ ነው። ትንሽ ቆይተው ይመለሱ።",
     yourEvents: "ዝግጅቶችዎን ይመልከቱ",
     checkIn: "ተሳታፊዎችን ያስገቡ",
     manage: "ዝግጅቱን ያስተዳድሩ",

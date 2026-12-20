@@ -18,6 +18,7 @@ import { formatTime } from "@/lib/format";
  * `locked` once the event has started: the booking is shown, without ways to change it.
  * `hostBanned` when an admin banned the host (issue #80): a held booking can be cancelled, not paid.
  * `salesPaused` when guests reported the event (issue #85): no new bookings, and a hold can't be paid.
+ * `inReview` when a red flag sent the event to Meda (issue #86): the same, with its own note.
  */
 export function BookingPanel({
   eventId,
@@ -27,6 +28,7 @@ export function BookingPanel({
   locked,
   hostBanned = false,
   salesPaused = false,
+  inReview = false,
   locale = DEFAULT_LOCALE,
 }: {
   eventId: string;
@@ -36,10 +38,12 @@ export function BookingPanel({
   locked: boolean;
   hostBanned?: boolean;
   salesPaused?: boolean;
+  inReview?: boolean;
   locale?: Locale;
 }) {
   const copy = BOOKING_COPY[locale];
-  if (!booking) return salesPaused ? <p className="text-base text-muted">{copy.salesPausedNote}</p> : <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />;
+  const pausedNote = salesPaused ? copy.salesPausedNote : inReview ? copy.inReviewNote : null;
+  if (!booking) return pausedNote ? <p className="text-base text-muted">{pausedNote}</p> : <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />;
   const confirmed = booking.status === "confirmed";
   const checkedInAt = booking.checkedInAt;
   return (
@@ -66,8 +70,8 @@ export function BookingPanel({
         </Link>
       ) : locked ? null : hostBanned ? (
         <p className="text-base text-muted">{copy.hostBannedNote}</p>
-      ) : salesPaused ? (
-        <p className="text-base text-muted">{copy.salesPausedNote}</p>
+      ) : pausedNote ? (
+        <p className="text-base text-muted">{pausedNote}</p>
       ) : (
         <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />
       )}

@@ -17,6 +17,8 @@ export type EventActionState = {
   eventId: string;
   /** The viewer holds a live booking, so they see it (and can cancel) even when the event is full. */
   hasBooking?: boolean;
+  /** A red flag sent the event to Meda (issue #86): not on sale until an admin clears it. */
+  inReview?: boolean;
 };
 
 /**
@@ -39,6 +41,11 @@ export function EventAction({
     return (
       <div className="grid gap-3">
         <p className="text-lg font-medium">{copy.hosting}</p>
+        {state.inReview ? (
+          <p role="status" className="max-w-prose rounded-md border border-rule bg-paper px-4 py-3 text-base">
+            {copy.hostInReview}
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-3">
           <Link href={managePath(state.eventId)} className={actionClassName("primary")}>
             {copy.manage}
@@ -57,6 +64,7 @@ export function EventAction({
   if (state.hasStarted) return <p className="text-lg font-medium">{copy.started}</p>;
   if (state.spotsLeft === 0) return <p className="text-lg font-medium">{copy.full}</p>;
   if (state.role === "visitor") {
+    if (state.inReview) return <p className="text-lg font-medium">{copy.inReview}</p>;
     return (
       <Link href={signInPathFor(SIGN_IN_PATH, eventPath(state.eventId))} className={actionClassName("primary", "justify-self-start")}>
         {copy.signInToBook}

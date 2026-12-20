@@ -63,7 +63,7 @@ export const PRIVACY: LegalDocument = {
             "To run your account, bookings, tickets and payments.",
             "To tell you about events you booked or host, by notification and email.",
             "To refund you when money is owed back.",
-            "To keep Meda safe: to spot fake events and abuse, and to fix errors.",
+            "To keep Meda safe: to spot fake events and abuse, and to fix errors. Before a paid event goes live, Meda looks at how long the host's account has existed, how many paid events they created in the last day, and whether their payout account's bank, last four digits and name match another account's (see How Meda works).",
           ],
         },
         { kind: "p", text: "We don't sell your information, show ads, or use tracking or advertising tools." },

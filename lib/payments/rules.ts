@@ -147,6 +147,8 @@ export function settlePaidBooking({
     hostBanned?: boolean;
     /** Guests reported the event (issue #85): it takes no new money until an admin clears it. */
     salesPausedAt?: Date | null;
+    /** A red flag sent the event to an admin (issue #86): no new money until one clears it. */
+    reviewHeldAt?: Date | null;
   };
   chargedSpots: number;
   /** What this payment charged, in santim. */
@@ -161,6 +163,8 @@ export function settlePaidBooking({
   if (event.hostBanned === true) return "refund_due";
   // Sales were paused after the guest started paying: owe it back rather than sell into a reported event.
   if (event.salesPausedAt) return "refund_due";
+  // The event went to review (say its date moved) after the guest started paying: owe it back.
+  if (event.reviewHeldAt) return "refund_due";
   if (alreadyPaid || booking.spots !== chargedSpots) return "refund_due";
   // The host changed the price after this checkout started: it no longer pays for the booking.
   if (chargedSantim < booking.spots * event.priceSantim) return "refund_due";

@@ -2,7 +2,10 @@ import "server-only";
 import { io } from "next/cache";
 import { cache } from "react";
 import { getDb, type Database } from "@/lib/db/client";
-import { reportError, withErrorReporting } from "@/lib/errors";
+import { logger, reportError, withErrorReporting } from "@/lib/errors";
+import { notifyOwner } from "@/lib/notify-owner";
+import { reviewNewEvent } from "@/lib/review/check";
+import type { ReviewFlag } from "@/lib/review/rules";
 import type { NewEventField, NewEventInput } from "@/lib/events/new-event";
 import { checkHostCanSell } from "@/lib/hosts/check";
 import { getHostCard } from "@/lib/hosts/card-queries";
@@ -50,7 +53,8 @@ export const loadHostCard = cache(
  * can show it, and stores the event, in one transaction. Returns the new event's id.
  */
 export type HostEventResult =
-  | { ok: true; eventId: string }
+  /** `inReview` lists the red flags that sent it to an admin before it goes live (issue #86). */
+  | { ok: true; eventId: string; inReview: ReviewFlag[] }
   | { ok: false; reason: "not-organizer" }
   /** The host can't sell this paid event yet (issue #83): errors per form field. */
   | { ok: false; reason: "cannot-sell"; errors: Partial<Record<NewEventField, string>> };
@@ -65,7 +69,7 @@ export const hostEvent = withErrorReporting(
     userId: host.id,
     details: group ? { groupId: group.id } : undefined,
   }),
-  ({
+  async ({
     host,
     input,
     now,
@@ -77,8 +81,8 @@ export const hostEvent = withErrorReporting(
     now: Date;
     group?: { id: string; membersOnly: boolean };
     locale?: Locale;
-  }): Promise<HostEventResult> =>
-    getDb().transaction(async (tx) => {
+  }): Promise<HostEventResult> => {
+    const result = await getDb().transaction(async (tx): Promise<HostEventResult> => {
       const members = group ? await listMembers(tx, group.id) : [];
       if (group && members.find((member) => member.userId === host.id)?.role !== "organizer") {
         return { ok: false, reason: "not-organizer" };
@@ -87,12 +91,27 @@ export const hostEvent = withErrorReporting(
       const errors = await checkHostCanSell(tx, { hostId: host.id, input, now, locale });
       if (errors) return { ok: false, reason: "cannot-sell", errors };
       const eventId = await insertEvent(tx, { organizerId: host.id, input, group });
+      const inReview = await reviewNewEvent(tx, { eventId, hostId: host.id, priceSantim: input.priceSantim, now });
       for (const member of members) {
         if (member.userId !== host.id) await notify(tx, { userId: member.userId, kind: "group_game", eventId });
       }
-      return { ok: true, eventId };
-    }),
+      return { ok: true, eventId, inReview };
+    });
+    if (result.ok && result.inReview.length > 0) await alertOwnerOfReview({ eventId: result.eventId, title: input.title, flags: result.inReview });
+    return result;
+  },
 );
+
+/** Emails the owner that an event waits for an admin (issue #86). A failed email is logged, never fatal. */
+async function alertOwnerOfReview({ eventId, title, flags }: { eventId: string; title: string; flags: ReviewFlag[] }): Promise<void> {
+  await notifyOwner(
+    {
+      subject: `Event held for review: ${title}`,
+      text: `The event ${title} (${eventId}) tripped red flags: ${flags.join(", ")}. It is not on sale until an admin lets it go live on /admin/reviews.`,
+    },
+    { logger },
+  );
+}
 
 /** The host's manage screen: the event and everyone who booked. Null for anyone but the host. */
 export const loadManageView = withErrorReporting(
@@ -132,6 +151,7 @@ export const saveEventEdit = withErrorReporting(
   ({ eventId, hostId }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale }) => ({ operation: "events.edit", userId: hostId, details: { eventId } }),
   async ({ eventId, hostId, input, now, locale }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale }): Promise<EditResult> => {
     const result = await editHostedEvent(getDb(), { eventId, hostId, input, now, locale });
+    if (result.ok && result.inReview.length > 0) await alertOwnerOfReview({ eventId, title: input.title, flags: result.inReview });
     if (result.ok) {
       await emailGuests(result.notifiedGuestIds, ({ name, email }) => eventChangedEmail({ to: email, name, event: input, link: appUrl(eventPath(eventId)) }), eventId);
     }

@@ -1,0 +1,7 @@
+ALTER TABLE "admin_actions" DROP CONSTRAINT "admin_actions_action_known";--> statement-breakpoint
+ALTER TABLE "notifications" DROP CONSTRAINT "notifications_kind_known";--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "review_held_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "review_flags" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+CREATE INDEX "events_review_held_idx" ON "events" USING btree ("review_held_at") WHERE "events"."review_held_at" is not null;--> statement-breakpoint
+ALTER TABLE "admin_actions" ADD CONSTRAINT "admin_actions_action_known" CHECK ("admin_actions"."action" in ('ban', 'unban', 'delete_account', 'delete_event', 'verify_group', 'unverify_group', 'impersonate_start', 'impersonate_stop', 'release_payout', 'stop_payout', 'lift_host_caps', 'restore_host_caps', 'approve_split_payouts', 'revoke_split_payouts', 'dismiss_reports', 'clear_review'));--> statement-breakpoint
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_kind_known" CHECK ("notifications"."kind" in ('booking_confirmed', 'payment_received', 'event_changed', 'event_cancelled', 'group_game', 'host_message', 'hold_expired', 'sales_paused', 'sales_resumed', 'event_in_review', 'event_review_cleared'));

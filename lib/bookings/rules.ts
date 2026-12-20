@@ -31,7 +31,8 @@ export type BookingRefusal =
   | "already-booked"
   | "invalid-spots"
   | "not-enough-spots"
-  | "sales-paused";
+  | "sales-paused"
+  | "in-review";
 
 export type BookingDecision =
   | { ok: true; status: "confirmed" | "pending"; holdExpiresAt: Date | null }
@@ -51,7 +52,7 @@ export function decideBooking({
   spots,
   now,
 }: {
-  event: (Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly"> & { hostBanned?: boolean; salesPausedAt?: Date | null }) | null;
+  event: (Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly"> & { hostBanned?: boolean; salesPausedAt?: Date | null; reviewHeldAt?: Date | null }) | null;
   taken: number;
   existing: BookingState | null;
   userId: string;
@@ -67,6 +68,8 @@ export function decideBooking({
   if (event.organizerId === userId) return { ok: false, reason: "host" };
   // Guests reported the event (issue #85): no new spots until an admin looks.
   if (event.salesPausedAt) return { ok: false, reason: "sales-paused" };
+  // A red flag sent the event to an admin (issue #86): it isn't on sale until one clears it.
+  if (event.reviewHeldAt) return { ok: false, reason: "in-review" };
   if (event.membersOnly && !isGroupMember) return { ok: false, reason: "members-only" };
   if (existing && isLiveBooking(existing, now)) return { ok: false, reason: "already-booked" };
   if (!Number.isInteger(spots) || spots < 1 || spots > MAX_SPOTS_PER_BOOKING) return { ok: false, reason: "invalid-spots" };

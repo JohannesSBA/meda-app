@@ -8,6 +8,8 @@ import { notify } from "@/lib/notifications/queries";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
 import { checkHostCanSell } from "@/lib/hosts/check";
+import { reviewEventEdit } from "@/lib/review/check";
+import type { ReviewFlag } from "@/lib/review/rules";
 import type { Locale } from "@/lib/i18n/locales";
 
 /**
@@ -30,7 +32,7 @@ async function liveGuestIds(tx: Database, { eventId, now }: { eventId: string; n
   return rows.map((row) => row.userId);
 }
 
-export type EditResult = (EditDecision & { ok: false }) | { ok: false; reason: "not-host" } | { ok: true; notifiedGuestIds: string[] };
+export type EditResult = (EditDecision & { ok: false }) | { ok: false; reason: "not-host" } | { ok: true; notifiedGuestIds: string[]; inReview: ReviewFlag[] };
 
 /** Saves the host's edit, and notifies everyone booked when the time or the place changed. */
 export async function editHostedEvent(
@@ -52,9 +54,11 @@ export async function editHostedEvent(
     }
 
     await tx.update(events).set(input).where(eq(events.id, eventId));
-    if (!decision.notifyGuests) return { ok: true, notifiedGuestIds: [] };
+    // A move after guests paid, or a price raised by a host Meda doesn't know yet, waits for an admin (issue #86).
+    const inReview = await reviewEventEdit(tx, { current, input, hostId, now });
+    if (!decision.notifyGuests) return { ok: true, notifiedGuestIds: [], inReview };
     for (const userId of guests) await notify(tx, { userId, kind: "event_changed", eventId });
-    return { ok: true, notifiedGuestIds: guests };
+    return { ok: true, notifiedGuestIds: guests, inReview };
   });
 }
 

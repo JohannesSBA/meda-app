@@ -152,6 +152,14 @@ describe("startCheckout and confirmPayment", () => {
     expect(gateway.startCheckout).not.toHaveBeenCalled();
   });
 
+  it("takes no money while the event waits for review (issue #86)", async () => {
+    const eventId = await heldBooking();
+    await db.update(events).set({ reviewHeldAt: now, reviewFlags: ["changed-after-sales"] }).where(eq(events.id, eventId));
+    const gateway = fakeGateway();
+    expect(await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 })).toEqual({ ok: false, reason: "in-review" });
+    expect(gateway.startCheckout).not.toHaveBeenCalled();
+  });
+
   it("confirms the booking only after Chapa verifies it, notifying guest and host, once", async () => {
     const eventId = await heldBooking();
     const gateway = fakeGateway();

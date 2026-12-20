@@ -10,7 +10,9 @@ let close: () => Promise<void>;
 const sent: EmailMessage[] = [];
 const reportError = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
-vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError }));
+const notifyOwner = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/notify-owner", () => ({ notifyOwner }));
+vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, logger: { info: vi.fn(), error: vi.fn() }, reportError }));
 vi.mock("@/lib/email/app-sender", () => ({
   appEmailSender: () => async (message: EmailMessage) => {
     sent.push(message);

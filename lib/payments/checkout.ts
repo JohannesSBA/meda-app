@@ -21,7 +21,7 @@ export type Payer = { id: string; name: string; email: string };
 
 export type StartCheckoutResult =
   | { ok: true; checkoutUrl: string; txRef: string }
-  | { ok: false; reason: "no-held-booking" | "host-banned" | "sales-paused" };
+  | { ok: false; reason: "no-held-booking" | "host-banned" | "sales-paused" | "in-review" };
 
 /**
  * Starts paying for the person's held booking (issue #30): stores a payment with a new tx_ref,
@@ -61,6 +61,8 @@ export async function startCheckout(
     if (event.hostBanned) return { kind: "host-banned" as const };
     // Guests reported the event (issue #85): no money is taken while an admin looks.
     if (event.salesPausedAt) return { kind: "sales-paused" as const };
+    // A red flag sent the event to an admin (issue #86): no money until one clears it.
+    if (event.reviewHeldAt) return { kind: "in-review" as const };
     const amountSantim = event.priceSantim * booking.spots;
     if (amountSantim <= 0) throw new Error(`Booking ${booking.id} is pending on a free event`);
 
@@ -85,7 +87,7 @@ export async function startCheckout(
   });
 
   if (!prepared) return { ok: false, reason: "no-held-booking" };
-  if (prepared.kind === "host-banned" || prepared.kind === "sales-paused") return { ok: false, reason: prepared.kind };
+  if (prepared.kind === "host-banned" || prepared.kind === "sales-paused" || prepared.kind === "in-review") return { ok: false, reason: prepared.kind };
   if (prepared.kind === "reuse") return { ok: true, checkoutUrl: prepared.checkoutUrl, txRef: prepared.txRef };
 
   const [firstName, ...rest] = payer.name.trim().split(/\s+/);
