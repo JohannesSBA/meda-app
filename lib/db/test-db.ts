@@ -6,11 +6,14 @@ import type { Database } from "@/lib/db/client";
 
 /**
  * A fresh in-memory Postgres (PGlite) with every migration in `drizzle/` applied, for tests.
- * Call `close()` when done.
+ * `onQuery` sees each SQL statement run after the migrations, for tests of lock order (PGlite runs
+ * one transaction at a time, so it can't show a deadlock itself). Call `close()` when done.
  */
-export async function createTestDb(): Promise<{ db: Database; close: () => Promise<void> }> {
+export async function createTestDb({ onQuery }: { onQuery?: (query: string) => void } = {}): Promise<{ db: Database; close: () => Promise<void> }> {
   const client = new PGlite();
-  const db = drizzle({ client, schema });
+  let migrated = false;
+  const db = drizzle({ client, schema, logger: { logQuery: (query) => { if (migrated) onQuery?.(query); } } });
   await migrate(db, { migrationsFolder: "./drizzle" });
+  migrated = true;
   return { db, close: () => client.close() };
 }

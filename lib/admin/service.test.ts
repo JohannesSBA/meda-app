@@ -122,6 +122,23 @@ describe("admin service (issue #80)", () => {
       ]);
     });
 
+    it("cancels the account's upcoming paid bookings and alerts the owner about the refunds (issue #88)", async () => {
+      const [{ id: eventId }] = await db
+        .insert(events)
+        .values({ title: "Concert", kind: "concert", venue: "Hall", area: "Bole", latitude: 8.99, longitude: 38.78, startsAt: new Date("2099-12-25T18:00:00Z"), durationMinutes: 90, priceSantim: 50000, capacity: 100, organizerId: "host" })
+        .returning({ id: events.id });
+      const [{ id: bookingId }] = await db.insert(bookings).values({ eventId, userId: "guest", spots: 1 }).returning({ id: bookings.id });
+      await db.insert(payments).values({ txRef: "meda-guest", bookingId, eventId, userId: "guest", amountSantim: 50000, spots: 1, status: "paid" });
+
+      expect(await deleteAccountAsAdmin({ adminId: ADMIN, userId: "guest", confirm: "Hana Guest", reason: "Asked us to", now: NOW })).toEqual({ ok: true });
+      expect(await db.select({ status: payments.status }).from(payments)).toEqual([{ status: "refund_due" }]);
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        operation: "payments.refund_due",
+        userId: "guest",
+        details: { reason: "account-deleted", txRefs: ["meda-guest"] },
+      });
+    });
+
     it("leaves everything alone when Neon can't delete the sign-in", async () => {
       deleteAuthUser.mockRejectedValue(new Error("Deleting accounts needs NEON_API_KEY"));
       expect(await deleteAccountAsAdmin({ adminId: ADMIN, userId: "guest", confirm: "Hana Guest", reason: "x", now: NOW })).toEqual({

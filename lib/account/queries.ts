@@ -1,7 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
+import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { accountBans, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { markRefundDue } from "@/lib/payments/queries";
 
 /**
  * Removes what Meda keeps about a person whose account was deleted: their bookings, group
@@ -12,19 +14,29 @@ import { accountBans, bookings, eventReports, groupMembers, groups, hostLimits, 
  * member as organizer (issue #56), so no group is left unrun. Leaving refuses that case instead
  * (decideLeave), but a deleted account can't hand over first.
  *
- * One transaction: it first locks the person's groups, in id order, as lib/groups/members.ts
- * does for one group, so nobody leaves or is promoted while we pick the new organizer.
+ * Their live bookings on events that haven't started are cancelled first, as if they cancelled
+ * each one (issue #88): paid ones become refund_due, so the money goes back to the payment's
+ * method even though the account is gone. Returns those payments' tx_refs for the caller to
+ * alert the owner about.
+ *
+ * One transaction, locking in the order the rest of Meda does: first the person's groups (and
+ * groups they verified as an admin), in id order, as lib/groups/members.ts does for one group, so
+ * nobody leaves or is promoted while we pick the new organizer; then the events of those
+ * bookings, in id order; then bookings and payments. Groups come before events because deleting
+ * a group locks it and then updates its events (events.group_id is set null).
  * Every new table keyed by a user id should be added here.
  */
-export async function deleteAccountData(db: Database, userId: string): Promise<void> {
+export async function deleteAccountData(db: Database, { userId, now }: { userId: string; now: Date }): Promise<{ refundDue: string[] }> {
   if (!userId) throw new Error("deleteAccountData needs the person's id");
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     await tx.execute(sql`
       select ${groups.id} from ${groups}
       where ${groups.id} in (select ${groupMembers.groupId} from ${groupMembers} where ${groupMembers.userId} = ${userId})
+        or ${groups.verifiedBy} = ${userId}
       order by ${groups.id}
       for update
     `);
+    const refundDue = await cancelUpcomingBookings(tx, { userId, now });
     await removeEverything(tx, userId);
     // An admin who verified groups leaves: the groups stay verified, without who did it (issue #79).
     // Its own statement, after the deletes, so it never touches a row they just removed.
@@ -35,7 +47,39 @@ export async function deleteAccountData(db: Database, userId: string): Promise<v
     await tx.update(eventReports).set({ dismissedBy: null }).where(eq(eventReports.dismissedBy, userId));
     // The admin log keeps that the account was acted on, but not their name (issue #80).
     await forgetAccountInLog(tx, userId);
+    return { refundDue };
   });
+}
+
+/**
+ * Cancels the person's live bookings on events that haven't started and marks their paid payments
+ * refund_due. A booking already checked in is left alone: they came.
+ *
+ * Every event this deletion will write is locked here, in one statement in id order: those
+ * bookings' events, and the events of the person's groups, which removeEverything updates
+ * (group_id set null) if it deletes a group left empty. Locking more events later, out of order,
+ * could deadlock with another deletion.
+ */
+async function cancelUpcomingBookings(tx: Database, { userId, now }: { userId: string; now: Date }): Promise<string[]> {
+  const myGroups = tx.select({ groupId: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, userId));
+  const myLiveBookings = tx.select({ eventId: bookings.eventId }).from(bookings).where(and(eq(bookings.userId, userId), liveBookingSql("bookings", now)));
+  const locked = await tx
+    .select({ id: events.id, startsAt: events.startsAt })
+    .from(events)
+    .where(or(inArray(events.id, myLiveBookings), inArray(events.groupId, myGroups)))
+    .orderBy(events.id)
+    .for("update");
+  const upcoming = locked.filter((event) => event.startsAt.getTime() > now.getTime()).map((event) => event.id);
+  if (upcoming.length === 0) return [];
+  // Re-read under the locks: a booking can't change once its event is locked.
+  const cancelled = await tx
+    .update(bookings)
+    .set({ status: "cancelled", holdExpiresAt: null, cancelledAt: now, updatedAt: now })
+    .where(and(eq(bookings.userId, userId), inArray(bookings.eventId, upcoming), isNull(bookings.checkedInAt), liveBookingSql("bookings", now)))
+    .returning({ id: bookings.id });
+  const refundDue: string[] = [];
+  for (const booking of cancelled) refundDue.push(...(await markRefundDue(tx, { bookingId: booking.id, now })));
+  return refundDue;
 }
 
 async function removeEverything(tx: Database, userId: string): Promise<void> {
@@ -61,9 +105,10 @@ async function removeEverything(tx: Database, userId: string): Promise<void> {
     removed_ban as (
       delete from ${accountBans} where ${accountBans.userId} = ${userId}
     ),
-    -- Payments are money records and stay, without who paid.
+    -- Payments are money records and stay, without who paid. Their bookings go above, so the link
+    -- goes here too: in one statement this update, not the foreign key's set null, decides the row.
     anonymised_payments as (
-      update ${payments} set user_id = null, payer_email = null where ${payments.userId} = ${userId}
+      update ${payments} set user_id = null, payer_email = null, booking_id = null where ${payments.userId} = ${userId}
     ),
     -- Reports they sent stay, so a paused event's evidence isn't lost, without who sent them (issue #85).
     anonymised_reports as (

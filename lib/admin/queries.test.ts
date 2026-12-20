@@ -208,7 +208,7 @@ describe("admin data (issue #80)", () => {
     it("removes the ban and drops the account's name from log entries, keeping the id", async () => {
       await saveBan(db, { userId: HOST, label: "Dawit Host", reason: "Fake events", adminId: ADMIN, now: NOW });
       await recordAdminAction(db, { adminId: ADMIN, action: "delete_account", targetKind: "account", targetId: HOST, reason: "Fraud", now: NOW });
-      await deleteAccountData(db, HOST);
+      await deleteAccountData(db, { userId: HOST, now: new Date() });
       expect(await db.select().from(accountBans)).toEqual([]);
       const log = await db.select().from(adminActions);
       expect(log.map((entry) => [entry.action, entry.targetId, entry.targetLabel])).toEqual(
@@ -224,7 +224,7 @@ describe("admin data (issue #80)", () => {
       await saveBan(db, { userId: HOST, label: "Dawit Host", reason: "Fake events", adminId: ADMIN, now: NOW });
       expect(await isShutOut(db, HOST)).toBe(true);
       await recordAdminAction(db, { adminId: ADMIN, action: "delete_account", targetKind: "account", targetId: HOST, reason: "Fraud", now: NOW });
-      await deleteAccountData(db, HOST);
+      await deleteAccountData(db, { userId: HOST, now: new Date() });
       expect(await isShutOut(db, HOST)).toBe(true);
       // Deleting an event that happens to share the id isn't an account deletion.
       await recordAdminAction(db, { adminId: ADMIN, action: "delete_event", targetKind: "event", targetId: "guest-1", reason: "Scam", now: NOW });

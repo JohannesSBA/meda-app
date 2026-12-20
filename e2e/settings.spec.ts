@@ -19,6 +19,8 @@ test.describe("settings", () => {
     await expect(page.getByRole("main").getByText("abebe@example.com")).toBeVisible();
     await expect(page.getByRole("button", { name: "Change password" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete my account" })).toBeVisible();
+    // Deleting refunds upcoming paid bookings (issue #88), and the page says so before you do it.
+    await expect(page.getByText("Bookings for events that haven't started are cancelled first, and paid ones are refunded")).toBeVisible();
   });
 
   test("won't delete the account until the box is ticked", async ({ page }) => {
