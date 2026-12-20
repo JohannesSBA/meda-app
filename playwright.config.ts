@@ -31,16 +31,21 @@ export default defineConfig({
   webServer: {
     command: `npm run start -- --port ${PORT}`,
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    // An existing app could use a developer's database and real services instead.
+    reuseExistingServer: false,
     timeout: 60_000,
     // Placeholder Neon Auth settings so auth pages and the account redirect work offline.
-    // No test signs in for real; a real .env.local still wins when it sets these.
+    // No test signs in for real; e2e/session.ts shares the cookie-secret override.
     // The app uses the e2e database (see e2e/database.ts), never the one in your .env.
     env: {
       DATABASE_URL: E2E_DATABASE_URL,
-      NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL ?? "https://auth.example.invalid/neondb/auth",
+      NEON_AUTH_BASE_URL: "https://auth.example.invalid/neondb/auth",
       NEON_AUTH_COOKIE_SECRET:
         process.env.NEON_AUTH_COOKIE_SECRET ?? "e2e-placeholder-cookie-secret-0123456789",
+      // Account settings tests stop before Neon calls; never inherit management access.
+      NEON_API_KEY: "",
+      // Booking, host-message and alert emails must stay off even with local Resend settings.
+      EMAIL_PROVIDER: "none",
       // Payments go to the fake Chapa started in e2e/global-setup.ts, never the real one.
       CHAPA_API_URL: FAKE_CHAPA_URL,
       // The admin refunds spec signs in as this id (e2e/admin-refunds.spec.ts).
@@ -52,6 +57,13 @@ export default defineConfig({
       CRON_SECRET: E2E_CRON_SECRET,
       // Event and group pictures go to Postgres, not Neon object storage (e2e/pictures.spec.ts).
       PICTURE_STORAGE: "database",
+      // Empty strings also stop Next's dotenv loader from restoring local bucket credentials.
+      PICTURE_BUCKET: "",
+      PICTURE_S3_ENDPOINT: "",
+      PICTURE_S3_ACCESS_KEY_ID: "",
+      PICTURE_S3_SECRET_ACCESS_KEY: "",
+      PICTURE_S3_REGION: "",
+      PICTURE_PUBLIC_URL: "",
     },
   },
 });
