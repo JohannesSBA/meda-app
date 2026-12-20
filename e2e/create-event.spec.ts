@@ -57,7 +57,17 @@ test.describe("host an event", () => {
     await page.getByLabel("Spots", { exact: true }).fill("60");
     await page.getByRole("button", { name: "Publish event" }).click();
 
-    // Paid tickets need a payout account in the host's name first (issue #83).
+    // Paid tickets need the host terms first (issue #87): accepted in Settings.
+    await expect(page.getByText(/To sell tickets, accept Meda's host terms/)).toBeVisible();
+    const settings = await context.newPage();
+    await settings.goto("/settings");
+    await expect(settings.getByRole("link", { name: "Read the host terms" })).toHaveAttribute("href", "/terms#host-terms");
+    await settings.getByRole("button", { name: "I accept the host terms" }).click();
+    await expect(settings.getByText(/^You accepted the host terms on /)).toBeVisible();
+    await settings.close();
+
+    // Then a payout account in the host's name (issue #83).
+    await page.getByRole("button", { name: "Publish event" }).click();
     await expect(page.getByText(/To sell tickets, add the bank account/)).toBeVisible();
     await database.db.insert(database.schema.hostPayoutAccounts).values({
       userId: host,

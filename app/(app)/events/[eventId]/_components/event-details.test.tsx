@@ -259,6 +259,9 @@ describe("EventDetails", () => {
     expect(screen.getByText(/Waiting for payment\. The hold ends at/)).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveTextContent(/^(10:00|9:5\d) left to pay$/);
     expect(screen.getByRole("button", { name: "Pay 150 ETB with Chapa" })).toBeInTheDocument();
+    // The buyer guarantee sits next to the pay button (issue #87).
+    expect(screen.getByText(/Covered by Meda's buyer guarantee/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "How it works" })).toHaveAttribute("href", "/buyer-guarantee");
 
     await db.update(bookings).set({ holdExpiresAt: new Date(Date.now() - 60_000) });
     document.body.innerHTML = "";

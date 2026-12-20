@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, events, hostPayouts, payments } from "@/lib/db/schema";
+import { accountBans, bookings, eventReports, events, hostPayouts, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { decideHeldPayouts } from "@/lib/payouts/decide";
 import { eventsAwaitingPayoutDecision, findHostPayout, listPayoutsForReview, reviewPayout } from "@/lib/payouts/queries";
@@ -26,6 +26,7 @@ beforeEach(async () => {
   await db.delete(payments);
   await db.delete(bookings);
   await db.delete(accountBans);
+  await db.delete(eventReports);
   await db.delete(events);
 });
 
@@ -64,6 +65,21 @@ describe("decideHeldPayouts", () => {
     expect(await findHostPayout(db, quiet)).toMatchObject({ status: "review", reviewReason: "few-check-ins" });
     expect(await findHostPayout(db, banned)).toMatchObject({ status: "review", reviewReason: "host-banned" });
     expect((await listPayoutsForReview(db)).map((row) => row.eventTitle)).toEqual(["Sunday run club", "Sunday run club"]);
+  });
+
+  it("sends the payout to an admin when a guest who booked reported the event before it fell due (buyer guarantee, issue #87)", async () => {
+    const reported = await paidEvent();
+    const dismissed = await paidEvent({ host: "host-2" });
+    const byStranger = await paidEvent({ host: "host-3" });
+    await db.insert(eventReports).values([
+      { eventId: reported, reporterId: "guest-0", reason: "host-no-show", reporterBooked: true },
+      { eventId: dismissed, reporterId: "guest-0", reason: "host-no-show", reporterBooked: true, dismissedAt: STARTS, dismissedBy: "admin" },
+      { eventId: byStranger, reporterId: "stranger", reason: "fake", reporterBooked: false },
+    ]);
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 2, review: 1, cancelled: 0 });
+    expect(await findHostPayout(db, reported)).toMatchObject({ status: "review", reviewReason: "reported" });
+    expect(await findHostPayout(db, dismissed)).toMatchObject({ status: "due" });
+    expect(await findHostPayout(db, byStranger)).toMatchObject({ status: "due" });
   });
 
   it("still sends a payout to review when a no-show guest deleted their account", async () => {

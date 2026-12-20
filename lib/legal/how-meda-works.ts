@@ -101,8 +101,9 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           kind: "list",
           items: [
             "you cancel a paid booking before the event starts;",
-            "the host cancels the event;",
-            "your payment arrived but your spots couldn't be confirmed (see Paying).",
+            "the host cancels the event, or Meda removes it;",
+            "your payment arrived but your spots couldn't be confirmed (see Paying);",
+            "Meda finds the event didn't happen or wasn't as described, after a report (see the Buyer guarantee).",
           ],
         },
         {
@@ -142,13 +143,13 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           kind: "list",
           items: [
             "Money Meda holds for a host will be paid out through Chapa after the event. If the event is cancelled, the money goes back to the guests instead.",
-            "Tickets scanned at the door are the proof an event happened. When few of its paid tickets were scanned, or its host has been banned, a Meda admin checks the event before anything is paid out, and can stop the payout so the guests are refunded.",
+            "Tickets scanned at the door are the proof an event happened. When few of its paid tickets were scanned, a guest who booked reported it, or its host has been banned, a Meda admin checks the event before anything is paid out, and can stop the payout so the guests are refunded.",
             "A host's event page (Manage) shows when the money Meda holds for them is due, and whether it's being checked.",
           ],
         },
         {
           kind: "p",
-          text: "Held money is due 72 hours after the event ends, if at least 30% of its paid spots were scanned at the door, guests haven't reported the event and it isn't waiting for a check (see \u201cChecks before a paid event goes live\u201d). Otherwise an admin checks first.",
+          text: "Held money is due 72 hours after the event ends, if at least 30% of its paid spots were scanned at the door, no guest who booked has an open report on the event, and it isn't waiting for a check (see \u201cChecks before a paid event goes live\u201d). Otherwise an admin checks first.",
         },
       ],
     },
@@ -160,7 +161,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Free events are open to everyone. To sell paid tickets, a host first adds a payout account whose account name matches their name on Meda.",
+            "Free events are open to everyone. To sell paid tickets, a host first accepts the host terms in Settings (see Terms) and adds a payout account whose account name matches their name on Meda.",
             "Hosts Meda hasn't approved yet can have up to 50 paid spots and 25,000 ETB of tickets on sale at once, across all their paid events. The limit doubles after each paid event whose money was paid out.",
             "Meda admins can lift the limit for a host, and approve a host to be paid at checkout. Both are recorded in the admin log.",
           ],
@@ -177,6 +178,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           items: [
             "Anyone signed in, except the host, can report an event from its page: they pick what's wrong and can add a note. Each person can report an event once, and send up to 5 reports a day.",
             "When 3 different guests holding a confirmed booking report an event, Meda pauses it: nobody can book or pay, a payment that finishes after that is owed back, and Meda holds the host's payout for an admin to check. Reports from people who didn't book are still read by admins but don't pause the event.",
+            "Any open report from a guest who booked, even one, makes a Meda admin check the event before Meda pays out the money it holds for the host.",
             "The host is told that sales are paused, and when they reopen, but never who reported.",
             "Admins see every open report with the reporter's name, whether they booked, the reason and the note. They can dismiss the reports, which reopens sales, or remove the event, which works like the host cancelling it and owes every paid guest a refund.",
             "Hosts who are paid at checkout get their share straight away, so a pause can't hold money that was already sent to them.",
@@ -220,7 +222,6 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           kind: "list",
           items: [
             "A verified phone number before a host can sell paid tickets.",
-            "A buyer guarantee: a full refund if an event doesn't happen or isn't as described.",
           ],
         },
       ],

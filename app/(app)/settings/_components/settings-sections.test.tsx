@@ -9,7 +9,10 @@ vi.mock("@/app/(app)/settings/actions", () => ({
   changePasswordAction: vi.fn(),
   deleteAccountAction: vi.fn(),
   addPayoutAccountAction: vi.fn(),
+  acceptHostTermsAction: vi.fn(),
 }));
+const hostTermsAcceptedAt = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/hosts/service", () => ({ loadHostTermsAcceptedAt: hostTermsAcceptedAt }));
 const payoutSettings = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/payouts/service", () => ({ loadPayoutSettings: payoutSettings }));
 vi.mock("next/navigation", () => ({
@@ -23,13 +26,14 @@ const { SettingsSections } = await import("@/app/(app)/settings/_components/sett
 describe("SettingsSections", () => {
   beforeEach(() => {
     payoutSettings.mockResolvedValue({ paymentsOn: false });
+    hostTermsAcceptedAt.mockResolvedValue(null);
   });
 
   it("has a section for each setting, filled in for the person", async () => {
     signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
     render(await SettingsSections());
 
-    for (const name of ["Name", "Email", "Password", "Getting paid", "Language", "Notifications", "Delete your account"]) {
+    for (const name of ["Name", "Email", "Password", "Getting paid", "Host terms", "Language", "Notifications", "Delete your account"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue("Abebe Bikila");
@@ -118,6 +122,25 @@ describe("SettingsSections", () => {
       signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
       render(await SettingsSections());
       expect(screen.getByRole("alert")).toHaveTextContent("We couldn't get the list of banks from Chapa");
+    });
+  });
+
+  describe("Host terms (issue #87)", () => {
+    it("asks a host who hasn't accepted them to read and accept, and links to them", async () => {
+      signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+      render(await SettingsSections());
+      const section = screen.getByRole("region", { name: "Host terms" });
+      expect(section).toHaveTextContent("Before you host your first paid event, read and accept Meda's host terms");
+      expect(screen.getByRole("link", { name: "Read the host terms" })).toHaveAttribute("href", "/terms#host-terms");
+      expect(screen.getByRole("button", { name: "I accept the host terms" })).toBeInTheDocument();
+    });
+
+    it("says when they were accepted, without the button", async () => {
+      signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+      hostTermsAcceptedAt.mockResolvedValue(new Date("2026-12-19T09:00:00Z"));
+      render(await SettingsSections());
+      expect(screen.getByText("You accepted the host terms on Sat, Dec 19.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "I accept the host terms" })).not.toBeInTheDocument();
     });
   });
 });

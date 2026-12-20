@@ -8,6 +8,8 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 export function sellingErrors(decision: Extract<SellingDecision, { ok: false }>, locale: Locale = DEFAULT_LOCALE): Partial<Record<NewEventField, string>> {
   const errors = EVENT_FORM_COPY[locale].errors;
   switch (decision.reason) {
+    case "needs-host-terms":
+      return { priceEtb: errors.needsHostTerms };
     case "needs-payout-account":
       return { priceEtb: errors.needsPayoutAccount };
     case "payout-name-mismatch":

@@ -7,7 +7,7 @@
  */
 
 /** Each page's address under the site root, e.g. `terms` → `/terms`. */
-export const LEGAL_SLUGS = ["how-meda-works", "terms", "privacy", "security", "contact"] as const;
+export const LEGAL_SLUGS = ["how-meda-works", "buyer-guarantee", "terms", "privacy", "security", "contact"] as const;
 export type LegalSlug = (typeof LEGAL_SLUGS)[number];
 
 /**

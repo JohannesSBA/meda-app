@@ -1,3 +1,4 @@
+import { BUYER_GUARANTEE } from "@/lib/legal/buyer-guarantee";
 import { CONTACT } from "@/lib/legal/contact";
 import { HOW_MEDA_WORKS } from "@/lib/legal/how-meda-works";
 import { PRIVACY } from "@/lib/legal/privacy";
@@ -15,6 +16,7 @@ export const LEGAL_UPDATED = "2026-12-19";
 /** Every policy page, in the order the footer lists them. */
 export const LEGAL_DOCUMENTS: Readonly<Record<LegalSlug, LegalDocument>> = {
   "how-meda-works": HOW_MEDA_WORKS,
+  "buyer-guarantee": BUYER_GUARANTEE,
   terms: TERMS,
   privacy: PRIVACY,
   security: SECURITY,

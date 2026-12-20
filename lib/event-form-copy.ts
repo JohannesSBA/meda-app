@@ -56,6 +56,7 @@ const event_form_copy_en = {
     belowBooked: (held: number) => `People already hold ${held} spots, so there must be at least ${held}.`,
     priceLocked: "People have already booked at this price, so it can't change.",
     tooLong: (max: number) => `Keep it under ${max} characters.`,
+    needsHostTerms: "To sell tickets, accept Meda's host terms under Settings, Getting paid, then publish. Free events don't need them.",
     needsPayoutAccount: "To sell tickets, add the bank account you'll be paid into, under Settings, then publish. Free events don't need one.",
     payoutNameMismatch: "The name on your payout account doesn't match your name on Meda. Use your full name as your bank has it, in your profile or on the account.",
     overTicketCap: (left: number, cap: number) =>
@@ -123,6 +124,7 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
     belowBooked: (held: number) => `ሰዎች አስቀድመው ${held} ቦታዎች ይዘዋል፤ ስለዚህ ቢያንስ ${held} መሆን አለበት።`,
     priceLocked: "ሰዎች በዚህ ዋጋ አስቀድመው ቦታ ይዘዋል፤ ስለዚህ ሊቀየር አይችልም።",
     tooLong: (max: number) => `ከ${max} ቁምፊዎች በታች ያድርጉት።`,
+    needsHostTerms: "ትኬት ለመሸጥ በቅንብሮች ውስጥ «ክፍያ መቀበል» ስር የMedaን የአዘጋጅ ውሎች ይቀበሉ፣ ከዚያ ያትሙ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",
     needsPayoutAccount: "ትኬት ለመሸጥ ገንዘቡ የሚገባበትን የባንክ ሂሳብ በቅንብሮች ውስጥ ያክሉ፣ ከዚያ ያትሙ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",
     payoutNameMismatch: "በክፍያ ሂሳብዎ ላይ ያለው ስም በMeda ላይ ካለው ስምዎ ጋር አይዛመድም። ባንክዎ የያዘውን ሙሉ ስምዎን በመገለጫዎ ወይም በሂሳቡ ላይ ይጠቀሙ።",
     overTicketCap: (left: number, cap: number) =>

@@ -1,7 +1,8 @@
 import type { LegalDocument } from "@/lib/legal/types";
 
 /**
- * Terms of use, including the host terms from issue #87. A draft: it must be reviewed by a lawyer
+ * Terms of use, including the host terms from issue #87 (section `host-terms`; hosts accept them in
+ * Settings: change HOST_TERMS_VERSION in lib/hosts/terms.ts when what they agree to changes). A draft: it must be reviewed by a lawyer
  * before launch. Rules that only describe how a feature behaves belong in how-meda-works.ts; this
  * page states what people agree to and links there.
  */
@@ -116,22 +117,27 @@ export const TERMS: LegalDocument = {
       ],
     },
     {
-      id: "host-payouts",
-      heading: "Host payouts and fees",
-      status: "building",
+      id: "host-terms",
+      heading: "Host terms: selling paid tickets",
+      status: "live",
       blocks: [
-        { kind: "p", text: "These apply once host payouts are live. Hosts of paid events will be asked to accept them before their first paid event." },
+        {
+          kind: "p",
+          text: "Before your first paid event, you accept these host terms in Settings. Meda records which version you accepted and when. When they change in a way that matters, you are asked to accept the new version before you can put another paid event on sale. Free events don't need them.",
+        },
         {
           kind: "list",
           items: [
-            "Meda takes a fee from each paid booking. Hosts see it per event before and after guests pay.",
-            "Payouts go to a bank or mobile money account in the host's own name, through Chapa.",
-            "Meda may hold a host's money until after the event, and pays it out once the event has happened.",
-            "Meda may hold back or take back a payout when an event is cancelled, reported, under review, or found to be fake or misleading, and use it to refund guests.",
-            "New hosts may have limits on how many tickets they can sell until they have run events without complaints.",
+            "Your payouts go to a bank or mobile money account in your own name, through Chapa. The name on the account must match your name on Meda.",
+            "Meda takes a fee from each paid booking. You see what guests paid, Meda's fee and your share for each event.",
+            "Unless Meda has approved you to be paid at checkout, Meda holds what guests pay until at least 72 hours after your event ends. Tickets scanned at the door are the proof your event happened.",
+            "Meda checks your event before paying you, and may stop the payout and refund the guests instead, when few paid tickets were scanned, a guest who booked reported the event, the event is waiting for a check, or your account was banned.",
+            "Guests are owed a full refund when you cancel, when Meda removes your event, or when Meda finds it didn't happen or wasn't as described (see the Buyer guarantee). That money is not yours.",
+            "Meda may hold back or take back a payout, and use it to refund guests, when an event is cancelled, reported, under review, or found to be fake or misleading.",
+            "New hosts can only have a limited number of tickets on sale at once, and some paid events wait for a Meda check before they go live (see How Meda works). Meda can ban an account that sells fake or misleading events; a banned host's events stop selling.",
           ],
         },
-        { kind: "pending", text: "Meda's fee (5% for now), how long after an event payouts are made, and the limits for new hosts." },
+        { kind: "pending", text: "Meda's fee (5% for now)." },
       ],
     },
     {
