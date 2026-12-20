@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -9,6 +9,7 @@ test.describe("event page", () => {
   const word = `zz${randomUUID().slice(0, 8)}`;
   const host = `host-${word}`;
   let eventId = "";
+  let pastId = "";
 
   test.beforeAll(async () => {
     const [row] = await database.db
@@ -28,11 +29,34 @@ test.describe("event page", () => {
       })
       .returning({ id: database.schema.events.id });
     eventId = row.id;
-    await database.db.insert(database.schema.userProfiles).values({ userId: host, name: "Tirunesh Dibaba" });
+    await database.db
+      .insert(database.schema.userProfiles)
+      .values({ userId: host, name: "Tirunesh Dibaba", createdAt: new Date(Date.UTC(2025, 10, 20)) });
+    // An earlier event of theirs, with 4 guests checked in, for the host card (issue #84).
+    const [past] = await database.db
+      .insert(database.schema.events)
+      .values({
+        title: `Past ${word} run`,
+        kind: "Run club",
+        venue: "Meskel Square",
+        area: "Kirkos",
+        latitude: 9.0105,
+        longitude: 38.7613,
+        startsAt: new Date(Date.UTC(2026, 0, 10, 5)),
+        durationMinutes: 60,
+        priceSantim: 0,
+        capacity: 20,
+        organizerId: host,
+      })
+      .returning({ id: database.schema.events.id });
+    pastId = past.id;
+    await database.db
+      .insert(database.schema.bookings)
+      .values({ eventId: pastId, userId: `guest-${word}`, spots: 4, status: "confirmed", checkedInAt: new Date(Date.UTC(2026, 0, 10, 5, 10)) });
   });
 
   test.afterAll(async () => {
-    await database.db.delete(database.schema.events).where(eq(database.schema.events.id, eventId));
+    await database.db.delete(database.schema.events).where(inArray(database.schema.events.id, [eventId, pastId]));
     await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, host));
     await database.close();
   });
@@ -49,6 +73,19 @@ test.describe("event page", () => {
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", `Friday ${word} 5-a-side`);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /Fri, Jan 9, 6:00 PM EAT · Bole community pitch, Bole/);
     await expect(page.getByRole("link", { name: "Sign in to book" })).toBeVisible();
+  });
+
+  test("shows who hosts it and their record, in English and Amharic", async ({ context, page }) => {
+    await page.goto(`/events/${eventId}`);
+    const card = page.getByRole("region", { name: "Your host" });
+    await expect(card).toContainText("Tirunesh Dibaba");
+    await expect(card).toContainText("On Meda since November 2025");
+    await expect(card.getByRole("definition").nth(0)).toHaveText("1");
+    await expect(card.getByRole("definition").nth(1)).toHaveText("4");
+
+    await context.addCookies([{ name: "meda_locale", value: "am", url: page.url() }]);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "አዘጋጅዎ" })).toContainText("ያዘጋጃቸው ዝግጅቶች");
   });
 
   test("tells the host they're hosting", async ({ context, page }) => {

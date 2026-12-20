@@ -10,6 +10,8 @@ export type AvatarUser = {
 const SIZES = {
   /** The header's account button. */
   small: { pixels: 36, shape: "size-9", initials: "text-sm" },
+  /** The host card on an event page. */
+  medium: { pixels: 56, shape: "size-14", initials: "text-lg" },
   /** The profile page. */
   large: { pixels: 128, shape: "size-32", initials: "text-4xl" },
 } as const;

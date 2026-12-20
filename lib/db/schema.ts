@@ -473,6 +473,13 @@ export const userProfiles = pgTable(
     name: text("name").notNull(),
     /** Where to email them about events they booked (changes, cancellations); null until they book. */
     email: text("email"),
+    /**
+     * When Meda first saw them, shown as "On Meda since" on the host card (issue #84). Older rows
+     * were backfilled from Neon Auth's sign-up date where the database has it.
+     */
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),

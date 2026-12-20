@@ -1,5 +1,5 @@
 import { and, asc, between, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
-import { bookings, events, groups, userProfiles, type EventRow } from "@/lib/db/schema";
+import { bookings, events, groups, type EventRow } from "@/lib/db/schema";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import { hostBannedSql, hostNotBannedSql } from "@/lib/admin/ban-sql";
 import type { Database } from "@/lib/db/client";
@@ -150,8 +150,6 @@ export function spotsTakenSql(now: Date): SQL<number> {
 export type EventDetails = {
   event: EventRow;
   spotsTaken: number;
-  /** The host's name, or null when Meda doesn't know it (an older event, or a deleted account). */
-  hostName: string | null;
   /** The name of the group this is a game of, if any (issue #34). */
   groupName: string | null;
   /** Whether that group carries Meda's verified badge (issue #79). */
@@ -167,13 +165,11 @@ export async function getEventDetails(db: Database, eventId: string, now: Date):
     .select({
       event: events,
       spotsTaken: spotsTakenSql(now),
-      hostName: userProfiles.name,
       groupName: groups.name,
       groupVerified: sql<boolean>`coalesce(${groups.verifiedAt} is not null, false)`,
       hostBanned: hostBannedSql(),
     })
     .from(events)
-    .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
     .leftJoin(groups, eq(groups.id, events.groupId))
     .where(eq(events.id, eventId));
   return row ?? null;
