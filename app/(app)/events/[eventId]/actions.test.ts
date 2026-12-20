@@ -6,7 +6,9 @@ const bookSpots = vi.fn();
 const cancelMyBooking = vi.fn();
 const refresh = vi.fn();
 const payForBooking = vi.fn();
+const reportEvent = vi.fn();
 vi.mock("@/lib/payments/service", () => ({ payForBooking }));
+vi.mock("@/lib/reports/service", () => ({ reportEvent }));
 /** Set to an admin's id to act as if that admin were viewing Meda as the person (issue #80). */
 const viewing = vi.hoisted(() => ({ by: null as string | null }));
 vi.mock("@/lib/auth/server", () => ({
@@ -26,7 +28,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { bookSpotsAction, cancelBookingAction, payBookingAction } = await import("@/app/(app)/events/[eventId]/actions");
+const { bookSpotsAction, cancelBookingAction, payBookingAction, reportEventAction } = await import("@/app/(app)/events/[eventId]/actions");
 
 const eventId = "3f2b8c1e-9d4a-4b6e-8f00-1234567890ab";
 function form(values: Record<string, string>): FormData {
@@ -122,5 +124,36 @@ describe("while a Meda admin views Meda as the guest (issue #80)", () => {
     expect(bookSpots).not.toHaveBeenCalled();
     expect(payForBooking).not.toHaveBeenCalled();
     expect(cancelMyBooking).not.toHaveBeenCalled();
+  });
+
+  it("refuses reporting an event as the guest", async () => {
+    viewing.by = "admin-1";
+    expect(await reportEventAction({ sent: false, error: null }, form({ eventId, reason: "fake" }))).toEqual({
+      sent: false,
+      error: "That's off while a Meda admin is viewing Meda as this person.",
+    });
+    expect(reportEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("reportEventAction (issue #85)", () => {
+  it("sends the signed-in person's report and refreshes the page when it paused sales", async () => {
+    signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "guest@example.com" });
+    reportEvent.mockResolvedValue({ ok: true, paused: false });
+    expect(await reportEventAction({ sent: false, error: null }, form({ eventId, reason: "fake", note: "No such venue" }))).toEqual({ sent: true, error: null });
+    expect(reportEvent).toHaveBeenCalledWith({ userId: "guest", name: "Guest", eventId, reason: "fake", note: "No such venue", now: expect.any(Date) });
+    expect(refresh).not.toHaveBeenCalled();
+
+    reportEvent.mockResolvedValue({ ok: true, paused: true });
+    await reportEventAction({ sent: false, error: null }, form({ eventId, reason: "fake" }));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("explains a refusal, and sends signed-out visitors to sign in", async () => {
+    signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "guest@example.com" });
+    reportEvent.mockResolvedValue({ ok: false, reason: "already-reported" });
+    expect(await reportEventAction({ sent: false, error: null }, form({ eventId, reason: "fake" }))).toEqual({ sent: false, error: "You already reported this event." });
+    signedInUser.mockResolvedValue(null);
+    await expect(reportEventAction({ sent: false, error: null }, form({ eventId, reason: "fake" }))).rejects.toThrow("redirect:/auth/sign-in");
   });
 });

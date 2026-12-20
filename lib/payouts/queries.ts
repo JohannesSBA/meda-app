@@ -93,6 +93,7 @@ export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(P
       startsAt: events.startsAt,
       durationMinutes: events.durationMinutes,
       cancelledAt: events.cancelledAt,
+      salesPausedAt: events.salesPausedAt,
       hostBanned: hostBannedSql(),
     })
     .from(events)
@@ -120,6 +121,7 @@ export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(P
     hostId: event.hostId,
     event: { startsAt: event.startsAt, durationMinutes: event.durationMinutes, cancelledAt: event.cancelledAt },
     hostBanned: event.hostBanned,
+    salesPaused: event.salesPausedAt !== null,
     owedSantim: Number(money?.owedSantim ?? 0),
     feeSantim: Number(money?.feeSantim ?? 0),
     paidSpots: Number(paid?.paidSpots ?? 0),

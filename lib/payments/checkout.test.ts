@@ -144,6 +144,14 @@ describe("startCheckout and confirmPayment", () => {
     expect(await db.select().from(payments)).toEqual([]);
   });
 
+  it("takes no money while reports have paused the event's sales (issue #85)", async () => {
+    const eventId = await heldBooking();
+    await db.update(events).set({ salesPausedAt: now }).where(eq(events.id, eventId));
+    const gateway = fakeGateway();
+    expect(await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 })).toEqual({ ok: false, reason: "sales-paused" });
+    expect(gateway.startCheckout).not.toHaveBeenCalled();
+  });
+
   it("confirms the booking only after Chapa verifies it, notifying guest and host, once", async () => {
     const eventId = await heldBooking();
     const gateway = fakeGateway();

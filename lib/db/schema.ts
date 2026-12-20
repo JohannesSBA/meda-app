@@ -19,6 +19,7 @@ import { ADMIN_ACTIONS, ADMIN_REASON_MAX, ADMIN_TARGETS } from "@/lib/admin/rule
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
+import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
 import { PAYOUT_REVIEW_REASONS, PAYOUT_STATUSES } from "@/lib/payouts/release";
 import { PAYMENT_STATUSES, REFUND_METHODS } from "@/lib/payments/rules";
 import { GALLERY_PICTURE_MAX_BYTES, GALLERY_PICTURE_TYPES } from "@/lib/pictures/rules";
@@ -63,6 +64,11 @@ export const events = pgTable(
      * If the group is deleted, nobody can book any more spots.
      */
     membersOnly: boolean("members_only").notNull().default(false),
+    /**
+     * When enough guests who booked reported the event (issue #85): no new bookings or payments,
+     * and Meda holds the host's payout for an admin. Cleared when an admin dismisses the reports.
+     */
+    salesPausedAt: timestamp("sales_paused_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
@@ -458,6 +464,38 @@ export const notifications = pgTable(
 );
 
 export type NotificationRow = typeof notifications.$inferSelect;
+
+/**
+ * A signed-in person telling Meda an event looks wrong (issue #85): one per person per event.
+ * `reporter_booked` says whether they held a confirmed booking when they reported; only those
+ * count towards pausing sales. The host never learns who reported.
+ */
+export const eventReports = pgTable(
+  "event_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Neon Auth user id; null once the reporter deleted their account, so the report itself stays. */
+    reporterId: text("reporter_id"),
+    reason: text("reason", { enum: REPORT_REASONS }).notNull(),
+    note: text("note"),
+    reporterBooked: boolean("reporter_booked").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    /** When an admin looked at it and found nothing wrong; dismissed reports stop counting. */
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true, mode: "date" }),
+    dismissedBy: text("dismissed_by"),
+  },
+  (table) => [
+    uniqueIndex("event_reports_event_reporter_idx").on(table.eventId, table.reporterId),
+    index("event_reports_reporter_idx").on(table.reporterId, table.createdAt),
+    check("event_reports_reason_known", sql`${table.reason} in (${sql.raw(REPORT_REASONS.map((reason) => `'${reason}'`).join(", "))})`),
+    check("event_reports_note_length", sql`${table.note} is null or length(${table.note}) <= ${sql.raw(String(REPORT_NOTE_MAX))}`),
+  ],
+);
+
+export type EventReportRow = typeof eventReports.$inferSelect;
 
 /**
  * The name each person goes by, so other people can see who hosts an event or who booked.

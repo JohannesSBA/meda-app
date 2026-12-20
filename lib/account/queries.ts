@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { accountBans, bookings, eventReports, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 
 /**
  * Removes what Meda keeps about a person whose account was deleted: their bookings, group
@@ -31,6 +31,8 @@ export async function deleteAccountData(db: Database, userId: string): Promise<v
     await tx.update(groups).set({ verifiedBy: null }).where(eq(groups.verifiedBy, userId));
     // Likewise payouts an admin reviewed keep the decision, without who made it (issue #82).
     await tx.update(hostPayouts).set({ reviewedBy: null }).where(eq(hostPayouts.reviewedBy, userId));
+    // And reports an admin dismissed stay dismissed (issue #85).
+    await tx.update(eventReports).set({ dismissedBy: null }).where(eq(eventReports.dismissedBy, userId));
     // The admin log keeps that the account was acted on, but not their name (issue #80).
     await forgetAccountInLog(tx, userId);
   });
@@ -62,6 +64,10 @@ async function removeEverything(tx: Database, userId: string): Promise<void> {
     -- Payments are money records and stay, without who paid.
     anonymised_payments as (
       update ${payments} set user_id = null, payer_email = null where ${payments.userId} = ${userId}
+    ),
+    -- Reports they sent stay, so a paused event's evidence isn't lost, without who sent them (issue #85).
+    anonymised_reports as (
+      update ${eventReports} set reporter_id = null where ${eventReports.reporterId} = ${userId}
     ),
     -- Payouts are money records too (issue #82): they stay, without the host.
     anonymised_payouts as (

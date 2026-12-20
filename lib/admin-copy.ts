@@ -42,7 +42,7 @@ const en = {
   metaTitle: "Admin · Meda",
   title: "Admin",
   intro: "Find accounts and events, ban or delete them, and see every admin action. Everything you do here is recorded with your name.",
-  sections: { label: "Admin pages", refunds: "Refunds", groups: "Verify groups", payouts: "Payouts to check" },
+  sections: { label: "Admin pages", refunds: "Refunds", groups: "Verify groups", payouts: "Payouts to check", reports: "Reported events" },
   search: "Find accounts and events",
   searchHint: "A name, an email, an event title or an id.",
   searchSubmit: "Find",
@@ -121,6 +121,7 @@ const en = {
       restore_host_caps: "Put the new-host limit back for",
       approve_split_payouts: "Approved paying at checkout for",
       revoke_split_payouts: "Stopped paying at checkout for",
+      dismiss_reports: "Dismissed the reports on",
     } satisfies Record<AdminAction, string>,
   },
   notices: {
@@ -169,7 +170,7 @@ export const ADMIN_COPY = defineCopies(en, {
   metaTitle: "አስተዳዳሪ · Meda",
   title: "አስተዳዳሪ",
   intro: "መለያዎችን እና ዝግጅቶችን ይፈልጉ፣ ያግዱ ወይም ይሰርዙ፣ እና እያንዳንዱን የአስተዳዳሪ እርምጃ ይመልከቱ። እዚህ የሚያደርጉት ሁሉ ከስምዎ ጋር ይመዘገባል።",
-  sections: { label: "የአስተዳዳሪ ገጾች", refunds: "ተመላሽ ገንዘቦች", groups: "ቡድኖችን ያረጋግጡ", payouts: "የሚጣሩ ክፍያዎች" },
+  sections: { label: "የአስተዳዳሪ ገጾች", refunds: "ተመላሽ ገንዘቦች", groups: "ቡድኖችን ያረጋግጡ", payouts: "የሚጣሩ ክፍያዎች", reports: "ሪፖርት የተደረጉ ዝግጅቶች" },
   search: "መለያዎችን እና ዝግጅቶችን ይፈልጉ",
   searchHint: "ስም፣ ኢሜይል፣ የዝግጅት ርዕስ ወይም መለያ ቁጥር።",
   searchSubmit: "ፈልግ",
@@ -247,6 +248,7 @@ export const ADMIN_COPY = defineCopies(en, {
       restore_host_caps: "የአዲስ አዘጋጅ ገደቡን መለሰ፦",
       approve_split_payouts: "በክፍያ ጊዜ መክፈልን ፈቀደ፦",
       revoke_split_payouts: "በክፍያ ጊዜ መክፈልን አቆመ፦",
+      dismiss_reports: "ሪፖርቶቹን ውድቅ አደረገ፦",
     },
   },
   notices: {

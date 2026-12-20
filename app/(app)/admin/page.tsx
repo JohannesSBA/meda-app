@@ -46,6 +46,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <Link href={ADMIN_ROUTES.payouts} className={SECTION_LINK}>
             {copy.sections.payouts}
           </Link>
+          <Link href={ADMIN_ROUTES.reports} className={SECTION_LINK}>
+            {copy.sections.reports}
+          </Link>
         </nav>
         <AdminOverview searchParams={searchParams} />
       </Suspense>

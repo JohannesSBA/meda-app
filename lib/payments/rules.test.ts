@@ -69,6 +69,10 @@ describe("settlePaidBooking", () => {
     expect(settlePaidBooking({ booking: held, event: { ...event, hostBanned: true }, ...paid, takenByOthers: 0, now })).toBe("refund_due");
     expect(settlePaidBooking({ booking: held, event: { ...event, hostBanned: false }, ...paid, takenByOthers: 0, now })).toBe("confirm");
   });
+  it("owes the money back when guests reported the event while the guest was paying (issue #85)", () => {
+    expect(settlePaidBooking({ booking: held, event: { ...event, salesPausedAt: now }, ...paid, takenByOthers: 0, now })).toBe("refund_due");
+    expect(settlePaidBooking({ booking: held, event: { ...event, salesPausedAt: null }, ...paid, takenByOthers: 0, now })).toBe("confirm");
+  });
   it("owes the money back when the spots went to someone else or the event started", () => {
     expect(settlePaidBooking({ booking: expired, event, ...paid, takenByOthers: 9, now })).toBe("refund_due");
     expect(settlePaidBooking({ booking: expired, event: { ...event, startsAt: now }, ...paid, takenByOthers: 0, now })).toBe("refund_due");

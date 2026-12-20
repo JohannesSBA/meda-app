@@ -155,6 +155,13 @@
       "when": 1797694556789,
       "tag": "0021_add_profile_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797695730318,
+      "tag": "0022_add_event_reports",
+      "breakpoints": true
     }
   ]
 }

@@ -39,6 +39,8 @@ export const ADMIN_ROUTES = {
   groups: "/admin/groups",
   /** Host payouts held for an admin to look at (issue #82). */
   payouts: "/admin/payouts",
+  /** Events guests reported (issue #85). */
+  reports: "/admin/reports",
 } as const;
 
 /** A group's own page. */
