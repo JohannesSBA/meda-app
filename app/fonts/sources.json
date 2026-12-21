@@ -1,0 +1,38 @@
+{
+  "repository": "google/fonts",
+  "commit": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+  "fonttools_version": "4.61.1",
+  "brotli_version": "1.2.0",
+  "fonts": [
+    {
+      "output": "figtree.woff2",
+      "source_path": "ofl/figtree/Figtree[wght].ttf",
+      "source_sha256": "26ad3db9b31ff7dde67a91ff515d022d2f495cd506590699cf264f0bfe6fb714",
+      "license_path": "ofl/figtree/OFL.txt",
+      "license_output": "figtree-OFL.txt",
+      "license_sha256": "140d37233e7f3ce7313798befa9600893bcceaf41a55fa0fa5ad52f7f657a268",
+      "output_sha256": "e57da82d880f1ed5b040475af831e09706428c2ef16c15f177079d7b5f8a1ebc",
+      "unicode_range": null
+    },
+    {
+      "output": "anybody.woff2",
+      "source_path": "ofl/anybody/Anybody[wdth,wght].ttf",
+      "source_sha256": "b184bd7e6ca8348bbaecec98951565729d7e89b7872d4898a1f9981342b5b64c",
+      "license_path": "ofl/anybody/OFL.txt",
+      "license_output": "anybody-OFL.txt",
+      "license_sha256": "7f0313b042b462fcae1934436cc747f9fd4433e3b08fd6459a4a5104b0bbd5db",
+      "output_sha256": "39c241d8eaa5d1eff17b0639c15bc9332670ceb74fe89829298a920dd3778114",
+      "unicode_range": null
+    },
+    {
+      "output": "noto-sans-ethiopic.woff2",
+      "source_path": "ofl/notosansethiopic/NotoSansEthiopic[wdth,wght].ttf",
+      "source_sha256": "0dbccc00b22d180ebd6a4bd8a733918a29e709fa6798023adc3e6cd40da65077",
+      "license_path": "ofl/notosansethiopic/OFL.txt",
+      "license_output": "noto-sans-ethiopic-OFL.txt",
+      "license_sha256": "72606b23f312cb25973958f2892d4d2c2012deabadbf0f763232624a9649fc69",
+      "output_sha256": "46f200a51089cf4de943afef42a88401b263f541459052ebb356d421c609a4a9",
+      "unicode_range": "U+0300-036F,U+1200-139F,U+200C-200D,U+2D80-2DDF,U+AB00-AB2F,U+1E7E0-1E7FF"
+    }
+  ]
+}
