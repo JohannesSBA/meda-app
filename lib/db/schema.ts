@@ -640,3 +640,22 @@ export const adminIdentityBootstrap = pgTable("admin_identity_bootstrap", {
   key: text("key").primaryKey(),
   completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }).notNull(),
 });
+
+/** Global state; absent rows are disabled. Register through reviewed migrations, never through client input. */
+export const featureFlags = pgTable("feature_flags", {
+  key: text("key").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  version: integer("version").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+}, (table) => [check("feature_flag_version_nonnegative", sql`${table.version} >= 0`)]);
+
+/** State and audit changes commit together; deleted actors become anonymous. */
+export const featureFlagChanges = pgTable("feature_flag_changes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  key: text("key").notNull().references(() => featureFlags.key),
+  actorId: text("actor_id").references(() => userProfiles.userId, { onDelete: "set null" }),
+  oldEnabled: boolean("old_enabled").notNull(),
+  newEnabled: boolean("new_enabled").notNull(),
+  version: integer("version").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("feature_flag_change_version_idx").on(table.key, table.version)]);
