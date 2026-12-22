@@ -2,7 +2,7 @@ import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import type { AdminAction, AdminTarget } from "@/lib/admin/rules";
 import type { Database } from "@/lib/db/client";
-import { accountBans, adminActions, events, hostLimits, hostPayoutAccounts, sessions, userProfiles, users, type AdminActionRow } from "@/lib/db/schema";
+import { accountBans, adminActions, events, hostLimits, hostPayoutAccounts, sessions, users, type AdminActionRow } from "@/lib/db/schema";
 import { cancelLockedEvent, type CancelEventResult } from "@/lib/events/manage";
 import { isUuid } from "@/lib/uuid";
 
@@ -48,19 +48,19 @@ export async function listAdminActions(db: Database, { limit = ADMIN_LOG_LIMIT }
       targetLabel: adminActions.targetLabel,
       reason: adminActions.reason,
       createdAt: adminActions.createdAt,
-      adminName: userProfiles.name,
+      adminName: users.name,
     })
     .from(adminActions)
-    .leftJoin(userProfiles, eq(userProfiles.userId, adminActions.adminId))
+    .leftJoin(users, eq(users.id, adminActions.adminId))
     .orderBy(desc(adminActions.createdAt), desc(adminActions.id))
     .limit(limit);
 }
 
-/** An account as the admin page lists it. Meda only knows people who have done something (lib/people/queries.ts). */
+/** An account as the admin page lists it. */
 export type AdminAccount = {
   userId: string;
   name: string;
-  email: string | null;
+  email: string;
   isAdmin: boolean;
   ban: { reason: string; bannedAt: Date; bannedBy: string } | null;
   /** Their payout account and selling limits (issue #83). */
@@ -76,10 +76,10 @@ function contains(column: unknown, query: string) {
 async function accountRows(db: Database, where: SQL | undefined, limit: number): Promise<AdminAccount[]> {
   const rows = await db
     .select({
-      userId: userProfiles.userId,
-      name: userProfiles.name,
-      email: userProfiles.email,
-      isAdmin: sql<boolean>`coalesce(${users.role} = 'admin', false)`,
+      userId: users.id,
+      name: users.name,
+      email: users.email,
+      isAdmin: sql<boolean>`${users.role} = 'admin'`,
       banReason: accountBans.reason,
       bannedAt: accountBans.bannedAt,
       bannedBy: accountBans.bannedBy,
@@ -89,13 +89,12 @@ async function accountRows(db: Database, where: SQL | undefined, limit: number):
       splitApprovedAt: hostPayoutAccounts.splitApprovedAt,
       capsLiftedAt: hostLimits.capsLiftedAt,
     })
-    .from(userProfiles)
-    .leftJoin(users, eq(users.id, userProfiles.userId))
-    .leftJoin(accountBans, eq(accountBans.userId, userProfiles.userId))
-    .leftJoin(hostPayoutAccounts, eq(hostPayoutAccounts.userId, userProfiles.userId))
-    .leftJoin(hostLimits, eq(hostLimits.userId, userProfiles.userId))
+    .from(users)
+    .leftJoin(accountBans, eq(accountBans.userId, users.id))
+    .leftJoin(hostPayoutAccounts, eq(hostPayoutAccounts.userId, users.id))
+    .leftJoin(hostLimits, eq(hostLimits.userId, users.id))
     .where(where)
-    .orderBy(sql`${accountBans.userId} is null`, asc(sql`lower(${userProfiles.name})`), asc(userProfiles.userId))
+    .orderBy(sql`${accountBans.userId} is null`, asc(sql`lower(${users.name})`), asc(users.id))
     .limit(limit);
   return rows.map(({ banReason, bannedAt, bannedBy, accountName, bankName, subaccountId, splitApprovedAt, capsLiftedAt, ...account }) => ({
     ...account,
@@ -109,13 +108,13 @@ async function accountRows(db: Database, where: SQL | undefined, limit: number):
 export async function searchAccounts(db: Database, { query, limit = ADMIN_SEARCH_LIMIT }: { query: string; limit?: number }): Promise<AdminAccount[]> {
   const term = query.trim();
   if (!term) return [];
-  return accountRows(db, or(contains(userProfiles.name, term), contains(userProfiles.email, term), eq(userProfiles.userId, term)), limit);
+  return accountRows(db, or(contains(users.name, term), contains(users.email, term), eq(users.id, term)), limit);
 }
 
 /** The account with this id, or null when Meda doesn't know it. */
 export async function findAccount(db: Database, userId: string): Promise<AdminAccount | null> {
   if (!userId) return null;
-  const [row] = await accountRows(db, eq(userProfiles.userId, userId), 1);
+  const [row] = await accountRows(db, eq(users.id, userId), 1);
   return row ?? null;
 }
 
@@ -141,11 +140,11 @@ export async function searchEventsForAdmin(db: Database, { query, limit = ADMIN_
       startsAt: events.startsAt,
       cancelledAt: events.cancelledAt,
       hostId: events.organizerId,
-      hostName: userProfiles.name,
+      hostName: users.name,
       hostBanned: hostBannedSql(),
     })
     .from(events)
-    .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
+    .leftJoin(users, eq(users.id, events.organizerId))
     .where(isUuid(term) ? or(eq(events.id, term), contains(events.title, term)) : contains(events.title, term))
     .orderBy(sql`${events.cancelledAt} is not null`, asc(events.startsAt), asc(events.id))
     .limit(limit);

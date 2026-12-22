@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { data as png } from "./fixtures/tiny-png";
 import { signInAs } from "./session";
@@ -53,6 +54,7 @@ test.describe("event and group pictures", () => {
       .values({ name: groupName, kind: "club", area: "Kirkos", createdBy: organizer })
       .returning({ id: database.schema.groups.id });
     groupId = group.id;
+    await addPeople(database.db, organizer, member);
     await database.db.insert(database.schema.groupMembers).values([
       { groupId, userId: organizer, role: "organizer" },
       { groupId, userId: member, role: "member" },
@@ -68,6 +70,7 @@ test.describe("event and group pictures", () => {
     await database.db.delete(pictures).where(inArray(pictures.storageKey, keys.length > 0 ? keys : ["none"]));
     await database.db.delete(database.schema.events).where(eq(database.schema.events.organizerId, host));
     await database.db.delete(database.schema.groups).where(eq(database.schema.groups.id, groupId));
+    await database.db.delete(database.schema.users).where(inArray(database.schema.users.id, [organizer, member]));
     await database.close();
   });
 

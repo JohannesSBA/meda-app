@@ -15,7 +15,7 @@ test.describe("host an event", () => {
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.events).where(eq(database.schema.events.organizerId, host));
-    await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, host));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, host));
     await database.db.delete(database.schema.hostPayoutAccounts).where(eq(database.schema.hostPayoutAccounts.userId, host));
     await database.close();
   });

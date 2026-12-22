@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import type { Database } from "@/lib/db/client";
-import { bookings, eventReports, events, hostPayoutAccounts, hostPayouts, payments, type HostPayoutAccountRow, type HostPayoutRow } from "@/lib/db/schema";
+import { bookings, eventReports, events, hostPayoutAccounts, hostPayouts, payments, users, type HostPayoutAccountRow, type HostPayoutRow } from "@/lib/db/schema";
 import { OPEN_REFUND_STATUSES } from "@/lib/payments/rules";
 import { isUuid } from "@/lib/uuid";
 import type { PayoutFacts, PayoutReviewReason } from "@/lib/payouts/release";
@@ -84,12 +84,14 @@ export async function eventsAwaitingPayoutDecision(db: Database, { now, delayHou
 
 /**
  * Locks the event row (the same first step as booking, cancelling and settling a payment) and
- * gathers what decidePayout needs. Null when the event is gone or has no host.
+ * gathers what decidePayout needs. Null when the event is gone or never had a host. `hostId` is null
+ * when the host deleted their account: the payout is still recorded, without them.
  */
-export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(PayoutFacts & { hostId: string; feeSantim: number }) | null> {
+export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(PayoutFacts & { hostId: string | null; feeSantim: number }) | null> {
   const [event] = await tx
     .select({
-      hostId: events.organizerId,
+      organizerId: events.organizerId,
+      hostId: users.id,
       startsAt: events.startsAt,
       durationMinutes: events.durationMinutes,
       cancelledAt: events.cancelledAt,
@@ -98,9 +100,10 @@ export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(P
       hostBanned: hostBannedSql(),
     })
     .from(events)
+    .leftJoin(users, eq(users.id, events.organizerId))
     .where(eq(events.id, eventId))
     .for("update", { of: events });
-  if (!event?.hostId) return null;
+  if (!event?.organizerId) return null;
   const [money] = await tx
     .select({
       owedSantim: sql<number>`coalesce(sum(${payments.amountSantim} - ${payments.medaFeeSantim}) filter (where ${heldByMedaSql}), 0)::bigint`,
@@ -139,7 +142,7 @@ export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(P
 /** Records the decision for an event once; a second run finds the row and leaves it. */
 export async function savePayoutDecision(
   tx: Database,
-  row: { eventId: string; hostId: string; amountSantim: number; feeSantim: number; status: "review" | "due" | "cancelled"; reviewReason: PayoutReviewReason | null; dueAt: Date; now: Date },
+  row: { eventId: string; hostId: string | null; amountSantim: number; feeSantim: number; status: "review" | "due" | "cancelled"; reviewReason: PayoutReviewReason | null; dueAt: Date; now: Date },
 ): Promise<boolean> {
   const { now, ...values } = row;
   const inserted = await tx

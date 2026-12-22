@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { inArray } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -61,6 +62,7 @@ test.describe("signed-in", () => {
       .insert(groups)
       .values({ name: `Someone else's team ${tag}`, kind: "team", createdBy: ownerId })
       .returning({ id: groups.id });
+    await addPeople(database.db, ownerId);
     await database.db.insert(groupMembers).values({ groupId: group.id, userId: ownerId, role: "organizer" });
 
     await signInAs(context, { id: userId, name: "Kenenisa Bekele" });

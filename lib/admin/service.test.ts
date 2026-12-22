@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, adminActions, bookings, events, notifications, payments, sessions, userProfiles, users } from "@/lib/db/schema";
+import { accountBans, adminActions, bookings, events, notifications, payments, sessions, users } from "@/lib/db/schema";
+import { addPeople } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import type { EmailMessage } from "@/lib/email/send-email";
 
@@ -45,21 +46,14 @@ describe("admin service (issue #80)", () => {
     await db.delete(notifications);
     await db.delete(bookings);
     await db.delete(events);
-    await db.delete(userProfiles);
     await db.delete(users);
-    await db.insert(users).values([
+    await addPeople(db,
       { id: "host", name: "Dawit Host", email: "dawit@example.com" },
       { id: "guest", name: "Hana Guest", email: "hana@example.com" },
-      { id: "admin-2", name: "Other Admin", email: "other@example.com", role: "admin" },
-    ]);
+      { id: "admin-2", name: "Other Admin", email: "other@example.com", role: "admin" });
     await db.insert(sessions).values([
       { id: "s-host", token: "t-host", userId: "host", expiresAt: NOW },
       { id: "s-guest", token: "t-guest", userId: "guest", expiresAt: NOW },
-    ]);
-    await db.insert(userProfiles).values([
-      { userId: "host", name: "Dawit Host", email: "dawit@example.com" },
-      { userId: "guest", name: "Hana Guest", email: "hana@example.com" },
-      { userId: "admin-2", name: "Other Admin" },
     ]);
   });
   afterAll(async () => {
@@ -103,7 +97,6 @@ describe("admin service (issue #80)", () => {
       expect(await db.select().from(users)).toHaveLength(3);
       expect(await deleteAccountAsAdmin({ adminId: ADMIN, userId: "guest", confirm: "hana guest", reason: "Asked us to", now: NOW })).toEqual({ ok: true });
       expect(await db.select({ id: users.id }).from(users)).toEqual([{ id: "host" }, { id: "admin-2" }]);
-      expect(await db.select().from(userProfiles).then((rows) => rows.map((row) => row.userId).sort())).toEqual(["admin-2", "host"]);
       expect(await db.select().from(adminActions)).toEqual([
         expect.objectContaining({ action: "delete_account", targetId: "guest", targetLabel: null, reason: "Asked us to" }),
       ]);
@@ -131,7 +124,6 @@ describe("admin service (issue #80)", () => {
       await expect(deleteAccountAsAdmin({ adminId: ADMIN, userId: "guest", confirm: "Hana Guest", reason: "x", now: NOW })).rejects.toThrow("database down");
       failing.mockRestore();
       expect(await db.select().from(users)).toHaveLength(3);
-      expect(await db.select().from(userProfiles)).toHaveLength(3);
       expect(await db.select().from(adminActions)).toEqual([]);
     });
 

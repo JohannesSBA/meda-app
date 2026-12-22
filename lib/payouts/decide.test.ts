@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { accountBans, bookings, eventReports, events, hostPayouts, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { decideHeldPayouts } from "@/lib/payouts/decide";
 import { eventsAwaitingPayoutDecision, findHostPayout, listPayoutsForReview, reviewPayout } from "@/lib/payouts/queries";
 
@@ -15,6 +16,7 @@ let close: () => Promise<void>;
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "guest-0", "guest-1", "guest-2", "host", "admin", "guest-3", "guest-4", "stranger", "guest-5", "host-2", "guest-6", "host-3", "guest-7", "guest-8", "guest-9", "fake-host");
 });
 
 afterAll(async () => {
@@ -55,6 +57,12 @@ describe("decideHeldPayouts", () => {
     expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 1, review: 0, cancelled: 0 });
     expect(await findHostPayout(db, eventId)).toMatchObject({ hostId: "host", amountSantim: 38000, feeSantim: 2000, status: "due", dueAt: DUE, reviewReason: null });
     expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 0, cancelled: 0 });
+  });
+
+  it("still records the payout when the host deleted their account, without them", async () => {
+    const eventId = await paidEvent({ host: "deleted-host" });
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 1, review: 0, cancelled: 0 });
+    expect(await findHostPayout(db, eventId)).toMatchObject({ hostId: null, amountSantim: 38000 });
   });
 
   it("holds the payout for an admin when almost nobody was checked in, or the host is banned", async () => {

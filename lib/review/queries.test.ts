@@ -2,7 +2,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostPayoutAccounts, userProfiles } from "@/lib/db/schema";
+import { bookings, events, hostPayoutAccounts } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { clearReview, countPaidGuests, holdForReview, listEventsInReview, loadListingFacts } from "@/lib/review/queries";
 import { DEFAULT_REVIEW_POLICY } from "@/lib/review/rules";
@@ -35,6 +36,7 @@ const account = (userId: string, accountName: string, last4 = "1234") => ({
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "hc-paid", "lf-twin", "hc-held", "lf-other-digits", "lf-other-name");
 });
 afterAll(async () => {
   await close();
@@ -42,7 +44,7 @@ afterAll(async () => {
 
 describe("loadListingFacts", () => {
   it("reads the host's age, verification, recent paid events and payout lookalikes", async () => {
-    await db.insert(userProfiles).values({ userId: "lf-host", name: "Abebe Kebede", createdAt: new Date("2026-12-17T00:00:00Z") });
+    await addPeople(db, { ...person("lf-host", "Abebe Kebede"), createdAt: new Date("2026-12-17T00:00:00Z") });
     await db.insert(hostPayoutAccounts).values([
       account("lf-host", "ABEBE KEBEDE TESFAYE"),
       account("lf-twin", "abebe kebede  tesfaye"),
@@ -61,7 +63,7 @@ describe("loadListingFacts", () => {
       recentPaidEvents: 2,
       sharedPayoutAccount: true,
     });
-    expect(await loadListingFacts(db, { hostId: "lf-other-name", now, policy })).toMatchObject({ hostSince: null, recentPaidEvents: 1, sharedPayoutAccount: false });
+    expect(await loadListingFacts(db, { hostId: "lf-other-name", now, policy })).toMatchObject({ recentPaidEvents: 1, sharedPayoutAccount: false });
     await db.update(hostPayoutAccounts).set({ splitApprovedAt: now }).where(eq(hostPayoutAccounts.userId, "lf-host"));
     expect(await loadListingFacts(db, { hostId: "lf-host", now, policy })).toMatchObject({ verified: true });
   });
@@ -70,7 +72,7 @@ describe("loadListingFacts", () => {
 describe("holding and clearing", () => {
   it("holds once, merges flags, lists the held event with paid guests, and clears it", async () => {
     const [{ id }] = await db.insert(events).values({ ...base, title: "Held run", organizerId: "hc-host" }).returning({ id: events.id });
-    await db.insert(userProfiles).values({ userId: "hc-host", name: "Haile", createdAt: new Date("2026-12-18T00:00:00Z") });
+    await addPeople(db, { ...person("hc-host", "Haile"), createdAt: new Date("2026-12-18T00:00:00Z") });
     await db.insert(bookings).values([
       { eventId: id, userId: "hc-paid", spots: 1, status: "confirmed" },
       { eventId: id, userId: "hc-held", spots: 1, status: "pending", holdExpiresAt: new Date(now.getTime() + HOUR) },

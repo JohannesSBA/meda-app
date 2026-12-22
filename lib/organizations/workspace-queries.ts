@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, payments, userProfiles, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { bookings, events, payments, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import { finishedSql, spotsTakenSql } from "@/lib/events/queries";
 import { ADDIS_ABABA_TIME_ZONE } from "@/lib/format";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
@@ -114,7 +114,7 @@ export async function listWorkspaceBookings(
   const rows = await db
     .select({
       id: bookings.id,
-      guestName: userProfiles.name,
+      guestName: users.name,
       spots: bookings.spots,
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
@@ -124,7 +124,7 @@ export async function listWorkspaceBookings(
     })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
-    .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
+    .leftJoin(users, eq(users.id, bookings.userId))
     .where(and(eq(events.organizationId, organizationId), inView(view, now)))
     .orderBy(sql`${events.startsAt} ${view === "past" ? sql`desc` : sql`asc`}`, events.id, sql`${bookings.status} = 'cancelled'`, asc(bookings.createdAt), bookings.id)
     .limit(limit)
@@ -143,7 +143,7 @@ export async function listWorkspaceGuests(
   const rows = await db
     .select({
       userId: bookings.userId,
-      name: userProfiles.name,
+      name: users.name,
       events: sql<number>`count(*)::int`,
       spots: sql<number>`sum(${bookings.spots})::int`,
       arrived: sql<number>`count(${bookings.checkedInAt})::int`,
@@ -151,10 +151,10 @@ export async function listWorkspaceGuests(
     })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
-    .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
+    .leftJoin(users, eq(users.id, bookings.userId))
     .where(and(eq(events.organizationId, organizationId), liveBookingSql("bookings", now)))
-    .groupBy(bookings.userId, userProfiles.name)
-    .orderBy(sql`lower(${userProfiles.name}) asc nulls last`, bookings.userId)
+    .groupBy(bookings.userId, users.name)
+    .orderBy(sql`lower(${users.name}) asc nulls last`, bookings.userId)
     .limit(limit)
     .offset(offset);
   return toPage(rows, page);

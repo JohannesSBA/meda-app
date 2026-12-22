@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { E2E_CRON_SECRET, openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -31,11 +32,12 @@ test.describe("paid holds that run out", () => {
       .returning({ id: database.schema.events.id });
     eventId = row.id;
     // A fresh hold. The test ends it itself once the page has shown it, so a slow start can't.
+    await addPeople(database.db, guest);
     await database.db.insert(database.schema.bookings).values({ eventId, userId: guest, spots: 2, status: "pending", holdExpiresAt: new Date(Date.now() + HOLD_MS) });
   });
 
   test.afterAll(async () => {
-    await database.db.delete(database.schema.notifications).where(inArray(database.schema.notifications.userId, [guest]));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, guest));
     await database.db.delete(database.schema.events).where(eq(database.schema.events.id, eventId));
     await database.close();
   });

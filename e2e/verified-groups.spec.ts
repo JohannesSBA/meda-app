@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -17,11 +18,13 @@ test.describe("verified groups", () => {
       .values({ name, kind: "club", area: "Kirkos", createdBy: organizer })
       .returning({ id: database.schema.groups.id });
     groupId = group.id;
+    await addPeople(database.db, organizer);
     await database.db.insert(database.schema.groupMembers).values({ groupId, userId: organizer, role: "organizer" });
   });
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.groups).where(eq(database.schema.groups.id, groupId));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, organizer));
     await database.close();
   });
 

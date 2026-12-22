@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { Database } from "@/lib/db/client";
 import { findProfilePicture, saveProfilePicture } from "@/lib/profile/picture-queries";
 
@@ -33,6 +34,7 @@ function withPicture(bytes: Uint8Array<ArrayBuffer>): FormData {
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "user-me");
 });
 
 beforeEach(() => {

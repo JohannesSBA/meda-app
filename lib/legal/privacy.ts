@@ -18,7 +18,7 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Your account: name, email address, when Meda first saw you, whether you are a Meda admin, and your password, stored only as a scrambled form that can't be turned back into the password.",
+            "Your account: name, email address, when you signed up, whether you are a Meda admin, and your password, stored only as a scrambled form that can't be turned back into the password.",
             "Your picture, if you upload one, made small in your browser before it reaches us.",
             "Your bookings: which events, how many spots, when you booked, cancelled or were checked in.",
             "Payments: amount, Chapa's reference, the email the receipt went to, and whether it was paid or refunded. When you pay, you enter your card, bank or mobile money details on Chapa's page; Meda never receives them.",
@@ -81,7 +81,7 @@ export const PRIVACY: LegalDocument = {
           kind: "list",
           items: [
             "Anyone can see public events, including the venue and how many spots are left. Anyone with its link can see a partner's link-only event the same way. A partner's private event can be opened only by the partner, guests already booked and Meda's admins.",
-            "Each event page shows a card about its host: their name and picture, the month Meda first saw them, how many of their events have finished, and how many guests were checked in at their events in total. It doesn't show who those guests were.",
+            "Each event page shows a card about its host: their name and picture, the month they signed up, how many of their events have finished, and how many guests were checked in at their events in total. It doesn't show who those guests were.",
             "A host sees the names of people who booked their event, how many spots each booked, whether they paid and whether they were checked in. Hosts don't see guests' email addresses.",
             "When a partner runs the event, its owner and all its staff see the same, for every event the partner has, and a list of everyone who has booked with it: how often, how many spots and how often they came. The owner also sees the names and email addresses of the staff.",
             "Group members see the group's other members.",

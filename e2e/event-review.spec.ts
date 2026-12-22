@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
+import { person } from "@/lib/db/test-people";
 import { signInAs } from "./session";
 
 /** A paid event held by a red flag stays off search until an admin lets it go live (issue #86). */
@@ -14,7 +15,7 @@ test.describe("red-flag review", () => {
   let eventId = "";
 
   test.beforeAll(async () => {
-    const { events, userProfiles } = database.schema;
+    const { events, users } = database.schema;
     const [row] = await database.db
       .insert(events)
       .values({
@@ -34,15 +35,15 @@ test.describe("red-flag review", () => {
       })
       .returning({ id: events.id });
     eventId = row.id;
-    await database.db.insert(userProfiles).values({ userId: hostId, name: `Host ${tag}` });
+    await database.db.insert(users).values(person(hostId, `Host ${tag}`));
   });
 
   test.afterAll(async () => {
-    const { events, adminActions, notifications, userProfiles } = database.schema;
+    const { events, adminActions, notifications, users } = database.schema;
     await database.db.delete(adminActions).where(eq(adminActions.targetId, eventId));
     await database.db.delete(notifications).where(eq(notifications.eventId, eventId));
     await database.db.delete(events).where(eq(events.id, eventId));
-    await database.db.delete(userProfiles).where(eq(userProfiles.userId, hostId));
+    await database.db.delete(users).where(eq(users.id, hostId));
     await database.close();
   });
 

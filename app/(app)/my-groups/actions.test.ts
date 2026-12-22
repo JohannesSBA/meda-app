@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { Database } from "@/lib/db/client";
 import { getGroupForMember } from "@/lib/groups/queries";
 
@@ -26,6 +27,7 @@ function form(values: Record<string, string>): FormData {
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "user-me");
 });
 
 beforeEach(async () => {

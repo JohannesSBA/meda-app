@@ -16,7 +16,7 @@ export const joinGroupAction = withErrorReporting(
   async (code: string): Promise<JoinState> => {
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
-    const result = await joinGroup({ code, user: { id: user.id, name: user.name }, now: new Date() });
+    const result = await joinGroup({ code, user: { id: user.id }, now: new Date() });
     if (!result.ok) return { error: GROUPS_COPY[await getLocale()].join.invalidTitle };
     redirect(groupPath(result.groupId));
   },

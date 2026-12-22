@@ -14,7 +14,6 @@ import { addPayoutAccount } from "@/lib/payouts/service";
 import { acceptHostTerms } from "@/lib/hosts/service";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
-import { rememberPerson } from "@/lib/people/queries";
 import { loadMembership } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
@@ -54,8 +53,6 @@ export const updateNameAction = withErrorReporting(
     if (!change.ok) {
       return { error: await explainFailure(change, "update_name", user.id), values: { name: parsed.input.name } };
     }
-    // Others see this name on events the person hosts and books (lib/people/queries.ts).
-    await rememberPerson(getDb(), { userId: user.id, name: parsed.input.name, now: new Date() });
     refresh();
     return { notice: SETTINGS_COPY[locale].name.saved };
   },
@@ -140,7 +137,7 @@ export const acceptHostTermsAction = withErrorReporting(
     // Agreeing to terms is the person's own act: an admin viewing as them can't do it.
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
-    await acceptHostTerms({ userId: user.id, name: user.name, now: new Date() });
+    await acceptHostTerms({ userId: user.id, now: new Date() });
     refresh();
     return { notice: SETTINGS_COPY[await getLocale()].hostTerms.accepted };
   },

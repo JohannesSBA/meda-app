@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, profilePictures, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, profilePictures, users, type NewEventRow } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { getHostCard } from "@/lib/hosts/card-queries";
 
@@ -38,13 +39,14 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.delete(events);
-  await db.delete(userProfiles);
+  await db.delete(users);
+  await addPeople(db, "a", "b", "c", "d");
   await db.delete(profilePictures);
 });
 
 describe("getHostCard", () => {
   it("counts the host's finished events and every checked-in spot", async () => {
-    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila", createdAt: new Date("2026-03-02T08:00:00Z") });
+    await addPeople(db, { ...person("host", "Abebe Bikila"), createdAt: new Date("2026-03-02T08:00:00Z") });
     const finished = await addEvent({});
     const alsoFinished = await addEvent({ startsAt: hoursFromNow(-200) });
     await addEvent({ startsAt: hoursFromNow(-72), cancelledAt: hoursFromNow(-100) });
@@ -70,7 +72,7 @@ describe("getHostCard", () => {
   });
 
   it("links the host's uploaded picture, versioned by when it changed", async () => {
-    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    await addPeople(db, person("host", "Abebe Bikila"));
     const uploaded = new Date("2026-12-01T00:00:00Z");
     await db.insert(profilePictures).values({ userId: "host", contentType: "image/png", data: new Uint8Array([1, 2, 3]), updatedAt: uploaded });
 

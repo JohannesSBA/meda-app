@@ -71,13 +71,7 @@ export const people: SeedArea = {
     // Someone tried a few times. Real keys are hashes, so this one never limits anybody.
     await db.insert(authAttempts).values({ key: SEEDED_ATTEMPT, attempts: 3, resetsAt: minutesFrom(now, 15) });
 
-    await db.insert(userProfiles).values(
-      everyone.map((key) => {
-        const joined = daysFrom(now, -PEOPLE[key].daysOnMeda);
-        const terms = HOSTS.includes(key) ? { hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: joined } : {};
-        return { userId: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), createdAt: joined, updatedAt: joined, ...terms };
-      }),
-    );
+    await db.insert(userProfiles).values(HOSTS.map((key) => ({ userId: PEOPLE[key].id, hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: daysFrom(now, -PEOPLE[key].daysOnMeda) })));
 
     await db.insert(hostPayoutAccounts).values(
       HOSTS.map((key, index) => ({

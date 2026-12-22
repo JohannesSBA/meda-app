@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { data } from "./fixtures/tiny-png";
 import { signInAs } from "./session";
@@ -51,13 +52,14 @@ test.describe("with an uploaded picture", () => {
   const version = Date.UTC(2026, 11, 18);
 
   test.beforeAll(async () => {
+    await addPeople(database.db, userId);
     await database.db
       .insert(database.schema.profilePictures)
       .values({ userId, contentType: "image/png", data, updatedAt: new Date(version) });
   });
 
   test.afterAll(async () => {
-    await database.db.delete(database.schema.profilePictures).where(eq(database.schema.profilePictures.userId, userId));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, userId));
     await database.close();
   });
 

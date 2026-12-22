@@ -15,7 +15,8 @@ import {
 import { lockEventForBooking } from "@/lib/bookings/queries";
 import { decideBooking } from "@/lib/bookings/rules";
 import type { Database } from "@/lib/db/client";
-import { accountBans, adminActions, bookings, events, groups, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, adminActions, bookings, events, groups, notifications, payments, users, type NewEventRow } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { getEventDetails, listEventsInArea, listGroupGames, listHappeningSoon, searchEvents } from "@/lib/events/queries";
 import { createGroup, setGroupVerified } from "@/lib/groups/queries";
@@ -54,12 +55,11 @@ describe("admin data (issue #80)", () => {
     await db.delete(bookings);
     await db.delete(events);
     await db.delete(groups);
-    await db.delete(userProfiles);
-    await db.insert(userProfiles).values([
-      { userId: ADMIN, name: "Selam Admin", email: "selam@example.com" },
-      { userId: HOST, name: "Dawit Host", email: "dawit@example.com" },
-      { userId: "guest-1", name: "Hana Guest", email: null },
-    ]);
+    await db.delete(users);
+    await addPeople(db,
+      person(ADMIN, "Selam Admin", "selam@example.com"),
+      person(HOST, "Dawit Host", "dawit@example.com"),
+      person("guest-1", "Hana Guest"));
   });
   afterAll(async () => {
     await close();
@@ -68,7 +68,7 @@ describe("admin data (issue #80)", () => {
   describe("searchAccounts", () => {
     it("finds people by part of their name or email, ignoring case, or by their exact id", async () => {
       expect((await searchAccounts(db, { query: "dAWIT" })).map((a) => a.userId)).toEqual([HOST]);
-      expect((await searchAccounts(db, { query: "@example" })).map((a) => a.userId)).toEqual([HOST, ADMIN]);
+      expect((await searchAccounts(db, { query: "@example" })).map((a) => a.userId)).toEqual([HOST, "guest-1", ADMIN]);
       expect((await searchAccounts(db, { query: "guest-1" })).map((a) => a.name)).toEqual(["Hana Guest"]);
       expect(await searchAccounts(db, { query: "   " })).toEqual([]);
     });

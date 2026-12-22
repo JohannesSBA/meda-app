@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople, person } from "@/lib/db/test-people";
 import type { Database } from "@/lib/db/client";
-import { events, groupMembers, userProfiles } from "@/lib/db/schema";
+import { events, groupMembers } from "@/lib/db/schema";
 import { createGroup } from "@/lib/groups/queries";
 
 let db: Database;
@@ -36,6 +37,7 @@ const { GroupDetails } = await import("@/app/(app)/my-groups/[groupId]/_componen
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "boss", "org", "someone", "user-me", "abebe", "member-me");
 });
 
 afterAll(async () => {
@@ -63,10 +65,9 @@ describe("GroupDetails", () => {
     signedInUser.mockResolvedValue({ id: "org" });
     const groupId = await createGroup(db, { userId: "org", input: { name: "Kazanchis 7s", kind: "team", area: "" } });
     await db.insert(groupMembers).values({ groupId, userId: "abebe" });
-    await db.insert(userProfiles).values([
-      { userId: "org", name: "Organizer One", updatedAt: new Date() },
-      { userId: "abebe", name: "Abebe Bikila", updatedAt: new Date() },
-    ]);
+    await addPeople(db,
+      person("org", "Organizer One"),
+      person("abebe", "Abebe Bikila"));
     await db.insert(events).values({
       title: "Tuesday 7s",
       kind: "7-a-side",

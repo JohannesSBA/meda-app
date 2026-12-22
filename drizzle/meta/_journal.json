@@ -225,6 +225,13 @@
       "when": 1797981810962,
       "tag": "0031_admin_role_on_the_account",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797982271642,
+      "tag": "0032_names_and_emails_in_one_place",
+      "breakpoints": true
     }
   ]
 }

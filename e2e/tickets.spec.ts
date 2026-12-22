@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import QRCode from "qrcode";
 import { eq, inArray } from "drizzle-orm";
+import { addPeople, person } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -31,14 +32,14 @@ test.describe("tickets and check-in", () => {
       })
       .returning({ id: database.schema.events.id });
     eventId = row.id;
+    await addPeople(database.db, person(walkIn, "Haile Gebrselassie"));
     await database.db.insert(database.schema.bookings).values({ eventId, userId: walkIn, spots: 3, status: "confirmed" });
-    await database.db.insert(database.schema.userProfiles).values({ userId: walkIn, name: "Haile Gebrselassie" });
   });
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.events).where(eq(database.schema.events.id, eventId));
     await database.db.delete(database.schema.notifications).where(inArray(database.schema.notifications.userId, [guest, walkIn, scanned]));
-    await database.db.delete(database.schema.userProfiles).where(inArray(database.schema.userProfiles.userId, [guest, walkIn, scanned]));
+    await database.db.delete(database.schema.users).where(inArray(database.schema.users.id, [guest, walkIn, scanned]));
     await database.close();
   });
 

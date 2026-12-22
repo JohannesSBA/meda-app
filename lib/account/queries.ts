@@ -1,15 +1,16 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
-import { liveBookingSql } from "@/lib/bookings/queries";
 import { CODE_PURPOSES, codeIdentifier } from "@/lib/auth/codes";
+import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, payments, profilePictures, userProfiles, users, verifications } from "@/lib/db/schema";
+import { bookings, events, groupMembers, groups, payments, users, verifications } from "@/lib/db/schema";
 import { markRefundDue } from "@/lib/payments/queries";
 
 /**
- * Deletes a person's account: how they sign in, their sessions, their bookings, group
- * memberships, notifications, profile picture, ban record, partner membership, payout account (their Chapa subaccount stays with Chapa) and remembered name, and who made their payments, and any group that has no one left in it. Events they host stay, so other
- * people's bookings survive.
+ * Deletes a person's account and everything that is only theirs, by the foreign keys to `users` in
+ * lib/db/schema.ts. What must outlive them (payments, payouts, reports, a partner and its deal, the
+ * admin log) stays without their name. Their payout account at Chapa stays with Chapa. Events they
+ * host stay, so other people's bookings survive.
  *
  * A group they were the only organizer of, with others still in it, gets its longest-standing
  * member as organizer (issue #56), so no group is left unrun. Leaving refuses that case instead
@@ -25,7 +26,7 @@ import { markRefundDue } from "@/lib/payments/queries";
  * nobody leaves or is promoted while we pick the new organizer; then the events of those
  * bookings, in id order; then bookings and payments. Groups come before events because deleting
  * a group locks it and then updates its events (events.group_id is set null).
- * Every new table keyed by a user id should be added here.
+ * A new column that holds a person's id needs a foreign key to `users`, or a line here.
  */
 export async function deleteAccountData(db: Database, { userId, now }: { userId: string; now: Date }): Promise<{ refundDue: string[] }> {
   if (!userId) throw new Error("deleteAccountData needs the person's id");
@@ -38,17 +39,13 @@ export async function deleteAccountData(db: Database, { userId, now }: { userId:
       for update
     `);
     const refundDue = await cancelUpcomingBookings(tx, { userId, now });
-    await removeEverything(tx, userId);
-    // An admin who verified groups leaves: the groups stay verified, without who did it (issue #79).
-    // Its own statement, after the deletes, so it never touches a row they just removed.
-    await tx.update(groups).set({ verifiedBy: null }).where(eq(groups.verifiedBy, userId));
-    // Likewise payouts an admin reviewed keep the decision, without who made it (issue #82).
-    await tx.update(hostPayouts).set({ reviewedBy: null }).where(eq(hostPayouts.reviewedBy, userId));
-    // And reports an admin dismissed stay dismissed (issue #85).
-    await tx.update(eventReports).set({ dismissedBy: null }).where(eq(eventReports.dismissedBy, userId));
+    await leaveGroups(tx, userId);
+    // Payments stay as money records, without who paid.
+    await tx.update(payments).set({ payerEmail: null }).where(eq(payments.userId, userId));
     // The admin log keeps that the account was acted on, but not their name (issue #80).
     await forgetAccountInLog(tx, userId);
-    // Takes their password and every session with it.
+    // Takes everything that is only theirs with it, and leaves the money records, reports and decisions
+    // that must outlive them without a name: the foreign keys in lib/db/schema.ts say which.
     const [account] = await tx.delete(users).where(eq(users.id, userId)).returning({ email: users.email });
     if (account) await tx.delete(verifications).where(inArray(verifications.identifier, CODE_PURPOSES.map((purpose) => codeIdentifier(purpose, account.email))));
     return { refundDue };
@@ -60,7 +57,7 @@ export async function deleteAccountData(db: Database, { userId, now }: { userId:
  * refund_due. A booking already checked in is left alone: they came.
  *
  * Every event this deletion will write is locked here, in one statement in id order: those
- * bookings' events, and the events of the person's groups, which removeEverything updates
+ * bookings' events, and the events of the person's groups, which leaveGroups updates
  * (group_id set null) if it deletes a group left empty. Locking more events later, out of order,
  * could deadlock with another deletion.
  */
@@ -86,51 +83,14 @@ async function cancelUpcomingBookings(tx: Database, { userId, now }: { userId: s
   return refundDue;
 }
 
-async function removeEverything(tx: Database, userId: string): Promise<void> {
+/**
+ * Takes the person out of their groups. Someone else runs a group they ran alone, and a group left
+ * empty is deleted.
+ */
+async function leaveGroups(tx: Database, userId: string): Promise<void> {
+  // Reads see the rows as they were before this statement, so the person still counts here.
   await tx.execute(sql`
-    with removed_bookings as (
-      delete from ${bookings} where ${bookings.userId} = ${userId}
-    ),
-    removed_notifications as (
-      delete from ${notifications} where ${notifications.userId} = ${userId}
-    ),
-    removed_host_messages as (
-      delete from ${hostMessages} where ${hostMessages.hostId} = ${userId}
-    ),
-    removed_payout_account as (
-      delete from ${hostPayoutAccounts} where ${hostPayoutAccounts.userId} = ${userId}
-    ),
-    removed_host_limits as (
-      delete from ${hostLimits} where ${hostLimits.userId} = ${userId}
-    ),
-    removed_picture as (
-      delete from ${profilePictures} where ${profilePictures.userId} = ${userId}
-    ),
-    removed_ban as (
-      delete from ${accountBans} where ${accountBans.userId} = ${userId}
-    ),
-    -- Payments are money records and stay, without who paid. Their bookings go above, so the link
-    -- goes here too: in one statement this update, not the foreign key's set null, decides the row.
-    anonymised_payments as (
-      update ${payments} set user_id = null, payer_email = null, booking_id = null where ${payments.userId} = ${userId}
-    ),
-    -- Reports they sent stay, so a paused event's evidence isn't lost, without who sent them (issue #85).
-    anonymised_reports as (
-      update ${eventReports} set reporter_id = null where ${eventReports.reporterId} = ${userId}
-    ),
-    -- Payouts are money records too (issue #82): they stay, without the host.
-    anonymised_payouts as (
-      update ${hostPayouts} set host_id = null where ${hostPayouts.hostId} = ${userId}
-    ),
-    -- The partner and its deal stay as Meda's business record; an admin can invite a new owner (MED-17).
-    removed_partner_membership as (
-      delete from ${organizationMembers} where ${organizationMembers.userId} = ${userId}
-    ),
-    removed_profile as (
-      delete from ${userProfiles} where ${userProfiles.userId} = ${userId}
-    ),
-    -- Reads see the rows as they were before this statement, so the person still counts here.
-    promoted as (
+    with promoted as (
       update ${groupMembers} set role = 'organizer'
       where (group_id, user_id) in (
         select distinct on (heir.group_id) heir.group_id, heir.user_id

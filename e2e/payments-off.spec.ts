@@ -39,14 +39,14 @@ test.describe("with new payments switched off", () => {
   test.beforeEach(() => setPayments(false));
   test.afterAll(async () => {
     await setPayments(true);
-    const { events, notifications, payments, userProfiles } = database.schema;
+    const { events, notifications, payments, users } = database.schema;
     if (paymentIds.length) await database.db.delete(payments).where(inArray(payments.id, paymentIds));
     if (eventIds.length) {
       await database.db.delete(payments).where(inArray(payments.eventId, eventIds));
       await database.db.delete(notifications).where(inArray(notifications.eventId, eventIds));
       await database.db.delete(events).where(inArray(events.id, eventIds));
     }
-    if (userIds.length) await database.db.delete(userProfiles).where(inArray(userProfiles.userId, userIds));
+    if (userIds.length) await database.db.delete(users).where(inArray(users.id, userIds));
     await database.close();
   });
 

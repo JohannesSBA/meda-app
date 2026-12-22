@@ -3,6 +3,7 @@ import { getTableColumns, getTableName, inArray, is, SQL } from "drizzle-orm";
 import { PgTable, type PgColumn } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
+import { person } from "@/lib/db/test-people";
 import { assertLocalDatabase, seedDatabase } from "@/lib/db/seeds";
 import { eventId } from "@/lib/db/seeds/events";
 import { partnerId } from "@/lib/db/seeds/partners";
@@ -94,7 +95,7 @@ describe("seedDatabase, run again", () => {
     const own = await createTestDb();
     try {
       await seedDatabase(own.db, NOW);
-      await own.db.insert(schema.userProfiles).values({ userId: "dev", name: "A developer" });
+      await own.db.insert(schema.users).values(person("dev", "A developer"));
       const [mine] = await own.db
         .insert(schema.events)
         .values({ title: "My own event", kind: "Meetup", venue: "Home", area: "Bole", latitude: 9, longitude: 38.7, startsAt: NOW, durationMinutes: 60, priceSantim: 0, capacity: 5, organizerId: "dev" })
