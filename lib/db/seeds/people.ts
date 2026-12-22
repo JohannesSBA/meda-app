@@ -51,7 +51,7 @@ export const people: SeedArea = {
     await db.insert(users).values(
       everyone.map((key) => {
         const joined = daysFrom(now, -PEOPLE[key].daysOnMeda);
-        return { id: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), emailVerified: true, createdAt: joined, updatedAt: joined };
+        return { id: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), emailVerified: true, role: key === "admin" ? ("admin" as const) : ("user" as const), createdAt: joined, updatedAt: joined };
       }),
     );
     const password = await hashPassword(TEST_PASSWORD);
@@ -68,7 +68,7 @@ export const people: SeedArea = {
       everyone.map((key) => {
         const joined = daysFrom(now, -PEOPLE[key].daysOnMeda);
         const terms = HOSTS.includes(key) ? { hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: joined } : {};
-        return { userId: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), isAdmin: key === "admin", createdAt: joined, updatedAt: joined, ...terms };
+        return { userId: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), createdAt: joined, updatedAt: joined, ...terms };
       }),
     );
 

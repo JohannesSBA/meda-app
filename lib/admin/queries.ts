@@ -2,7 +2,7 @@ import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import type { AdminAction, AdminTarget } from "@/lib/admin/rules";
 import type { Database } from "@/lib/db/client";
-import { accountBans, adminActions, events, hostLimits, hostPayoutAccounts, sessions, userProfiles, type AdminActionRow } from "@/lib/db/schema";
+import { accountBans, adminActions, events, hostLimits, hostPayoutAccounts, sessions, userProfiles, users, type AdminActionRow } from "@/lib/db/schema";
 import { cancelLockedEvent, type CancelEventResult } from "@/lib/events/manage";
 import { isUuid } from "@/lib/uuid";
 
@@ -79,7 +79,7 @@ async function accountRows(db: Database, where: SQL | undefined, limit: number):
       userId: userProfiles.userId,
       name: userProfiles.name,
       email: userProfiles.email,
-      isAdmin: userProfiles.isAdmin,
+      isAdmin: sql<boolean>`coalesce(${users.role} = 'admin', false)`,
       banReason: accountBans.reason,
       bannedAt: accountBans.bannedAt,
       bannedBy: accountBans.bannedBy,
@@ -90,6 +90,7 @@ async function accountRows(db: Database, where: SQL | undefined, limit: number):
       capsLiftedAt: hostLimits.capsLiftedAt,
     })
     .from(userProfiles)
+    .leftJoin(users, eq(users.id, userProfiles.userId))
     .leftJoin(accountBans, eq(accountBans.userId, userProfiles.userId))
     .leftJoin(hostPayoutAccounts, eq(hostPayoutAccounts.userId, userProfiles.userId))
     .leftJoin(hostLimits, eq(hostLimits.userId, userProfiles.userId))
@@ -222,9 +223,9 @@ export async function cancelEventAsAdmin(
   });
 }
 
-/** Authoritative, uncached authorization; absent profiles and absent ids never grant access. */
+/** Authoritative, uncached authorization; unknown people and absent ids never grant access. */
 export async function hasAdminAccess(db: Database, userId: string | null | undefined): Promise<boolean> {
   if (!userId) return false;
-  const [profile] = await db.select({ isAdmin: userProfiles.isAdmin }).from(userProfiles).where(eq(userProfiles.userId, userId));
-  return profile?.isAdmin === true;
+  const [person] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
+  return person?.role === "admin";
 }

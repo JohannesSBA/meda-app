@@ -236,6 +236,6 @@ E2E_IMAGE=meda-app npm run test:e2e
 
 ## Admin and feature flags locally
 
-After `npm run db:migrate`, sign in once, then make yourself an admin with the bootstrap in the
-[feature flag runbook](feature-flags.md#rollout-runbook) (step 2). Payments start off: turn on **Chapa payments** at
+Sign in as `admin@example.com` from the test data, or make your own account an admin with
+`npm run admin -- grant <email>`. Payments start off: turn on **Chapa payments** at
 `/admin/feature-flags` to try paid events.

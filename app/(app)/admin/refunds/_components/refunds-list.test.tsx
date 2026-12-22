@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, payments, userProfiles } from "@/lib/db/schema";
+import { events, payments, userProfiles, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
 // A real (in-memory) database with every migration applied, and whoever is signed in.
@@ -42,7 +42,8 @@ beforeEach(async () => {
   await db.delete(payments);
   await db.delete(events);
   await db.delete(userProfiles);
-  await db.insert(userProfiles).values({ userId: "admin-1", name: "Owner", isAdmin: true });
+  await db.delete(users);
+  await db.insert(users).values({ id: "admin-1", name: "Owner", email: "o@example.com", role: "admin" });
   signedInUser.mockResolvedValue({ id: "admin-1", name: "Owner", email: "o@example.com" });
 });
 

@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 
-it("backfills previously inactive Neon users as non-admins, including blank names", async () => {
+it("backfills previously inactive Neon users including blank names", async () => {
   const client = new PGlite();
   try {
     await client.exec(`CREATE SCHEMA neon_auth;
@@ -16,8 +16,8 @@ it("backfills previously inactive Neon users as non-admins, including blank name
     const db = drizzle({ client, schema });
     await migrate(db, { migrationsFolder: "./drizzle" });
     expect(await db.select().from(schema.userProfiles).orderBy(schema.userProfiles.userId)).toMatchObject([
-      { userId: "blank", name: "blank@example.com", isAdmin: false, createdAt: new Date("2026-01-02T00:00:00Z") },
-      { userId: "inactive", name: "Hana", isAdmin: false, createdAt: new Date("2026-01-01T00:00:00Z") },
+      { userId: "blank", name: "blank@example.com", createdAt: new Date("2026-01-02T00:00:00Z") },
+      { userId: "inactive", name: "Hana", createdAt: new Date("2026-01-01T00:00:00Z") },
     ]);
   } finally { await client.close(); }
 });

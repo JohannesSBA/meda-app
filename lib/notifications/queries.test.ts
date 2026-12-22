@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, notifications, organizationMembers, organizations, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, notifications, organizationMembers, organizations, users, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { canOpenEvent } from "@/lib/events/rules";
 import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
@@ -117,7 +117,7 @@ describe("notifications", () => {
   it("leaves out events the person can't open, by the same rule as the event page", async () => {
     const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Arena", dealAmountSantim: 500000, dealPeriod: "month" }).returning({ id: organizations.id });
     await db.insert(organizationMembers).values({ userId: "staff", organizationId, role: "staff" });
-    await db.insert(userProfiles).values({ userId: "admin", name: "Admin", isAdmin: true });
+    await db.insert(users).values({ id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
     await db.insert(bookings).values([
       { eventId, userId: "booked", spots: 1, status: "confirmed" },
       { eventId, userId: "holding", spots: 1, status: "pending", holdExpiresAt: new Date(NOW.getTime() + 60_000) },

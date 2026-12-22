@@ -218,6 +218,13 @@
       "when": 1797978661568,
       "tag": "0030_accounts_in_our_database",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797981810962,
+      "tag": "0031_admin_role_on_the_account",
+      "breakpoints": true
     }
   ]
 }

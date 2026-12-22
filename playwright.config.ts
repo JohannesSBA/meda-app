@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_ADMIN_ID, E2E_CRON_SECRET, E2E_DATABASE_URL } from "./e2e/database";
+import { E2E_CRON_SECRET, E2E_DATABASE_URL } from "./e2e/database";
 import { FAKE_CHAPA_URL } from "./e2e/fake-chapa";
 import { E2E_AUTH_SECRET } from "./e2e/session";
 
@@ -32,7 +32,6 @@ const APP_SETTINGS = {
   // Payments go to the fake Chapa started in e2e/global-setup.ts, never the real one.
   CHAPA_API_URL: FAKE_CHAPA_URL,
   // The admin refunds spec signs in as this id (e2e/admin-refunds.spec.ts).
-  ADMIN_USER_IDS: E2E_ADMIN_ID,
   CHAPA_SECRET_KEY: "CHASECK_TEST-e2e-placeholder",
   CHAPA_WEBHOOK_SECRET: "e2e-webhook-secret",
   APP_URL: BASE_URL,

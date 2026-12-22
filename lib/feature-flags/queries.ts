@@ -1,6 +1,6 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { featureFlagChanges, featureFlags, userProfiles } from "@/lib/db/schema";
+import { featureFlagChanges, featureFlags, users } from "@/lib/db/schema";
 import { FEATURE_KEYS, type FeatureKey } from "@/lib/feature-flags/rules";
 
 /** Idempotent migration/seed helper. Never overwrite an operator's choice. */
@@ -24,8 +24,8 @@ export async function listFlagChanges(db: Database, limit: number) {
 
 /** Holds the person's role row until the transaction ends, so a revocation can't slip in before its write. */
 export async function lockAdminRole(tx: Database, userId: string): Promise<boolean> {
-  const [profile] = await tx.select({ isAdmin: userProfiles.isAdmin }).from(userProfiles).where(eq(userProfiles.userId, userId)).for("share");
-  return profile?.isAdmin === true;
+  const [person] = await tx.select({ role: users.role }).from(users).where(eq(users.id, userId)).for("share");
+  return person?.role === "admin";
 }
 
 /** Holds the flag row until the transaction ends, so competing changes run one after the other. */

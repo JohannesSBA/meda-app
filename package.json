@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "docker:up": "docker compose up --build --detach --wait",
     "docker:check": "bash scripts/check-image.sh",
+    "admin": "tsx scripts/admin.ts",
     "db:up": "docker compose up --detach --wait postgres",
     "db:down": "docker compose down",
     "db:reset": "docker compose down --volumes && docker compose up --detach --wait postgres",

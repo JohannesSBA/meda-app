@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, events, groupMembers, groups, hostMessages, organizations, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, bookings, eventReports, events, groupMembers, groups, hostMessages, organizations, userProfiles, users, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
 // A real (in-memory) database with every migration applied, and whoever is signed in.
@@ -335,7 +335,7 @@ describe("EventDetails", () => {
   it("hides a private event from everyone but guests who booked and admins, in its metadata too (MED-19)", async () => {
     const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
     const [{ id }] = await db.insert(events).values({ ...game, organizationId, visibility: "private" }).returning({ id: events.id });
-    await db.insert(userProfiles).values({ userId: "admin", name: "Admin", isAdmin: true });
+    await db.insert(users).values({ id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
     await db.insert(bookings).values({ eventId: id, userId: "guest", spots: 1, status: "confirmed" });
     const metadata = () => generateMetadata({ params: Promise.resolve({ eventId: id }), searchParams: Promise.resolve({}) });
 

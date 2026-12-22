@@ -5,7 +5,7 @@ import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
 import { listEventsInArea, listHappeningSoon, searchEvents } from "@/lib/events/queries";
 import type { EventVisibility } from "@/lib/events/visibility";
-import { bookings, events, notifications, organizationMembers, organizations, userProfiles } from "@/lib/db/schema";
+import { bookings, events, notifications, organizationMembers, organizations, userProfiles, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addGalleryPicture, canEditGallery, detachGalleryPicture, setGalleryCover } from "@/lib/pictures/queries";
 
@@ -61,6 +61,7 @@ beforeEach(async () => {
   await db.delete(events);
   await db.delete(organizations);
   await db.delete(userProfiles);
+  await db.delete(users);
   const deal = { dealAmountSantim: 500_000, dealPeriod: "month" } as const;
   const [bole, other] = await db.insert(organizations).values([{ ...deal, name: "Bole pitch" }, { ...deal, name: "Other" }]).returning({ id: organizations.id });
   organizationId = bole.id;
@@ -240,7 +241,7 @@ describe("who can see a partner's event (MED-19)", () => {
 
   it("can't be opened, booked or reported by outsiders while private", async () => {
     const eventId = await staffEvent("private");
-    await db.insert(userProfiles).values({ userId: "admin", name: "Admin", isAdmin: true });
+    await db.insert(users).values({ id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
     for (const id of [null, ...OUTSIDERS]) expect(await canOpen(eventId, id)).toBe(false);
     for (const id of ["owner", "colleague", "admin"]) expect(await canOpen(eventId, id)).toBe(true);
     expect(await book(eventId, "guest")).toEqual({ ok: false, reason: "not-found" });

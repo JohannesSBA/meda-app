@@ -1,13 +1,3 @@
-/**
- * Legacy admin ids for the explicit one-time MED-6 bootstrap only. Runtime authorization reads
- * user_profiles.is_admin; changing this environment variable never grants runtime access.
- */
-type Env = Record<string, string | undefined>;
-
-export function readAdminIds(env: Env = process.env): ReadonlySet<string> {
-  return new Set((env.ADMIN_USER_IDS ?? "").split(/[\s,]+/).filter(Boolean));
-}
-
 /** Everything an admin can do that goes in the audit log (issue #80). */
 export const ADMIN_ACTIONS = [
   "ban",

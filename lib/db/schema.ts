@@ -523,7 +523,7 @@ export type EventReportRow = typeof eventReports.$inferSelect;
 
 /**
  * Everyone with an account: what they sign in with (docs/adr/0002). Better Auth reads and writes
- * this table and the three below it (lib/auth/create-auth.ts).
+ * this table (all but the role) and the three below it (lib/auth/create-auth.ts).
  */
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -534,9 +534,11 @@ export const users = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   /** Address of their profile picture; null shows initials. */
   image: text("image"),
+  /** Admins run Meda from /admin. Only `npm run admin` changes it; no page or action does. */
+  role: text("role", { enum: ["user", "admin"] }).notNull().default("user"),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
+}, (table) => [check("users_role_known", sql`${table.role} in ('user', 'admin')`)]);
 
 /** One row per signed-in browser, read on every request. Deleting the row signs that browser out. */
 export const sessions = pgTable(
@@ -610,8 +612,6 @@ export const userProfiles = pgTable(
     /** Their id in `users`. */
     userId: text("user_id").primaryKey(),
     name: text("name").notNull(),
-    /** Meda authorization; changed only through trusted operator tooling (MED-6). */
-    isAdmin: boolean("is_admin").notNull().default(false),
     /** Where to email them about events they booked (changes, cancellations); null until they book. */
     email: text("email"),
     /**
@@ -725,12 +725,6 @@ export const hostPayouts = pgTable(
 
 export type HostPayoutRow = typeof hostPayouts.$inferSelect;
 
-/** One-time operator cutovers; prevents a bootstrap rerun from restoring revoked admins. */
-export const adminIdentityBootstrap = pgTable("admin_identity_bootstrap", {
-  key: text("key").primaryKey(),
-  completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }).notNull(),
-});
-
 /** Global state; absent rows are disabled. Register through reviewed migrations, never through client input. */
 export const featureFlags = pgTable("feature_flags", {
   key: text("key").primaryKey(),
@@ -743,7 +737,7 @@ export const featureFlags = pgTable("feature_flags", {
 export const featureFlagChanges = pgTable("feature_flag_changes", {
   id: uuid("id").primaryKey().defaultRandom(),
   key: text("key").notNull().references(() => featureFlags.key),
-  actorId: text("actor_id").references(() => userProfiles.userId, { onDelete: "set null" }),
+  actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
   oldEnabled: boolean("old_enabled").notNull(),
   newEnabled: boolean("new_enabled").notNull(),
   version: integer("version").notNull(),
