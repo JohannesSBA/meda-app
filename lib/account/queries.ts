@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { accountBans, featureFlagChanges, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 import { markRefundDue } from "@/lib/payments/queries";
 
 /**
@@ -37,6 +37,7 @@ export async function deleteAccountData(db: Database, { userId, now }: { userId:
       for update
     `);
     const refundDue = await cancelUpcomingBookings(tx, { userId, now });
+    await tx.update(featureFlagChanges).set({ actorId: null }).where(eq(featureFlagChanges.actorId, userId));
     await removeEverything(tx, userId);
     // An admin who verified groups leaves: the groups stay verified, without who did it (issue #79).
     // Its own statement, after the deletes, so it never touches a row they just removed.

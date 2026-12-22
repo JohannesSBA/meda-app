@@ -183,6 +183,13 @@
       "when": 1797954174862,
       "tag": "0025_database_admin_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797959592459,
+      "tag": "0026_feature_flags",
+      "breakpoints": true
     }
   ]
 }

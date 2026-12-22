@@ -264,6 +264,11 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - Dates, prices and event types translate too: pass the locale to `formatEtb`/`formatShortDate`/… (`lib/format.ts`) and use `kindName`/`categoryName` (`lib/events/categories.ts`). Shared sync components (`EventSummary`, `Pager`) and small helpers take a `locale` prop instead of becoming async. Emails stay English for now.
 - Tests render in English: `vitest.setup.ts` mocks `getLocale`; set `vi.mocked(getLocale).mockResolvedValue("am")` or wrap a client component in `<LocaleProvider locale="am">` to test Amharic.
 
+**Feature flags (MED-7 onward)**
+- `lib/feature-flags/rules.ts` is the reviewed registry. Add a stable key and migration; all new flags start disabled. `registerFeatureFlags` inserts missing rows without overwriting operator choices.
+- `feature_flags` holds global boolean state plus monotonic versions; `feature_flag_changes` retains transactional history and anonymizes deleted actors in `deleteAccountData`.
+- Open implementation PRs ready for review (never draft), stacked on their actual dependency branch. Use the exact Linear branch for each issue; include the parent PR and merge order in descriptions.
+
 **Admin identity (MED-6)**
 - Runtime authorization is the uncached async `isAdmin` in `lib/admin/access.ts`, backed by `user_profiles.is_admin` (false by default). Always await it. Admin account rows carry `isAdmin` for display; every mutation rechecks access server-side.
 - `ADMIN_USER_IDS` is only input for the explicit one-time `scripts/bootstrap-admin-identity.ts --apply` cutover, never a runtime grant. The transactional `admin_identity_bootstrap` marker prevents reruns from restoring revoked admins. Apply migrations and run the bootstrap against the intended database before deploying the database-only checks.
