@@ -71,7 +71,7 @@ export const SECURITY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "Admin tools are open only to a short list of Meda staff; everyone else gets a page that says it doesn't exist. Every admin action is recorded, admins can't ban or delete other admins, and deleting an account or an event needs its name typed first.",
+          text: "Admin tools are open only to a short list of Meda staff; everyone else gets a page that says it doesn't exist. Only database-authorized admins can change feature flags; users cannot grant themselves administrator access through their profile. Every admin action is recorded, admins can't ban or delete other admins, and deleting an account or an event needs its name typed first.",
         },
       ],
     },

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { banAccountAction, changeHostSellingAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } from "@/app/(app)/admin/actions";
 import type { HostSellingChange } from "@/lib/hosts/service";
 import { ActionButton } from "@/components/ui/action-button";
+import { FEATURE_FLAGS_COPY } from "@/lib/feature-flags-copy";
 import { ADMIN_COPY, ADMIN_DONE_NOTICES, parseAdminNotice } from "@/lib/admin-copy";
 import type { AdminAccount, AdminEvent, AdminLogEntry } from "@/lib/admin/queries";
 import { ADMIN_REASON_MAX } from "@/lib/admin/rules";
@@ -242,6 +243,7 @@ export async function AdminOverview({ searchParams }: { searchParams: Promise<Re
 
   return (
     <div className="grid gap-10">
+      <Link href={ADMIN_ROUTES.featureFlags} className={LINK}>{FEATURE_FLAGS_COPY[locale].title}</Link>
       <form role="search" action={ADMIN_ROUTES.home} className="flex flex-wrap items-end gap-3">
         <label className="grid min-w-0 flex-1 basis-64 gap-1 text-base font-medium">
           {copy.search}
