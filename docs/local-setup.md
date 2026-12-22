@@ -11,8 +11,8 @@ walks through them in the order you need them.
 | Tool | Why | Install |
 |---|---|---|
 | Node.js 22+ and npm | Runs the app | `brew install node` |
-| Docker Desktop | Local Postgres (optional, see step 3) | [docker.com](https://www.docker.com/products/docker-desktop/) |
-| Mailpit | Catches every email the app sends locally | `brew install mailpit` |
+| Docker Desktop | Local Postgres (step 3), Mailpit and the production image (step 13) | [docker.com](https://www.docker.com/products/docker-desktop/) |
+| Mailpit | Catches every email the app sends locally | `docker compose up --detach mailpit`, or `brew install mailpit` |
 | cloudflared | Optional: sign-up codes in Mailpit (step 6) | `brew install cloudflared` |
 
 ```bash
@@ -186,14 +186,14 @@ about 3,000 credits a day (a credit is 4 tiles, so roughly 12,000 tiles a day); 
 outgrows that.
 
 1. Sign up at https://myprojects.geoapify.com and create a project called Meda.
-2. Copy its API key into `NEXT_PUBLIC_GEOAPIFY_API_KEY` in Vercel (Production and Preview).
+2. Copy its API key into `GEOAPIFY_API_KEY` in Vercel (Production and Preview).
 3. In the project's API key settings, restrict the key to Meda's domains (and Vercel preview domains if you
    want maps there). The key is public: every visitor's browser sends it with each tile request, so the
    restriction is what stops other sites from using up Meda's credits.
 4. Redeploy. The map now credits "Powered by Geoapify", which Geoapify's terms require.
 
-To use another tile server instead, set `NEXT_PUBLIC_MAP_TILE_URL` (it wins over the Geoapify key) and
-`NEXT_PUBLIC_MAP_TILE_ATTRIBUTION`.
+To use another tile server instead, set `MAP_TILE_URL` (it wins over the Geoapify key) and
+`MAP_TILE_ATTRIBUTION`.
 
 ## 10. Pictures (Neon object storage)
 
@@ -247,6 +247,33 @@ Then add the production domain as a trusted origin in Neon Auth, and run the mig
 The workflow `.github/workflows/end-lapsed-holds.yml` calls `<APP_URL>/api/cron/end-lapsed-holds` every 5 minutes
 (§8). Add the repository secrets `APP_URL` (production address) and `CRON_SECRET` (same value as in Vercel) under
 GitHub → Settings → Secrets and variables → Actions; until both exist each run skips.
+
+## 13. The production image
+
+What goes live is one Docker image (`Dockerfile`). To run it on your machine with its own Postgres and Mailpit:
+
+```bash
+npm run docker:up     # builds the image and starts app, postgres and mailpit
+npm run db:seed       # optional: test data
+open http://localhost:3000
+```
+
+It reads the same `.env` as `npm run dev`, with the database, Mailpit and picture storage pointed at the containers.
+Set `APP_PORT`, `POSTGRES_PORT` or `MAILPIT_PORT` if 3000, 5432 or 8025 is taken, for example by `npm run dev` or
+your own Mailpit. `npm run db:down` stops everything. For daily work use `npm run dev`: the image has no live reload.
+
+The container applies new migrations before the server starts. If one fails, the server doesn't start, so a deploy
+keeps the old version running. While a deploy switches over, the old version runs against the new tables, so a
+migration must work with both: to remove a column, stop using it in one release and drop it in the next.
+
+`npm run docker:check` checks a built image: a first start on an empty database, two starting at once, and a broken
+migration. To run the browser tests against the image instead of `npm run build` (Linux only, it uses the host's network):
+
+```bash
+docker build --tag meda-app .
+npm run db:up
+E2E_IMAGE=meda-app npm run test:e2e
+```
 
 ## Troubleshooting
 

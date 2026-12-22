@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
 import * as schema from "@/lib/db/schema";
 
 /**
@@ -21,6 +21,30 @@ export function assertTestDatabase(url: string): void {
   if (hostname.endsWith(".neon.tech")) throw new Error(`E2E_DATABASE_URL points at Neon (${hostname}); use a local Postgres`);
   if (!pathname.slice(1).includes("e2e")) {
     throw new Error(`E2E_DATABASE_URL's database name must contain "e2e" so tests never write to a real one (got ${pathname.slice(1)})`);
+  }
+}
+
+/** Creates the e2e database if this Postgres doesn't have it yet. */
+export async function ensureTestDatabase(): Promise<void> {
+  assertTestDatabase(E2E_DATABASE_URL);
+  const admin = new URL(E2E_DATABASE_URL);
+  const name = admin.pathname.slice(1);
+  admin.pathname = "/postgres";
+  const client = new Client({ connectionString: admin.toString() });
+  try {
+    await client.connect();
+  } catch (error) {
+    throw new Error(
+      `End-to-end tests need Postgres at ${admin.host}. Start it with \`npm run db:up\` (or set E2E_DATABASE_URL).`,
+      { cause: error },
+    );
+  }
+  try {
+    const { rowCount } = await client.query("select 1 from pg_database where datname = $1", [name]);
+    // The name was checked by assertTestDatabase and is quoted as an identifier.
+    if (!rowCount) await client.query(`create database "${name.replaceAll('"', '""')}"`);
+  } finally {
+    await client.end();
   }
 }
 

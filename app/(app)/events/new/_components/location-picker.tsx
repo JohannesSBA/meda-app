@@ -7,7 +7,7 @@ import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { DEFAULT_MAP_CENTER } from "@/lib/events/new-event";
-import { MAP_TILES } from "@/lib/maps/tiles";
+import type { MapTiles } from "@/lib/maps/tiles";
 
 
 type Pin = { latitude: string; longitude: string };
@@ -17,12 +17,13 @@ type Pin = { latitude: string; longitude: string };
  * Leaflet loads only on this screen and only after the form is on screen, so it never
  * delays the page. The coordinates are plain inputs, so the form also works without the map.
  */
-export function LocationPicker({ defaultValue, error }: { defaultValue: Pin; error?: string }) {
+export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles; defaultValue: Pin; error?: string }) {
   const copy = EVENT_FORM_COPY[useLocale()];
   const [pin, setPin] = useState<Pin>(defaultValue);
   const [status, setStatus] = useState<"idle" | "locating" | "failed">("idle");
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
+  const tileSource = useRef(tiles);
   const initial = useRef(defaultValue);
   const place = useRef<(latitude: number, longitude: number) => void>(() => {});
 
@@ -34,7 +35,7 @@ export function LocationPicker({ defaultValue, error }: { defaultValue: Pin; err
       // The brand colour from app/globals.css, so the pin follows light and dark mode.
       const clay = getComputedStyle(document.documentElement).getPropertyValue("--clay").trim();
       const created = L.map(container.current, { zoomControl: true }).setView([start.latitude, start.longitude], 14);
-      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom, referrerPolicy: MAP_TILES.referrerPolicy }).addTo(created);
+      L.tileLayer(tileSource.current.url, { attribution: tileSource.current.attribution, maxZoom: tileSource.current.maxZoom, referrerPolicy: tileSource.current.referrerPolicy }).addTo(created);
       // A drawn circle, so no marker image files need bundling.
       const dot = L.circleMarker([start.latitude, start.longitude], { radius: 10, weight: 3, color: clay, fillOpacity: 0.6 });
       place.current = (latitude, longitude) => {
