@@ -40,7 +40,8 @@ const en = {
   event: { back: "All events", notFound: { title: "This event isn't yours", body: "It may belong to someone else, or it doesn't exist." } },
   newEvent: {
     title: "Add an event",
-    intro: "Set the time, place, price and spots. People can find and book it as soon as you publish.",
+    intro: "Set the time, place, price and spots, and choose who can see it.",
+    submit: { idle: "Add event", pending: "Adding…" },
     refusals: {
       paused: "Meda has paused this account, so you can't add events.",
       "no-owner": "This account has no owner right now. Ask Meda to invite one, then add events.",
@@ -141,7 +142,8 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   event: { back: "ሁሉም ዝግጅቶች", notFound: { title: "ይህ ዝግጅት የእርስዎ አይደለም", body: "የሌላ ሰው ሊሆን ይችላል፣ ወይም የለም።" } },
   newEvent: {
     title: "ዝግጅት ይጨምሩ",
-    intro: "ሰዓቱን፣ ቦታውን፣ ዋጋውን እና የቦታዎችን ብዛት ያስገቡ። እንዳተሙት ሰዎች ማግኘትና ቦታ መያዝ ይችላሉ።",
+    intro: "ሰዓቱን፣ ቦታውን፣ ዋጋውን እና የቦታዎችን ብዛት ያስገቡ፤ ማን ማየት እንደሚችልም ይምረጡ።",
+    submit: { idle: "ዝግጅት ጨምር", pending: "በመጨመር ላይ…" },
     refusals: {
       paused: "Meda ይህን መለያ ለጊዜው ስላቆመው ዝግጅቶችን መጨመር አይችሉም።",
       "no-owner": "ይህ መለያ አሁን ባለቤት የለውም። Meda አንድ እንዲጋብዝ ይጠይቁ፣ ከዚያ ዝግጅቶችን ይጨምሩ።",

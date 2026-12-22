@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
+import { listEventsInArea, listHappeningSoon, searchEvents } from "@/lib/events/queries";
+import type { EventVisibility } from "@/lib/events/visibility";
 import { bookings, events, notifications, organizationMembers, organizations, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { canEditGallery } from "@/lib/pictures/queries";
@@ -18,7 +20,7 @@ vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unk
 vi.mock("@/lib/email/app-sender", () => ({ appEmailSender: () => undefined }));
 vi.stubEnv("TICKET_SIGNING_SECRET", "a-ticket-secret-that-is-long-enough-123");
 
-const { cancelEvent, hostEvent, loadEventDetails, loadHostCard, loadManageView, messageGuests, saveEventEdit } = await import("@/lib/events/service");
+const { cancelEvent, hostEvent, loadCanOpenEvent, loadEventDetails, loadHostCard, loadManageView, messageGuests, saveEventEdit } = await import("@/lib/events/service");
 const { checkInGuest, loadCheckInList } = await import("@/lib/tickets/service");
 const { reportEvent } = await import("@/lib/reports/service");
 
@@ -43,8 +45,8 @@ const host = (id: string, extra: object = {}) => hostEvent({ host: { id, name: `
 const pause = (pausedAt: Date | null) => db.update(organizations).set({ pausedAt }).where(eq(organizations.id, organizationId));
 const book = (eventId: string, id: string) => reserveSpots(db, { eventId, user: { id, name: id }, spots: 1, now: NOW });
 
-async function staffEvent(): Promise<string> {
-  const result = await host("staff");
+async function staffEvent(visibility: EventVisibility = "public"): Promise<string> {
+  const result = await host("staff", { visibility });
   if (!result.ok) throw new Error(`hostEvent refused: ${result.reason}`);
   return result.eventId;
 }
@@ -74,7 +76,7 @@ describe("adding a partner's event", () => {
   it("belongs to the partner with its owner as organizer, whoever adds it", async () => {
     const eventId = await staffEvent();
     const [row] = await db.select().from(events).where(eq(events.id, eventId));
-    expect(row).toMatchObject({ organizationId, organizerId: "owner" });
+    expect(row).toMatchObject({ organizationId, organizerId: "owner", visibility: "public" });
     expect(await loadHostCard("owner", organizationId)).toMatchObject({ name: "Bole pitch", eventsHosted: 0 });
   });
 
@@ -158,4 +160,64 @@ it("takes no new bookings while the partner is paused, but still admits guests a
   expect(await checkInGuest({ eventId, hostId: "staff", ticket: { bookingId }, now: NOW })).toMatchObject({ ok: true });
   await pause(null);
   expect(await book(eventId, "late")).toMatchObject({ ok: true });
+});
+
+describe("who can see a partner's event (MED-19)", () => {
+  const visibilityOf = async (eventId: string) => (await db.select().from(events).where(eq(events.id, eventId)))[0].visibility;
+  const canOpen = async (eventId: string, userId: string | null) => {
+    const [event] = await db.select().from(events).where(eq(events.id, eventId));
+    return loadCanOpenEvent(event, userId);
+  };
+  const AREA = { south: 8, north: 10, west: 38, east: 39 };
+  const listed = async () => [
+    (await searchEvents(db, { query: "", page: 1, now: NOW })).items.length,
+    (await listEventsInArea(db, { bounds: AREA, now: NOW, limit: 10 })).length,
+    (await listHappeningSoon(db, { userId: "guest", now: NOW, limit: 10 })).length,
+  ];
+
+  it("starts private unless the partner chose otherwise, while everyone else's stay public", async () => {
+    const quiet = await host("staff");
+    const regular = await host("regular", { asPartner: false, visibility: "private" });
+    if (!quiet.ok || !regular.ok) throw new Error("expected both to be added");
+    expect(await visibilityOf(quiet.eventId)).toBe("private");
+    expect(await visibilityOf(regular.eventId)).toBe("public");
+    await saveEventEdit({ eventId: regular.eventId, hostId: "regular", input, visibility: "private", now: NOW });
+    expect(await visibilityOf(regular.eventId)).toBe("public");
+    // The database holds the line too.
+    await expect(db.update(events).set({ visibility: "link" }).where(eq(events.id, regular.eventId))).rejects.toThrow();
+  });
+
+  it("lists only public events in search, on the map and on the dashboard", async () => {
+    const eventId = await staffEvent("private");
+    expect(await listed()).toEqual([0, 0, 0]);
+    await saveEventEdit({ eventId, hostId: "staff", input, visibility: "link", now: NOW });
+    expect(await listed()).toEqual([0, 0, 0]);
+    await saveEventEdit({ eventId, hostId: "staff", input, visibility: "public", now: NOW });
+    expect(await listed()).toEqual([1, 1, 1]);
+    // An edit that doesn't say leaves it as it was.
+    await saveEventEdit({ eventId, hostId: "staff", input, now: NOW });
+    expect(await visibilityOf(eventId)).toBe("public");
+  });
+
+  it("can't be opened, booked or reported by outsiders while private", async () => {
+    const eventId = await staffEvent("private");
+    await db.insert(userProfiles).values({ userId: "admin", name: "Admin", isAdmin: true });
+    for (const id of [null, ...OUTSIDERS]) expect(await canOpen(eventId, id)).toBe(false);
+    for (const id of ["owner", "colleague", "admin"]) expect(await canOpen(eventId, id)).toBe(true);
+    expect(await book(eventId, "guest")).toEqual({ ok: false, reason: "not-found" });
+    const report = { userId: "guest", name: "Guest", eventId, reason: "fake", note: "", now: NOW, policy: { pauseThreshold: 3, perDay: 5 } };
+    expect(await reportEvent(report)).toEqual({ ok: false, reason: "not-found" });
+  });
+
+  it("books from its link, and stays open to guests who booked once it turns private", async () => {
+    const eventId = await staffEvent("link");
+    expect(await canOpen(eventId, null)).toBe(true);
+    expect(await book(eventId, "guest")).toMatchObject({ ok: true });
+    await saveEventEdit({ eventId, hostId: "staff", input, visibility: "private", now: NOW });
+    expect(await canOpen(eventId, "guest")).toBe(true);
+    expect(await canOpen(eventId, "late")).toBe(false);
+    expect(await book(eventId, "late")).toEqual({ ok: false, reason: "not-found" });
+    await cancelEvent({ eventId, hostId: "staff", now: NOW });
+    expect(await canOpen(eventId, "guest")).toBe(true);
+  });
 });

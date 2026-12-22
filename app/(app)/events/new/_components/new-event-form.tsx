@@ -8,6 +8,7 @@ import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { categoryName, EVENT_CATEGORIES, kindName } from "@/lib/events/categories";
+import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibility";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { NEW_EVENT_LIMITS, type NewEventField, type NewEventFormState } from "@/lib/events/new-event";
 
@@ -23,6 +24,8 @@ type NewEventFormProps = {
   submitLabels?: { idle: string; pending: string };
   /** The group this is a game of, when an organizer schedules one from the group's page (issue #34). */
   group?: { id: string; name: string };
+  /** Who the event is shown to, for a partner's events only (MED-19): the choice isn't offered without it. */
+  visibility?: EventVisibility;
 };
 
 /** Props an input needs to show its label, hint and error together. */
@@ -51,10 +54,35 @@ function FieldMessage({ field, state, hint }: { field: NewEventField; state: New
 }
 
 /**
+ * Who can see a partner's event. Keyed by `initial` where it's used, so React's form reset after an
+ * action lands on the choice just sent; the state keeps radios from slipping back to it on the next pick.
+ */
+function VisibilityChoice({ initial }: { initial: EventVisibility }) {
+  const [chosen, setChosen] = useState(initial);
+  const copy = EVENT_FORM_COPY[useLocale()].visibility;
+  return (
+    <fieldset className="grid gap-1 border-t border-rule pt-6">
+      <legend className="float-left text-lg font-semibold">{copy.legend}</legend>
+      {EVENT_VISIBILITIES.map((option) => (
+        <label key={option} className="flex items-start gap-3 py-2 text-base">
+          <input type="radio" name="visibility" value={option} checked={option === chosen} onChange={() => setChosen(option)} aria-describedby={`visibility-${option}-hint`} className="mt-1 size-5 shrink-0 accent-clay" />
+          <span className="grid gap-0.5">
+            <span className="font-medium">{copy.options[option].label}</span>
+            <span id={`visibility-${option}-hint`} className="text-sm text-muted">
+              {copy.options[option].hint}
+            </span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/**
  * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
  * server. Also the host's edit form, started from `initial`.
  */
-export function NewEventForm({ action, minDate, initial, submitLabels, group }: NewEventFormProps) {
+export function NewEventForm({ action, minDate, initial, submitLabels, group, visibility }: NewEventFormProps) {
   const locale = useLocale();
   const copy = EVENT_FORM_COPY[locale];
   const [state, formAction, isPending] = useActionState(action, null);
@@ -207,6 +235,8 @@ export function NewEventForm({ action, minDate, initial, submitLabels, group }: 
           </label>
         </fieldset>
       ) : null}
+
+      {visibility ? <VisibilityChoice key={state?.visibility ?? visibility} initial={state?.visibility ?? visibility} /> : null}
 
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? (submitLabels?.pending ?? copy.submitting) : (submitLabels?.idle ?? copy.submit)}

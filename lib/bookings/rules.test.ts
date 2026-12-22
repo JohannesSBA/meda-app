@@ -10,6 +10,7 @@ const event = {
   capacity: 10,
   cancelledAt: null,
   membersOnly: false,
+  visibility: "public" as const,
 };
 const base = { event, taken: 0, existing: null, userId: "player", spots: 2, now: NOW };
 
@@ -46,6 +47,17 @@ describe("decideBooking", () => {
 
   it("refuses cancelled events", () => {
     expect(decideBooking({ ...base, event: { ...event, cancelledAt: NOW } })).toEqual({ ok: false, reason: "cancelled" });
+  });
+
+  it("takes no bookings for a private event, and tells only its own people and its guests that it exists (MED-19)", () => {
+    const hidden = { ...event, organizationId: "bole", visibility: "private" as const };
+    expect(decideBooking({ ...base, event: hidden })).toEqual({ ok: false, reason: "not-found" });
+    // Not even that it was cancelled.
+    expect(decideBooking({ ...base, event: { ...hidden, cancelledAt: NOW } })).toEqual({ ok: false, reason: "not-found" });
+    expect(decideBooking({ ...base, event: hidden, existing: { status: "cancelled", holdExpiresAt: null } })).toEqual({ ok: false, reason: "not-found" });
+    expect(decideBooking({ ...base, event: hidden, existing: { status: "confirmed", holdExpiresAt: null } })).toEqual({ ok: false, reason: "already-booked" });
+    expect(decideBooking({ ...base, event: hidden, organizationId: "bole" })).toEqual({ ok: false, reason: "host" });
+    expect(decideBooking({ ...base, event: { ...hidden, visibility: "link" } }).ok).toBe(true);
   });
 
   it("lets only group members book a members-only game", () => {

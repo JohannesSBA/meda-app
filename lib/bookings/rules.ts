@@ -55,7 +55,7 @@ export function decideBooking({
   spots,
   now,
 }: {
-  event: (Pick<EventRow, "organizerId" | "organizationId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly"> & { hostBanned?: boolean; partnerPaused?: boolean; salesPausedAt?: Date | null; reviewHeldAt?: Date | null }) | null;
+  event: (Pick<EventRow, "organizerId" | "organizationId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly" | "visibility"> & { hostBanned?: boolean; partnerPaused?: boolean; salesPausedAt?: Date | null; reviewHeldAt?: Date | null }) | null;
   taken: number;
   existing: BookingState | null;
   userId: string;
@@ -68,9 +68,13 @@ export function decideBooking({
 }): BookingDecision {
   if (!userId) throw new Error("decideBooking needs the person's id");
   if (!event || event.hostBanned) return { ok: false, reason: "not-found" };
+  const runsIt = runsEvent(event, { userId, organizationId });
+  const isBooked = existing !== null && isLiveBooking(existing, now);
+  // A private event (MED-19) takes no bookings on Meda, and outsiders aren't told it exists.
+  if (event.visibility === "private" && !runsIt && !isBooked) return { ok: false, reason: "not-found" };
   if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (hasStarted(event, now)) return { ok: false, reason: "started" };
-  if (runsEvent(event, { userId, organizationId })) return { ok: false, reason: "host" };
+  if (runsIt) return { ok: false, reason: "host" };
   // Guests reported the event (issue #85): no new spots until an admin looks.
   if (event.salesPausedAt) return { ok: false, reason: "sales-paused" };
   // A red flag sent the event to an admin (issue #86): it isn't on sale until one clears it.
@@ -78,7 +82,7 @@ export function decideBooking({
   // An admin paused the partner (MED-18): guests who booked keep their spots, but nobody new can.
   if (event.partnerPaused) return { ok: false, reason: "partner-paused" };
   if (event.membersOnly && !isGroupMember) return { ok: false, reason: "members-only" };
-  if (existing && isLiveBooking(existing, now)) return { ok: false, reason: "already-booked" };
+  if (isBooked) return { ok: false, reason: "already-booked" };
   if (!Number.isInteger(spots) || spots < 1 || spots > MAX_SPOTS_PER_BOOKING) return { ok: false, reason: "invalid-spots" };
   const left = Math.max(0, event.capacity - taken);
   if (spots > left) return { ok: false, reason: "not-enough-spots", spotsLeft: left };

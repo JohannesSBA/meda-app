@@ -130,6 +130,44 @@ test.describe("partners", () => {
     await staff.page.getByRole("button", { name: "Save changes" }).click();
     await expect.poll(async () => (await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].title).toBe(`${title} moved`);
 
+    // Hidden, shared by link, then listed (MED-19). It was seeded public.
+    const visitorContext = await browser.newContext();
+    const visitor = await visitorContext.newPage();
+    const inSearch = visitor.getByRole("link", { name: `${title} moved` });
+    const mapHasIt = async () => (await (await visitor.request.get("/api/events/in-area?bbox=38,8,39,10")).text()).includes(eventId);
+    const showTo = async (choice: string, stored: string) => {
+      await staff.page.getByRole("radio", { name: choice }).check();
+      await staff.page.getByRole("button", { name: "Save changes" }).click();
+      await expect.poll(async () => (await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].visibility).toBe(stored);
+    };
+    await showTo("Private", "private");
+    await expect(staff.page.getByText(/^This event is private/)).toBeVisible();
+    await visitor.goto(`/events/${eventId}`);
+    await expect(visitor.getByRole("heading", { name: "We couldn't find that event" })).toBeVisible();
+    await expect(visitor).not.toHaveTitle(new RegExp(tag));
+    await visitor.goto(`/events?q=${tag}`);
+    await expect(visitor.getByRole("main")).toBeVisible();
+    await expect(inSearch).toHaveCount(0);
+    expect(await mapHasIt()).toBe(false);
+
+    await showTo("Link only", "link");
+    await expect(staff.page.getByLabel("Event link")).toHaveValue(new RegExp(`/events/${eventId}$`));
+    await visitor.goto(`/events/${eventId}`);
+    await expect(visitor.getByRole("link", { name: "Sign in to book" })).toBeVisible();
+    await visitor.goto(`/events?q=${tag}`);
+    await expect(inSearch).toHaveCount(0);
+    expect(await mapHasIt()).toBe(false);
+
+    await showTo("Public", "public");
+    await visitor.reload();
+    await expect(inSearch).toBeVisible();
+    expect(await mapHasIt()).toBe(true);
+    await visitorContext.close();
+
+    // The form for a new one starts private.
+    await staff.page.goto("/partner/events/new");
+    await expect(staff.page.getByRole("radio", { name: "Private" })).toBeChecked();
+
     // Paused by an admin: nothing new, but guests already booked can still come in.
     await db.update(schema.organizations).set({ pausedAt: new Date() }).where(eq(schema.organizations.id, organizationId));
     await staff.page.goto("/partner/events");

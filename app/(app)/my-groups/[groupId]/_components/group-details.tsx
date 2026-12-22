@@ -15,7 +15,7 @@ import {
   resetInviteAction,
 } from "@/app/(app)/my-groups/[groupId]/actions";
 import { EditGroupFields } from "@/app/(app)/my-groups/[groupId]/_components/edit-group-fields";
-import { InviteLink } from "@/app/(app)/my-groups/[groupId]/_components/invite-link";
+import { CopyLink } from "@/components/ui/copy-link";
 import { NoticeForm } from "@/app/(app)/my-groups/[groupId]/_components/notice-form";
 import { actionClassName } from "@/components/ui/action-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
@@ -142,7 +142,7 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
       {inviteUrl ? (
         <Section title={detail.invite.title}>
           <p className="max-w-prose text-base text-muted">{detail.invite.body}</p>
-          <InviteLink url={inviteUrl} />
+          <CopyLink id="invite-link" url={inviteUrl} words={copy.detail.invite} />
           <NoticeForm action={resetInviteAction.bind(null, group.id)} submit={detail.invite.reset} variant="quiet">
             <p className="text-sm text-muted">{detail.invite.resetHint}</p>
           </NoticeForm>

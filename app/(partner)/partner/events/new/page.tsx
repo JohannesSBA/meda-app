@@ -18,7 +18,7 @@ async function AddEvent() {
   if (workspace.pausedAt) return <p className="text-lg">{PARTNER_WORKSPACE_COPY[locale].newEvent.refusals.paused}</p>;
   return (
     <div className="max-w-3xl">
-      <NewEventForm action={addPartnerEventAction} minDate={addisAbabaDate(new Date())} />
+      <NewEventForm action={addPartnerEventAction} minDate={addisAbabaDate(new Date())} submitLabels={PARTNER_WORKSPACE_COPY[locale].newEvent.submit} visibility="private" />
     </div>
   );
 }

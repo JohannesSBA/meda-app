@@ -5,7 +5,7 @@ import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
-import { parseNewEvent, type NewEventFormState } from "@/lib/events/new-event";
+import { parseNewEvent, parseVisibility, type NewEventFormState } from "@/lib/events/new-event";
 import { hostEvent } from "@/lib/events/service";
 import { getLocale } from "@/lib/i18n/server";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -18,18 +18,19 @@ export const addPartnerEventAction = withErrorReporting(
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
     const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
+    const visibility = parseVisibility(formData);
     const blocked = await blockedWhileViewingAs();
-    if (blocked) return { errors: {}, values, formError: blocked };
+    if (blocked) return { errors: {}, values, visibility, formError: blocked };
 
     const now = new Date();
     const locale = await getLocale();
     const parsed = parseNewEvent(formData, now, { locale });
-    if (!parsed.ok) return parsed.state;
-    const result = await hostEvent({ host: { id: user.id, name: user.name }, input: parsed.input, now, asPartner: true, locale });
+    if (!parsed.ok) return { ...parsed.state, visibility };
+    const result = await hostEvent({ host: { id: user.id, name: user.name }, input: parsed.input, now, asPartner: true, visibility, locale });
     if (result.ok) redirect(partnerEventPath(result.eventId));
-    if (result.reason === "cannot-sell") return { errors: result.errors, values };
+    if (result.reason === "cannot-sell") return { errors: result.errors, values, visibility };
     // A partner's event never has a group, so only a rule change could bring this answer here.
-    if (result.reason === "not-organizer") return { errors: {}, values, formError: EVENT_FORM_COPY[locale].group.notOrganizer };
-    return { errors: {}, values, formError: PARTNER_WORKSPACE_COPY[locale].newEvent.refusals[result.reason] };
+    if (result.reason === "not-organizer") return { errors: {}, values, visibility, formError: EVENT_FORM_COPY[locale].group.notOrganizer };
+    return { errors: {}, values, visibility, formError: PARTNER_WORKSPACE_COPY[locale].newEvent.refusals[result.reason] };
   },
 );

@@ -1,4 +1,6 @@
+import type { EventVisibility } from "@/lib/events/visibility";
 import { defineCopies } from "@/lib/i18n/copy";
+
 /** Words on the "Host an event" form, in one place so they can be translated later. */
 const event_form_copy_en = {
   metaTitle: "Host an event · Meda",
@@ -37,6 +39,14 @@ const event_form_copy_en = {
   notPinned: "No pin yet",
   mapLabel: "Map: tap to place the venue's pin",
   coordinates: { toggle: "Enter coordinates instead", latitude: "Latitude", longitude: "Longitude" },
+  visibility: {
+    legend: "Who can see it",
+    options: {
+      private: { label: "Private", hint: "Only you and your team. Guests who already booked can still open it." },
+      link: { label: "Link only", hint: "Anyone you send the link to can open and book it. Meda doesn't list it." },
+      public: { label: "Public", hint: "Anyone can find and book it on Meda." },
+    } satisfies Record<EventVisibility, { label: string; hint: string }>,
+  },
   submit: "Publish event",
   submitting: "Publishing…",
   errors: {
@@ -106,6 +116,14 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
   notPinned: "እስካሁን ምልክት የለም",
   mapLabel: "ካርታ፦ የቦታውን ምልክት ለማድረግ ይንኩ",
   coordinates: { toggle: "በምትኩ መጋጠሚያዎችን ያስገቡ", latitude: "ኬክሮስ", longitude: "ኬንትሮስ" },
+  visibility: {
+    legend: "ማን ማየት ይችላል",
+    options: {
+      private: { label: "የግል", hint: "እርስዎና ቡድንዎ ብቻ። አስቀድመው ቦታ የያዙ እንግዶች አሁንም መክፈት ይችላሉ።" },
+      link: { label: "በሊንክ ብቻ", hint: "ሊንኩን የላኩለት ማንኛውም ሰው ከፍቶ ቦታ መያዝ ይችላል። Meda በዝርዝሩ ላይ አያሳየውም።" },
+      public: { label: "ለሁሉም ክፍት", hint: "ማንኛውም ሰው በMeda ላይ አግኝቶ ቦታ መያዝ ይችላል።" },
+    },
+  },
   submit: "ዝግጅቱን አትም",
   submitting: "በማተም ላይ…",
   errors: {

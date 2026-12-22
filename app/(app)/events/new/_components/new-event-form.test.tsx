@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { NewEventFormState } from "@/lib/events/new-event";
@@ -100,5 +100,23 @@ describe("NewEventForm", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByLabelText(/Only group members can book/)).toBeChecked();
+  });
+
+  it("offers who can see it only for a partner's event, and keeps the choice after a refused submit (MED-19)", async () => {
+    const values = { title: "", kind: "5-a-side", venue: "Bole", area: "Bole", latitude: "9", longitude: "38", date: "2026-12-20", time: "18:00", durationMinutes: "90", priceEtb: "0", capacity: "10" };
+    const action = vi.fn(async (_previous: NewEventFormState, data: FormData): Promise<NewEventFormState> => ({ errors: { title: "Give the event a name." }, values, visibility: data.get("visibility") as "link" }));
+    const { rerender } = render(<NewEventForm action={action} minDate="2026-12-18" />);
+    expect(screen.queryByRole("group", { name: "Who can see it" })).not.toBeInTheDocument();
+
+    rerender(<NewEventForm action={action} minDate="2026-12-18" visibility="private" />);
+    expect(screen.getByRole("radio", { name: /^Private/ })).toBeChecked();
+    for (const choice of [/^Link only/, /^Public/]) {
+      await userEvent.click(screen.getByRole("radio", { name: choice }));
+      await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
+      // The button names itself again once the refused submit is back.
+      expect(await screen.findByRole("button", { name: "Publish event" })).toBeEnabled();
+      await waitFor(() => expect(screen.getByRole("radio", { name: choice })).toBeChecked());
+    }
+    expect(action).toHaveBeenCalledTimes(2);
   });
 });

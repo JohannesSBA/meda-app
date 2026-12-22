@@ -170,7 +170,11 @@ As the partner's owner and staff:
 
 - [ ] After accepting, you land on the calendar. `/dashboard`, `/events`, `/my-events`, `/settings` and the home page all lead back to `/partner`.
 - [ ] A regular account gets a "not found" page at `/partner` and everything under it.
-- [ ] Add an event as staff. It shows on the calendar for the owner too, and its public page names the partner as the host.
+- [ ] Add a public event as staff. It shows on the calendar for the owner too, and its public page names the partner as the host.
+- [ ] A new event starts as "Private". Open its public address (`/events/<id>`) signed out and as another account: "not found". It isn't in search or on the map.
+- [ ] Change it to "Link only" under Details: "Share this event" shows a link to copy. The link opens and books for anyone, and the event still isn't in search or on the map.
+- [ ] Change it to "Public": it shows in search and on the map.
+- [ ] Change it back to "Private" with a guest booked: that guest can still open and cancel, and nobody else can.
 - [ ] As the owner, invite staff in Settings. The email arrives, and the link lets them join as staff. Withdraw an invite: its link stops working.
 - [ ] Staff can change, cancel, message about and check in for an event the owner added. They don't see the deal, "Getting paid" or earnings.
 - [ ] Remove a staff member while they have the workspace open: their next click gives "not found".

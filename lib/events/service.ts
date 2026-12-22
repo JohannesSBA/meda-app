@@ -1,7 +1,12 @@
 import "server-only";
 import { io } from "next/cache";
 import { cache } from "react";
+import { isAdmin } from "@/lib/admin/access";
+import { findBooking } from "@/lib/bookings/queries";
+import { isLiveBooking } from "@/lib/bookings/rules";
 import { getDb, type Database } from "@/lib/db/client";
+import type { EventRow } from "@/lib/db/schema";
+import type { EventVisibility } from "@/lib/events/visibility";
 import { logger, reportError, withErrorReporting } from "@/lib/errors";
 import { notifyOwner } from "@/lib/notify-owner";
 import { reviewNewEvent } from "@/lib/review/check";
@@ -15,7 +20,7 @@ import { appEmailSender } from "@/lib/email/app-sender";
 import type { EmailMessage } from "@/lib/email/send-email";
 import { eventCancelledEmail, eventChangedEmail, HOST_MESSAGE_MAX, hostMessageEmail } from "@/lib/events/emails";
 import { loadEventActor } from "@/lib/events/access";
-import { runsEvent } from "@/lib/events/rules";
+import { canOpenEvent, runsEvent } from "@/lib/events/rules";
 import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage, type CancelEventResult, type EditResult } from "@/lib/events/manage";
 import { lockWorkspace } from "@/lib/organizations/queries";
 import { listMembers } from "@/lib/groups/members";
@@ -35,6 +40,24 @@ export const loadEventDetails = cache(
       // Spots held depend on the clock (pending holds expire), so read it at request time.
       await io();
       return getEventDetails(getDb(), eventId, new Date());
+    },
+  ),
+);
+
+/** Whether this person, or a signed-out visitor, may open the event's page (MED-19). Shared by the page and its metadata. */
+export const loadCanOpenEvent = cache(
+  withErrorReporting(
+    (event: EventRow, userId: string | null) => ({ operation: "events.can_open", userId: userId ?? undefined, details: { eventId: event.id } }),
+    async (event: EventRow, userId: string | null): Promise<boolean> => {
+      if (event.visibility !== "private") return true;
+      if (!userId) return false;
+      const db = getDb();
+      const [actor, admin, booking] = await Promise.all([loadEventActor(db, userId), isAdmin(userId), findBooking(db, { eventId: event.id, userId })]);
+      return canOpenEvent(event, {
+        runsIt: runsEvent(event, actor),
+        isAdmin: admin,
+        booking: booking ? (isLiveBooking(booking, new Date()) ? "live" : "ended") : null,
+      });
     },
   ),
 );
@@ -74,7 +97,7 @@ export type HostEventResult =
  * and its owner is the organizer, because they are paid and hold the payout account.
  */
 export const hostEvent = withErrorReporting(
-  ({ host, group }: { host: { id: string; name: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; asPartner?: boolean; locale?: Locale }) => ({
+  ({ host, group }: { host: { id: string; name: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; asPartner?: boolean; visibility?: EventVisibility; locale?: Locale }) => ({
     operation: "events.create",
     userId: host.id,
     details: group ? { groupId: group.id } : undefined,
@@ -85,6 +108,7 @@ export const hostEvent = withErrorReporting(
     now,
     group,
     asPartner = false,
+    visibility = "private",
     locale,
   }: {
     host: { id: string; name: string };
@@ -93,6 +117,8 @@ export const hostEvent = withErrorReporting(
     group?: { id: string; membersOnly: boolean };
     /** Sent from the partner workspace, so it must never become the person's own event. */
     asPartner?: boolean;
+    /** Who a partner's event is shown to (MED-19). Everyone else's events are public. */
+    visibility?: EventVisibility;
     locale?: Locale;
   }): Promise<HostEventResult> => {
     const result = await getDb().transaction(async (tx): Promise<HostEventResult> => {
@@ -110,7 +136,7 @@ export const hostEvent = withErrorReporting(
       const organizerId = workspace?.ownerId ?? host.id;
       const errors = await checkHostCanSell(tx, { hostId: organizerId, actorId: host.id, input, now, locale });
       if (errors) return { ok: false, reason: "cannot-sell", errors };
-      const eventId = await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, input, group });
+      const eventId = await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, visibility: workspace ? visibility : "public", input, group });
       const inReview = await reviewNewEvent(tx, { eventId, hostId: organizerId, priceSantim: input.priceSantim, now });
       for (const member of members) {
         if (member.userId !== host.id) await notify(tx, { userId: member.userId, kind: "group_game", eventId });
@@ -168,9 +194,9 @@ async function emailGuests(
 
 /** Saves the host's edit; guests are notified and emailed when the time or the place moved. */
 export const saveEventEdit = withErrorReporting(
-  ({ eventId, hostId }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale }) => ({ operation: "events.edit", userId: hostId, details: { eventId } }),
-  async ({ eventId, hostId, input, now, locale }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale }): Promise<EditResult> => {
-    const result = await editHostedEvent(getDb(), { eventId, hostId, input, now, locale });
+  ({ eventId, hostId }: { eventId: string; hostId: string; input: NewEventInput; visibility?: EventVisibility; now: Date; locale?: Locale }) => ({ operation: "events.edit", userId: hostId, details: { eventId } }),
+  async ({ eventId, hostId, input, visibility, now, locale }: { eventId: string; hostId: string; input: NewEventInput; visibility?: EventVisibility; now: Date; locale?: Locale }): Promise<EditResult> => {
+    const result = await editHostedEvent(getDb(), { eventId, hostId, input, visibility, now, locale });
     if (result.ok && result.inReview.length > 0) await alertOwnerOfReview({ eventId, title: input.title, flags: result.inReview });
     if (result.ok) {
       await emailGuests(result.notifiedGuestIds, ({ name, email }) => eventChangedEmail({ to: email, name, event: input, link: appUrl(eventPath(eventId)) }), eventId);

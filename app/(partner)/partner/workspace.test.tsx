@@ -34,6 +34,7 @@ const EVENT: WorkspaceEvent = {
   cancelledAt: null,
   salesPausedAt: null,
   reviewHeldAt: null,
+  visibility: "private",
   spotsTaken: 4,
 };
 const params = (values: Record<string, string> = {}) => ({ searchParams: Promise.resolve(values) });
@@ -74,10 +75,12 @@ describe("the calendar", () => {
 
 describe("the lists", () => {
   it("shows events with their state, and keeps the view while paging", async () => {
-    load.loadWorkspaceEvents.mockResolvedValue(page([EVENT, { ...EVENT, id: "e2", title: "Off", cancelledAt: NOW }], 1, true));
+    load.loadWorkspaceEvents.mockResolvedValue(page([EVENT, { ...EVENT, id: "e2", title: "Off", visibility: "link", cancelledAt: NOW }], 1, true));
     render(await EventsList(params({ view: "past" })));
     expect(load.loadWorkspaceEvents).toHaveBeenCalledWith({ organizationId: "o1", when: { view: "past" }, page: 1, now: NOW });
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    expect(screen.getByText(/· Private$/)).toBeInTheDocument();
+    expect(screen.getByText(/· Link only$/)).toBeInTheDocument();
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toContain("/partner/events?view=past&page=2");
   });
 

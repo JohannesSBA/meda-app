@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { ADMIN_ACTIONS, ADMIN_REASON_MAX, ADMIN_TARGETS } from "@/lib/admin/rules";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
+import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { DEAL_PERIODS, ORGANIZATION_ROLES } from "@/lib/organizations/rules";
@@ -63,6 +64,11 @@ export const events = pgTable(
      * `organizerId` is the partner's owner, who is paid for it. Null for everyone else's events.
      */
     organizationId: uuid("organization_id").references((): AnyPgColumn => organizations.id, { onDelete: "restrict" }),
+    /**
+     * Who can open and book it (MED-19): only the partner and guests already booked, anyone with the
+     * link, or everyone. Only a partner's event can be anything but public.
+     */
+    visibility: text("visibility", { enum: EVENT_VISIBILITIES }).notNull().default("public"),
     /** When the host cancelled it (issue #32). Cancelled events leave search and the map; their bookings are cancelled too. */
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
     /** The group this is a game of (issue #34), if any. Deleting the group keeps the event. */
@@ -95,6 +101,8 @@ export const events = pgTable(
     index("events_organizer_idx").on(table.organizerId, table.startsAt),
     index("events_organization_idx").on(table.organizationId, table.startsAt).where(sql`${table.organizationId} is not null`),
     index("events_review_held_idx").on(table.reviewHeldAt).where(sql`${table.reviewHeldAt} is not null`),
+    check("events_visibility_valid", sql`${table.visibility} in ('private', 'link', 'public')`),
+    check("events_hidden_needs_partner", sql`${table.visibility} = 'public' or ${table.organizationId} is not null`),
     check("events_title_not_blank", sql`length(trim(${table.title})) > 0`),
     check("events_duration_positive", sql`${table.durationMinutes} > 0`),
     check("events_price_not_negative", sql`${table.priceSantim} >= 0`),

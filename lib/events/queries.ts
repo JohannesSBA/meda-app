@@ -5,6 +5,7 @@ import { hostBannedSql, hostNotBannedSql } from "@/lib/admin/ban-sql";
 import { partnerPausedSql } from "@/lib/organizations/paused-sql";
 import type { Database } from "@/lib/db/client";
 import { myEventRole, type MyEvent } from "@/lib/events/rules";
+import type { EventVisibility } from "@/lib/events/visibility";
 import { isUuid } from "@/lib/uuid";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { kindsNamed } from "@/lib/events/categories";
@@ -24,6 +25,14 @@ import { pageWindow, toPage, type Page } from "@/lib/pagination";
  */
 export function finishedSql(now: Date): SQL<boolean> {
   return sql<boolean>`${events.startsAt} + make_interval(mins => ${events.durationMinutes}) <= ${now.toISOString()}::timestamptz`;
+}
+
+/**
+ * What every public list asks of an event: public, not cancelled, open to more than a group's members,
+ * and neither hidden with a banned host nor waiting for an admin after a red flag (issue #86).
+ */
+function publiclyListedSql(): SQL {
+  return and(eq(events.visibility, "public"), isNull(events.cancelledAt), eq(events.membersOnly, false), hostNotBannedSql(), isNull(events.reviewHeldAt)) as SQL;
 }
 
 /** A word matches when it appears anywhere in the event's name, kind (sport), venue or area. */
@@ -70,11 +79,7 @@ export async function searchEvents(
     .where(
       and(
         sql`not ${finishedSql(now)}`,
-        isNull(events.cancelledAt),
-        eq(events.membersOnly, false),
-        hostNotBannedSql(),
-        // Waiting for an admin after a red flag (issue #86): not listed until it goes live.
-        isNull(events.reviewHeldAt),
+        publiclyListedSql(),
         ...searchWords(query).map(wordMatches),
         ...eventFiltersSql(filters, now),
       ),
@@ -187,14 +192,23 @@ export async function insertEvent(
   {
     organizerId,
     organizationId = null,
+    visibility = "public",
     input,
     group,
-  }: { organizerId: string; /** The partner whose event it is (MED-18). */ organizationId?: string | null; input: NewEventInput; group?: { id: string; membersOnly: boolean } },
+  }: {
+    organizerId: string;
+    /** The partner whose event it is (MED-18). */
+    organizationId?: string | null;
+    /** Only a partner's event can be hidden (MED-19); the database refuses the rest. */
+    visibility?: EventVisibility;
+    input: NewEventInput;
+    group?: { id: string; membersOnly: boolean };
+  },
 ): Promise<string> {
   if (!organizerId) throw new Error("insertEvent needs the host's id");
   const [row] = await db
     .insert(events)
-    .values({ ...input, organizerId, organizationId, groupId: group?.id ?? null, membersOnly: group?.membersOnly ?? false })
+    .values({ ...input, organizerId, organizationId, visibility, groupId: group?.id ?? null, membersOnly: group?.membersOnly ?? false })
     .returning({ id: events.id });
   return row.id;
 }
@@ -235,11 +249,7 @@ export async function listEventsInArea(
         between(events.latitude, bounds.south, bounds.north),
         between(events.longitude, bounds.west, bounds.east),
         sql`not ${finishedSql(now)}`,
-        isNull(events.cancelledAt),
-        eq(events.membersOnly, false),
-        hostNotBannedSql(),
-        // Waiting for an admin after a red flag (issue #86): not listed until it goes live.
-        isNull(events.reviewHeldAt),
+        publiclyListedSql(),
         ...eventFiltersSql(filters, now),
       ),
     )
@@ -268,11 +278,7 @@ export async function listHappeningSoon(
     .where(
       and(
         gt(events.startsAt, now),
-        isNull(events.cancelledAt),
-        eq(events.membersOnly, false),
-        hostNotBannedSql(),
-        // Waiting for an admin after a red flag (issue #86): not listed until it goes live.
-        isNull(events.reviewHeldAt),
+        publiclyListedSql(),
         or(isNull(events.organizerId), ne(events.organizerId, userId)),
         sql`${taken} < ${events.capacity}`,
         sql`not exists (

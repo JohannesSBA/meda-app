@@ -1,3 +1,4 @@
+import type { EventVisibility } from "@/lib/events/visibility";
 import { runsEvent } from "@/lib/events/rules";
 
 /**
@@ -52,14 +53,17 @@ export function decideReport({
   event,
   userId,
   organizationId = null,
+  reporterBooked,
   alreadyReported,
   reportsToday,
   policy,
 }: {
-  event: { organizerId: string | null; organizationId: string | null; cancelledAt: Date | null; hostBanned?: boolean } | null;
+  event: { organizerId: string | null; organizationId: string | null; visibility: EventVisibility; cancelledAt: Date | null; hostBanned?: boolean } | null;
   userId: string;
   /** The partner the person belongs to, if any (MED-18). */
   organizationId?: string | null;
+  /** Whether they have a confirmed booking: outsiders aren't told a private event exists (MED-19). */
+  reporterBooked: boolean;
   alreadyReported: boolean;
   reportsToday: number;
   policy: ReportPolicy;
@@ -67,6 +71,7 @@ export function decideReport({
   if (!userId) throw new Error("decideReport needs the reporter's id");
   if (!event) return { ok: false, reason: "not-found" };
   if (runsEvent(event, { userId, organizationId })) return { ok: false, reason: "host" };
+  if (event.visibility === "private" && !reporterBooked) return { ok: false, reason: "not-found" };
   if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (alreadyReported) return { ok: false, reason: "already-reported" };
   if (reportsToday >= policy.perDay) return { ok: false, reason: "too-many" };

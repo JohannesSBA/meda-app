@@ -50,6 +50,7 @@ const event_page_copy_en = {
     finished: "This event has finished.",
     started: "This event has started, so booking is closed.",
     full: "This event is full.",
+    private: "This event is private, so it can't be booked on Meda.",
   },
   error: {
     title: "This event didn't load",
@@ -110,6 +111,7 @@ export const EVENT_PAGE_COPY = defineCopies(event_page_copy_en, {
     finished: "ይህ ዝግጅት አልቋል።",
     started: "ይህ ዝግጅት ጀምሯል፤ ቦታ ማስያዝ ተዘግቷል።",
     full: "ይህ ዝግጅት ሞልቷል።",
+    private: "ይህ ዝግጅት የግል ስለሆነ በMeda ላይ ቦታ መያዝ አይቻልም።",
   },
   error: {
     title: "ይህ ዝግጅት አልተጫነም",

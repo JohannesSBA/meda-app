@@ -40,7 +40,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           items: [
             "An event has a type, a start time and length, a venue on the map, a number of spots and a price. A price of 0 makes it free.",
             "Times are shown in East Africa Time (UTC+3).",
-            "Public events appear in search and on the map. A group can make an event members-only: it is left out of search and the map, and only the group's members can book it. Anyone who has its link can still open its page.",
+            "Public events appear in search and on the map. A group can make an event members-only: it is left out of search and the map, and only the group's members can book it. Anyone who has its link can still open its page. Partners can also hide events (see “The partner workspace”).",
             "When a host changes an event's time or place, everyone booked gets a notification and an email.",
             "Hosts can send a short message (up to 500 characters) to everyone booked. Guests get it by email and as a notification, and it shows on the event page under “From the host” for the host and everyone booked.",
             "When a host cancels an event, everyone booked is told by notification and email, and everyone who paid is owed a full refund.",
@@ -292,6 +292,8 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           items: [
             "The owner invites staff by email, with the same kind of link as the owner's. A partner can have up to 20 people, waiting invites included.",
             "Everyone in the partner can add its events, change, cancel and message about them, see who booked, and check guests in, whoever added the event.",
+            "The partner chooses who can see each event: private, link only or public. New ones start private. Only the partner, guests already booked and Meda's admins can open a private event, and nobody can book it on Meda. Anyone with the link can open and book a link-only event, which isn't in search or on the map.",
+            "Guests who booked before an event turned private keep their spots and can still open it, pay for spots they hold, or cancel.",
             "Only the owner sees the deal with Meda, sets up the bank account and is paid for tickets. Staff don't see earnings.",
             "Event pages name the partner as the host, not the person who added the event.",
             "The owner can remove staff at any time. They lose access right away and their account becomes a regular one. The events they added stay with the partner.",
