@@ -1,5 +1,6 @@
 import { events as eventsTable } from "@/lib/db/schema";
 import { GROUPS, type GroupKey } from "@/lib/db/seeds/groups";
+import { partnerId, type PartnerKey } from "@/lib/db/seeds/partners";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, minutesFrom, onDay, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { EVENT_KINDS, type EventKindName } from "@/lib/events/categories";
@@ -19,7 +20,9 @@ type SeedEvent = {
   title: string;
   kind: EventKindName;
   place: PlaceKey;
+  /** For a partner's event, its owner. */
   host: PersonKey;
+  partner?: PartnerKey;
   /** Days from today (past when negative) and the hour in UTC; or "now" for one that has just begun. */
   when: readonly [days: number, hour: number] | "now";
   minutes: number;
@@ -45,6 +48,11 @@ export const EVENTS = {
   reportedHike: { title: "Weekend waterfall hike", kind: "Hike", place: "entoto", host: "hanna", when: [8, 4], minutes: 300, priceSantim: 35_000, capacity: 25, salesPaused: true },
   heldConference: { title: "Founders conference", kind: "Conference", place: "sarbet", host: "hanna", when: [12, 6], minutes: 480, priceSantim: 250_000, capacity: 100, review: { flags: ["new-account-high-price", "shared-payout-account", "changed-after-sales"], held: true } },
   bannedRace: { title: "City night race", kind: "Race", place: "meskel", host: "robel", when: [9, 17], minutes: 120, priceSantim: 50_000, capacity: 200 },
+  // Run by partners (partners.ts), in their calendars
+  arenaLeague: { title: "Office league night", kind: "5-a-side", place: "bole", host: "tigist", partner: "arena", when: [1, 16], minutes: 90, priceSantim: 0, capacity: 14 },
+  arenaTraining: { title: "Under-15 training", kind: "Training", place: "bole", host: "tigist", partner: "arena", when: [2, 13], minutes: 90, priceSantim: 0, capacity: 24 },
+  arenaPast: { title: "Weekend futsal cup", kind: "Tournament", place: "bole", host: "tigist", partner: "arena", when: [-3, 8], minutes: 240, priceSantim: 0, capacity: 40 },
+  pausedFutsal: { title: "Evening futsal", kind: "5-a-side", place: "sarbet", host: "bereket", partner: "paused", when: [3, 17], minutes: 60, priceSantim: 0, capacity: 12 },
   // On right now, for checking guests in
   liveTournament: { title: "5-a-side tournament", kind: "Tournament", place: "bole", host: "selam", when: "now", minutes: 180, priceSantim: 15_000, capacity: 40 },
   // Over, each with a different payout (payouts.ts)
@@ -83,6 +91,7 @@ function storyRow(key: EventKey, now: Date) {
     priceSantim: event.priceSantim,
     capacity: event.capacity,
     organizerId: PEOPLE[event.host].id,
+    organizationId: event.partner ? partnerId(event.partner) : null,
     createdAt: daysFrom(startsAt, -20),
     groupId: event.group ? GROUPS[event.group].id : null,
     membersOnly: event.membersOnly ?? false,

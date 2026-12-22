@@ -1,4 +1,5 @@
-import { organizationInvites, organizationMembers, organizations, type OrganizationRow } from "@/lib/db/schema";
+import { inArray } from "drizzle-orm";
+import { events, organizationInvites, organizationMembers, organizations, type OrganizationRow } from "@/lib/db/schema";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
@@ -50,7 +51,9 @@ const INVITE_DAYS_LEFT = 12;
 export const partners: SeedArea = {
   name: "partners",
   async clear(db) {
-    // Members and invites go with their partner.
+    // Events someone added to a seeded partner while testing would keep it from being deleted. Members and invites go with it.
+    const seeded = db.select({ id: organizations.id }).from(organizations).where(isSeeded(organizations.id));
+    await db.delete(events).where(inArray(events.organizationId, seeded));
     await db.delete(organizations).where(isSeeded(organizations.id));
   },
   async fill(db, now) {
