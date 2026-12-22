@@ -1,0 +1,139 @@
+// @vitest-environment node
+import { getTableColumns, getTableName, inArray, is, SQL } from "drizzle-orm";
+import { PgTable, type PgColumn } from "drizzle-orm/pg-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import * as schema from "@/lib/db/schema";
+import { assertLocalDatabase, seedDatabase } from "@/lib/db/seeds";
+import { eventId } from "@/lib/db/seeds/events";
+import { partnerId } from "@/lib/db/seeds/partners";
+import { createTestDb } from "@/lib/db/test-db";
+import { isLiveBooking } from "@/lib/bookings/rules";
+import { searchEvents } from "@/lib/events/queries";
+import { detectPictureType } from "@/lib/profile/picture-rules";
+
+const NOW = new Date("2027-01-15T09:00:00Z");
+
+/** Tables that stay empty, and why. */
+const UNSEEDED_TABLES = new Map([["admin_identity_bootstrap", "a row here would stop a developer making themselves an admin"]]);
+/** Columns that can only hold their default, and why. */
+const DEFAULT_ONLY_COLUMNS = new Map([["payments.currency", "Meda only takes birr"]]);
+
+let test: Awaited<ReturnType<typeof createTestDb>>;
+
+beforeAll(async () => {
+  test = await createTestDb();
+  await seedDatabase(test.db, NOW);
+});
+afterAll(() => test.close());
+
+const tables = Object.values(schema as Record<string, unknown>).filter((value): value is PgTable => is(value, PgTable));
+
+/** What is missing from a column's seeded values, or null when they show it in use. */
+function gapIn(column: PgColumn, values: readonly unknown[]): string | null {
+  const used = values.filter((value) => value !== null && !(Array.isArray(value) && value.length === 0));
+  if (used.length === 0) return "has no value";
+  const fixedDefault = column.default !== undefined && !is(column.default, SQL);
+  if (fixedDefault && used.every((value) => value === column.default)) return "only has its default";
+  const seen = new Set(used.flat());
+  const unseen = (column.enumValues ?? []).filter((value) => !seen.has(value));
+  return unseen.length > 0 ? `never is ${unseen.join(", ")}` : null;
+}
+
+describe("test data covers the schema", () => {
+  // AGENTS.md §14: a feature that adds a table or a column adds test data for it.
+  it.each(tables.map((table) => [getTableName(table), table] as const))("%s", async (name, table) => {
+    const rows = (await test.db.select().from(table)) as Record<string, unknown>[];
+    if (UNSEEDED_TABLES.has(name)) return expect(rows).toEqual([]);
+
+    const gaps = Object.entries(getTableColumns(table)).flatMap(([key, column]) => {
+      const gap = DEFAULT_ONLY_COLUMNS.has(`${name}.${column.name}`) ? null : gapIn(column as PgColumn, rows.map((row) => row[key]));
+      return gap ? [`${column.name} ${gap}`] : [];
+    });
+    expect(gaps, `Add test data in lib/db/seeds for ${name}`).toEqual([]);
+  });
+});
+
+describe("test data makes sense", () => {
+  it("never sells more spots than an event has", async () => {
+    const events = await test.db.select().from(schema.events);
+    const live = (await test.db.select().from(schema.bookings)).filter((booking) => isLiveBooking(booking, NOW));
+    for (const event of events) {
+      const taken = live.filter((booking) => booking.eventId === event.id).reduce((sum, booking) => sum + booking.spots, 0);
+      expect(taken, event.title).toBeLessThanOrEqual(event.capacity);
+    }
+  });
+
+  it("charges what the spots cost, and only takes money for paid events", async () => {
+    const [events, bookings, payments] = await Promise.all([test.db.select().from(schema.events), test.db.select().from(schema.bookings), test.db.select().from(schema.payments)]);
+    const eventById = new Map(events.map((event) => [event.id, event]));
+    for (const booking of bookings) {
+      const event = eventById.get(booking.eventId);
+      const payment = payments.find((row) => row.bookingId === booking.id);
+      expect(payment !== undefined, event?.title).toBe((event?.priceSantim ?? 0) > 0);
+      if (payment) expect(payment.amountSantim).toBe(event!.priceSantim * booking.spots);
+      if (payment?.status === "paid") expect(booking.status).toBe("confirmed");
+    }
+  });
+
+  it("stores pictures that are real PNG files", async () => {
+    const files = await test.db.select().from(schema.storedPictureFiles);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) expect(detectPictureType(file.data)).toBe("image/png");
+  });
+
+  it("shows open events in search, and hides held, members-only, banned and cancelled ones", async () => {
+    const found = new Set<string>();
+    for (let page = 1, more = true; more; page += 1) {
+      const result = await searchEvents(test.db, { query: "", page, now: NOW });
+      result.items.forEach((event) => found.add(event.id));
+      more = result.hasNextPage;
+    }
+    expect(found).toContain(eventId("parkYoga"));
+    for (const hidden of ["heldConference", "membersGame", "bannedRace", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
+  });
+});
+
+describe("seedDatabase, run again", () => {
+  it("restores seeded rows, moves dates along and keeps rows people made", async () => {
+    const own = await createTestDb();
+    try {
+      await seedDatabase(own.db, NOW);
+      await own.db.insert(schema.userProfiles).values({ userId: "dev", name: "A developer" });
+      const [mine] = await own.db
+        .insert(schema.events)
+        .values({ title: "My own event", kind: "Meetup", venue: "Home", area: "Bole", latitude: 9, longitude: 38.7, startsAt: NOW, durationMinutes: 60, priceSantim: 0, capacity: 5, organizerId: "dev" })
+        .returning();
+      // Trying out a seeded event: a paid booking on it must not stop the next run.
+      const [booking] = await own.db.insert(schema.bookings).values({ eventId: eventId("danceWorkshop"), userId: "dev", spots: 1, status: "confirmed" }).returning();
+      await own.db.insert(schema.payments).values({ txRef: "meda-dev", bookingId: booking.id, eventId: eventId("danceWorkshop"), userId: "dev", amountSantim: 40_000, spots: 1, status: "paid" });
+      await own.db.update(schema.events).set({ title: "Changed" }).where(inArray(schema.events.id, [eventId("parkYoga")]));
+      // An event added in a seeded partner's workspace goes with that partner.
+      await own.db.insert(schema.events).values({ title: "Added to the arena", kind: "5-a-side", venue: "Arena", area: "Bole", latitude: 9, longitude: 38.7, startsAt: NOW, durationMinutes: 60, priceSantim: 0, capacity: 5, organizationId: partnerId("arena") });
+      const count = (await own.db.select().from(schema.events)).length;
+
+      await seedDatabase(own.db, new Date("2027-02-15T09:00:00Z"));
+
+      const events = await own.db.select().from(schema.events);
+      expect(events).toHaveLength(count - 1);
+      expect(events.some((event) => event.title === "Added to the arena")).toBe(false);
+      expect(events.find((event) => event.id === mine.id)?.title).toBe("My own event");
+      const yoga = events.find((event) => event.id === eventId("parkYoga"));
+      expect(yoga?.title).toBe("Morning yoga in the park");
+      expect(yoga?.startsAt.toISOString()).toBe("2027-02-18T05:00:00.000Z");
+      expect((await own.db.select().from(schema.payments)).some((payment) => payment.txRef === "meda-dev")).toBe(false);
+    } finally {
+      await own.close();
+    }
+  });
+});
+
+describe("assertLocalDatabase", () => {
+  it.each(["postgresql://meda:meda@localhost:5432/meda_app", "postgresql://meda:meda@127.0.0.1/meda_app", "postgresql://meda:meda@[::1]:5432/meda_app", "postgresql://meda:meda@postgres:5432/meda_app"])("allows %s", (url) => {
+    expect(() => assertLocalDatabase(url)).not.toThrow();
+  });
+
+  it.each(["postgresql://u:p@ep-example-123.us-east-1.aws.neon.tech/meda_app", "postgresql://u:p@db.example.com/meda_app", "postgresql://u:p@localhost.example.com/meda_app"])("refuses %s without repeating the password", (url) => {
+    expect(() => assertLocalDatabase(url)).toThrow(/only goes into a local database/);
+    expect(() => assertLocalDatabase(url)).not.toThrow(/u:p/);
+  });
+});
