@@ -69,7 +69,7 @@ echo "ok: each of the $expected migrations was applied once"
 # Without APP_ENV the image counts as production, so it needs its public address.
 refuses() {
   local status=0
-  timeout 30 docker run --rm --name meda-check-3 --network host --env PORT=3394 --env DATABASE_URL="$NETWORK_DB/$DATABASE" "${@:2}" "$IMAGE" >"$WORK/log" 2>&1 || status=$?
+  timeout --kill-after=5 30 docker run --rm --name meda-check-3 --network host --env PORT=3394 --env DATABASE_URL="$NETWORK_DB/$DATABASE" "${@:2}" "$IMAGE" >"$WORK/log" 2>&1 || status=$?
   # 124 is `timeout` giving up on a server that kept running.
   [ "$status" != 0 ] && [ "$status" != 124 ] || fail "the server kept running although it should have refused: $1"
   grep --quiet "$1" "$WORK/log" || fail "the server didn't say '$1': $(tail -5 "$WORK/log")"
