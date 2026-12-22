@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { FlagPreview } from "@/app/(app)/admin/feature-flags/_components/preview";
 import { FlagList } from "@/app/(app)/admin/feature-flags/_components/flag-list";
 import { loadFlagManagement } from "@/lib/feature-flags/manage";
 import { FEATURE_FLAGS_COPY } from "@/lib/feature-flags-copy";
@@ -18,6 +19,7 @@ async function Content() {
     <Link href={ADMIN_ROUTES.home} className="justify-self-start text-base font-semibold text-clay underline underline-offset-4">{c.back}</Link>
     <header className="grid gap-3"><h1 className="font-title text-4xl md:text-5xl">{c.title}</h1><p className="max-w-prose text-base text-muted">{c.intro}</p></header>
     {data.flags.length ? <FlagList flags={data.flags} locale={locale} /> : <p>{c.empty}</p>}
+    <FlagPreview locale={locale} />
     <section aria-labelledby="flag-history" className="grid gap-4"><h2 id="flag-history" className="font-title text-2xl">{c.history}</h2>
       {data.history.length ? <ol className="grid gap-4">{data.history.map(entry => <li key={entry.id} className="grid gap-1 border-b border-rule pb-4 text-base">
         <p className="font-semibold">{isFeatureKey(entry.key) ? c.definitions[entry.key].name : entry.key}: {entry.oldEnabled ? c.on : c.off} {c.to} {entry.newEnabled ? c.on : c.off}</p>
