@@ -23,6 +23,7 @@ import { REPORT_COPY } from "@/lib/report-copy";
 import { REVIEW_COPY } from "@/lib/review-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
+import { TOAST_COPY } from "@/lib/toast-copy";
 
 /** Every area translated so far. Add an area here when its copy file gets an Amharic version. */
 const TRANSLATED: Record<string, Copies<unknown>> = {
@@ -50,6 +51,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   REVIEW_COPY,
   SETTINGS_COPY,
   TICKET_COPY,
+  TOAST_COPY,
 };
 
 const ETHIOPIC = /[\u1200-\u137F]/;
