@@ -75,14 +75,19 @@ describe("onRequestError", () => {
   });
 
   it("refuses to start with an unknown APP_ENV, or in production without an address", async () => {
+    vi.spyOn(process, "exit").mockImplementation((code) => {
+      throw new Error(`exit ${code}`);
+    });
     const { register } = await import("@/instrumentation");
 
     vi.stubEnv("APP_ENV", "staging");
-    expect(() => register()).toThrow(/APP_ENV must be/);
+    expect(() => register()).toThrow("exit 1");
+    expect(console.error).toHaveBeenLastCalledWith(expect.stringContaining("APP_ENV must be"));
 
     vi.stubEnv("APP_ENV", "production");
     vi.stubEnv("APP_URL", "");
-    expect(() => register()).toThrow(/APP_URL must be set/);
+    expect(() => register()).toThrow("exit 1");
+    expect(console.error).toHaveBeenLastCalledWith(expect.stringContaining("APP_URL must be set"));
   });
 
   it("does not email when the app starts for tests", async () => {
