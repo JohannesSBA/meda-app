@@ -20,7 +20,7 @@ export async function GuestsList({ searchParams }: { searchParams: PageProps<"/p
     <div className="grid gap-5">
       <ul className="divide-y divide-rule border-y border-rule">
         {guests.items.map((guest) => (
-          <li key={guest.userId} className="grid gap-x-6 gap-y-1 py-4 text-base sm:grid-cols-[minmax(0,1fr)_12rem_12rem] md:px-2">
+          <li key={guest.id} className="grid gap-x-6 gap-y-1 py-4 text-base sm:grid-cols-[minmax(0,1fr)_12rem_12rem] md:px-2">
             <p className="text-lg font-semibold break-words">
               {guest.name ?? MANAGE_COPY[locale].unknownName}
               <span className="block text-base font-normal text-muted">{copy.guests.lastEvent(formatShortDate(guest.lastEventAt.toISOString(), locale))}</span>

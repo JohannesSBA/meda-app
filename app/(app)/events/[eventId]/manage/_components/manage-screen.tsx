@@ -5,6 +5,9 @@ import { cancelEventAction, editEventAction, messageGuestsAction } from "@/app/(
 import { AttendeeList } from "@/app/(app)/events/[eventId]/manage/_components/attendee-list";
 import { CancelEventForm } from "@/app/(app)/events/[eventId]/manage/_components/cancel-event-form";
 import { MessageGuestsForm } from "@/app/(app)/events/[eventId]/manage/_components/message-guests-form";
+import { AddBookingForm } from "@/app/(partner)/partner/events/[eventId]/_components/add-booking-form";
+import { ChangeBooking } from "@/app/(partner)/partner/events/[eventId]/_components/change-booking";
+import { addBookingAction, cancelBookingAction, changeSpotsAction } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
 import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app/(app)/_actions/pictures";
 import { GalleryEditor } from "@/app/(app)/_components/gallery-editor";
@@ -16,8 +19,9 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { eventFormValues } from "@/lib/events/manage-rules";
-import { hasStarted } from "@/lib/events/rules";
+import { hasFinished, hasStarted } from "@/lib/events/rules";
 import { loadManageView } from "@/lib/events/service";
+import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import { checkInPath, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
@@ -43,11 +47,14 @@ export async function ManageScreen({
   paths = HOST_PATHS,
   backLabel,
   showsMoney = true,
+  byHand,
 }: {
   params: Promise<{ eventId: string }>;
   paths?: ManagePaths;
   backLabel?: string;
   showsMoney?: boolean;
+  /** Set for a partner's team, who can make bookings by hand (MED-34). A paused partner can only change what's there. */
+  byHand?: { canAdd: boolean };
 }) {
   const { eventId } = await params;
   const user = await getSignedInUser();
@@ -61,7 +68,12 @@ export async function ManageScreen({
   const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id }), loadPictures(owner)]);
   const copy = MANAGE_COPY[locale];
   const editable = !event.cancelledAt && !hasStarted(event, now);
-  const hasGuests = attendees.some((row) => isLiveBooking(row, now));
+  const canChangeBookings = byHand !== undefined && !event.cancelledAt && !hasFinished(event, now);
+  const words = HAND_BOOKING_COPY[locale];
+  const live = attendees.filter((row) => isLiveBooking(row, now));
+  const hasReachableGuests = live.some((row) => row.userId !== null);
+  // Cancelling the event ended everyone's booking, and the ones added by hand still need a call.
+  const handNote = (event.cancelledAt ? attendees : live).some((row) => row.contact) ? <p className="max-w-prose text-base font-medium">{words.tellThem}</p> : null;
 
   return (
     <>
@@ -76,6 +88,7 @@ export async function ManageScreen({
             {copy.cancelledNotice}
           </p>
         ) : null}
+        {event.cancelledAt ? handNote : null}
       </div>
 
       {/* Partners never see the public page, so this is where they get its link (MED-19). */}
@@ -103,7 +116,33 @@ export async function ManageScreen({
             </Link>
           )}
         </div>
-        <AttendeeList attendees={attendees} now={now} locale={locale} />
+        {canChangeBookings && byHand.canAdd ? (
+          <details className="rounded-lg border border-rule px-4 py-2">
+            <summary className="min-h-11 cursor-pointer content-center text-lg font-semibold">{words.add}</summary>
+            <div className="py-3">
+              <AddBookingForm action={addBookingAction.bind(null, eventId)} />
+            </div>
+          </details>
+        ) : null}
+        <AttendeeList
+          attendees={attendees}
+          now={now}
+          locale={locale}
+          renderControls={
+            canChangeBookings
+              ? (row) => (
+                  <ChangeBooking
+                    bookingId={row.bookingId}
+                    name={row.name ?? copy.unknownName}
+                    spots={row.spots}
+                    canCancel={row.checkedInAt === null}
+                    changeAction={changeSpotsAction.bind(null, eventId, row.bookingId)}
+                    cancelAction={cancelBookingAction.bind(null, eventId, row.bookingId)}
+                  />
+                )
+              : undefined
+          }
+        />
       </section>
 
       {showsMoney && (event.priceSantim > 0 || money.earnings.paidSantim > 0 || money.earnings.refundsSantim > 0 || money.earnings.refundedSantim > 0) ? (
@@ -138,11 +177,12 @@ export async function ManageScreen({
         </section>
       ) : null}
 
-      {editable && hasGuests ? (
+      {editable && hasReachableGuests ? (
         <section aria-labelledby="message-title" className="grid gap-3">
           <h2 id="message-title" className="text-2xl font-semibold">
             {copy.messageTitle}
           </h2>
+          {handNote}
           <MessageGuestsForm action={messageGuestsAction.bind(null, eventId)} max={HOST_MESSAGE_MAX} />
         </section>
       ) : null}
@@ -170,6 +210,7 @@ export async function ManageScreen({
               {copy.editTitle}
             </h2>
             <p className="text-base text-muted">{copy.editNote}</p>
+            {handNote}
           </div>
           <NewEventForm
             action={editEventAction.bind(null, eventId)}
@@ -188,6 +229,7 @@ export async function ManageScreen({
             {copy.cancelTitle}
           </h2>
           <p className="max-w-prose text-base text-muted">{copy.cancelBody}</p>
+          {handNote}
           <CancelEventForm action={cancelEventAction.bind(null, eventId)} />
         </section>
       ) : null}

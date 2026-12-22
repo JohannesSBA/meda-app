@@ -128,7 +128,7 @@ describe("reserveSpots and cancelSpots", () => {
     expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: true, refundDue: [] });
     const [row] = await db.select().from(bookings).where(and(eq(bookings.eventId, eventId), eq(bookings.userId, "guest")));
     expect(row).toMatchObject({ status: "cancelled", cancelledAt: now });
-    expect(await liveSpotsTaken(db, { eventId, exceptUserId: "nobody", now })).toBe(0);
+    expect(await liveSpotsTaken(db, { eventId, now })).toBe(0);
 
     expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: false, reason: "no-booking" });
     expect(await reserveSpots(db, { eventId, user: guest, spots: 1, now })).toMatchObject({ ok: true, status: "confirmed" });
@@ -181,7 +181,7 @@ describe("reserveSpots and cancelSpots", () => {
     expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: false, reason: "checked-in" });
     const [row] = await db.select().from(bookings);
     expect(row).toMatchObject({ status: "confirmed", checkedInAt: now });
-    expect(await liveSpotsTaken(db, { eventId, exceptUserId: "nobody", now })).toBe(2);
+    expect(await liveSpotsTaken(db, { eventId, now })).toBe(2);
   });
 
   it("liveBookingSql agrees with isLiveBooking", async () => {

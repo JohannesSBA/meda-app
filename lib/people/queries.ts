@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, userProfiles } from "@/lib/db/schema";
+import { bookings, organizationContacts, userProfiles } from "@/lib/db/schema";
 
 /**
  * Records the name `userId` goes by, so others can see it (lib/db/schema.ts, userProfiles).
@@ -27,6 +27,9 @@ export async function rememberPerson(
       setWhere: sql`${userProfiles.name} is distinct from ${trimmed} or (${address}::text is not null and ${userProfiles.email} is distinct from ${address})`,
     });
 }
+
+/** The name of whoever a booking is for, or null: join `userProfiles` on its user and `organizationContacts` on its contact. */
+export const guestNameSql = sql<string | null>`coalesce(${organizationContacts.name}, ${userProfiles.name})`;
 
 /** The names of the given people, by id. People Meda hasn't seen yet are missing from the map. */
 export async function namesFor(db: Database, userIds: readonly string[]): Promise<Map<string, string>> {

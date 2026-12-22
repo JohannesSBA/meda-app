@@ -201,4 +201,70 @@ test.describe("partners", () => {
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
     await db.delete(schema.userProfiles).where(inArray(schema.userProfiles.userId, Object.values(people)));
   });
+
+  test("a partner books a guest without an account, checks them in, and never overfills (MED-34)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const staffId = `staff-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await db.insert(schema.organizationMembers).values({ userId: staffId, organizationId, role: "staff" });
+    // Already under way: guests can still walk in.
+    const startsAt = new Date(Date.now() - 10 * 60 * 1000);
+    const [{ id: eventId }] = await db
+      .insert(schema.events)
+      .values({ title: `Evening game ${tag}`, kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.9935, longitude: 38.7861, startsAt, durationMinutes: 90, priceSantim: 0, capacity: 4, organizerId: `owner-${tag}`, organizationId, visibility: "private" })
+      .returning({ id: schema.events.id });
+    const context = await browser.newContext();
+    await signInAs(context, { id: staffId, name: "Dawit Staff", email: `${staffId}@example.com` });
+    const page = await context.newPage();
+
+    await page.goto(`/partner/events/${eventId}`);
+    await page.getByText("Add a booking").click();
+    await page.getByLabel("Guest's name").fill("Kebede Worku");
+    await page.getByLabel("Spots", { exact: true }).fill("5");
+    await page.getByLabel("Phone (optional)").fill("0911 23 45 67");
+    await page.getByRole("button", { name: "Add booking" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Only 4 spots are left.");
+    await expect(page.getByLabel("Guest's name")).toHaveValue("Kebede Worku");
+    await page.getByLabel("Spots", { exact: true }).fill("2");
+    await page.getByRole("button", { name: "Add booking" }).click();
+    await expect(page.getByText("Kebede Worku is booked for 2 spots.")).toBeVisible();
+    await expect(page.getByText("2 of 4 spots taken")).toBeVisible();
+    await expect(page.getByRole("link", { name: "0911 234 567" })).toBeVisible();
+
+    const row = page.getByRole("listitem").filter({ hasText: "Kebede Worku" });
+    await row.getByText("Change", { exact: true }).click();
+    await row.getByLabel("Spots").fill("4");
+    await row.getByRole("button", { name: "Save spots" }).click();
+    await expect(page.getByText("4 of 4 spots taken")).toBeVisible();
+
+    await page.goto(`/partner/events/${eventId}/check-in`);
+    await page.getByRole("button", { name: "Check in Kebede Worku" }).click();
+    await expect(page.getByText("Kebede Worku is in · 4 spots")).toBeVisible();
+    await page.goto(`/partner/events/${eventId}`);
+    await row.getByText("Change", { exact: true }).click();
+    await expect(row.getByRole("button", { name: "Save spots" })).toBeVisible();
+    await expect(row.getByRole("button", { name: /^Cancel/ })).toHaveCount(0);
+    await page.goto("/partner/guests");
+    await expect(page.getByRole("listitem").filter({ hasText: "Kebede Worku" })).toContainText("Checked in once");
+
+    // Paused: the booking that's there can go, but nothing new can come in.
+    await db.update(schema.bookings).set({ checkedInAt: null }).where(eq(schema.bookings.eventId, eventId));
+    await db.update(schema.organizations).set({ pausedAt: new Date() }).where(eq(schema.organizations.id, organizationId));
+    await page.goto(`/partner/events/${eventId}`);
+    await expect(page.getByText("Add a booking")).toHaveCount(0);
+    await row.getByText("Change", { exact: true }).click();
+    await row.getByRole("button", { name: "Cancel Kebede Worku's booking" }).click();
+    await expect(page.getByText("0 of 4 spots taken")).toBeVisible();
+    await expect(row.getByText("Cancelled")).toBeVisible();
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.id, eventId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.userProfiles).where(eq(schema.userProfiles.userId, staffId));
+  });
 });

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, hostPayoutAccounts, userProfiles } from "@/lib/db/schema";
 import { normalizeAccountName, REVIEW_FLAGS, type ListingFacts, type ReviewFlag, type ReviewPolicy } from "@/lib/review/rules";
@@ -49,13 +49,13 @@ export async function loadListingFacts(
   };
 }
 
-/** Guests with a confirmed booking on a paid event: people who paid. */
+/** Guests with a confirmed booking on a paid event: people who paid. Ones a partner added by hand paid nothing on Meda. */
 export async function countPaidGuests(db: Database, eventId: string): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
-    .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "confirmed"), gt(events.priceSantim, 0)));
+    .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "confirmed"), isNotNull(bookings.userId), gt(events.priceSantim, 0)));
   return Number(row?.count ?? 0);
 }
 
@@ -114,7 +114,7 @@ export async function listEventsInReview(db: Database, { limit }: { limit: numbe
       hostId: events.organizerId,
       hostName: userProfiles.name,
       hostSince: userProfiles.createdAt,
-      paidGuests: sql<number>`(select count(*)::int from ${bookings} b where b.event_id = ${events.id} and b.status = 'confirmed' and ${events.priceSantim} > 0)`,
+      paidGuests: sql<number>`(select count(*)::int from ${bookings} b where b.event_id = ${events.id} and b.status = 'confirmed' and b.user_id is not null and ${events.priceSantim} > 0)`,
     })
     .from(events)
     .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))

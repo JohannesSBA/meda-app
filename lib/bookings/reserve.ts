@@ -28,12 +28,8 @@ export async function reserveSpots(
   return db.transaction(async (tx) => {
     const event = await lockEventForBooking(tx, eventId);
     const paymentsOff = event !== null && event.priceSantim > 0 && !(await readFeatureFlag(tx, "chapa_payments"));
-    const [taken, existing] = event
-      ? await Promise.all([
-          liveSpotsTaken(tx, { eventId, exceptUserId: user.id, now }),
-          findBooking(tx, { eventId, userId: user.id }),
-        ])
-      : [0, null];
+    const existing = event ? await findBooking(tx, { eventId, userId: user.id }) : null;
+    const taken = event ? await liveSpotsTaken(tx, { eventId, exceptBookingId: existing?.id, now }) : 0;
     const isGroupMember = event?.membersOnly && event.groupId ? await isMemberOf(tx, { groupId: event.groupId, userId: user.id }) : false;
     const { organizationId } = await loadEventActor(tx, user.id);
     const decision = decideBooking({ event, taken, existing, userId: user.id, organizationId, isGroupMember, paymentsOff, spots, now });

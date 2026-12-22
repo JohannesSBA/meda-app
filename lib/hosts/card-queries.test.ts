@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, organizations, profilePictures, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, organizationContacts, organizations, profilePictures, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { getHostCard, getPartnerHostCard } from "@/lib/hosts/card-queries";
 
@@ -99,5 +99,17 @@ describe("getHostCard", () => {
   it("is null when Meda doesn't know the host", async () => {
     expect(await getHostCard(db, "nobody", NOW)).toBeNull();
     expect(await getHostCard(db, "", NOW)).toBeNull();
+  });
+
+  it("leaves guests a partner added by hand out of its public record (MED-34)", async () => {
+    const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
+    const [contact] = await db.insert(organizationContacts).values({ organizationId, name: "Kebede" }).returning({ id: organizationContacts.id });
+    const eventId = await addEvent({ organizationId });
+    const arrived = { eventId, status: "confirmed", checkedInAt: hoursFromNow(-47) } as const;
+    await db.insert(bookings).values([{ ...arrived, userId: "a", spots: 2 }, { ...arrived, contactId: contact.id, spots: 9 }]);
+    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    expect(await getPartnerHostCard(db, organizationId, NOW)).toMatchObject({ eventsHosted: 1, guestsCheckedIn: 2 });
+    // A partner's event is on the partner's record, not on the record of whoever it is under (MED-38).
+    expect(await getHostCard(db, "host", NOW)).toMatchObject({ eventsHosted: 0, guestsCheckedIn: 0 });
   });
 });

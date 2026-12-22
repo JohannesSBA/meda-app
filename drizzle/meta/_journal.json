@@ -211,6 +211,13 @@
       "when": 1797975113988,
       "tag": "0029_event_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797978408661,
+      "tag": "0030_bookings_by_hand",
+      "breakpoints": true
     }
   ]
 }
