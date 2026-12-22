@@ -1,7 +1,11 @@
+import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { NewEventFormState } from "@/lib/events/new-event";
+
+// These fixtures model enabled payments; flag visibility has separate coverage.
+vi.mock("@/components/feature-flags/provider", () => ({ FeatureGate: ({ children }: { children: ReactNode }) => children }));
 
 // Leaflet needs a real browser layout; a stand-in map is enough here (the e2e test uses the real one).
 vi.mock("leaflet", () => {

@@ -1,4 +1,4 @@
-import { featureEnabled } from "@/lib/feature-flags/service";
+import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { findBooking, findBookingById, liveSpotsTaken, lockEventForBooking } from "@/lib/bookings/queries";
 import { isLiveBooking, PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
 import type { Database } from "@/lib/db/client";
@@ -54,7 +54,7 @@ export async function startCheckout(
   if (!payer.id) throw new Error("startCheckout needs the payer's id");
   if (!isUuid(eventId)) return { ok: false, reason: "no-held-booking" };
 
-  if (!(await featureEnabled("chapa_payments", db))) return { ok: false, reason: "payments-off" };
+  if (!(await readFeatureFlag(db, "chapa_payments"))) return { ok: false, reason: "payments-off" };
   const prepared = await db.transaction(async (tx) => {
     const event = await lockEventForBooking(tx, eventId);
     const booking = event ? await findBooking(tx, { eventId, userId: payer.id }) : null;

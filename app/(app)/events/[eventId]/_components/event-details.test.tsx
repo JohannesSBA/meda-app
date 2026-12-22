@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
@@ -7,6 +8,8 @@ import { createTestDb } from "@/lib/db/test-db";
 // A real (in-memory) database with every migration applied, and whoever is signed in.
 let db: Database;
 let close: () => Promise<void>;
+// These legacy screen fixtures model enabled payments; actual flag boundaries are tested separately.
+vi.mock("@/components/feature-flags/provider", () => ({ FeatureGate: ({ children }: { children: ReactNode }) => children }));
 const signedInUser = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
