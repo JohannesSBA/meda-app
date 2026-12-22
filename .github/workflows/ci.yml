@@ -48,6 +48,12 @@ jobs:
       - name: Unit and integration tests
         run: npm test
 
+      # Twice: running the seeds again must work on a database that already has them.
+      - name: Seed a real Postgres
+        run: npm run db:migrate && npm run db:seed && npm run db:seed
+        env:
+          DATABASE_URL: postgresql://meda:meda@localhost:5432/meda_app
+
       - name: Build
         run: npm run build
         env:
