@@ -34,7 +34,7 @@ test.describe("host selling on the admin page", () => {
   });
 
   test("an admin approves paying a host at checkout and lifts their limit, and both are logged", async ({ context, page }) => {
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto(`/admin?q=${encodeURIComponent(tag)}`);
     const row = () => page.getByRole("article", { name: hostName });
     await expect(row()).toContainText("Paid after each event");

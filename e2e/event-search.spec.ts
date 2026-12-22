@@ -38,7 +38,7 @@ test.describe("event search", () => {
   });
 
   test("finds matching events from the header and pages through them", async ({ context, page }) => {
-    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { name: "Abebe Bikila" });
     await page.goto("/dashboard");
     await page.getByRole("searchbox", { name: "Search events" }).fill(word);
     await page.keyboard.press("Enter");
@@ -65,7 +65,7 @@ test.describe("event search", () => {
   });
 
   test("a page past the end links back to the first page", async ({ context, page }) => {
-    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { name: "Abebe Bikila" });
     await page.goto(`/events?q=${word}&page=5`);
 
     await expect(page.getByRole("heading", { level: 2 })).toHaveText("Nothing on page 5");

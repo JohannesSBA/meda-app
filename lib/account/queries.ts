@@ -2,11 +2,11 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { accountBans, featureFlagChanges, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { accountBans, featureFlagChanges, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, payments, profilePictures, userProfiles, users } from "@/lib/db/schema";
 import { markRefundDue } from "@/lib/payments/queries";
 
 /**
- * Removes what Meda keeps about a person whose account was deleted: their bookings, group
+ * Deletes a person's account: how they sign in, their sessions, their bookings, group
  * memberships, notifications, profile picture, ban record, partner membership, payout account (their Chapa subaccount stays with Chapa) and remembered name, and who made their payments, and any group that has no one left in it. Events they host stay, so other
  * people's bookings survive.
  *
@@ -48,6 +48,8 @@ export async function deleteAccountData(db: Database, { userId, now }: { userId:
     await tx.update(eventReports).set({ dismissedBy: null }).where(eq(eventReports.dismissedBy, userId));
     // The admin log keeps that the account was acted on, but not their name (issue #80).
     await forgetAccountInLog(tx, userId);
+    // Takes their password and every session with it.
+    await tx.delete(users).where(eq(users.id, userId));
     return { refundDue };
   });
 }

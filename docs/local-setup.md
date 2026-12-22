@@ -11,9 +11,8 @@ walks through them in the order you need them.
 | Tool | Why | Install |
 |---|---|---|
 | Node.js 22+ and npm | Runs the app | `brew install node` |
-| Docker Desktop | Local Postgres (step 3), Mailpit and the production image (step 13) | [docker.com](https://www.docker.com/products/docker-desktop/) |
+| Docker Desktop | Local Postgres (step 3), Mailpit and the production image (step 12) | [docker.com](https://www.docker.com/products/docker-desktop/) |
 | Mailpit | Catches every email the app sends locally | `docker compose up --detach mailpit`, or `brew install mailpit` |
-| cloudflared | Optional: sign-up codes in Mailpit (step 6) | `brew install cloudflared` |
 
 ```bash
 git clone https://github.com/JohannesSBA/meda-app.git
@@ -24,26 +23,18 @@ cp .env.example .env
 
 `.env` is ignored by git. Never commit it (AGENTS.md §12).
 
-## 2. Neon Auth (sign-in)
+## 2. Sign-in
 
-Sign-in always uses Neon Auth, even with a local database, because Neon Auth can't run in Docker.
-Locally you use the Neon **dev** branch; **main** is production and refuses sign-ins from localhost.
+Accounts, passwords and sessions live in Meda's own database (`lib/auth`, [ADR 0002](adr/0002-own-sign-in.md)). The one
+setting is a secret. Generate it and put it in `BETTER_AUTH_SECRET`; the app doesn't start without it:
 
-1. Neon Console → project **meda** → branch **dev** → **Auth** → **Settings**. Copy the auth URL (it ends in
-   `/meda_app/auth`) into `NEON_AUTH_BASE_URL`.
-2. Generate a cookie secret and put it in `NEON_AUTH_COOKIE_SECRET`:
-   ```bash
-   openssl rand -base64 32
-   ```
-3. Account deletion needs the Neon management API (Neon Auth won't let people delete themselves):
-   Neon Console → **Organization settings** → **API keys** → create a **project-scoped** key for project
-   **meda**. Put it in `NEON_API_KEY`. `NEON_PROJECT_ID` and `NEON_BRANCH_ID` are already filled in for dev.
+```bash
+openssl rand -base64 32
+```
 
 ## 3. Database
 
-Pick one. Both use the same migrations.
-
-**A. Local Postgres in Docker (works offline, your own data)**
+Postgres runs in Docker, works offline and holds your own data.
 
 ```bash
 npm run db:up        # starts postgres:17 on 127.0.0.1:5432 (set POSTGRES_PORT if 5432 is taken)
@@ -58,40 +49,14 @@ Keep the default `DATABASE_URL=postgresql://meda:meda@localhost:5432/meda_app`.
 events, refunds, payouts under review, reports, and partners that are active, paused or waiting for an owner. Dates count from the moment you run them, so run `db:seed` again
 when upcoming events have passed. It puts the seeded rows back to how they began and keeps what you made yourself,
 except bookings and payments on a seeded event. It refuses any database that isn't on your machine. Set
-`PICTURE_STORAGE=database` to see the seeded pictures. You can't sign in as a seeded person yet: accounts still live
-in Neon Auth until MED-23.
+`PICTURE_STORAGE=database` to see the seeded pictures. Sign in as any seeded person with the password
+`meda-test-password`: `selam@example.com` hosts events, `tigist@example.com` owns a partner, `admin@example.com` is an
+admin, and `lib/db/seeds/people.ts` lists the rest.
 
-**B. Neon dev branch (shared with your Neon Auth users)**
+### Migrations
 
-Neon Console → project **meda** → branch **dev** → **Connect** → database **meda_app** → copy the
-connection string into `DATABASE_URL`, then:
-
-```bash
-npm run db:migrate
-```
-
-### Migrations you need to apply
-
-Run `npm run db:migrate` against **every** database you use: local Docker, Neon **dev**, and Neon **main**
-(production) before deploying. It only applies what's missing. Everything after `0004` arrived on 2026-12-18 (`0001`–`0004` were already on main the night before; check whether yours has them):
-
-| Migration | What it adds |
-|---|---|
-| `0005_add_user_profiles` | Names of hosts and guests (`user_profiles`, #27) |
-| `0006_add_booking_holds` | Booking holds for paid events (#29) |
-| `0007_add_payments` | `payments` table for Chapa (#30) |
-| `0008_add_booking_check_in` | `bookings.checked_in_at` (#31) |
-| `0009_add_event_cancellation` | `events.cancelled_at`, `user_profiles.email` (#32) |
-| `0010_add_group_invites_and_games` | Group invite codes, group games, members-only events (#34) |
-
-Neon **dev** already has all of them (applied on 2026-12-18 with Neon's SQL tools), so you only need to run it for local Docker and for **main**.
-
-To apply them to production, point `DATABASE_URL` at the **main** branch's `meda_app` connection string for
-one command, then switch it back:
-
-```bash
-DATABASE_URL='postgresql://…main…/meda_app?sslmode=require' npm run db:migrate
-```
+`npm run db:migrate` applies whatever in `drizzle/` a database is missing and is safe to run again. Run it after every
+pull. The production image applies them itself when it starts (step 12).
 
 `npm run db:studio` opens Drizzle Studio to look at the data.
 
@@ -118,23 +83,10 @@ npm run dev
 open http://localhost:3000
 ```
 
-Sign up with an email you can read (see step 6), enter the 6-digit code, and you land on the dashboard.
+Sign up with any address, open Mailpit, enter the 6-digit code from the email, and you land on the dashboard. Password
+reset codes arrive in Mailpit too. Codes work for 5 minutes.
 
-## 6. Sign-up codes and password resets in Mailpit (optional)
-
-By default Neon sends sign-up codes and password-reset codes from its own mail server to the real inbox.
-To catch them in Mailpit instead:
-
-```bash
-npm run dev              # in one terminal
-npm run dev:auth-emails  # in another; needs cloudflared and NEON_API_KEY
-```
-
-It opens a cloudflared tunnel to your laptop and points the **dev** branch's auth webhooks at
-`/api/webhooks/neon-auth`. Ctrl+C turns the webhooks off again. If you have your own tunnel (an ngrok static
-domain), set `AUTH_EMAILS_PUBLIC_URL` instead.
-
-## 7. Chapa payments (test mode)
+## 6. Chapa payments (test mode)
 
 Free events work without Chapa. Paid events hold spots for 15 minutes while the guest pays.
 
@@ -155,10 +107,10 @@ Refunds aren't automated yet: when a paid booking is cancelled (by the guest or 
 event), the payment is marked `refund_due` and an alert email goes to `ERROR_ALERT_EMAIL_TO`. Refund it from the
 Chapa dashboard.
 
-## 8. Tickets and check-in
+## 7. Tickets and check-in
 
 `TICKET_SIGNING_SECRET` signs ticket QR codes. Generate one with `openssl rand -base64 32`. It's optional
-locally (it falls back to `NEON_AUTH_COOKIE_SECRET`), but set its own value in production. Changing it makes
+locally (it falls back to `BETTER_AUTH_SECRET`), but set its own value in production. Changing it makes
 every existing ticket code invalid.
 
 Camera scanning on the check-in screen works on any phone, but needs HTTPS or `localhost` (so not
@@ -175,10 +127,10 @@ time. Run it by hand locally:
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/end-lapsed-holds
 ```
 
-In production it runs on a schedule (see §12). Spots free up when the hold ends whether or not it runs;
+In production it runs on a schedule (see §11). Spots free up when the hold ends whether or not it runs;
 the job only tidies the booking and tells the guest.
 
-## 9. Maps
+## 8. Maps
 
 Locally, maps use OpenStreetMap's own tiles, with no key. Production uses **Geoapify** (issue #62), because
 OpenStreetMap's servers aren't meant for apps at scale. Geoapify's free plan allows commercial use and gives
@@ -194,7 +146,7 @@ outgrows that.
 To use another tile server instead, set `MAP_TILE_URL` (it wins over the Geoapify key) and
 `MAP_TILE_ATTRIBUTION`.
 
-## 10. Pictures (Neon object storage)
+## 9. Pictures (Neon object storage)
 
 Events and groups can have up to 6 pictures each (issue #78). They are kept in Neon object storage, which is
 S3-compatible and has its own buckets per Neon branch.
@@ -221,7 +173,7 @@ at `/admin/payouts` when few tickets were scanned. To try it locally, finish an 
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/decide-payouts
 ```
 
-## 11. Tests
+## 10. Tests
 
 ```bash
 npm run lint
@@ -232,22 +184,19 @@ npm run build            # e2e runs against the production build
 npm run test:e2e         # starts that build on its own port; Chapa is faked
 ```
 
-## 12. Production settings (when you deploy)
+## 11. Production settings (when you deploy)
 
 The full, ordered list is in [deploy-checklist.md](deploy-checklist.md). In short:
 
-Set these in the app's settings on the host, using the **main** branch values. The image sets `APP_ENV=production` itself:
-`DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (a new value), `NEON_API_KEY`, `NEON_PROJECT_ID`,
-`NEON_BRANCH_ID=br-shy-bread-aiz5zdpu`, `RESEND_API_KEY`, the three `*_EMAIL_FROM` senders, `APP_URL`,
+Set these in the app's settings on the host. The image sets `APP_ENV=production` itself:
+`DATABASE_URL`, `BETTER_AUTH_SECRET` (a new value), `RESEND_API_KEY`, the three `*_EMAIL_FROM` senders, `APP_URL`,
 `CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`, `CRON_SECRET`,
-and the picture storage settings for a bucket on the **main** branch (§10).
-`DATABASE_URL` must name the `meda_app` database, not the old `neondb`.
-Then add the production domain as a trusted origin in Neon Auth, and run the migrations against main (step 3).
+and the picture storage settings (§9).
 The workflow `.github/workflows/end-lapsed-holds.yml` calls `<APP_URL>/api/cron/end-lapsed-holds` every 5 minutes
-(§8). Add the repository secrets `APP_URL` (production address) and `CRON_SECRET` (same value as in the app's settings) under
+(§7). Add the repository secrets `APP_URL` (production address) and `CRON_SECRET` (same value as in the app's settings) under
 GitHub → Settings → Secrets and variables → Actions; until both exist each run skips.
 
-## 13. The production image
+## 12. The production image
 
 What goes live is one Docker image (`Dockerfile`). To run it on your machine with its own Postgres and Mailpit:
 
@@ -278,12 +227,12 @@ E2E_IMAGE=meda-app npm run test:e2e
 
 | You see | Fix |
 |---|---|
-| `connect ECONNREFUSED 127.0.0.1:5432` | `npm run db:up`, or point `DATABASE_URL` at Neon |
+| `connect ECONNREFUSED 127.0.0.1:5432` | `npm run db:up` |
 | `relation "payments" does not exist` (or any table) | `npm run db:migrate` |
-| Sign-in says the request was refused | You're using the main branch's auth URL locally. Use dev's |
+| "BETTER_AUTH_SECRET is not set" | Step 2, then restart |
+| "Too many tries" when signing in | Wait 15 minutes, or empty the `auth_attempts` table |
 | "Payments are off" on a paid event | Set `CHAPA_SECRET_KEY` and restart `npm run dev` |
 | No emails in Mailpit | Is `mailpit` running? Is `EMAIL_PROVIDER` empty or `mailpit`? |
-| "Delete my account" shows an error | Set `NEON_API_KEY`, `NEON_PROJECT_ID`, `NEON_BRANCH_ID` |
 
 ## Admin and feature flags locally
 

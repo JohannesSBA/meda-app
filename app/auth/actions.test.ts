@@ -1,17 +1,29 @@
 // @vitest-environment node
+import { APIError } from "better-auth/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTH_COPY } from "@/lib/auth/copy";
 
-// Neon Auth is faked at our thin wrapper (AGENTS.md §14); nothing here touches the network.
+// Sign-in is faked at our thin wrapper (AGENTS.md §14); lib/auth/create-auth.test.ts runs the real one.
 const synchronizeAuthProfile = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/lib/people/service", () => ({ synchronizeAuthProfile }));
 
-const fakeAuth = vi.hoisted(() => ({
-  signIn: { email: vi.fn() },
-  signUp: { email: vi.fn() },
+const api = vi.hoisted(() => ({
+  signInEmail: vi.fn(),
+  signUpEmail: vi.fn(),
   signOut: vi.fn(),
-  emailOtp: { sendVerificationOtp: vi.fn(), verifyEmail: vi.fn(), resetPassword: vi.fn() },
+  sendVerificationOTP: vi.fn(),
+  verifyEmailOTP: vi.fn(),
+  resetPasswordEmailOTP: vi.fn(),
 }));
+const requestHeaders = vi.hoisted(() => new Headers());
+vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
+vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
+const isPersonKnown = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/people/queries", () => ({ isPersonKnown }));
+const isAttemptAllowed = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/attempts", () => ({ isAttemptAllowed }));
+vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 
 vi.mock("@/lib/auth/server", () => ({
   AFTER_SIGN_IN_PATH: "/dashboard",
@@ -20,7 +32,7 @@ vi.mock("@/lib/auth/server", () => ({
   FORGOT_PASSWORD_PATH: "/auth/forgot-password",
   RESET_PASSWORD_PATH: "/auth/reset-password",
   PASSWORD_CHANGED_PATH: "/auth/sign-in?password=changed",
-  getAuth: () => fakeAuth,
+  getAuth: () => ({ api }),
 }));
 
 // The pending-email cookie, kept in a Map so tests can see what each step remembered.
@@ -71,64 +83,68 @@ function redirectTo(path: string) {
   return { digest: expect.stringContaining(`;${path};`) };
 }
 
-function apiError(code: string, status = 400) {
-  return { data: null, error: { code, message: "", status, statusText: "" } };
+function refuse(code: string, status: "BAD_REQUEST" | "FORBIDDEN" | "UNAUTHORIZED" | "INTERNAL_SERVER_ERROR" = "BAD_REQUEST") {
+  return new APIError(status, { code, message: code });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   pending.clear();
   returnTo.path = null;
+  isAttemptAllowed.mockResolvedValue(true);
+  isPersonKnown.mockResolvedValue(true);
+  for (const call of Object.values(api)) call.mockResolvedValue({});
 });
 
-describe("signInAction", () => {
-  it("signs in and goes to the account page", async () => {
-    fakeAuth.signIn.email.mockResolvedValue({ data: {}, error: null });
+const input = { email: "a@b.et", password: "secret" };
 
-    await expect(signInAction(null, form({ email: "A@B.et", password: "secret" }))).rejects.toMatchObject(redirectTo("/dashboard"));
-    expect(fakeAuth.signIn.email).toHaveBeenCalledWith({ email: "a@b.et", password: "secret" });
+describe("signInAction", () => {
+  it("signs in and goes to the dashboard", async () => {
+    await expect(signInAction(null, form({ ...input, email: "A@B.et" }))).rejects.toMatchObject(redirectTo("/dashboard"));
+    expect(api.signInEmail).toHaveBeenCalledWith({ body: input, headers: requestHeaders });
   });
 
   it("goes back to the page the person was trying to open", async () => {
-    fakeAuth.signIn.email.mockResolvedValue({ data: {}, error: null });
     returnTo.path = "/my-events";
-
-    await expect(signInAction(null, form({ email: "a@b.et", password: "secret" }))).rejects.toMatchObject(redirectTo("/my-events"));
+    await expect(signInAction(null, form(input))).rejects.toMatchObject(redirectTo("/my-events"));
   });
 
-  it("stops before calling Neon Auth when the email is mistyped", async () => {
-    const state = await signInAction(null, form({ email: "a.b.et", password: "secret" }));
-
-    expect(state).toEqual({ error: errors.emailInvalid, values: { email: "a.b.et" } });
-    expect(fakeAuth.signIn.email).not.toHaveBeenCalled();
+  it("asks for a real email before trying anything", async () => {
+    expect(await signInAction(null, form({ email: "a.b.et", password: "secret" }))).toEqual({ error: errors.emailInvalid, values: { email: "a.b.et" } });
+    expect(isAttemptAllowed).not.toHaveBeenCalled();
+    expect(api.signInEmail).not.toHaveBeenCalled();
   });
 
   it("explains wrong credentials and never echoes the password", async () => {
-    fakeAuth.signIn.email.mockResolvedValue({
-      data: null,
-      error: { code: "invalid_credentials", message: "Invalid", status: 401, statusText: "" },
-    });
-
+    api.signInEmail.mockRejectedValue(refuse("INVALID_EMAIL_OR_PASSWORD", "UNAUTHORIZED"));
     const state = await signInAction(null, form({ email: "a@b.et", password: "wrong" }));
-
     expect(state).toEqual({ error: errors.wrongCredentials, values: { email: "a@b.et" } });
     expect(JSON.stringify(state)).not.toContain("wrong");
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("sends an unconfirmed account to the code screen", async () => {
-    fakeAuth.signIn.email.mockResolvedValue(apiError("email_not_confirmed", 403));
+  it("tells a banned person", async () => {
+    api.signInEmail.mockRejectedValue(refuse("BANNED_USER", "FORBIDDEN"));
+    expect((await signInAction(null, form(input)))?.error).toBe(errors.banned);
+  });
 
-    await expect(signInAction(null, form({ email: "a@b.et", password: "secret" }))).rejects.toMatchObject(redirectTo("/auth/verify-email"));
+  it("emails an unconfirmed account a new code and goes to the code screen", async () => {
+    api.signInEmail.mockRejectedValue(refuse("EMAIL_NOT_VERIFIED", "FORBIDDEN"));
+    await expect(signInAction(null, form(input))).rejects.toMatchObject(redirectTo("/auth/verify-email"));
+    expect(api.sendVerificationOTP).toHaveBeenCalledWith({ body: { email: "a@b.et", type: "email-verification" } });
     expect(pending.get("verify-email")).toBe("a@b.et");
   });
 
+  it("checks no password once there were too many tries", async () => {
+    isAttemptAllowed.mockResolvedValue(false);
+    expect((await signInAction(null, form(input)))?.error).toBe(errors.tooManyTries);
+    expect(isAttemptAllowed).toHaveBeenCalledWith("signIn", "a@b.et");
+    expect(api.signInEmail).not.toHaveBeenCalled();
+  });
+
   it("reports an error code we don't know, without the email or password", async () => {
-    fakeAuth.signIn.email.mockResolvedValue(apiError("something_new", 500));
-
-    const state = await signInAction(null, form({ email: "a@b.et", password: "secret" }));
-
-    expect(state?.error).toBe(errors.unknown);
+    api.signInEmail.mockRejectedValue(refuse("FAILED_TO_CREATE_SESSION", "INTERNAL_SERVER_ERROR"));
+    expect((await signInAction(null, form(input)))?.error).toBe(errors.unknown);
     expect(reportError).toHaveBeenCalledOnce();
     const report = JSON.stringify(reportError.mock.calls[0]);
     expect(report).toContain("auth.sign_in");
@@ -139,198 +155,147 @@ describe("signInAction", () => {
 
 describe("signUpAction", () => {
   const valid = { name: "Abebe Bikila", email: "abebe@example.com", password: "marathon" };
+  const user = { id: "new-person", name: valid.name, email: valid.email };
+  beforeEach(() => void api.signUpEmail.mockResolvedValue({ token: null, user }));
 
   it("creates the account and asks for the emailed code", async () => {
-    fakeAuth.signUp.email.mockResolvedValue({ data: { user: { id: "new-person", name: "Hana", email: "hana@example.com", emailVerified: false } }, error: null });
-
     await expect(signUpAction(null, form(valid))).rejects.toMatchObject(redirectTo("/auth/verify-email"));
-    expect(fakeAuth.signUp.email).toHaveBeenCalledWith(valid);
-    expect(synchronizeAuthProfile).toHaveBeenCalledWith(expect.objectContaining({ id: "new-person", emailVerified: false }));
+    expect(api.signUpEmail).toHaveBeenCalledWith({ body: valid });
+    expect(synchronizeAuthProfile).toHaveBeenCalledWith(user);
+    expect(api.sendVerificationOTP).toHaveBeenCalledWith({ body: { email: valid.email, type: "email-verification" } });
     expect(pending.get("verify-email")).toBe(valid.email);
   });
 
-  it("goes straight to the account page when no confirmation is needed", async () => {
-    fakeAuth.signUp.email.mockResolvedValue({ data: { user: { emailVerified: true } }, error: null });
-
-    await expect(signUpAction(null, form(valid))).rejects.toMatchObject(redirectTo("/dashboard"));
-    expect(pending.size).toBe(0);
+  it("asks for a longer password before creating anything", async () => {
+    expect((await signUpAction(null, form({ ...valid, password: "short" })))?.error).toBe(errors.passwordTooShort);
+    expect(api.signUpEmail).not.toHaveBeenCalled();
   });
 
-  it("stops before calling Neon Auth when the password is too short", async () => {
-    const state = await signUpAction(null, form({ ...valid, password: "short" }));
-
-    expect(state?.error).toBe(errors.passwordTooShort);
-    expect(fakeAuth.signUp.email).not.toHaveBeenCalled();
+  it("tells people when the email already has an account, and emails nobody", async () => {
+    isPersonKnown.mockResolvedValue(false);
+    expect(await signUpAction(null, form(valid))).toEqual({ error: errors.emailTaken, values: { name: "Abebe Bikila", email: "abebe@example.com" } });
+    expect(synchronizeAuthProfile).not.toHaveBeenCalled();
+    expect(api.sendVerificationOTP).not.toHaveBeenCalled();
   });
 
-  it("tells people when the email already has an account", async () => {
-    fakeAuth.signUp.email.mockResolvedValue({
-      data: null,
-      error: { code: "user_already_exists", message: "", status: 422, statusText: "" },
-    });
-
-    const state = await signUpAction(null, form(valid));
-
-    expect(state).toEqual({
-      error: errors.emailTaken,
-      values: { name: "Abebe Bikila", email: "abebe@example.com" },
-    });
-  });
-
-  it("says when the sign-in service can't be reached", async () => {
-    fakeAuth.signUp.email.mockResolvedValue({
-      data: null,
-      error: { code: "NETWORK_TIMEOUT", message: "", status: 0, statusText: "" },
-    });
-
-    expect((await signUpAction(null, form(valid)))?.error).toBe(errors.unreachable);
+  it("creates nothing once there were too many tries", async () => {
+    isAttemptAllowed.mockResolvedValue(false);
+    expect((await signUpAction(null, form(valid)))?.error).toBe(errors.tooManyTries);
+    expect(api.signUpEmail).not.toHaveBeenCalled();
   });
 });
 
 describe("verifyEmailAction", () => {
   it("sends people who never started sign-up back to it", async () => {
     await expect(verifyEmailAction(null, form({ code: "123456" }))).rejects.toMatchObject(redirectTo("/auth/sign-up"));
-    expect(fakeAuth.emailOtp.verifyEmail).not.toHaveBeenCalled();
+    expect(api.verifyEmailOTP).not.toHaveBeenCalled();
   });
 
-  it("checks the code, forgets the email and opens the account", async () => {
-    pending.set("verify-email", "abebe@example.com");
-    fakeAuth.emailOtp.verifyEmail.mockResolvedValue({ data: {}, error: null });
-
-    await expect(verifyEmailAction(null, form({ code: "123 456" }))).rejects.toMatchObject(redirectTo("/dashboard"));
-    expect(fakeAuth.emailOtp.verifyEmail).toHaveBeenCalledWith({ email: "abebe@example.com", otp: "123456" });
-    expect(pending.has("verify-email")).toBe(false);
-  });
-
-  it("opens the page the person was trying to reach before signing up", async () => {
+  it("checks the code, forgets the email and opens the page the person was trying to reach", async () => {
     pending.set("verify-email", "abebe@example.com");
     returnTo.path = "/events/abc";
-    fakeAuth.emailOtp.verifyEmail.mockResolvedValue({ data: {}, error: null });
-
-    await expect(verifyEmailAction(null, form({ code: "123456" }))).rejects.toMatchObject(redirectTo("/events/abc"));
+    await expect(verifyEmailAction(null, form({ code: "123 456" }))).rejects.toMatchObject(redirectTo("/events/abc"));
+    expect(api.verifyEmailOTP).toHaveBeenCalledWith({ body: { email: "abebe@example.com", otp: "123456" }, headers: requestHeaders });
+    expect(pending.has("verify-email")).toBe(false);
   });
 
   it("asks again for a code that isn't 6 digits", async () => {
     pending.set("verify-email", "abebe@example.com");
-
     expect(await verifyEmailAction(null, form({ code: "12a" }))).toEqual({ error: errors.codeInvalid, values: {} });
-    expect(fakeAuth.emailOtp.verifyEmail).not.toHaveBeenCalled();
+    expect(api.verifyEmailOTP).not.toHaveBeenCalled();
   });
 
   it("explains a wrong or expired code without reporting it", async () => {
     pending.set("verify-email", "abebe@example.com");
-    fakeAuth.emailOtp.verifyEmail.mockResolvedValue(apiError("validation_failed"));
-
+    api.verifyEmailOTP.mockRejectedValue(refuse("INVALID_OTP"));
     expect((await verifyEmailAction(null, form({ code: "000000" })))?.error).toBe(errors.codeWrong);
     expect(pending.get("verify-email")).toBe("abebe@example.com");
     expect(reportError).not.toHaveBeenCalled();
   });
+
+  it("checks no code once there were too many tries", async () => {
+    pending.set("verify-email", "abebe@example.com");
+    isAttemptAllowed.mockResolvedValue(false);
+    expect((await verifyEmailAction(null, form({ code: "123456" })))?.error).toBe(errors.tooManyTries);
+    expect(api.verifyEmailOTP).not.toHaveBeenCalled();
+  });
 });
 
 describe("resendVerificationCodeAction", () => {
-  it("sends a new confirmation code", async () => {
-    pending.set("verify-email", "abebe@example.com");
-    fakeAuth.emailOtp.sendVerificationOtp.mockResolvedValue({ data: {}, error: null });
+  beforeEach(() => void pending.set("verify-email", "abebe@example.com"));
 
+  it("sends a new confirmation code", async () => {
     expect(await resendVerificationCodeAction()).toEqual({ notice: AUTH_COPY.en.verifyEmail.resent });
-    expect(fakeAuth.emailOtp.sendVerificationOtp).toHaveBeenCalledWith({
-      email: "abebe@example.com",
-      type: "email-verification",
-    });
+    expect(api.sendVerificationOTP).toHaveBeenCalledWith({ body: { email: "abebe@example.com", type: "email-verification" } });
   });
 
-  it("passes on a rate limit", async () => {
-    pending.set("verify-email", "abebe@example.com");
-    fakeAuth.emailOtp.sendVerificationOtp.mockResolvedValue(apiError("over_request_rate_limit", 429));
-
+  it("stops filling an inbox", async () => {
+    isAttemptAllowed.mockResolvedValue(false);
     expect(await resendVerificationCodeAction()).toEqual({ error: errors.tooManyTries });
+    expect(isAttemptAllowed).toHaveBeenCalledWith("sendCode", "abebe@example.com");
+    expect(api.sendVerificationOTP).not.toHaveBeenCalled();
   });
 });
 
 describe("requestPasswordResetAction", () => {
   it("emails a reset code and moves to the reset screen", async () => {
-    fakeAuth.emailOtp.sendVerificationOtp.mockResolvedValue({ data: {}, error: null });
-
     await expect(requestPasswordResetAction(null, form({ email: "Abebe@Example.com" }))).rejects.toMatchObject(redirectTo("/auth/reset-password"));
-    expect(fakeAuth.emailOtp.sendVerificationOtp).toHaveBeenCalledWith({
-      email: "abebe@example.com",
-      type: "forget-password",
-    });
+    expect(api.sendVerificationOTP).toHaveBeenCalledWith({ body: { email: "abebe@example.com", type: "forget-password" } });
     expect(pending.get("reset-password")).toBe("abebe@example.com");
   });
 
-  it("acts the same for an email with no account, so nobody can probe who signed up", async () => {
-    fakeAuth.emailOtp.sendVerificationOtp.mockResolvedValue(apiError("user_not_found", 404));
-
-    await expect(requestPasswordResetAction(null, form({ email: "nobody@example.com" }))).rejects.toMatchObject(redirectTo("/auth/reset-password"));
-  });
-
-  it("checks the email before calling Neon Auth", async () => {
+  it("checks the email first, and stops after too many requests", async () => {
     expect((await requestPasswordResetAction(null, form({ email: "nope" })))?.error).toBe(errors.emailInvalid);
-    expect(fakeAuth.emailOtp.sendVerificationOtp).not.toHaveBeenCalled();
+    isAttemptAllowed.mockResolvedValue(false);
+    expect((await requestPasswordResetAction(null, form({ email: "abebe@example.com" })))?.error).toBe(errors.tooManyTries);
+    expect(api.sendVerificationOTP).not.toHaveBeenCalled();
   });
 });
 
 describe("resetPasswordAction", () => {
+  const filled = { code: "123456", password: "new-password" };
+
   it("sends people who never asked for a code to the start", async () => {
-    await expect(resetPasswordAction(null, form({ code: "123456", password: "new-password" }))).rejects.toMatchObject(redirectTo("/auth/forgot-password"));
+    await expect(resetPasswordAction(null, form(filled))).rejects.toMatchObject(redirectTo("/auth/forgot-password"));
   });
 
   it("changes the password and asks the person to sign in with it", async () => {
     pending.set("reset-password", "abebe@example.com");
-    fakeAuth.emailOtp.resetPassword.mockResolvedValue({ data: {}, error: null });
-
-    await expect(resetPasswordAction(null, form({ code: "123456", password: "new-password" }))).rejects.toMatchObject(redirectTo("/auth/sign-in?password=changed"));
-    expect(fakeAuth.emailOtp.resetPassword).toHaveBeenCalledWith({
-      email: "abebe@example.com",
-      otp: "123456",
-      password: "new-password",
-    });
+    await expect(resetPasswordAction(null, form(filled))).rejects.toMatchObject(redirectTo("/auth/sign-in?password=changed"));
+    expect(api.resetPasswordEmailOTP).toHaveBeenCalledWith({ body: { email: "abebe@example.com", otp: "123456", password: "new-password" } });
     expect(pending.has("reset-password")).toBe(false);
   });
 
-  it("checks the new password before calling Neon Auth", async () => {
+  it("checks the new password first, and stops after too many tries", async () => {
     pending.set("reset-password", "abebe@example.com");
-
-    expect((await resetPasswordAction(null, form({ code: "123456", password: "short" })))?.error).toBe(
-      errors.passwordTooShort,
-    );
-    expect(fakeAuth.emailOtp.resetPassword).not.toHaveBeenCalled();
+    expect((await resetPasswordAction(null, form({ ...filled, password: "short" })))?.error).toBe(errors.passwordTooShort);
+    isAttemptAllowed.mockResolvedValue(false);
+    expect((await resetPasswordAction(null, form(filled)))?.error).toBe(errors.tooManyTries);
+    expect(api.resetPasswordEmailOTP).not.toHaveBeenCalled();
   });
 
-  it("explains too many wrong codes", async () => {
+  it("explains a code that had too many wrong tries", async () => {
     pending.set("reset-password", "abebe@example.com");
-    fakeAuth.emailOtp.resetPassword.mockResolvedValue(apiError("feature_not_supported", 403));
-
-    expect((await resetPasswordAction(null, form({ code: "123456", password: "new-password" })))?.error).toBe(
-      errors.codeWrong,
-    );
-  });
-});
-
-describe("thrown errors", () => {
-  it("reports a crash inside an action and rethrows it", async () => {
-    fakeAuth.signOut.mockRejectedValue(new Error("socket hang up"));
-
-    await expect(signOutAction()).rejects.toThrow("socket hang up");
-    expect(reportError).toHaveBeenCalledWith(expect.any(Error), { operation: "auth.sign_out" });
+    api.resetPasswordEmailOTP.mockRejectedValue(refuse("TOO_MANY_ATTEMPTS", "FORBIDDEN"));
+    expect((await resetPasswordAction(null, form(filled)))?.error).toBe(errors.codeWrong);
   });
 });
 
 describe("signOutAction", () => {
   it("signs out and returns to the home page", async () => {
-    fakeAuth.signOut.mockResolvedValue({ data: {}, error: null });
-
     await expect(signOutAction()).rejects.toMatchObject(redirectTo("/"));
-    expect(fakeAuth.signOut).toHaveBeenCalledOnce();
+    expect(api.signOut).toHaveBeenCalledWith({ headers: requestHeaders });
   });
 
-  it("stays on the page and says so when signing out fails", async () => {
-    fakeAuth.signOut.mockResolvedValue({
-      data: null,
-      error: { code: "NETWORK_TIMEOUT", message: "", status: 0, statusText: "" },
-    });
+  it("stays on the page and says so when signing out is refused", async () => {
+    api.signOut.mockRejectedValue(refuse("FAILED", "INTERNAL_SERVER_ERROR"));
+    expect(await signOutAction()).toEqual({ error: errors.signOutFailed });
+    expect(reportError).toHaveBeenCalledOnce();
+  });
 
-    await expect(signOutAction()).resolves.toEqual({ error: errors.signOutFailed });
+  it("reports a crash and rethrows it", async () => {
+    api.signOut.mockRejectedValue(new Error("socket hang up"));
+    await expect(signOutAction()).rejects.toThrow("socket hang up");
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), { operation: "auth.sign_out" });
   });
 });

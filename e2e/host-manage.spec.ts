@@ -40,7 +40,7 @@ test.describe("host manages an event", () => {
   });
 
   test("edits with guard rails, sees who's coming, and cancels for everyone", async ({ browser, context, page }) => {
-    await signInAs(context, { id: host, name: "Host", email: "host@example.com" });
+    await signInAs(context, { id: host, name: "Host" });
     await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
     await page.goto(`/events/${eventId}`);
     await page.getByRole("link", { name: "Manage event" }).click();
@@ -55,7 +55,7 @@ test.describe("host manages an event", () => {
     await expect(page.getByText("Sent to 1 person.")).toBeVisible();
 
     const guestContext = await browser.newContext();
-    await signInAs(guestContext, { id: guest, name: "Derartu Tulu", email: "d@example.com" });
+    await signInAs(guestContext, { id: guest, name: "Derartu Tulu" });
     const guestPage = await guestContext.newPage();
     await guestPage.goto("/notifications");
     await guestPage.getByRole("link", { name: title }).first().click();
@@ -98,7 +98,7 @@ test.describe("host manages an event", () => {
   });
 
   test("is not found for anyone but the host", async ({ context, page }) => {
-    await signInAs(context, { id: guest, name: "Derartu Tulu", email: "d@example.com" });
+    await signInAs(context, { id: guest, name: "Derartu Tulu" });
     await page.goto(`/events/${eventId}/manage`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("We couldn't find that event");
   });

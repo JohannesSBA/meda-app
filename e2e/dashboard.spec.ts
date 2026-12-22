@@ -10,8 +10,9 @@ test("sends signed-out visitors from the dashboard to sign in", async ({ page })
 });
 
 test.describe("signed-in header", () => {
+  let email: string;
   test.beforeEach(async ({ context, page }) => {
-    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+    ({ email } = await signInAs(context, { name: "Abebe Bikila" }));
     await page.goto("/dashboard");
   });
 
@@ -42,7 +43,7 @@ test.describe("signed-in header", () => {
     ]) {
       await expect(nav.getByRole("link", { name })).toHaveAttribute("href", href);
     }
-    await expect(page.getByText("abebe@example.com")).toBeVisible();
+    await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
 
     await page.keyboard.press("Escape");
@@ -87,7 +88,7 @@ test.describe("dashboard content", () => {
   });
 
   test("a new account sees empty states and ways to start", async ({ context, page }) => {
-    await signInAs(context, { id: `new-${tag}`, name: "Tirunesh Dibaba", email: "tirunesh@example.com" });
+    await signInAs(context, { id: `new-${tag}`, name: "Tirunesh Dibaba" });
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome back, Tirunesh");
     await expect(page.getByText("Nothing booked yet")).toBeVisible();
@@ -108,7 +109,7 @@ test.describe("dashboard content", () => {
       .values({ eventId: booked, userId: me, spots: 2, status: "confirmed" })
       .returning({ id: database.schema.bookings.id });
 
-    await signInAs(context, { id: me, name: "Haile Gebrselassie", email: "haile@example.com" });
+    await signInAs(context, { id: me, name: "Haile Gebrselassie" });
     await page.goto("/dashboard");
 
     const nextUp = page.getByRole("region", { name: "Next up" });

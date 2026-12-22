@@ -41,7 +41,7 @@ test.describe("booking spots", () => {
   test("books a free event, shows the booking, cancels it and frees the spots", async ({ context, page }) => {
     const guest = `guest-${randomUUID()}`;
     const eventId = await addEvent({ title: `Free ${randomUUID().slice(0, 8)} kickabout`, priceSantim: 0, capacity: 5 });
-    await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
+    await signInAs(context, { id: guest, name: "Derartu Tulu" });
 
     await page.goto(`/events/${eventId}`);
     await expect(page.getByText("5 of 5 left")).toBeVisible();
@@ -68,7 +68,7 @@ test.describe("booking spots", () => {
     await database.db
       .insert(database.schema.bookings)
       .values({ eventId, userId: guest, spots: 1, status: "confirmed", checkedInAt: new Date(Date.UTC(2099, 0, 9, 14, 45)) });
-    await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
+    await signInAs(context, { id: guest, name: "Derartu Tulu" });
 
     await page.goto(`/events/${eventId}`);
     await expect(page.getByText("You're checked in.")).toBeVisible();
@@ -80,7 +80,7 @@ test.describe("booking spots", () => {
   test("holds spots on a paid event, pays with Chapa and confirms only after verifying", async ({ context, page }) => {
     const guest = `guest-${randomUUID()}`;
     const eventId = await addEvent({ title: `Paid ${randomUUID().slice(0, 8)} game`, priceSantim: 15000, capacity: 10 });
-    await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
+    await signInAs(context, { id: guest, name: "Derartu Tulu" });
 
     await page.goto(`/events/${eventId}`);
     await expect(page.getByTestId("booking-total")).toHaveText("150 ETB");

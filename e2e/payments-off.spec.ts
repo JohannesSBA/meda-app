@@ -31,7 +31,7 @@ test.describe("with new payments switched off", () => {
   function newGuest() {
     const id = `payments-off-${randomUUID()}`;
     userIds.push(id);
-    return { id, name: "Derartu Tulu", email: "derartu@example.com" };
+    return { id, name: "Derartu Tulu" };
   }
   const bookingsFor = (eventId: string) => database.db.select().from(database.schema.bookings).where(eq(database.schema.bookings.eventId, eventId));
   const paymentsFor = (eventId: string) => database.db.select().from(database.schema.payments).where(eq(database.schema.payments.eventId, eventId));
@@ -115,7 +115,7 @@ test.describe("with new payments switched off", () => {
       .values({ txRef, chapaReference: `AP${txRef.slice(-8)}`, amountSantim: 12345, spots: 1, status: "refund_due", payerEmail: "refund-guest@example.com", createdAt: new Date(Date.UTC(2020, 0, 1)) })
       .returning({ id: payments.id });
     paymentIds.push(owed.id);
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto("/admin/refunds");
     await page.getByRole("article").filter({ hasText: txRef }).getByRole("button", { name: "Refund with Chapa" }).click();
     await expect(page.getByRole("status")).toHaveText("Chapa is refunding it. Check back later to confirm it's done.");

@@ -45,7 +45,7 @@ test.describe("signed-in", () => {
   });
 
   test("the bell counts unread notifications, and marking them read clears it", async ({ context, page }) => {
-    await signInAs(context, { id: userId, name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { id: userId, name: "Abebe Bikila" });
     await page.goto("/dashboard");
     const header = page.getByRole("banner");
     await header.getByRole("link", { name: "Notifications, 2 unread" }).click();

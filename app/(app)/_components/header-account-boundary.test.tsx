@@ -8,7 +8,7 @@ const copy = DASHBOARD_COPY.en.header;
 let shouldFail = true;
 
 function Account() {
-  if (shouldFail) throw new Error("Neon Auth unreachable");
+  if (shouldFail) throw new Error("Database unreachable");
   return <button type="button">Account menu</button>;
 }
 

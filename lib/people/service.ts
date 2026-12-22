@@ -1,5 +1,5 @@
 import "server-only";
-import type { SessionUser } from "@/lib/auth/session-lookup";
+import type { SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { rememberPerson } from "@/lib/people/queries";

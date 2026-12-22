@@ -47,7 +47,7 @@ test.describe("reporting an event", () => {
 
   test("a third guest's report pauses bookings, and an admin's dismissal reopens them", async ({ browser }) => {
     const guest = await browser.newContext();
-    await signInAs(guest, { id: guests[2], name: "Guest Three", email: "three@example.com" });
+    await signInAs(guest, { id: guests[2], name: "Guest Three" });
     const page = await guest.newPage();
     await page.goto(`/events/${eventId}`);
     await page.getByText("Report this event").click();
@@ -58,14 +58,14 @@ test.describe("reporting an event", () => {
     await guest.close();
 
     const visitor = await browser.newContext();
-    await signInAs(visitor, { id: `visitor-${tag}`, name: "Visitor", email: "visitor@example.com" });
+    await signInAs(visitor, { id: `visitor-${tag}`, name: "Visitor" });
     const visitorPage = await visitor.newPage();
     await visitorPage.goto(`/events/${eventId}`);
     await expect(visitorPage.getByText("Guests reported this event, so Meda paused bookings and payments while it looks into it.")).toBeVisible();
     await expect(visitorPage.getByRole("button", { name: /^Book/ })).toHaveCount(0);
 
     const admin = await browser.newContext();
-    await signInAs(admin, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(admin, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const adminPage = await admin.newPage();
     await adminPage.goto("/admin/reports");
     const row = adminPage.getByRole("article", { name: title });
@@ -83,7 +83,7 @@ test.describe("reporting an event", () => {
   });
 
   test("the reports page is a 404 for anyone but admins", async ({ context, page }) => {
-    await signInAs(context, { id: `nosy-${tag}`, name: "Nosy", email: "nosy@example.com" });
+    await signInAs(context, { id: `nosy-${tag}`, name: "Nosy" });
     await page.goto("/admin/reports");
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
     await expect(page.getByText("This page could not be found.")).toBeVisible();

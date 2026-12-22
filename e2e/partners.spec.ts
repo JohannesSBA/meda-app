@@ -18,7 +18,7 @@ test.describe("partners", () => {
     const name = `Pitch ${tag}`;
     const email = `owner-${tag}@example.com`;
     const adminContext = await browser.newContext();
-    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Admin", email: "admin@example.com" });
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Admin" });
     const admin = await adminContext.newPage();
 
     await withFlagToItself(database, "partner_workspace", async () => {
@@ -101,7 +101,7 @@ test.describe("partners", () => {
     const as = async (id: string) => {
       const context = await browser.newContext();
       await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
-      await signInAs(context, { id, name: `Name ${id}`, email: `${id}@example.com` });
+      await signInAs(context, { id, name: `Name ${id}` });
       return { context, page: await context.newPage() };
     };
 

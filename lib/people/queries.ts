@@ -1,6 +1,6 @@
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { userProfiles } from "@/lib/db/schema";
+import { userProfiles, users } from "@/lib/db/schema";
 
 /**
  * Records the name `userId` goes by, so others can see it (lib/db/schema.ts, userProfiles).
@@ -47,4 +47,10 @@ export async function contactsFor(db: Database, userIds: readonly string[]): Pro
     .select({ userId: userProfiles.userId, name: userProfiles.name, email: userProfiles.email })
     .from(userProfiles)
     .where(inArray(userProfiles.userId, ids));
+}
+
+/** Whether there is an account with this id. */
+export async function isPersonKnown(db: Database, userId: string): Promise<boolean> {
+  const [row] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId));
+  return Boolean(row);
 }

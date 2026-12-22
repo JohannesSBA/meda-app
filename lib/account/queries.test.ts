@@ -3,7 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, sessions, userProfiles, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 
@@ -23,6 +23,16 @@ afterAll(async () => {
 });
 
 describe("deleteAccountData", () => {
+  it("removes how the person signs in and every session, and nobody else's", async () => {
+    for (const id of ["leaving", "staying"]) {
+      await db.insert(users).values({ id, name: id, email: `${id}@example.com` });
+      await db.insert(sessions).values({ id, token: id, userId: id, expiresAt: NOW });
+    }
+    await deleteAccountData(db, { userId: "leaving", now: NOW });
+    expect(await db.select({ id: users.id }).from(users)).toEqual([{ id: "staying" }]);
+    expect(await db.select({ id: sessions.id }).from(sessions)).toEqual([{ id: "staying" }]);
+  });
+
   it("takes a partner's owner out of it and keeps the partner and its staff (MED-17)", async () => {
     const owner = "partner-owner";
     const [partner] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });

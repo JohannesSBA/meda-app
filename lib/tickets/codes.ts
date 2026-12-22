@@ -5,14 +5,14 @@ import { isUuid } from "@/lib/uuid";
 /**
  * Ticket codes (issue #31): the booking id and a signature, so a code can't be guessed or made
  * up from a booking id alone. Shown as a QR code to the guest and read by the host's check-in
- * screen. Signed with TICKET_SIGNING_SECRET, or NEON_AUTH_COOKIE_SECRET when that isn't set.
+ * screen. Signed with TICKET_SIGNING_SECRET, or BETTER_AUTH_SECRET when that isn't set.
  */
 
 type Env = Record<string, string | undefined>;
 
 export function readTicketSecret(env: Env = process.env): string {
-  const secret = env.TICKET_SIGNING_SECRET?.trim() || env.NEON_AUTH_COOKIE_SECRET?.trim();
-  if (!secret || secret.length < 32) throw new Error("TICKET_SIGNING_SECRET (or NEON_AUTH_COOKIE_SECRET) must be at least 32 characters");
+  const secret = env.TICKET_SIGNING_SECRET?.trim() || env.BETTER_AUTH_SECRET?.trim();
+  if (!secret || secret.length < 32) throw new Error("TICKET_SIGNING_SECRET (or BETTER_AUTH_SECRET) must be at least 32 characters");
   return secret;
 }
 

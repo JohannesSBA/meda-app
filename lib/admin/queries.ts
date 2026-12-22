@@ -2,7 +2,7 @@ import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import type { AdminAction, AdminTarget } from "@/lib/admin/rules";
 import type { Database } from "@/lib/db/client";
-import { accountBans, adminActions, events, hostLimits, hostPayoutAccounts, userProfiles, type AdminActionRow } from "@/lib/db/schema";
+import { accountBans, adminActions, events, hostLimits, hostPayoutAccounts, sessions, userProfiles, type AdminActionRow } from "@/lib/db/schema";
 import { cancelLockedEvent, type CancelEventResult } from "@/lib/events/manage";
 import { isUuid } from "@/lib/uuid";
 
@@ -152,7 +152,7 @@ export async function searchEventsForAdmin(db: Database, { query, limit = ADMIN_
 
 export type BanResult = { ok: true } | { ok: false; reason: "already-banned" | "not-banned" };
 
-/** Records the ban and logs it, in one transaction. Neon Auth's own ban is the caller's job. */
+/** Records the ban, which stops new sign-ins, ends the person's sessions and logs it, in one transaction. */
 export async function saveBan(
   db: Database,
   { userId, label, reason, adminId, now }: { userId: string; label: string | null; reason: string; adminId: string; now: Date },
@@ -164,6 +164,7 @@ export async function saveBan(
       .onConflictDoNothing()
       .returning({ userId: accountBans.userId });
     if (inserted.length === 0) return { ok: false, reason: "already-banned" };
+    await tx.delete(sessions).where(eq(sessions.userId, userId));
     await recordAdminAction(tx, { adminId, action: "ban", targetKind: "account", targetId: userId, targetLabel: label, reason, now });
     return { ok: true };
   });
@@ -186,22 +187,6 @@ export async function removeBan(
 export async function isBanned(db: Database, userId: string): Promise<boolean> {
   const [row] = await db.select({ userId: accountBans.userId }).from(accountBans).where(eq(accountBans.userId, userId));
   return Boolean(row);
-}
-
-/**
- * Whether a Meda admin shut this account out: banned, or deleted (the deletion stays in the audit
- * log by id, and Neon never reuses ids). Auth asks this on every signed-in request.
- */
-export async function isShutOut(db: Database, userId: string): Promise<boolean> {
-  const [banned, deleted] = await Promise.all([
-    isBanned(db, userId),
-    db
-      .select({ id: adminActions.id })
-      .from(adminActions)
-      .where(and(eq(adminActions.targetKind, "account"), eq(adminActions.targetId, userId), eq(adminActions.action, "delete_account")))
-      .limit(1),
-  ]);
-  return banned || deleted.length > 0;
 }
 
 /** Log entries that name a deleted account lose the name (the id stays, for the record). */

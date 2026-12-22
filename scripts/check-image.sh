@@ -7,6 +7,7 @@ set -euo pipefail
 IMAGE="${1:-meda-app}"
 NETWORK_DB="postgresql://meda:meda@localhost:${POSTGRES_PORT:-5432}"
 DATABASE="meda_image_check"
+SECRET=image-check-placeholder-0123456789
 WORK="$(mktemp -d)"
 CONTAINERS=(meda-check-1 meda-check-2 meda-check-3)
 
@@ -35,7 +36,7 @@ fail() {
 start() {
   docker run --detach --name "$1" --network host --env PORT="$2" --env DATABASE_URL="$NETWORK_DB/$DATABASE" --env APP_ENV=test \
     --env MEDA_CONTACT_EMAIL=image-check@example.com \
-    --env NEON_AUTH_BASE_URL=https://auth.example.invalid/neondb/auth --env NEON_AUTH_COOKIE_SECRET=image-check-placeholder-0123456789 "$IMAGE" >/dev/null
+    --env BETTER_AUTH_SECRET="$SECRET" "$IMAGE" >/dev/null
 }
 
 wait_for() {
@@ -76,7 +77,8 @@ refuses() {
 }
 refuses "APP_URL must be set"
 refuses "APP_ENV must be" --env APP_ENV=staging
-echo "ok: the server refuses to start without its address or on an unknown APP_ENV"
+refuses "BETTER_AUTH_SECRET is not set" --env APP_ENV=test
+echo "ok: the server refuses to start without its address or its sign-in secret, or on an unknown APP_ENV"
 
 # A copy of drizzle/ with one more migration, which can't work.
 cp -R drizzle "$WORK/drizzle"

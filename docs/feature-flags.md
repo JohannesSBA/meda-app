@@ -12,8 +12,8 @@ Server Components load initial client-safe values beneath Suspense; a client bou
 
 ## Verified repository integration points
 
-- `lib/db/schema.ts`: `user_profiles` currently has no admin column. Neon Auth owns sign-ins separately; Meda profiles historically materialize through `lib/people/queries.ts:rememberPerson` only after activity.
-- `lib/admin/rules.ts`: current source of authority is `ADMIN_USER_IDS`; all admin pages/actions, the header, and target-account protections must migrate together. Neon role is separately required for Neon ban/impersonation APIs.
+- `lib/db/schema.ts`: `user_profiles` currently has no admin column. Meda profiles historically materialize through `lib/people/queries.ts:rememberPerson` only after activity.
+- `lib/admin/rules.ts`: current source of authority is `ADMIN_USER_IDS`; all admin pages/actions, the header, and target-account protections must migrate together.
 - `lib/auth/server.ts`: signed-in session boundary; synchronize a profile after authentication, never trust user-supplied admin fields.
 - `lib/account/queries.ts`: account deletion must anonymize new audit actors while preserving operational history.
 - `lib/routes.ts`: add `/admin/feature-flags` to ADMIN_ROUTES; retain the existing 404 behavior for non-admins, including signed-out visitors.
@@ -21,9 +21,9 @@ Server Components load initial client-safe values beneath Suspense; a client bou
 
 ## Admin cutover and recovery
 
-Add `user_profiles.is_admin NOT NULL DEFAULT false`. Run a deliberate one-time bootstrap using the existing ADMIN_USER_IDS values against the intended database before deploying database-only authorization. Bootstrap inserts profiles for legacy admins not yet materialized; never regrant privileges during normal requests or repeat deployment. Backfill known Neon users where the Neon table is available and synchronize future authenticated users through rememberPerson. Ordinary profile upserts explicitly whitelist name/email and never modify is_admin. Database credentials remain server-only; no public database write endpoint exists.
+Add `user_profiles.is_admin NOT NULL DEFAULT false`. Run a deliberate one-time bootstrap using the existing ADMIN_USER_IDS values against the intended database before deploying database-only authorization. Bootstrap inserts profiles for legacy admins not yet materialized; never regrant privileges during normal requests or repeat deployment. Synchronize future authenticated users through rememberPerson. Ordinary profile upserts explicitly whitelist name/email and never modify is_admin. Database credentials remain server-only; no public database write endpoint exists.
 
-Recovery and later grants/revocations use a trusted operator command or direct database access, not a general profile endpoint. Revocation takes effect on the next server authorization lookup even if Neon session claims are cached. Neon admin role alone does not grant Meda admin status.
+Recovery and later grants/revocations use a trusted operator command or direct database access, not a general profile endpoint. Revocation takes effect on the next server authorization lookup.
 
 ## Pilot and later product gating
 
@@ -33,13 +33,13 @@ Keep checkout, bank lookup/subaccount setup, and related new-payment UI under on
 
 ## MED-6 operating procedure
 
-1. Deploy/apply migration 0025 while the prior version still runs. It adds a false admin default and backfills existing Neon accounts without granting access.
+1. Deploy/apply migration 0025 while the prior version still runs. It adds a false admin default.
 2. With the intended DATABASE_URL and verified legacy ADMIN_USER_IDS, run `npx tsx scripts/bootstrap-admin-identity.ts --apply` once. The command preserves existing names/emails and creates inactive admin profiles as needed. Review `SELECT user_id, is_admin FROM user_profiles WHERE is_admin` using trusted operator access before switching application versions.
 3. Deploy the database-authorized code. No runtime fallback to environment ids is provided. Keep the database reachable; failures deny access with the existing error boundary/reporting.
 4. For later grants/revocations, use a trusted database connection: `UPDATE user_profiles SET is_admin = false, updated_at = now() WHERE user_id = '<verified-id>';` (true grants). Verify the affected row count and the next authenticated request. The internal `setAdminAccess` helper also refuses absent profiles. A bootstrap rerun intentionally does nothing, even if all admins were revoked; do not delete its marker to recover access.
 5. A rollback to the old application version restores its environment-based semantics; review the old environment allowlist first so it does not restore revoked access. Leave the additive database migration in place.
 
-Successful Meda sign-ups materialize profiles from the auth provider response, including unverified accounts. Previously inactive or externally created Neon accounts are materialized at their first authenticated Meda request; unknown profiles deny admin access. No runtime code writes authorization from client-supplied data. No production migration/bootstrap is performed by this development task.
+Successful Meda sign-ups materialize profiles from the auth provider response, including unverified accounts. Previously inactive accounts are materialized at their first authenticated Meda request; unknown profiles deny admin access. No runtime code writes authorization from client-supplied data. No production migration/bootstrap is performed by this development task.
 
 ## Developer guide
 
@@ -77,14 +77,14 @@ Successful Meda sign-ups materialize profiles from the auth provider response, i
 
 **`chapa_payments` off** stops new paid bookings, checkout, publishing paid events and bank account setup. Free bookings, cancellations, payments already started at Chapa, and refunds continue.
 
-**Admins**: give, remove or recover access with step 4 of the [MED-6 operating procedure](#med-6-operating-procedure). If every admin has lost access, the same `UPDATE` on your own user id restores it; running the bootstrap again doesn't. Banning and "View as" also need Neon's admin role (Neon Auth → Users → Make admin).
+**Admins**: give, remove or recover access with step 4 of the [MED-6 operating procedure](#med-6-operating-procedure). If every admin has lost access, the same `UPDATE` on your own user id restores it; running the bootstrap again doesn't.
 
 ## Rollout runbook
 
 Do this for each database (dev first). Migrations and grants change real data, so check `DATABASE_URL` each time.
 
 1. **Migrate** while the old version still runs: `DATABASE_URL='…' npm run db:migrate`. It applies 0025 (admin column) and 0026 (flags), plus anything earlier that is pending. All flags start off.
-2. **Bootstrap admins**: `DATABASE_URL='…' ADMIN_USER_IDS='<your Neon Auth user id>' npx tsx scripts/bootstrap-admin-identity.ts --apply`. It must answer "Database admin identity bootstrapped."
+2. **Bootstrap admins**: `DATABASE_URL='…' ADMIN_USER_IDS='<your id in the users table>' npx tsx scripts/bootstrap-admin-identity.ts --apply`. It must answer "Database admin identity bootstrapped."
 3. **Check** `SELECT user_id, is_admin FROM user_profiles WHERE is_admin;` lists exactly the intended people. Skipping this locks everyone out of `/admin` after the deploy.
 4. **Deploy** the new version. New Chapa payments are now **off** until step 6.
 5. **Pilot check** on `/admin/feature-flags`: turn on *Feature flag preview*, press *Check preview backend* and see that it ran, reload and see it is still on, then turn it off and see the preview disappear. A non-admin account must get "This page could not be found."
@@ -111,7 +111,7 @@ Run on 2026-12-22 against the production build and a real Postgres, at desktop a
 | Payments off: a checkout already under way settles, and refunds work | `e2e/payments-off.spec.ts`, `lib/payments/checkout.test.ts` |
 | Rechecks hide the feature, keep typed input, and ignore late answers | `components/feature-flags/provider.test.tsx`, `new-event-form-payments.test.tsx` |
 
-**Gaps**: nothing here has run against Neon or a deployed site; the runbook's steps 3, 5 and 6 cover that. The Amharic wording still needs a native speaker.
+**Gaps**: nothing here has run on a deployed site; the runbook's steps 3, 5 and 6 cover that. The Amharic wording still needs a native speaker.
 
 ## Follow-ups
 

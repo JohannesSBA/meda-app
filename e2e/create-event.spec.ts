@@ -22,7 +22,7 @@ test.describe("host an event", () => {
 
   test("publishes an event from the account menu and opens its page", async ({ context, page }) => {
     const title = `Friday ${randomUUID().slice(0, 8)} 7-a-side`;
-    await signInAs(context, { id: host, name: "Haile Gebrselassie", email: "haile@example.com" });
+    await signInAs(context, { id: host, name: "Haile Gebrselassie" });
     // Tests never reach the network: map tiles come back empty.
     const tileReferrers: (string | undefined)[] = [];
     await context.route(/tile\.openstreetmap\.org/, (route) => {

@@ -25,7 +25,7 @@ test.describe("admin refunds", () => {
 
   test("refunds an owed payment through Chapa, then confirms it's done", async ({ context, page }) => {
     const owed = await addOwedPayment(12345);
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
 
     await page.goto("/admin/refunds");
     const row = page.getByRole("article").filter({ hasText: owed.txRef });
@@ -42,7 +42,7 @@ test.describe("admin refunds", () => {
   });
 
   test("is a 404 for anyone who isn't an admin", async ({ context, page }) => {
-    await signInAs(context, { id: `guest-${randomUUID()}`, name: "Not Admin", email: "not-admin@example.com" });
+    await signInAs(context, { id: `guest-${randomUUID()}`, name: "Not Admin" });
     await page.goto("/admin/refunds");
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
     await expect(page.getByText("This page could not be found.")).toBeVisible();

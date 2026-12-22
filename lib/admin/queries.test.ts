@@ -5,7 +5,6 @@ import { deleteAccountData } from "@/lib/account/queries";
 import {
   cancelEventAsAdmin,
   findAccount,
-  isShutOut,
   listAdminActions,
   recordAdminAction,
   removeBan,
@@ -217,18 +216,6 @@ describe("admin data (issue #80)", () => {
           ["delete_account", HOST, null],
         ]),
       );
-    });
-
-    it("keeps an account shut out after an admin deletes it, though its ban row is gone", async () => {
-      expect(await isShutOut(db, HOST)).toBe(false);
-      await saveBan(db, { userId: HOST, label: "Dawit Host", reason: "Fake events", adminId: ADMIN, now: NOW });
-      expect(await isShutOut(db, HOST)).toBe(true);
-      await recordAdminAction(db, { adminId: ADMIN, action: "delete_account", targetKind: "account", targetId: HOST, reason: "Fraud", now: NOW });
-      await deleteAccountData(db, { userId: HOST, now: new Date() });
-      expect(await isShutOut(db, HOST)).toBe(true);
-      // Deleting an event that happens to share the id isn't an account deletion.
-      await recordAdminAction(db, { adminId: ADMIN, action: "delete_event", targetKind: "event", targetId: "guest-1", reason: "Scam", now: NOW });
-      expect(await isShutOut(db, "guest-1")).toBe(false);
     });
   });
 

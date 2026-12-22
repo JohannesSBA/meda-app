@@ -31,7 +31,7 @@ test.describe("signed-in", () => {
   });
 
   test("starts a group, opens it and finds it in the list", async ({ context, page }) => {
-    await signInAs(context, { id: userId, name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { id: userId, name: "Abebe Bikila" });
     await page.goto("/my-groups");
     await expect(page.getByRole("heading", { name: "You're not in a group yet" })).toBeVisible();
 
@@ -63,7 +63,7 @@ test.describe("signed-in", () => {
       .returning({ id: groups.id });
     await database.db.insert(groupMembers).values({ groupId: group.id, userId: ownerId, role: "organizer" });
 
-    await signInAs(context, { id: userId, name: "Kenenisa Bekele", email: "kenenisa@example.com" });
+    await signInAs(context, { id: userId, name: "Kenenisa Bekele" });
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
     await page.goto(`/my-groups/${group.id}`);
     await expect(page.getByText("This page could not be found.")).toBeVisible();
@@ -86,7 +86,7 @@ test.describe("invites and group games", () => {
 
   test("an organizer shares the link, a friend joins, and only members can book a members-only game", async ({ browser }) => {
     const organizer = await browser.newContext();
-    await signInAs(organizer, { id: organizerId, name: "Haile Gebrselassie", email: "haile@example.com" });
+    await signInAs(organizer, { id: organizerId, name: "Haile Gebrselassie" });
     const host = await organizer.newPage();
     await host.goto("/my-groups");
     await host.getByRole("textbox", { name: "Group name" }).fill(SEVENS);
@@ -102,7 +102,7 @@ test.describe("invites and group games", () => {
     const friend = await friendContext.newPage();
     await friend.goto(invitePath);
     await expect(friend).toHaveURL(new RegExp(`/auth/sign-in\\?next=${encodeURIComponent(invitePath)}$`));
-    await signInAs(friendContext, { id: friendId, name: "Meseret Defar", email: "meseret@example.com" });
+    await signInAs(friendContext, { id: friendId, name: "Meseret Defar" });
     await friend.goto(invitePath);
     await expect(friend.getByRole("heading", { level: 1 })).toHaveText(`Join ${SEVENS}`);
     await friend.getByRole("button", { name: "Join group" }).click();
@@ -138,7 +138,7 @@ test.describe("invites and group games", () => {
     await expect(friend.getByRole("button", { name: "Cancel booking" })).toBeVisible();
 
     const outsiderContext = await browser.newContext();
-    await signInAs(outsiderContext, { id: outsiderId, name: "Outsider", email: "out@example.com" });
+    await signInAs(outsiderContext, { id: outsiderId, name: "Outsider" });
     const outsider = await outsiderContext.newPage();
     await outsider.goto(gamePath);
     await outsider.getByRole("button", { name: "Book 1 spot" }).click();

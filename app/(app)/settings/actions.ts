@@ -4,11 +4,12 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteAccountData } from "@/lib/account/queries";
 import { reportRefundsOwed } from "@/lib/account/refunds";
-import { changeAccountPassword, deleteAccount, renameAccount, type AccountChange } from "@/lib/auth/account-settings";
-import { AUTH_COPY } from "@/lib/auth/copy";
+import { changeAccountPassword, confirmPassword, renameAccount, signOut } from "@/lib/auth/account-settings";
+import type { AuthCall } from "@/lib/auth/call";
 import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDeleteAccount, parseName } from "@/lib/auth/forms";
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import type { SessionUser } from "@/lib/auth/session";
 import { addPayoutAccount } from "@/lib/payouts/service";
 import { acceptHostTerms } from "@/lib/hosts/service";
 import { getDb } from "@/lib/db/client";
@@ -22,30 +23,18 @@ import { getLocale } from "@/lib/i18n/server";
 /** What a settings form shows after a submit. `values` keeps what was typed (never passwords). */
 export type SettingsFormState = { notice: string } | { error: string; values?: { name?: string } } | null;
 
-async function requireUserId(): Promise<string> {
+async function requireUser(): Promise<SessionUser> {
   const user = await getSignedInUser();
   if (!user) redirect(SIGN_IN_PATH);
-  return user.id;
+  return user;
 }
 
-/**
- * Better Auth answers a wrong current password with INVALID_PASSWORD, which Neon's normalizer
- * passes on as `invalid_credentials` or `invalid_password`.
- */
-const WRONG_PASSWORD_CODES: ReadonlySet<string> = new Set(["invalid_credentials", "invalid_password"]);
-
-/** Words for a failed change; failures the person didn't cause are reported. */
-async function explainFailure(change: Extract<AccountChange, { ok: false }>, operation: string, userId: string): Promise<string> {
-  const locale = await getLocale();
-  if (change.code && WRONG_PASSWORD_CODES.has(change.code)) return AUTH_COPY[locale].errors.wrongCurrentPassword;
-  if (!isExpectedAuthError(change.code)) {
-    await reportError(new Error(`Neon Auth ${operation} failed: ${change.code ?? "no code"}`), {
-      operation: `settings.${operation}`,
-      userId,
-      details: { code: change.code, status: change.status },
-    });
+/** Words for a refused change; failures the person didn't cause are reported. */
+async function explainFailure({ code, status }: Extract<AuthCall, { ok: false }>, operation: string, userId: string): Promise<string> {
+  if (!isExpectedAuthError(code)) {
+    await reportError(new Error(`Better Auth ${operation} failed: ${code ?? "no code"}`), { operation: `settings.${operation}`, userId, details: { code, status } });
   }
-  return messageForAuthError(change.code, locale);
+  return messageForAuthError(code, await getLocale());
 }
 
 function typed(formData: FormData, key: string): string {
@@ -56,17 +45,17 @@ function typed(formData: FormData, key: string): string {
 export const updateNameAction = withErrorReporting(
   { operation: "settings.update_name" },
   async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
-    const userId = await requireUserId();
+    const user = await requireUser();
     const locale = await getLocale();
     const parsed = parseName(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: { name: typed(formData, "name") } };
 
     const change = await renameAccount(parsed.input.name);
     if (!change.ok) {
-      return { error: await explainFailure(change, "update_name", userId), values: { name: parsed.input.name } };
+      return { error: await explainFailure(change, "update_name", user.id), values: { name: parsed.input.name } };
     }
     // Others see this name on events the person hosts and books (lib/people/queries.ts).
-    await rememberPerson(getDb(), { userId, name: parsed.input.name, now: new Date() });
+    await rememberPerson(getDb(), { userId: user.id, name: parsed.input.name, now: new Date() });
     refresh();
     return { notice: SETTINGS_COPY[locale].name.saved };
   },
@@ -75,15 +64,15 @@ export const updateNameAction = withErrorReporting(
 export const changePasswordAction = withErrorReporting(
   { operation: "settings.change_password" },
   async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
-    const userId = await requireUserId();
+    const user = await requireUser();
     const locale = await getLocale();
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
     const parsed = parseChangePassword(formData, locale);
     if (!parsed.ok) return { error: parsed.error };
 
-    const change = await changeAccountPassword(parsed.input.currentPassword, parsed.input.newPassword);
-    if (!change.ok) return { error: await explainFailure(change, "change_password", userId) };
+    const change = await changeAccountPassword(user, parsed.input);
+    if (!change.ok) return { error: await explainFailure(change, "change_password", user.id) };
     return { notice: SETTINGS_COPY[locale].password.saved };
   },
 );
@@ -91,31 +80,27 @@ export const changePasswordAction = withErrorReporting(
 export const deleteAccountAction = withErrorReporting(
   { operation: "settings.delete_account" },
   async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
-    const userId = await requireUserId();
+    const user = await requireUser();
     const locale = await getLocale();
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
     const parsed = parseDeleteAccount(formData, locale);
     if (!parsed.ok) return { error: parsed.error };
 
-    let change: AccountChange;
+    const confirmed = await confirmPassword(user, parsed.input.password);
+    if (!confirmed.ok) return { error: await explainFailure(confirmed, "delete_account", user.id) };
+
+    let refundDue: string[];
     try {
-      change = await deleteAccount(userId, parsed.input.password);
+      ({ refundDue } = await deleteAccountData(getDb(), { userId: user.id, now: new Date() }));
     } catch (error) {
-      // Missing Neon admin settings or a Neon API failure: the account is still there.
-      await reportError(error, { operation: "settings.delete_account", userId });
+      // All or nothing: the account and everything in it is still there.
+      await reportError(error, { operation: "settings.delete_account", userId: user.id });
       return { error: SETTINGS_COPY[locale].delete.failed };
     }
-    if (!change.ok) return { error: await explainFailure(change, "delete_account", userId) };
-    // Only once the account is gone (the password was right). The account can't come back, so a
-    // failure here is reported for someone to clean up by hand, and the person still leaves.
-    try {
-      const { refundDue } = await deleteAccountData(getDb(), { userId, now: new Date() });
-      // Their upcoming paid bookings were cancelled (issue #88): refunds aren't automated, so tell the owner.
-      if (refundDue.length > 0) await reportRefundsOwed(userId, refundDue);
-    } catch (error) {
-      await reportError(error, { operation: "settings.delete_account_data", userId });
-    }
+    // Their upcoming paid bookings were cancelled (issue #88): refunds aren't automated, so tell the owner.
+    if (refundDue.length > 0) await reportRefundsOwed(user.id, refundDue);
+    await signOut();
     redirect("/");
   },
 );

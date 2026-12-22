@@ -53,7 +53,7 @@ describe("NotificationsBell", () => {
   });
 
   it("reports a failed session lookup and still shows the bell", async () => {
-    const failure = new Error("Neon Auth down");
+    const failure = new Error("Database down");
     signedInUser.mockRejectedValue(failure);
     render(await NotificationsBell());
     expect(reportError).toHaveBeenCalledWith(failure, { operation: "notifications.count_unread", userId: undefined });

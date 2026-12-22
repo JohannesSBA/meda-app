@@ -1,21 +1,20 @@
 import "server-only";
+import { headers } from "next/headers";
 import { isAdmin } from "@/lib/admin/access";
 import { cancelEventAsAdmin, findAccount, listAdminActions, recordAdminAction, removeBan, saveBan, searchAccounts, searchEventsForAdmin, type AdminAccount, type AdminEvent, type AdminLogEntry } from "@/lib/admin/queries";
 import { confirmsName, decideAccountAction, parseAdminReason, type AccountActionRefusal } from "@/lib/admin/rules";
 import { deleteAccountData } from "@/lib/account/queries";
 import { reportRefundsOwed } from "@/lib/account/refunds";
-import { banAuthUser, impersonateAuthUser, stopImpersonatingAuth, unbanAuthUser } from "@/lib/auth/admin-auth";
-import type { AccountChange } from "@/lib/auth/account-settings";
-import { deleteAuthUser, readNeonAdminConfig } from "@/lib/auth/neon-admin";
+import { getAuth } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
-import { logger, reportError, withErrorReporting } from "@/lib/errors";
+import { logger, withErrorReporting } from "@/lib/errors";
 import { cancelAndTellGuests } from "@/lib/events/service";
 import type { EditRefusal } from "@/lib/events/manage-rules";
 import { notifyOwner } from "@/lib/notify-owner";
 
 /**
- * The admin page's actions (issue #80). Each one checks its own rules, changes Neon Auth where
- * the sign-in is involved, writes Meda's records and the audit log, and emails the owner. The
+ * The admin page's actions (issue #80). Each one checks its own rules, writes Meda's
+ * records and the audit log, and emails the owner. The
  * server actions in app/(app)/admin check that the caller is an admin before calling these.
  */
 
@@ -31,20 +30,15 @@ export const loadAdminOverview = withErrorReporting(
   },
 );
 
-/** Neon refused because the admin's own Neon Auth account lacks Neon's admin role. */
-function isMissingNeonRole(change: AccountChange): boolean {
-  return !change.ok && (change.status === 401 || change.status === 403);
-}
-
 async function tellOwner(subject: string, text: string): Promise<void> {
   await notifyOwner({ subject, text }, { logger });
 }
 
 export type AccountActionResult =
   | { ok: true }
-  | { ok: false; reason: AccountActionRefusal | "no-account" | "reason" | "confirm" | "already-banned" | "not-banned" | "neon-role" | "neon-failed" };
+  | { ok: false; reason: AccountActionRefusal | "no-account" | "reason" | "confirm" | "already-banned" | "not-banned" };
 
-/** Bans the account: Neon Auth signs them out and blocks sign-in; Meda hides their upcoming events. */
+/** Bans the account: signs them out everywhere, refuses their sign-ins and hides their upcoming events. */
 export const banAccount = withErrorReporting(
   ({ adminId, userId }: { adminId: string; userId: string; reason: unknown; now: Date }) => ({ operation: "admin.ban", userId: adminId, details: { target: userId } }),
   async ({ adminId, userId, reason: rawReason, now }: { adminId: string; userId: string; reason: unknown; now: Date }): Promise<AccountActionResult> => {
@@ -57,19 +51,13 @@ export const banAccount = withErrorReporting(
     if (!account) return { ok: false, reason: "no-account" };
     if (account.ban) return { ok: false, reason: "already-banned" };
 
-    const neon = await banAuthUser(userId, reason);
-    if (isMissingNeonRole(neon)) return { ok: false, reason: "neon-role" };
-    if (!neon.ok) {
-      await reportError(new Error(`Neon Auth refused to ban an account: ${neon.code ?? "unknown"} (HTTP ${neon.status ?? "?"})`), { operation: "admin.ban", userId: adminId, details: { target: userId } });
-      return { ok: false, reason: "neon-failed" };
-    }
     const saved = await saveBan(db, { userId, label: account.name, reason, adminId, now });
     if (saved.ok) await tellOwner(`Admin banned ${account.name}`, `Admin ${adminId} banned ${account.name} (${userId}).\nReason: ${reason}`);
     return saved;
   },
 );
 
-/** Lifts a ban: Neon Auth lets them sign in again and their events show again. */
+/** Lifts a ban: they can sign in again and their events show again. */
 export const unbanAccount = withErrorReporting(
   ({ adminId, userId }: { adminId: string; userId: string; now: Date }) => ({ operation: "admin.unban", userId: adminId, details: { target: userId } }),
   async ({ adminId, userId, now }: { adminId: string; userId: string; now: Date }): Promise<AccountActionResult> => {
@@ -78,12 +66,6 @@ export const unbanAccount = withErrorReporting(
     if (!account) return { ok: false, reason: "no-account" };
     if (!account.ban) return { ok: false, reason: "not-banned" };
 
-    const neon = await unbanAuthUser(userId);
-    if (isMissingNeonRole(neon)) return { ok: false, reason: "neon-role" };
-    if (!neon.ok) {
-      await reportError(new Error(`Neon Auth refused to unban an account: ${neon.code ?? "unknown"} (HTTP ${neon.status ?? "?"})`), { operation: "admin.unban", userId: adminId, details: { target: userId } });
-      return { ok: false, reason: "neon-failed" };
-    }
     const removed = await removeBan(db, { userId, label: account.name, adminId, now });
     if (removed.ok) await tellOwner(`Admin unbanned ${account.name}`, `Admin ${adminId} lifted the ban on ${account.name} (${userId}).`);
     return removed;
@@ -91,9 +73,7 @@ export const unbanAccount = withErrorReporting(
 );
 
 /**
- * Deletes the account, as if they deleted it themselves (Settings): their Neon Auth sign-in goes
- * through Neon's management API, then deleteAccountData removes Meda's data. The log entry is
- * written as soon as the sign-in is gone, so a data cleanup that fails is still on record.
+ * Deletes the account, as if they deleted it themselves (Settings), and logs it: both or neither.
  */
 export const deleteAccountAsAdmin = withErrorReporting(
   ({ adminId, userId }: { adminId: string; userId: string; confirm: unknown; reason: unknown; now: Date }) => ({ operation: "admin.delete_account", userId: adminId, details: { target: userId } }),
@@ -107,16 +87,10 @@ export const deleteAccountAsAdmin = withErrorReporting(
     if (!account) return { ok: false, reason: "no-account" };
     if (!confirmsName(confirm, account.name)) return { ok: false, reason: "confirm" };
 
-    try {
-      await deleteAuthUser(readNeonAdminConfig(process.env), userId);
-    } catch (error) {
-      // Missing Neon settings or a Neon API failure: the account is still there, untouched.
-      await reportError(error, { operation: "admin.delete_account", userId: adminId, details: { target: userId } });
-      return { ok: false, reason: "neon-failed" };
-    }
-    // The sign-in is gone and can't come back, so the deletion is on record before Meda's data goes.
-    await recordAdminAction(db, { adminId, action: "delete_account", targetKind: "account", targetId: userId, reason, now });
-    const { refundDue } = await deleteAccountData(db, { userId, now });
+    const { refundDue } = await db.transaction(async (tx) => {
+      await recordAdminAction(tx, { adminId, action: "delete_account", targetKind: "account", targetId: userId, reason, now });
+      return deleteAccountData(tx, { userId, now });
+    });
     if (refundDue.length > 0) await reportRefundsOwed(userId, refundDue);
     await tellOwner("Admin deleted an account", `Admin ${adminId} deleted account ${userId}.\nReason: ${reason}`);
     return { ok: true };
@@ -146,12 +120,12 @@ export const deleteEventAsAdmin = withErrorReporting(
   },
 );
 
-export type ViewAsResult = { ok: true } | { ok: false; reason: AccountActionRefusal | "no-account" | "view-banned" | "neon-role" | "neon-failed" };
+export type ViewAsResult = { ok: true } | { ok: false; reason: AccountActionRefusal | "no-account" | "view-banned" };
 
 /**
  * Starts viewing Meda as the person (issue #80, part 2), for support. Never another admin or
- * yourself. Logged and emailed to the owner before the switch, so it is on record even if the
- * admin never stops it (Neon ends it within an hour anyway).
+ * yourself. Logged and emailed to the owner at the start, so it is on record even if the admin
+ * never stops it: it ends by itself after an hour.
  */
 export const startViewingAs = withErrorReporting(
   ({ adminId, userId }: { adminId: string; userId: string; now: Date }) => ({ operation: "admin.impersonate_start", userId: adminId, details: { target: userId } }),
@@ -164,16 +138,7 @@ export const startViewingAs = withErrorReporting(
     // A banned account counts as signed out everywhere, so the admin would land signed out with no way back.
     if (account.ban) return { ok: false, reason: "view-banned" };
 
-    const neon = await impersonateAuthUser(userId);
-    if (isMissingNeonRole(neon)) return { ok: false, reason: "neon-role" };
-    if (!neon.ok) {
-      await reportError(new Error(`Neon Auth refused to start impersonating: ${neon.code ?? "unknown"} (HTTP ${neon.status ?? "?"})`), {
-        operation: "admin.impersonate_start",
-        userId: adminId,
-        details: { target: userId },
-      });
-      return { ok: false, reason: "neon-failed" };
-    }
+    await getAuth().api.startViewingAs({ body: { userId }, headers: await headers() });
     await recordAdminAction(db, { adminId, action: "impersonate_start", targetKind: "account", targetId: userId, targetLabel: account.name, now });
     await tellOwner(`Admin is viewing Meda as ${account.name}`, `Admin ${adminId} started viewing Meda as ${account.name} (${userId}).`);
     return { ok: true };
@@ -183,17 +148,8 @@ export const startViewingAs = withErrorReporting(
 /** Stops viewing as the person and logs it. `adminId` is the session's impersonatedBy. */
 export const stopViewingAs = withErrorReporting(
   ({ adminId, userId }: { adminId: string; userId: string; label: string; now: Date }) => ({ operation: "admin.impersonate_stop", userId: adminId, details: { target: userId } }),
-  async ({ adminId, userId, label, now }: { adminId: string; userId: string; label: string; now: Date }): Promise<{ ok: boolean }> => {
-    const neon = await stopImpersonatingAuth();
-    if (!neon.ok) {
-      await reportError(new Error(`Neon Auth refused to stop impersonating: ${neon.code ?? "unknown"} (HTTP ${neon.status ?? "?"})`), {
-        operation: "admin.impersonate_stop",
-        userId: adminId,
-        details: { target: userId },
-      });
-      return { ok: false };
-    }
+  async ({ adminId, userId, label, now }: { adminId: string; userId: string; label: string; now: Date }): Promise<void> => {
+    await getAuth().api.stopViewingAs({ headers: await headers() });
     await recordAdminAction(getDb(), { adminId, action: "impersonate_stop", targetKind: "account", targetId: userId, targetLabel: label, now });
-    return { ok: true };
   },
 );

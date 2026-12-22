@@ -15,7 +15,7 @@ type CodeFormProps = {
   withNewPassword?: boolean;
 };
 
-/** Form for the 6-digit code Neon Auth emails, optionally with a new password. */
+/** Form for the 6-digit code Meda emails, optionally with a new password. */
 export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = false }: CodeFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
   const fields = AUTH_COPY[useLocale()].fields;

@@ -74,7 +74,7 @@ test.describe("event and group pictures", () => {
   const file = (name: string) => ({ name, mimeType: "image/png", buffer: Buffer.from(png) });
 
   test("a host adds pictures, picks the cover, and guests see it on the page and in lists", async ({ context, page, request }) => {
-    await signInAs(context, { id: host, name: "Host", email: "host@example.com" });
+    await signInAs(context, { id: host, name: "Host" });
     await context.route(/tile\.openstreetmap\.org|maps\.geoapify\.com/, (route) => route.fulfill({ status: 204 }));
     await page.goto(`/events/${eventId}/manage`);
     const section = page.getByRole("region", { name: "Pictures", exact: true });
@@ -118,7 +118,7 @@ test.describe("event and group pictures", () => {
   });
 
   test("a group's organizers change its pictures; other members only see them", async ({ browser, context, page }) => {
-    await signInAs(context, { id: organizer, name: "Organizer", email: "org@example.com" });
+    await signInAs(context, { id: organizer, name: "Organizer" });
     await page.goto(`/my-groups/${groupId}`);
     const section = page.getByRole("region", { name: "Pictures", exact: true });
     await section.getByLabel("Add a picture").setInputFiles(file("club.png"));
@@ -129,7 +129,7 @@ test.describe("event and group pictures", () => {
     await expect(page.getByRole("link", { name: new RegExp(groupName) }).locator("img")).toBeVisible();
 
     const memberContext = await browser.newContext();
-    await signInAs(memberContext, { id: member, name: "Member", email: "member@example.com" });
+    await signInAs(memberContext, { id: member, name: "Member" });
     const memberPage = await memberContext.newPage();
     await memberPage.goto(`/my-groups/${groupId}`);
     await expect(memberPage.getByRole("img", { name: `Cover picture of ${groupName}` })).toBeVisible();

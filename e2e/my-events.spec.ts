@@ -50,7 +50,7 @@ test.describe("signed-in", () => {
   });
 
   test("lists hosted and booked events and pages through them", async ({ context, page }) => {
-    await signInAs(context, { id: userId, name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { id: userId, name: "Abebe Bikila" });
     await page.goto("/my-events");
 
     const upcoming = page.getByRole("region", { name: "Coming up" }).getByRole("listitem");

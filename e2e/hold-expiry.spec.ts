@@ -41,7 +41,7 @@ test.describe("paid holds that run out", () => {
   });
 
   test("counts down, frees the spots when time runs out, and tells the guest", async ({ context, page, request }) => {
-    await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
+    await signInAs(context, { id: guest, name: "Derartu Tulu" });
     // The browser's clock is the test's to move; the server keeps real time.
     await page.clock.install();
     await page.goto(`/events/${eventId}`);

@@ -35,7 +35,7 @@ test.describe("admin payouts", () => {
   test("an admin releases a payout under review, and it leaves the list", async ({ context, page }, testInfo) => {
     const title = `Quiet run ${tag} ${testInfo.project.name}`;
     const eventId = await heldPayout(title);
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto("/admin");
     await page.getByRole("link", { name: "Payouts to check" }).click();
 
@@ -51,7 +51,7 @@ test.describe("admin payouts", () => {
   });
 
   test("is a 404 for anyone who isn't an admin", async ({ context, page }) => {
-    await signInAs(context, { id: host, name: "Host", email: "host@example.com" });
+    await signInAs(context, { id: host, name: "Host" });
     await page.goto("/admin/payouts");
     await expect(page.getByText("This page could not be found.")).toBeVisible();
   });

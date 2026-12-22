@@ -11,15 +11,16 @@ test("sends signed-out visitors from the profile to sign in", async ({ page }) =
 });
 
 test.describe("profile", () => {
+  let email: string;
   test.beforeEach(async ({ context }) => {
-    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+    ({ email } = await signInAs(context, { name: "Abebe Bikila" }));
   });
 
   test("shows the name, email and picture controls", async ({ page }) => {
     await page.goto("/profile");
     await expect(page).toHaveTitle("Your profile · Meda");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Abebe Bikila");
-    await expect(page.getByRole("main").getByText("abebe@example.com")).toBeVisible();
+    await expect(page.getByRole("main").getByText(email)).toBeVisible();
     await expect(page.getByText("Choose a picture")).toBeVisible();
   });
 
@@ -62,7 +63,7 @@ test.describe("with an uploaded picture", () => {
 
   test("shows the stored picture in the header and on the profile", async ({ context, page, request }) => {
     const image = `/api/profile-pictures/${userId}?v=${version}`;
-    await signInAs(context, { id: userId, name: "Abebe Bikila", email: "abebe@example.com", image });
+    await signInAs(context, { id: userId, name: "Abebe Bikila", image });
     await page.goto("/profile");
 
     await expect(page.getByText("Change picture")).toBeVisible();

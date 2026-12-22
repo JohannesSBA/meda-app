@@ -27,6 +27,7 @@ export const PRIVACY: LegalDocument = {
             "Reports you send about an event: the reason, your note, whether you had booked it, and when.",
             "If you host paid events: which version of the host terms you accepted, and when.",
             "If you run a partner account: which partner, your role and when you joined. For an invite to a partner, as owner or staff: the invited email address, until the invite is accepted, withdrawn or replaced.",
+            "When you signed in, for as long as that sign-in lasts, and how many times someone recently tried to sign in or asked for a code. The email and internet address behind each try are stored only as a scrambled form.",
             "Your language choice.",
           ],
         },
@@ -98,7 +99,7 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Neon stores Meda's database, runs sign-in, and stores event and group pictures. Its servers are in the United States. Pictures are stored at public addresses, so anyone with a picture's address can open it.",
+            "Neon stores Meda's database, which holds your account and password, and event and group pictures. Its servers are in the United States. Pictures are stored at public addresses, so anyone with a picture's address can open it.",
             "Chapa handles payments, refunds and host payouts.",
             "Resend sends Meda's emails.",
             "Maps, on the events map and on each event page, come from Geoapify, a map service built on OpenStreetMap data. Test copies of Meda that aren't set up with Geoapify use OpenStreetMap's own servers instead. When you open a map, your browser asks that service for it, so it sees your internet address and the place you're looking at. The Directions link opens Google Maps.",
@@ -127,7 +128,7 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Sign-in cookies that keep you signed in.",
+            "A sign-in cookie that keeps you signed in, for 7 days after you last used Meda.",
             "A language cookie that remembers English or Amharic, for a year.",
             "Short-lived cookies while you sign up or sign in: the email waiting for its code (30 minutes) and the page to go back to (15 minutes).",
           ],

@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_ADMIN_ID, E2E_CRON_SECRET, E2E_DATABASE_URL } from "./e2e/database";
 import { FAKE_CHAPA_URL } from "./e2e/fake-chapa";
+import { E2E_AUTH_SECRET } from "./e2e/session";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const BASE_URL = `http://localhost:${PORT}`;
@@ -19,18 +20,13 @@ const IMAGE = process.env.E2E_IMAGE;
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
 
 /**
- * Settings for the app under test. Placeholder Neon Auth settings let auth pages and the account
- * redirect work offline; no test signs in for real (e2e/session.ts shares the cookie secret). The
- * app uses the e2e database (e2e/database.ts), never the one in your .env.
+ * Settings for the app under test. e2e/session.ts signs people in with the same secret. The app
+ * uses the e2e database (e2e/database.ts), never the one in your .env.
  */
 const APP_SETTINGS = {
   APP_ENV: "test",
   DATABASE_URL: E2E_DATABASE_URL,
-  NEON_AUTH_BASE_URL: "https://auth.example.invalid/neondb/auth",
-  NEON_AUTH_COOKIE_SECRET:
-    process.env.NEON_AUTH_COOKIE_SECRET ?? "e2e-placeholder-cookie-secret-0123456789",
-  // Account settings tests stop before Neon calls; never inherit management access.
-  NEON_API_KEY: "",
+  BETTER_AUTH_SECRET: E2E_AUTH_SECRET,
   // Booking, host-message and alert emails must stay off even with local Resend settings.
   EMAIL_PROVIDER: "none",
   // Payments go to the fake Chapa started in e2e/global-setup.ts, never the real one.
@@ -42,7 +38,7 @@ const APP_SETTINGS = {
   APP_URL: BASE_URL,
   // The scheduled-job spec calls cron routes with this (e2e/hold-expiry.spec.ts).
   CRON_SECRET: E2E_CRON_SECRET,
-  // Event and group pictures go to Postgres, not Neon object storage (e2e/pictures.spec.ts).
+  // Event and group pictures go to Postgres, not a storage bucket (e2e/pictures.spec.ts).
   PICTURE_STORAGE: "database",
   // Empty strings also stop Next's dotenv loader from restoring local bucket credentials.
   PICTURE_BUCKET: "",

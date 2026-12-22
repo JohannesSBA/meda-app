@@ -52,7 +52,7 @@ test.describe("admin page", () => {
 
   test("is a 404 for everyone else, and only admins get the menu link", async ({ browser }) => {
     const context = await browser.newContext();
-    await signInAs(context, { id: hostId, name: hostName, email: "host@example.com" });
+    await signInAs(context, { id: hostId, name: hostName });
     const page = await context.newPage();
     await page.goto("/admin");
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
@@ -63,7 +63,7 @@ test.describe("admin page", () => {
     await context.close();
 
     const adminContext = await browser.newContext();
-    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const admin = await adminContext.newPage();
     await admin.goto("/dashboard");
     await admin.getByRole("button", { name: "Open your account menu" }).click();
@@ -76,7 +76,7 @@ test.describe("admin page", () => {
   test("deletes an event only once its title is typed, and logs it", async ({ context, page }) => {
     const title = `Fake run ${tag}`;
     const eventId = await addEvent(title);
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto(`/admin?q=${encodeURIComponent(title)}`);
 
     const row = page.getByRole("article", { name: title });
@@ -114,7 +114,7 @@ test.describe("admin page", () => {
 
     // The banned host's own session no longer counts, even though their cookie still vouches for them.
     const hostContext = await browser.newContext();
-    await signInAs(hostContext, { id: hostId, name: hostName, email: "host@example.com" });
+    await signInAs(hostContext, { id: hostId, name: hostName });
     const host = await hostContext.newPage();
     await host.goto("/dashboard");
     await expect(host).toHaveURL(/\/auth\/sign-in/);
@@ -124,7 +124,7 @@ test.describe("admin page", () => {
     const holderId = `admin-holder-${tag}`;
     await database.db.insert(database.schema.bookings).values({ eventId, userId: holderId, spots: 1, status: "confirmed" });
     const holderContext = await browser.newContext();
-    await signInAs(holderContext, { id: holderId, name: "Hana", email: "hana@example.com" });
+    await signInAs(holderContext, { id: holderId, name: "Hana" });
     const holder = await holderContext.newPage();
     await holder.goto(`/events/${eventId}`);
     await expect(holder.getByRole("heading", { level: 1, name: title })).toBeVisible();
@@ -132,7 +132,7 @@ test.describe("admin page", () => {
     await holderContext.close();
 
     const adminContext = await browser.newContext();
-    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const admin = await adminContext.newPage();
     await admin.goto(`/admin?q=${encodeURIComponent(tag)}`);
     const account = admin.getByRole("article", { name: hostName });
@@ -149,7 +149,7 @@ test.describe("admin page", () => {
       .insert(database.schema.userProfiles)
       .values({ userId: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" })
       .onConflictDoNothing();
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto(`/admin?q=${E2E_ADMIN_ID}`);
     const me = page.getByRole("article", { name: "Meda Owner" });
     await expect(me).toContainText("Admins can't be banned or deleted here.");
@@ -158,17 +158,16 @@ test.describe("admin page", () => {
 
   test("an admin can open View as on someone, and while viewing, the banner shows and money and the account are off", async ({ browser }) => {
     const adminContext = await browser.newContext();
-    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const admin = await adminContext.newPage();
     await admin.goto(`/admin?q=${encodeURIComponent(hostName)}`);
     await expect(admin.getByRole("article", { name: hostName }).getByRole("button", { name: `View Meda as ${hostName}` })).toBeVisible();
     await adminContext.close();
 
-    // Neon Auth can't be reached from the tests, so the viewing session is minted like signInAs does.
     const title = `Viewed run ${tag}`;
     const eventId = await addEvent(title);
     const context = await browser.newContext();
-    await signInAs(context, { id: `viewed-${tag}`, name: "Hana Viewed", email: "hana@example.com", impersonatedBy: E2E_ADMIN_ID });
+    await signInAs(context, { id: `viewed-${tag}`, name: "Hana Viewed", impersonatedBy: E2E_ADMIN_ID });
     const page = await context.newPage();
     await page.goto(`/events/${eventId}`);
     const banner = page.getByRole("region", { name: "Viewing as someone else" });
@@ -198,7 +197,7 @@ test.describe("admin page", () => {
   });
 
   test("people using their own account see no banner", async ({ context, page }) => {
-    await signInAs(context, { id: `own-${tag}`, name: "Own Account", email: "own@example.com" });
+    await signInAs(context, { id: `own-${tag}`, name: "Own Account" });
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("region", { name: "Viewing as someone else" })).toHaveCount(0);

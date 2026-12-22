@@ -48,7 +48,7 @@ test.describe("red-flag review", () => {
 
   test("the held event is hidden and can't be booked until an admin lets it go live", async ({ browser }) => {
     const visitor = await browser.newContext();
-    await signInAs(visitor, { id: `visitor-${tag}`, name: "Visitor", email: "visitor@example.com" });
+    await signInAs(visitor, { id: `visitor-${tag}`, name: "Visitor" });
     const page = await visitor.newPage();
     await page.goto(`/events?q=${word}`);
     await expect(page.getByRole("link", { name: title })).toHaveCount(0);
@@ -57,14 +57,14 @@ test.describe("red-flag review", () => {
     await expect(page.getByRole("button", { name: /^Book/ })).toHaveCount(0);
 
     const host = await browser.newContext();
-    await signInAs(host, { id: hostId, name: `Host ${tag}`, email: "host@example.com" });
+    await signInAs(host, { id: hostId, name: `Host ${tag}` });
     const hostPage = await host.newPage();
     await hostPage.goto(`/events/${eventId}`);
     await expect(hostPage.getByRole("status").filter({ hasText: "Meda is checking this event before it goes live." })).toBeVisible();
     await host.close();
 
     const admin = await browser.newContext();
-    await signInAs(admin, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(admin, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const adminPage = await admin.newPage();
     await adminPage.goto("/admin/reviews");
     const row = adminPage.getByRole("article", { name: title });
@@ -83,7 +83,7 @@ test.describe("red-flag review", () => {
   });
 
   test("the review page is a 404 for anyone but admins", async ({ context, page }) => {
-    await signInAs(context, { id: `nosy-${tag}`, name: "Nosy", email: "nosy@example.com" });
+    await signInAs(context, { id: `nosy-${tag}`, name: "Nosy" });
     await page.goto("/admin/reviews");
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
     await expect(page.getByText("This page could not be found.")).toBeVisible();

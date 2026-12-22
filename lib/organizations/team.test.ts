@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, featureFlags, organizationInvites, organizationMembers, organizations, userProfiles } from "@/lib/db/schema";
+import { events, featureFlags, organizationInvites, organizationMembers, organizations, userProfiles, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { acceptInvite, replaceOwnerInvite } from "@/lib/organizations/changes";
 import { findMembership } from "@/lib/organizations/queries";
@@ -34,6 +34,7 @@ beforeEach(async () => {
   await db.delete(events);
   await db.delete(organizations);
   await db.delete(userProfiles);
+  await db.delete(users);
   await setFlag(true);
   [{ id: bole }, { id: other }] = await db.insert(organizations).values([{ ...DEAL, name: "Bole pitch" }, { ...DEAL, name: "Other pitch" }]).returning({ id: organizations.id });
   await db.insert(organizationMembers).values([
@@ -91,7 +92,7 @@ describe("a partner's staff", () => {
   });
 
   it("can't be invited with an address in use, past the limit, or while the feature is off", async () => {
-    await db.insert(userProfiles).values({ userId: "sara", name: "Sara", email: "Sara@example.com" });
+    await db.insert(users).values({ id: "sara", name: "Sara", email: "sara@example.com" });
     expect(await invite("sara@example.com")).toEqual({ ok: false, reason: "email-used" });
     await inviteStaff(db, { ownerId: "other-owner", email: "taken@pitch.et", now: NOW });
     expect(await invite("taken@pitch.et")).toEqual({ ok: false, reason: "email-invited" });

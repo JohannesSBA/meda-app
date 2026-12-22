@@ -89,7 +89,7 @@ test.describe("event page", () => {
   });
 
   test("tells the host they're hosting", async ({ context, page }) => {
-    await signInAs(context, { id: host, name: "Tirunesh Dibaba", email: "tirunesh@example.com" });
+    await signInAs(context, { id: host, name: "Tirunesh Dibaba" });
     await page.goto(`/events/${eventId}`);
     await expect(page.getByText("You're hosting this event.")).toBeVisible();
   });

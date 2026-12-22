@@ -9,7 +9,7 @@ test("database admin access changes apply to the same signed-in session", async 
   const id = `role-check-${randomUUID()}`;
   const { userProfiles } = database.schema;
   try {
-    await signInAs(context, { id, name: "Role check", email: "role-check@example.com" });
+    await signInAs(context, { id, name: "Role check" });
     await page.goto("/admin");
     await expect(page.getByText("This page could not be found.")).toBeVisible();
     const [profile] = await database.db.select().from(userProfiles).where(eq(userProfiles.userId, id));

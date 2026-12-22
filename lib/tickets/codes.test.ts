@@ -22,7 +22,7 @@ describe("ticket codes", () => {
   it("needs a real booking id and a long secret", () => {
     expect(() => ticketCode("nope", secret)).toThrow();
     expect(() => readTicketSecret({})).toThrow(/TICKET_SIGNING_SECRET/);
-    expect(readTicketSecret({ NEON_AUTH_COOKIE_SECRET: secret })).toBe(secret);
-    expect(readTicketSecret({ TICKET_SIGNING_SECRET: `${secret}x`, NEON_AUTH_COOKIE_SECRET: secret })).toBe(`${secret}x`);
+    expect(readTicketSecret({ BETTER_AUTH_SECRET: secret })).toBe(secret);
+    expect(readTicketSecret({ TICKET_SIGNING_SECRET: `${secret}x`, BETTER_AUTH_SECRET: secret })).toBe(`${secret}x`);
   });
 });
