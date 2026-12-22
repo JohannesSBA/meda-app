@@ -250,3 +250,9 @@ GitHub → Settings → Secrets and variables → Actions; until both exist each
 | "Payments are off" on a paid event | Set `CHAPA_SECRET_KEY` and restart `npm run dev` |
 | No emails in Mailpit | Is `mailpit` running? Is `EMAIL_PROVIDER` empty or `mailpit`? |
 | "Delete my account" shows an error | Set `NEON_API_KEY`, `NEON_PROJECT_ID`, `NEON_BRANCH_ID` |
+
+## Admin and feature flags locally
+
+After `npm run db:migrate`, sign in once, then make yourself an admin with the bootstrap in the
+[feature flag runbook](feature-flags.md#rollout-runbook) (step 2). Payments start off: turn on **Chapa payments** at
+`/admin/feature-flags` to try paid events.
