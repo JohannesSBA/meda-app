@@ -23,6 +23,7 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 | Start / stop local Postgres (Docker) | `npm run db:up` / `npm run db:down` (`npm run db:reset` wipes its data) |
 | New migration after editing `lib/db/schema.ts` | `npm run db:generate` (commit the files it writes in `drizzle/`) |
 | Apply migrations | `npm run db:migrate` (needs `DATABASE_URL`) |
+| Fill the local database with test data | `npm run db:seed` (`lib/db/seeds/`; safe to run again, refuses a database that isn't local) |
 | See emails the app sends locally | Run Mailpit (`mailpit`), then open http://localhost:8025 |
 | Get sign-up and reset emails in Mailpit too | `npm run dev:auth-emails` alongside `npm run dev` (needs `brew install cloudflared` and the Neon settings in `.env.example`) |
 
@@ -39,6 +40,7 @@ A change is done when:
 4. The change was checked in the running app if it touches UI, and **the PR has screenshots of every changed screen** (see §15).
 5. No `// @ts-ignore`, `eslint-disable`, or `any` was added to get there, unless the line has a comment saying why.
 6. **The policy pages still tell the truth** (§18): if the change affects anything they describe, they are updated in the same PR.
+7. New tables and columns have test data (§14).
 
 ### 3.1 Pragmatic checks before calling it done
 
@@ -193,9 +195,10 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - Test behavior through the public interface; don't assert on internal state or Tailwind classes.
 - Use a fixed clock and fixed sample data; tests must not depend on today's date, the machine's time zone or the network.
 - End-to-end tests that need data seed it themselves with `openTestDatabase()` from `e2e/database.ts`, and sign in with `signInAs` from `e2e/session.ts` using a user id unique to the test, so tests running in parallel (and on both projects) never see each other's rows.
+- **A feature that adds a table or a column adds test data for it in the same PR** (owner's rule, December 22, 2026), in the matching file of `lib/db/seeds/`, or a new file listed in its `index.ts`. `seeds.test.ts` fails when a table has no rows, a column has no value or only its default, or an allowed value never appears. A new state (a paused partner, a new payment status) gets a row someone can open and look at.
 - Server Actions and `route.ts` handlers get integration tests that call them directly; Chapa and other vendors are faked at the thin `lib/` module that wraps them (§3.2), never called for real in tests.
 - No skipped (`.skip`, `.only`) or flaky tests on `main`. If a test is flaky, fix it or remove it in the same PR and say why.
-- CI runs lint, unit and integration tests, the build, then the e2e tests on every PR. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
+- CI runs lint, unit and integration tests, the seeds against a real Postgres, the build, then the e2e tests on every PR. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
 
 ## 15. Git and pull requests
 

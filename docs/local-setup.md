@@ -48,10 +48,18 @@ Pick one. Both use the same migrations.
 ```bash
 npm run db:up        # starts postgres:17 on 127.0.0.1:5432 (set POSTGRES_PORT if 5432 is taken)
 npm run db:migrate   # applies every migration in drizzle/
+npm run db:seed      # fills it with made-up people, groups, events, bookings and payments
 ```
 
 Keep the default `DATABASE_URL=postgresql://meda:meda@localhost:5432/meda_app`.
-`npm run db:reset` wipes it and starts empty (run `db:migrate` again afterwards).
+`npm run db:reset` wipes it and starts empty (run `db:migrate` and `db:seed` again afterwards).
+
+**Test data.** The seeds (`lib/db/seeds/`) cover every table and every state: full, cancelled, paused and held
+events, refunds, payouts under review, reports. Dates count from the moment you run them, so run `db:seed` again
+when upcoming events have passed. It puts the seeded rows back to how they began and keeps what you made yourself,
+except bookings and payments on a seeded event. It refuses any database that isn't on your machine. Set
+`PICTURE_STORAGE=database` to see the seeded pictures. You can't sign in as a seeded person yet: accounts still live
+in Neon Auth until MED-23.
 
 **B. Neon dev branch (shared with your Neon Auth users)**
 

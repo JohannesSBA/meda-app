@@ -1,0 +1,66 @@
+import { accountBans, hostLimits, hostPayoutAccounts, userProfiles } from "@/lib/db/schema";
+import { daysFrom, isSeededPerson, personId, type SeedArea } from "@/lib/db/seeds/shared";
+import { HOST_TERMS_VERSION } from "@/lib/hosts/terms";
+
+/** Everyone in the test data. None of them is real; example.com never delivers mail. */
+export const PEOPLE = {
+  /** Approved host: her payments split straight to her. */
+  selam: { id: personId("selam"), name: "Selam Tesfaye", daysOnMeda: 210 },
+  /** Host waiting for approval: Meda holds her money until after each event. */
+  hanna: { id: personId("hanna"), name: "Hanna Girma", daysOnMeda: 95 },
+  /** Banned host: his events are hidden. */
+  robel: { id: personId("robel"), name: "Robel Desta", daysOnMeda: 40 },
+  yonas: { id: personId("yonas"), name: "Yonas Alemu", daysOnMeda: 120 },
+  liya: { id: personId("liya"), name: "Liya Mekonnen", daysOnMeda: 75 },
+  abel: { id: personId("abel"), name: "Abel Haile", daysOnMeda: 33 },
+  marta: { id: personId("marta"), name: "Marta Assefa", daysOnMeda: 12 },
+  admin: { id: personId("admin"), name: "Test Admin", daysOnMeda: 300 },
+} as const;
+
+export type PersonKey = keyof typeof PEOPLE;
+
+export function emailOf(person: PersonKey): string {
+  return `${person}@example.com`;
+}
+
+const HOSTS: readonly PersonKey[] = ["selam", "hanna", "robel"];
+
+export const people: SeedArea = {
+  name: "people",
+  async clear(db) {
+    await db.delete(accountBans).where(isSeededPerson(accountBans.userId));
+    await db.delete(hostLimits).where(isSeededPerson(hostLimits.userId));
+    await db.delete(hostPayoutAccounts).where(isSeededPerson(hostPayoutAccounts.userId));
+    await db.delete(userProfiles).where(isSeededPerson(userProfiles.userId));
+  },
+  async fill(db, now) {
+    await db.insert(userProfiles).values(
+      (Object.keys(PEOPLE) as PersonKey[]).map((key) => {
+        const joined = daysFrom(now, -PEOPLE[key].daysOnMeda);
+        const terms = HOSTS.includes(key) ? { hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: joined } : {};
+        return { userId: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), isAdmin: key === "admin", createdAt: joined, updatedAt: joined, ...terms };
+      }),
+    );
+
+    await db.insert(hostPayoutAccounts).values(
+      HOSTS.map((key, index) => ({
+        userId: PEOPLE[key].id,
+        chapaSubaccountId: `seed-subaccount-${key}`,
+        bankCode: "946",
+        bankName: "Commercial Bank of Ethiopia (CBE)",
+        accountName: PEOPLE[key].name,
+        accountLast4: `000${index + 1}`,
+        ...(key === "selam" ? { splitApprovedAt: daysFrom(now, -180), splitApprovedBy: PEOPLE.admin.id } : {}),
+      })),
+    );
+
+    await db.insert(hostLimits).values({ userId: PEOPLE.hanna.id, capsLiftedAt: daysFrom(now, -20), capsLiftedBy: PEOPLE.admin.id });
+
+    await db.insert(accountBans).values({
+      userId: PEOPLE.robel.id,
+      reason: "Sold tickets for a venue that was never booked.",
+      bannedBy: PEOPLE.admin.id,
+      bannedAt: daysFrom(now, -3),
+    });
+  },
+};
