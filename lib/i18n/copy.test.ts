@@ -2,6 +2,7 @@ import { FEATURE_FLAGS_COPY } from "@/lib/feature-flags-copy";
 import { describe, expect, it } from "vitest";
 import { ADMIN_COPY } from "@/lib/admin-copy";
 import { ADMIN_GROUPS_COPY } from "@/lib/admin-groups-copy";
+import { ADMIN_PARTNERS_COPY } from "@/lib/admin-partners-copy";
 import { ADMIN_PAYOUTS_COPY } from "@/lib/admin-payouts-copy";
 import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
@@ -18,6 +19,7 @@ import { MANAGE_COPY } from "@/lib/manage-copy";
 import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
 import { PAGER_COPY } from "@/lib/pagination";
+import { PARTNER_INVITE_COPY } from "@/lib/partner-invite-copy";
 import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
 import { PROFILE_COPY } from "@/lib/profile-copy";
 import { REPORT_COPY } from "@/lib/report-copy";
@@ -30,6 +32,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   FEATURE_FLAGS_COPY,
   ADMIN_COPY,
   ADMIN_GROUPS_COPY,
+  ADMIN_PARTNERS_COPY,
   ADMIN_PAYOUTS_COPY,
   ADMIN_REFUNDS_COPY,
   PICTURES_COPY,
@@ -46,6 +49,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   MY_EVENTS_COPY,
   NOTIFICATIONS_COPY,
   PAGER_COPY,
+  PARTNER_INVITE_COPY,
   PAYMENT_RETURN_COPY,
   PROFILE_COPY,
   REPORT_COPY,

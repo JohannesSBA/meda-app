@@ -83,6 +83,11 @@ export function formatLongDate(iso: string, locale: Locale = DEFAULT_LOCALE, tim
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "long", day: "numeric", year: "numeric", timeZone }).format(new Date(iso));
 }
 
+/** "Dec 18, 2026" for a calendar day written "2026-12-18", such as the day a deal is paid until. */
+export function formatDay(day: string, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+}
+
 /** "December 2026" in Addis Ababa time. */
 export function formatMonthYear(iso: string, locale: Locale = DEFAULT_LOCALE, timeZone = ADDIS_ABABA_TIME_ZONE): string {
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "long", year: "numeric", timeZone }).format(new Date(iso));

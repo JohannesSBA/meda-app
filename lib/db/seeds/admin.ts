@@ -3,6 +3,7 @@ import type { AdminAction, AdminTarget } from "@/lib/admin/rules";
 import { adminActions, featureFlagChanges, featureFlags } from "@/lib/db/schema";
 import { EVENTS, eventId } from "@/lib/db/seeds/events";
 import { GROUPS } from "@/lib/db/seeds/groups";
+import { PARTNERS, partnerId, type PartnerKey } from "@/lib/db/seeds/partners";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, minutesFrom, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import type { FeatureKey } from "@/lib/feature-flags/rules";
@@ -17,6 +18,10 @@ function event(key: keyof typeof EVENTS): Target {
 }
 function group(key: keyof typeof GROUPS): Target {
   return { targetKind: "group", targetId: GROUPS[key].id, targetLabel: GROUPS[key].name };
+}
+
+function partner(key: PartnerKey): Target {
+  return { targetKind: "organization", targetId: partnerId(key), targetLabel: PARTNERS[key].name };
 }
 
 /** One entry of every kind in the admin log. */
@@ -37,10 +42,16 @@ const LOG: Record<AdminAction, Target & { reason?: string }> = {
   revoke_split_payouts: account("robel"),
   dismiss_reports: event("parkYoga"),
   clear_review: event("danceWorkshop"),
+  create_partner: partner("invited"),
+  invite_partner_owner: partner("invited"),
+  edit_partner: partner("arena"),
+  record_partner_payment: partner("arena"),
+  pause_partner: partner("paused"),
+  resume_partner: partner("arena"),
 };
 
-/** Payments are on, so paid events can be tried; the demo flag was turned on and off again. */
-const FLAGS: Record<FeatureKey, readonly boolean[]> = { chapa_payments: [true], feature_flags_demo: [true, false] };
+/** Payments and partner accounts are on, so both can be tried; the demo flag was turned on and off again. */
+const FLAGS: Record<FeatureKey, readonly boolean[]> = { chapa_payments: [true], feature_flags_demo: [true, false], partner_workspace: [true] };
 const FLAG_KEYS = Object.keys(FLAGS) as FeatureKey[];
 
 export const admin: SeedArea = {

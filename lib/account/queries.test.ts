@@ -3,7 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 
@@ -23,6 +23,18 @@ afterAll(async () => {
 });
 
 describe("deleteAccountData", () => {
+  it("takes a partner's owner out of it and keeps the partner and its staff (MED-17)", async () => {
+    const owner = "partner-owner";
+    const [partner] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
+    await db.insert(organizationMembers).values([
+      { userId: owner, organizationId: partner.id, role: "owner" },
+      { userId: "partner-staff", organizationId: partner.id, role: "staff" },
+    ]);
+    await deleteAccountData(db, { userId: owner, now: NOW });
+    expect(await db.select({ userId: organizationMembers.userId }).from(organizationMembers)).toEqual([{ userId: "partner-staff" }]);
+    expect(await db.select({ name: organizations.name }).from(organizations)).toEqual([{ name: "Bole pitch" }]);
+  });
+
   it("removes the person's bookings, memberships, notifications, picture and groups left empty, anonymises their payments, and nothing of anyone else's", async () => {
     const [event] = await db
       .insert(events)
