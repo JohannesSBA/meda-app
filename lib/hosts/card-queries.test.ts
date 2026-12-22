@@ -66,6 +66,7 @@ describe("getHostCard", () => {
       onMedaSince: new Date("2026-03-02T08:00:00Z"),
       eventsHosted: 2,
       guestsCheckedIn: 4,
+      hasPublicProfile: true,
     });
   });
 
@@ -75,6 +76,24 @@ describe("getHostCard", () => {
     await db.insert(profilePictures).values({ userId: "host", contentType: "image/png", data: new Uint8Array([1, 2, 3]), updatedAt: uploaded });
 
     expect(await getHostCard(db, "host", NOW)).toMatchObject({ image: `/api/profile-pictures/host?v=${uploaded.getTime()}`, eventsHosted: 0, guestsCheckedIn: 0 });
+  });
+
+  it("gives a public profile only to hosts of an event anyone can find", async () => {
+    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    expect(await getHostCard(db, "host", NOW)).toMatchObject({ hasPublicProfile: false });
+    await addEvent({ membersOnly: true });
+    await addEvent({ cancelledAt: NOW });
+    expect(await getHostCard(db, "host", NOW)).toMatchObject({ hasPublicProfile: false });
+    await addEvent({ startsAt: hoursFromNow(24) });
+    expect(await getHostCard(db, "host", NOW)).toMatchObject({ hasPublicProfile: true });
+  });
+
+  it("counts a partner's events for the partner, not for its owner", async () => {
+    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    const [partner] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 100_000, dealPeriod: "month" }).returning();
+    await addEvent({ organizationId: partner.id });
+    expect(await getHostCard(db, "host", NOW)).toMatchObject({ eventsHosted: 0, hasPublicProfile: false });
+    expect(await getPartnerHostCard(db, partner.id, NOW)).toMatchObject({ name: "Bole pitch", eventsHosted: 1, hasPublicProfile: false });
   });
 
   it("is null when Meda doesn't know the host", async () => {
@@ -90,6 +109,7 @@ describe("getHostCard", () => {
     await db.insert(bookings).values([{ ...arrived, userId: "a", spots: 2 }, { ...arrived, contactId: contact.id, spots: 9 }]);
     await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
     expect(await getPartnerHostCard(db, organizationId, NOW)).toMatchObject({ eventsHosted: 1, guestsCheckedIn: 2 });
-    expect(await getHostCard(db, "host", NOW)).toMatchObject({ guestsCheckedIn: 2 });
+    // A partner's event is on the partner's record, not on the record of whoever it is under (MED-38).
+    expect(await getHostCard(db, "host", NOW)).toMatchObject({ eventsHosted: 0, guestsCheckedIn: 0 });
   });
 });

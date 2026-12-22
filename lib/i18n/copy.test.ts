@@ -23,6 +23,7 @@ import { PARTNER_INVITE_COPY } from "@/lib/partner-invite-copy";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
+import { PERSON_COPY } from "@/lib/person-copy";
 import { PROFILE_COPY } from "@/lib/profile-copy";
 import { REPORT_COPY } from "@/lib/report-copy";
 import { REVIEW_COPY } from "@/lib/review-copy";
@@ -55,6 +56,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   PAYMENT_RETURN_COPY,
   PARTNER_WORKSPACE_COPY,
   HAND_BOOKING_COPY,
+  PERSON_COPY,
   PROFILE_COPY,
   REPORT_COPY,
   REVIEW_COPY,

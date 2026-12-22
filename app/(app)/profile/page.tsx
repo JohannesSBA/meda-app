@@ -21,7 +21,7 @@ function ProfilePlaceholder({ label }: { label: string }) {
 export default async function ProfilePage() {
   const copy = PROFILE_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-7xl flex-1 content-start px-4 py-8 md:px-8 md:py-12">
       <Suspense fallback={<ProfilePlaceholder label={copy.loading} />}>
         <ProfileDetails />
       </Suspense>

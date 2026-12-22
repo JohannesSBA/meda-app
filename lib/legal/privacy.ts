@@ -82,6 +82,7 @@ export const PRIVACY: LegalDocument = {
           items: [
             "Anyone can see public events, including the venue and how many spots are left. Anyone with its link can see a partner's link-only event the same way. A partner's private event can be opened only by the partner, guests already booked and Meda's admins.",
             "Each event page shows a card about its host: their name and picture, the month Meda first saw them, how many of their events have finished, and how many guests were checked in at their events in total. It doesn't show who those guests were.",
+            "If you host an event anyone can find, you also have a public profile anyone can open from that card. It shows the same details and your upcoming and past public events, never your email address, your bookings or your groups. We ask search engines not to list it. It goes away when you delete your account.",
             "A host sees the names of people who booked their event, how many spots each booked, whether they paid and whether they were checked in. Hosts don't see guests' email addresses.",
             "When a partner runs the event, its owner and all its staff see the same, for every event the partner has, and a list of everyone who has booked with it: how often, how many spots and how often they came. The owner also sees the names and email addresses of the staff.",
             "The details a partner adds about a guest by hand are seen only by that partner's owner and staff. Other partners, hosts and guests never see them.",
