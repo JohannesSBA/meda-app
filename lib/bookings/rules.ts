@@ -52,6 +52,7 @@ export function decideBooking({
   userId,
   organizationId = null,
   isGroupMember = false,
+  paymentsOff = false,
   spots,
   now,
 }: {
@@ -63,6 +64,8 @@ export function decideBooking({
   organizationId?: string | null;
   /** Whether the person belongs to the event's group; only asked about for members-only games. */
   isGroupMember?: boolean;
+  /** Whether the event costs money while paying on Meda is turned off (`chapa_payments`). */
+  paymentsOff?: boolean;
   spots: number;
   now: Date;
 }): BookingDecision {
@@ -72,6 +75,7 @@ export function decideBooking({
   const isBooked = existing !== null && isLiveBooking(existing, now);
   // A private event (MED-19) takes no bookings on Meda, and outsiders aren't told it exists.
   if (event.visibility === "private" && !runsIt && !isBooked) return { ok: false, reason: "not-found" };
+  if (paymentsOff) return { ok: false, reason: "payments-off" };
   if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (hasStarted(event, now)) return { ok: false, reason: "started" };
   if (runsIt) return { ok: false, reason: "host" };

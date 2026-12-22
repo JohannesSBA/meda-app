@@ -2,6 +2,7 @@ import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { isUuid } from "@/lib/uuid";
 import { events, notifications, type EventRow } from "@/lib/db/schema";
+import { canOpenEventSql } from "@/lib/events/queries";
 import type { NotificationKind } from "@/lib/notifications/kinds";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
@@ -32,10 +33,13 @@ export async function notify(
   return row.id;
 }
 
-/** The person's notifications, newest first, a page at a time. */
+/**
+ * The person's notifications, newest first, a page at a time. Ones about a private event they can no
+ * longer open are left out (MED-19), because each shows the event as it is now.
+ */
 export async function listNotifications(
   db: Database,
-  { userId, page }: { userId: string; page: number },
+  { userId, page, now }: { userId: string; page: number; now: Date },
 ): Promise<Page<NotificationItem>> {
   requireUser(userId, "listNotifications");
   const { limit, offset } = pageWindow(page);
@@ -49,20 +53,21 @@ export async function listNotifications(
     })
     .from(notifications)
     .innerJoin(events, eq(events.id, notifications.eventId))
-    .where(eq(notifications.userId, userId))
+    .where(and(eq(notifications.userId, userId), canOpenEventSql(userId, now)))
     .orderBy(desc(notifications.createdAt), desc(notifications.id))
     .limit(limit)
     .offset(offset);
   return toPage(rows, page);
 }
 
-/** How many of the person's notifications are still unread, for the header's bell. */
-export async function countUnread(db: Database, userId: string): Promise<number> {
+/** How many of the notifications `listNotifications` shows are still unread, for the header's bell. */
+export async function countUnread(db: Database, { userId, now }: { userId: string; now: Date }): Promise<number> {
   requireUser(userId, "countUnread");
   const [row] = await db
     .select({ unread: count() })
     .from(notifications)
-    .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
+    .innerJoin(events, eq(events.id, notifications.eventId))
+    .where(and(eq(notifications.userId, userId), isNull(notifications.readAt), canOpenEventSql(userId, now)));
   return row.unread;
 }
 

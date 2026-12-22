@@ -35,6 +35,24 @@ function publiclyListedSql(): SQL {
   return and(eq(events.visibility, "public"), isNull(events.cancelledAt), eq(events.membersOnly, false), hostNotBannedSql(), isNull(events.reviewHeldAt)) as SQL;
 }
 
+/**
+ * SQL twin of `canOpenEvent` (lib/events/rules.ts) for lists that show a person events by some other
+ * link, such as their notifications. Private events always belong to a partner (a database check holds
+ * it), so running one means being in that partner. lib/notifications/queries.test.ts checks the two agree.
+ */
+export function canOpenEventSql(userId: string, now: Date): SQL {
+  return or(
+    ne(events.visibility, "private"),
+    sql`exists (select 1 from organization_members m where m.organization_id = ${events.organizationId} and m.user_id = ${userId})`,
+    sql`exists (select 1 from user_profiles viewer where viewer.user_id = ${userId} and viewer.is_admin)`,
+    sql`exists (
+      select 1 from bookings mine
+      where mine.event_id = ${events.id} and mine.user_id = ${userId}
+        and (${events.cancelledAt} is not null or ${liveBookingSql("mine", now)})
+    )`,
+  ) as SQL;
+}
+
 /** A word matches when it appears anywhere in the event's name, kind (sport), venue or area. */
 function wordMatches(word: string): SQL {
   const pattern = `%${escapeLike(word)}%`;

@@ -44,7 +44,7 @@ export async function NotificationsBell({ href }: { href?: string } = {}) {
   try {
     const user = await getSignedInUser();
     userId = user?.id;
-    if (user) unread = await countUnread(getDb(), user.id);
+    if (user) unread = await countUnread(getDb(), { userId: user.id, now: new Date() });
   } catch (error) {
     // Next stops prerendering at the session read by throwing; that isn't a failure, so pass it on.
     unstable_rethrow(error);

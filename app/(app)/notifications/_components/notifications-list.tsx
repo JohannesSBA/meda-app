@@ -84,7 +84,7 @@ export async function NotificationsList({ searchParams, paths = REGULAR_PATHS }:
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
 
-  const page = await findNotifications(getDb(), { userId: user.id, page: parsePage(params.page) });
+  const page = await findNotifications(getDb(), { userId: user.id, page: parsePage(params.page), now: new Date() });
 
   if (page.items.length === 0) {
     const pastEnd = page.page > 1;

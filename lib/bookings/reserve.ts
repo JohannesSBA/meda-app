@@ -27,7 +27,7 @@ export async function reserveSpots(
   if (!isUuid(eventId)) return { ok: false, reason: "not-found" };
   return db.transaction(async (tx) => {
     const event = await lockEventForBooking(tx, eventId);
-    if (event && event.priceSantim > 0 && !(await readFeatureFlag(tx, "chapa_payments"))) return { ok: false, reason: "payments-off" };
+    const paymentsOff = event !== null && event.priceSantim > 0 && !(await readFeatureFlag(tx, "chapa_payments"));
     const [taken, existing] = event
       ? await Promise.all([
           liveSpotsTaken(tx, { eventId, exceptUserId: user.id, now }),
@@ -36,7 +36,7 @@ export async function reserveSpots(
       : [0, null];
     const isGroupMember = event?.membersOnly && event.groupId ? await isMemberOf(tx, { groupId: event.groupId, userId: user.id }) : false;
     const { organizationId } = await loadEventActor(tx, user.id);
-    const decision = decideBooking({ event, taken, existing, userId: user.id, organizationId, isGroupMember, spots, now });
+    const decision = decideBooking({ event, taken, existing, userId: user.id, organizationId, isGroupMember, paymentsOff, spots, now });
     if (!decision.ok) return decision;
     if (!event) throw new Error("decideBooking accepted a booking for a missing event");
 
