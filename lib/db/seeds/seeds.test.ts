@@ -16,7 +16,6 @@ const NOW = new Date("2027-01-15T09:00:00Z");
 /** Tables that stay empty, and why. */
 const UNSEEDED_TABLES = new Map([
   ["admin_identity_bootstrap", "a row here would stop a developer making themselves an admin"],
-  ["auth_attempts", "keys are hashed with each developer's own secret"],
 ]);
 /** Columns that can only hold their default, and why. */
 const DEFAULT_ONLY_COLUMNS = new Map([["payments.currency", "Meda only takes birr"]]);

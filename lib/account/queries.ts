@@ -1,8 +1,9 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
 import { liveBookingSql } from "@/lib/bookings/queries";
+import { CODE_PURPOSES, codeIdentifier } from "@/lib/auth/codes";
 import type { Database } from "@/lib/db/client";
-import { accountBans, featureFlagChanges, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, payments, profilePictures, userProfiles, users } from "@/lib/db/schema";
+import { accountBans, featureFlagChanges, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, payments, profilePictures, userProfiles, users, verifications } from "@/lib/db/schema";
 import { markRefundDue } from "@/lib/payments/queries";
 
 /**
@@ -49,7 +50,8 @@ export async function deleteAccountData(db: Database, { userId, now }: { userId:
     // The admin log keeps that the account was acted on, but not their name (issue #80).
     await forgetAccountInLog(tx, userId);
     // Takes their password and every session with it.
-    await tx.delete(users).where(eq(users.id, userId));
+    const [account] = await tx.delete(users).where(eq(users.id, userId)).returning({ email: users.email });
+    if (account) await tx.delete(verifications).where(inArray(verifications.identifier, CODE_PURPOSES.map((purpose) => codeIdentifier(purpose, account.email))));
     return { refundDue };
   });
 }

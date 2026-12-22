@@ -2,7 +2,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { callAuth } from "@/lib/auth/call";
-import { createAuth, type CodePurpose } from "@/lib/auth/create-auth";
+import { codeIdentifier, type CodePurpose } from "@/lib/auth/codes";
+import { createAuth } from "@/lib/auth/create-auth";
 import { accounts, accountBans, sessions, users, verifications } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
@@ -83,6 +84,8 @@ describe("signing up", () => {
     expect(account.password).not.toContain(person.password);
     const [verification] = await test.db.select().from(verifications);
     expect(verification.value).not.toContain(code);
+    // Deleting an account finds its unused codes by this name (lib/account/queries.ts).
+    expect(verification.identifier).toBe(codeIdentifier("email-verification", person.email));
   });
 
   it("keeps the first password when someone signs up again with the same email", async () => {

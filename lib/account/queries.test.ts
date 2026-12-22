@@ -2,8 +2,9 @@
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
+import { CODE_PURPOSES, codeIdentifier } from "@/lib/auth/codes";
 import type { Database } from "@/lib/db/client";
-import { bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, sessions, userProfiles, users } from "@/lib/db/schema";
+import { bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 
@@ -23,14 +24,17 @@ afterAll(async () => {
 });
 
 describe("deleteAccountData", () => {
-  it("removes how the person signs in and every session, and nobody else's", async () => {
+  it("removes how the person signs in, every session and unused codes, and nobody else's", async () => {
     for (const id of ["leaving", "staying"]) {
       await db.insert(users).values({ id, name: id, email: `${id}@example.com` });
       await db.insert(sessions).values({ id, token: id, userId: id, expiresAt: NOW });
+      for (const purpose of CODE_PURPOSES) await db.insert(verifications).values({ id: `${purpose}-${id}`, identifier: codeIdentifier(purpose, `${id}@example.com`), value: "x", expiresAt: NOW });
     }
     await deleteAccountData(db, { userId: "leaving", now: NOW });
     expect(await db.select({ id: users.id }).from(users)).toEqual([{ id: "staying" }]);
     expect(await db.select({ id: sessions.id }).from(sessions)).toEqual([{ id: "staying" }]);
+    // A code asked for but never used names their email.
+    expect((await db.select({ id: verifications.id }).from(verifications)).map((row) => row.id).sort()).toEqual(["email-verification-staying", "forget-password-staying"]);
   });
 
   it("takes a partner's owner out of it and keeps the partner and its staff (MED-17)", async () => {
