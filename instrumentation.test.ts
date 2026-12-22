@@ -15,6 +15,7 @@ describe("onRequestError", () => {
   beforeEach(() => {
     vi.resetModules();
     // Production unless a test says otherwise, so email goes to Resend.
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
     vi.stubEnv("APP_ENV", "production");
     vi.stubEnv("APP_URL", "https://meda.example");
     vi.stubEnv("EMAIL_PROVIDER", "");
@@ -33,11 +34,28 @@ describe("onRequestError", () => {
     vi.restoreAllMocks();
   });
 
+  it("does not run Node startup in the Edge runtime", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "edge");
+    vi.stubEnv("APP_ENV", "invalid");
+    vi.stubEnv("APP_URL", "");
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+      throw new Error("Node startup ran in Edge");
+    });
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const { register } = await import("@/instrumentation");
+
+    await register();
+
+    expect(exit).not.toHaveBeenCalled();
+    expect(info).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("logs app.started once when the server starts", async () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     const { register } = await import("@/instrumentation");
 
-    register();
+    await register();
 
     expect(console.info).toHaveBeenCalledTimes(1);
     expect(JSON.parse(vi.mocked(console.info).mock.calls[0][0])).toMatchObject({
@@ -53,7 +71,7 @@ describe("onRequestError", () => {
     fetchMock.mockImplementation(async () => Response.json({ ID: "mailpit_1" }));
     const { register } = await import("@/instrumentation");
 
-    register();
+    await register();
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [url, init] = fetchMock.mock.calls[0];
@@ -66,7 +84,7 @@ describe("onRequestError", () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     const { register } = await import("@/instrumentation");
 
-    register();
+    await register();
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [url, init] = fetchMock.mock.calls[0];
@@ -81,12 +99,12 @@ describe("onRequestError", () => {
     const { register } = await import("@/instrumentation");
 
     vi.stubEnv("APP_ENV", "staging");
-    expect(() => register()).toThrow("exit 1");
+    await expect(register()).rejects.toThrow("exit 1");
     expect(console.error).toHaveBeenLastCalledWith(expect.stringContaining("APP_ENV must be"));
 
     vi.stubEnv("APP_ENV", "production");
     vi.stubEnv("APP_URL", "");
-    expect(() => register()).toThrow("exit 1");
+    await expect(register()).rejects.toThrow("exit 1");
     expect(console.error).toHaveBeenLastCalledWith(expect.stringContaining("APP_URL must be set"));
   });
 
@@ -95,13 +113,14 @@ describe("onRequestError", () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     const { register } = await import("@/instrumentation");
 
-    register();
+    await register();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("logs uncaught server errors and emails the default address through Resend", async () => {
+  it.each(["nodejs", "edge"])("logs and emails uncaught server errors in %s", async (runtime) => {
+    vi.stubEnv("NEXT_RUNTIME", runtime);
     const { onRequestError } = await import("@/instrumentation");
 
     await onRequestError(new Error("events query failed"), request, context);
