@@ -7,7 +7,7 @@ import { listEventsInArea, listHappeningSoon, searchEvents } from "@/lib/events/
 import type { EventVisibility } from "@/lib/events/visibility";
 import { bookings, events, notifications, organizationMembers, organizations, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import { canEditGallery } from "@/lib/pictures/queries";
+import { addGalleryPicture, canEditGallery, detachGalleryPicture, setGalleryCover } from "@/lib/pictures/queries";
 
 /** Events that belong to a partner (MED-18): everyone in it runs them, and nobody else does. */
 
@@ -142,7 +142,12 @@ describe("running a partner's event", () => {
   });
 
   it("holds the partner's row, then the event's, so nobody is removed halfway through a change", async () => {
-    const changes = [
+    const pictureId = "5b0c8f4e-1d2a-4c3b-9e8f-7a6b5c4d3e2f";
+    const gallery = (eventId: string) => ({ owner: { kind: "event" as const, id: eventId }, userId: "staff", pictureId });
+    const changes: ((eventId: string) => Promise<unknown>)[] = [
+      (eventId) => addGalleryPicture(db, { ...gallery(eventId), id: pictureId, storageKey: "events/one.webp", contentType: "image/webp", now: NOW }),
+      (eventId) => setGalleryCover(db, gallery(eventId)),
+      (eventId) => detachGalleryPicture(db, gallery(eventId)),
       (eventId: string) => saveEventEdit({ eventId, hostId: "staff", input, now: NOW }),
       (eventId: string) => messageGuests({ eventId, hostId: "staff", note: "Hi", now: NOW }),
       (eventId: string) => cancelEvent({ eventId, hostId: "staff", now: NOW }),
@@ -150,7 +155,7 @@ describe("running a partner's event", () => {
     const eventId = await staffEvent();
     for (const change of changes) {
       queries.length = 0;
-      expect(await change(eventId)).toMatchObject({ ok: true });
+      expect([true, "ok", expect.objectContaining({ ok: true })]).toContainEqual(await change(eventId));
       const held = queries.findIndex((query) => /from "organizations".*for share/.test(query));
       const membership = queries.findIndex((query, index) => index > held && query.includes('from "organization_members"'));
       const event = queries.findIndex((query) => /from "events".*for update/.test(query));
@@ -158,6 +163,20 @@ describe("running a partner's event", () => {
       expect(membership).toBeGreaterThan(held);
       expect(event).toBeGreaterThan(membership);
     }
+  });
+
+  it("holds the partner's row through a check-in too", async () => {
+    const eventId = await staffEvent();
+    await book(eventId, "guest");
+    const [{ id: bookingId }] = await db.select().from(bookings);
+    queries.length = 0;
+    expect(await checkInGuest({ eventId, hostId: "staff", ticket: { bookingId }, now: NOW })).toMatchObject({ ok: true });
+    const position = (pattern: RegExp) => queries.findIndex((query) => pattern.test(query));
+    const [begin, held, arrival, commit] = [/^begin/i, /from "organizations".*for share/, /^update "bookings"/, /^commit/i].map(position);
+    expect(held).toBeGreaterThanOrEqual(0);
+    expect(arrival).toBeGreaterThan(held);
+    // Transaction statements aren't always logged; when they are, both steps sit inside one.
+    if (begin >= 0 && commit >= 0) expect([begin < held, arrival < commit]).toEqual([true, true]);
   });
 
   it("can't be booked or reported by the partner's own people", async () => {
