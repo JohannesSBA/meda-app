@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { mapTiles } from "@/lib/maps/tiles";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -19,7 +20,7 @@ const { NewEventForm } = await import("@/app/(app)/events/new/_components/new-ev
 
 describe("NewEventForm", () => {
   it("labels every field and offers types grouped by category", () => {
-    render(<NewEventForm action={vi.fn()} minDate="2026-12-18" />);
+    render(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" />);
     for (const label of ["Name", "Type", "Venue", "Area", "Date", "Start time (EAT)", "Length", "Price per spot (ETB)", "Spots"]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
@@ -48,7 +49,7 @@ describe("NewEventForm", () => {
       },
     };
     const action = vi.fn(async () => failed);
-    render(<NewEventForm action={action} minDate="2026-12-18" />);
+    render(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
 
@@ -68,7 +69,7 @@ describe("NewEventForm", () => {
       success({ coords: { latitude: 9.01, longitude: 38.76 } } as GeolocationPosition),
     );
     Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition }, configurable: true });
-    render(<NewEventForm action={vi.fn()} minDate="2026-12-18" />);
+    render(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Use my location" }));
 
@@ -94,7 +95,7 @@ describe("NewEventForm", () => {
       },
       membersOnly: true,
     };
-    render(<NewEventForm action={vi.fn(async () => failed)} minDate="2026-12-18" group={{ id: "g", name: "Thursday 7s" }} />);
+    render(<NewEventForm action={vi.fn(async () => failed)} tiles={mapTiles({})} minDate="2026-12-18" group={{ id: "g", name: "Thursday 7s" }} />);
     await userEvent.click(screen.getByLabelText(/Only group members can book/));
     await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
 
