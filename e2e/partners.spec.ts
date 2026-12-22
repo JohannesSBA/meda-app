@@ -37,7 +37,7 @@ test.describe("partners", () => {
       await admin.getByLabel("Fee in ETB").fill("5000");
       await admin.getByRole("button", { name: "Add and send invite" }).click();
       // Email is off in e2e, so the page says to send it again.
-      await expect(admin.getByRole("status")).toHaveText(/the invite email didn't go out/);
+      await expect(admin.getByRole("main").getByRole("status")).toHaveText(/the invite email didn't go out/);
       await expect(admin.getByRole("heading", { level: 1, name })).toBeVisible();
       await expect(admin.getByRole("region", { name: "Deal", exact: true }).getByText("Not paid yet")).toBeVisible();
 
@@ -62,9 +62,9 @@ test.describe("partners", () => {
       await admin.reload();
       await expect(admin.getByText("Sara Owner")).toBeVisible();
       await admin.getByRole("button", { name: /^Mark paid until/ }).click();
-      await expect(admin.getByRole("status")).toHaveText("Payment recorded.");
+      await expect(admin.getByRole("main").getByRole("status")).toHaveText("Payment recorded.");
       await admin.getByRole("button", { name: "Pause partner" }).click();
-      await expect(admin.getByRole("status")).toHaveText("Partner paused.");
+      await expect(admin.getByRole("main").getByRole("status")).toHaveText("Partner paused.");
       await expect(admin.getByRole("button", { name: "Resume partner" })).toBeVisible();
       await expect(admin.getByText(/^Paid until/).first()).toBeVisible();
     });
