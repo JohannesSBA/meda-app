@@ -1,11 +1,10 @@
 # Ends paid holds that lapsed unpaid and tells each guest (issue #64), by calling the deployed
-# app's /api/cron/end-lapsed-holds every 5 minutes. Owner's choice over Vercel Cron, which only
-# runs daily on the Hobby plan. GitHub may start a scheduled run a few minutes late; that's fine,
-# because spots are already free the moment a hold lapses.
+# app's /api/cron/end-lapsed-holds every 5 minutes. GitHub may start a scheduled run a few minutes
+# late; that's fine, because spots are already free the moment a hold lapses.
 #
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
 #   APP_URL      the production address, e.g. https://meda.example (no trailing slash)
-#   CRON_SECRET  the same value as CRON_SECRET in Vercel
+#   CRON_SECRET  the same value as CRON_SECRET in the app's settings
 # Until both are set (Meda isn't deployed yet), each run skips quietly instead of failing.
 name: End lapsed holds
 

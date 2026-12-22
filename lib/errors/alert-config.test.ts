@@ -11,7 +11,7 @@ describe("readAlertConfig", () => {
       to: [DEFAULT_ALERT_EMAIL_TO],
       from: DEFAULT_ALERT_EMAIL_FROM,
       throttleMs: 15 * 60_000,
-      environment: "development",
+      environment: "local",
     });
   });
 
@@ -21,8 +21,7 @@ describe("readAlertConfig", () => {
         ERROR_ALERT_EMAIL_TO: "ops@meda.et, dev@meda.et",
         ERROR_ALERT_EMAIL_FROM: "Alerts <alerts@meda.et>",
         ERROR_ALERT_THROTTLE_MINUTES: "0",
-        VERCEL_ENV: "production",
-        NODE_ENV: "production",
+        APP_ENV: "production",
       }),
     ).toEqual({
       to: ["ops@meda.et", "dev@meda.et"],

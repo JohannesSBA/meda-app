@@ -9,7 +9,7 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
 ## 1. Before you start
 
 - [ ] Every PR you want live is merged into `main`, and CI on `main` is green.
-- [ ] Pick the production domain and add it to the Vercel project (Vercel → Project → Settings → Domains).
+- [ ] Pick the production domain and point it at the app on AletCloud.
 - [ ] **Rotate the keys that were pasted into chat** (owner): the Resend API key and the Neon storage key.
       Create new ones, use only the new ones below, then delete the old ones in Resend and Neon.
 
@@ -69,9 +69,10 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
 - [ ] Neon Console → project `meda` → branch **main** → Storage: create a bucket `meda-pictures` with access
       **public read**, and storage keys for it (see `docs/local-setup.md`, Pictures).
 
-## 7. Vercel environment variables (owner)
+## 7. App settings on AletCloud (owner)
 
-Vercel → Project → Settings → Environment Variables → **Production**. Every name is described in `.env.example`.
+The app reads these when it starts. Every name is described in `.env.example`. The image sets `APP_ENV=production`
+itself, and the app doesn't start without `APP_URL`.
 
 | Variable | Value |
 | --- | --- |
@@ -98,12 +99,12 @@ Vercel → Project → Settings → Environment Variables → **Production**. Ev
 
 Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `PICTURE_STORAGE`, `CHAPA_API_URL`, `NEON_DEV_BRANCH_ID` and `AUTH_EMAILS_PUBLIC_URL` unset.
 
-- [ ] All of the above set, then **Redeploy**.
+- [ ] All of the above set, then deploy. The "App started" email names the commit that is live.
 
 ## 8. Scheduled job (owner, once #64 is merged)
 
 - [ ] GitHub → Settings → Secrets and variables → Actions: add `APP_URL` and `CRON_SECRET` (same value as in
-      Vercel). The **End lapsed holds** workflow then runs every 5 minutes; run it once by hand from the Actions
+      step 7). The **End lapsed holds** workflow then runs every 5 minutes; run it once by hand from the Actions
       tab and check it answers with `{"events":…,"holds":…}`. The **Sweep removed pictures** workflow uses the
       same secrets and runs hourly; run it once and check it answers `{"deleted":0}`.
 
@@ -129,6 +130,6 @@ Use two accounts (two browsers) and Chapa's test key first.
 
 ## If something goes wrong
 
-- Error alerts go to `ERROR_ALERT_EMAIL_TO` with an incident id; Vercel → Logs has the same entry.
-- Roll back from Vercel → Deployments → the previous deployment → **Promote**. Migrations are additive, so the
-  previous build keeps working against the migrated database.
+- Error alerts go to `ERROR_ALERT_EMAIL_TO` with an incident id; the app's log has the same entry.
+- Roll back by deploying the previous image again. Migrations are additive, so the previous version
+  keeps working against the migrated database.

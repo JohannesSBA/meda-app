@@ -1,16 +1,16 @@
 /**
  * `npm run build`: runs `next build`, then emails whether it succeeded (Mailpit locally,
- * Resend on Vercel) and exits with the build's own exit code. Run by tsx with the
+ * Resend in production) and exits with the build's own exit code. Run by tsx with the
  * react-server condition so the app's `server-only` modules load outside Next.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { loadEnvConfig } from "@next/env";
-import { buildReportEmail, createOutputTail, shouldEmailBuild } from "@/lib/build-report";
+import { readAppEnv } from "@/lib/app-env";
+import { buildReportEmail, createOutputTail } from "@/lib/build-report";
 import { logger } from "@/lib/errors/logger";
 import { notifyOwner } from "@/lib/notify-owner";
 
 function currentCommit(): string | undefined {
-  if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7);
   try {
     return execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim() || undefined;
   } catch {
@@ -45,7 +45,7 @@ async function main() {
     child.on("close", (code) => resolve(code ?? 1));
   });
 
-  if (shouldEmailBuild()) {
+  if (readAppEnv() !== "test") {
     const email = buildReportEmail({
       exitCode,
       durationMs: Date.now() - started,

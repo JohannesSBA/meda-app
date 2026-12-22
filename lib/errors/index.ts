@@ -20,7 +20,7 @@ function getDefaultReporter(): ErrorReporter {
   } catch (configError) {
     // Bad alert settings must not hide the original error: log loudly and keep logging errors.
     logger.error("error_alert.config_invalid", { error: configError });
-    config = readAlertConfig({ NODE_ENV: process.env.NODE_ENV });
+    config = readAlertConfig({ APP_ENV: process.env.APP_ENV });
     defaultReporter = createErrorReporter({ config, logger });
     return defaultReporter;
   }

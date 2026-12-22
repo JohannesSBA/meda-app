@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createEmailSender, DEFAULT_MAILPIT_URL, readEmailProvider } from "@/lib/email/email-provider";
 
 describe("readEmailProvider", () => {
-  it("uses the local Mailpit when not deployed, even with a Resend key", () => {
+  it("uses the local Mailpit on a developer's machine, even with a Resend key", () => {
     expect(readEmailProvider({})).toEqual({ kind: "mailpit", url: DEFAULT_MAILPIT_URL });
     expect(readEmailProvider({ RESEND_API_KEY: "re_1", NODE_ENV: "production" })).toEqual({
       kind: "mailpit",
@@ -22,22 +22,26 @@ describe("readEmailProvider", () => {
     expect(() => readEmailProvider({ MAILPIT_URL: "smtp://localhost:1025" })).toThrow(/MAILPIT_URL/);
   });
 
-  it("uses Resend on Vercel, and turns email off there without a key", () => {
-    expect(readEmailProvider({ VERCEL: "1", RESEND_API_KEY: " re_1 " })).toEqual({
+  it("uses Resend in production, and turns email off there without a key", () => {
+    expect(readEmailProvider({ APP_ENV: "production", RESEND_API_KEY: " re_1 " })).toEqual({
       kind: "resend",
       apiKey: "re_1",
     });
-    expect(readEmailProvider({ VERCEL: "1" })).toEqual({
+    expect(readEmailProvider({ APP_ENV: "production" })).toEqual({
       kind: "disabled",
       reason: "RESEND_API_KEY is not set",
     });
+  });
+
+  it("sends nothing in tests, even with a Resend key", () => {
+    expect(readEmailProvider({ APP_ENV: "test", RESEND_API_KEY: "re_1" })).toMatchObject({ kind: "disabled" });
   });
 
   it("lets EMAIL_PROVIDER override the choice", () => {
     expect(readEmailProvider({ EMAIL_PROVIDER: "Resend", RESEND_API_KEY: "re_1" })).toMatchObject({
       kind: "resend",
     });
-    expect(readEmailProvider({ VERCEL: "1", EMAIL_PROVIDER: "mailpit" })).toMatchObject({ kind: "mailpit" });
+    expect(readEmailProvider({ APP_ENV: "production", EMAIL_PROVIDER: "mailpit" })).toMatchObject({ kind: "mailpit" });
     expect(readEmailProvider({ EMAIL_PROVIDER: "none" })).toMatchObject({ kind: "disabled" });
   });
 

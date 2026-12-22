@@ -107,7 +107,7 @@ open http://localhost:8025
 
 Leave `EMAIL_PROVIDER` and `MAILPIT_URL` empty for the defaults. `EMAIL_PROVIDER=none` turns email off.
 
-On Vercel, email goes through Resend: create a key at [resend.com/api-keys](https://resend.com/api-keys) and set
+In production (`APP_ENV=production`), email goes through Resend: create a key at [resend.com/api-keys](https://resend.com/api-keys) and set
 `RESEND_API_KEY`. The default sender (`onboarding@resend.dev`) only delivers to the Resend account's own
 address, so verify a domain and set `AUTH_EMAIL_FROM`, `APP_EMAIL_FROM` and `ERROR_ALERT_EMAIL_FROM` before real users.
 
@@ -186,11 +186,10 @@ about 3,000 credits a day (a credit is 4 tiles, so roughly 12,000 tiles a day); 
 outgrows that.
 
 1. Sign up at https://myprojects.geoapify.com and create a project called Meda.
-2. Copy its API key into `GEOAPIFY_API_KEY` in Vercel (Production and Preview).
-3. In the project's API key settings, restrict the key to Meda's domains (and Vercel preview domains if you
-   want maps there). The key is public: every visitor's browser sends it with each tile request, so the
-   restriction is what stops other sites from using up Meda's credits.
-4. Redeploy. The map now credits "Powered by Geoapify", which Geoapify's terms require.
+2. Copy its API key into `GEOAPIFY_API_KEY` in the production app's settings.
+3. In the project's API key settings, restrict the key to Meda's domains. The key is public: every visitor's
+   browser sends it with each tile request, so the restriction is what stops other sites from using up Meda's credits.
+4. Restart the app. The map now credits "Powered by Geoapify", which Geoapify's terms require.
 
 To use another tile server instead, set `MAP_TILE_URL` (it wins over the Geoapify key) and
 `MAP_TILE_ATTRIBUTION`.
@@ -233,19 +232,19 @@ npm run build            # e2e runs against the production build
 npm run test:e2e         # starts that build on its own port; Chapa is faked
 ```
 
-## 12. Vercel (when you deploy)
+## 12. Production settings (when you deploy)
 
 The full, ordered list is in [deploy-checklist.md](deploy-checklist.md). In short:
 
-Set these in Vercel → Project → Settings → Environment Variables (Production), using the **main** branch values:
+Set these in the app's settings on the host, using the **main** branch values. The image sets `APP_ENV=production` itself:
 `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (a new value), `NEON_API_KEY`, `NEON_PROJECT_ID`,
 `NEON_BRANCH_ID=br-shy-bread-aiz5zdpu`, `RESEND_API_KEY`, the three `*_EMAIL_FROM` senders, `APP_URL`,
 `CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`, `CRON_SECRET`,
 and the picture storage settings for a bucket on the **main** branch (§10).
-Vercel's Neon integration may have set `DATABASE_URL` to the old `neondb` database: switch it to `meda_app`.
+`DATABASE_URL` must name the `meda_app` database, not the old `neondb`.
 Then add the production domain as a trusted origin in Neon Auth, and run the migrations against main (step 3).
 The workflow `.github/workflows/end-lapsed-holds.yml` calls `<APP_URL>/api/cron/end-lapsed-holds` every 5 minutes
-(§8). Add the repository secrets `APP_URL` (production address) and `CRON_SECRET` (same value as in Vercel) under
+(§8). Add the repository secrets `APP_URL` (production address) and `CRON_SECRET` (same value as in the app's settings) under
 GitHub → Settings → Secrets and variables → Actions; until both exist each run skips.
 
 ## 13. The production image
@@ -266,11 +265,11 @@ The container applies new migrations before the server starts. If one fails, the
 keeps the old version running. While a deploy switches over, the old version runs against the new tables, so a
 migration must work with both: to remove a column, stop using it in one release and drop it in the next.
 
-`npm run docker:check` checks a built image: a first start on an empty database, two starting at once, and a broken
-migration. To run the browser tests against the image instead of `npm run build` (Linux only, it uses the host's network):
+`npm run docker:check` checks a built image: a first start on an empty database, two starting at once, unusable
+settings, and a broken migration. To run the browser tests against the image instead of `npm run build` (Linux only, it uses the host's network):
 
 ```bash
-docker build --tag meda-app .
+docker build --tag meda-app .   # --build-arg APP_COMMIT=$(git rev-parse HEAD) names the commit in the start email
 npm run db:up
 E2E_IMAGE=meda-app npm run test:e2e
 ```

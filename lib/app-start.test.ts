@@ -11,26 +11,24 @@ function capture(env: Record<string, string | undefined>) {
 
 describe("logAppStarted", () => {
   it("logs one app.started line with the environment, runtime and local Mailpit", () => {
-    expect(capture({ NODE_ENV: "development", NEXT_RUNTIME: "nodejs" })).toEqual([
+    expect(capture({ NEXT_RUNTIME: "nodejs" })).toEqual([
       {
         level: "info",
         event: "app.started",
         time: "2026-12-18T00:00:00.000Z",
-        environment: "development",
+        environment: "local",
         runtime: "nodejs",
         email: "mailpit (http://localhost:8025)",
       },
     ]);
   });
 
-  it("on Vercel, names the deployment and Resend without logging the key", () => {
+  it("in production, names the commit and Resend without logging the key", () => {
     const [entry] = capture({
-      VERCEL: "1",
-      VERCEL_ENV: "production",
-      NODE_ENV: "production",
+      APP_ENV: "production",
       NEXT_RUNTIME: "edge",
       RESEND_API_KEY: "re_secret_key",
-      VERCEL_GIT_COMMIT_SHA: "c37fdfc23c0a85423a87bf0d2d19d7f043710f3f",
+      APP_COMMIT: "c37fdfc23c0a85423a87bf0d2d19d7f043710f3f",
     });
     expect(entry).toMatchObject({
       environment: "production",
@@ -42,30 +40,30 @@ describe("logAppStarted", () => {
   });
 
   it("says when email is off or its settings are invalid, instead of failing to start", () => {
-    expect(capture({ VERCEL: "1" })[0].email).toBe("off (RESEND_API_KEY is not set)");
+    expect(capture({ APP_ENV: "production" })[0].email).toBe("off (RESEND_API_KEY is not set)");
     expect(capture({ EMAIL_PROVIDER: "smtp" })[0].email).toMatch(/^invalid settings \(EMAIL_PROVIDER/);
   });
 });
 
 describe("shouldEmailAppStart", () => {
-  it("emails local starts of the Node server only", () => {
+  it("emails local and production starts of the Node server only", () => {
     expect(shouldEmailAppStart({ NEXT_RUNTIME: "nodejs" })).toBe(true);
     expect(shouldEmailAppStart({})).toBe(true);
+    expect(shouldEmailAppStart({ APP_ENV: "production" })).toBe(true);
     expect(shouldEmailAppStart({ NEXT_RUNTIME: "edge" })).toBe(false);
   });
 
-  it("doesn't email every Vercel cold start or CI run", () => {
-    expect(shouldEmailAppStart({ VERCEL: "1", NEXT_RUNTIME: "nodejs" })).toBe(false);
-    expect(shouldEmailAppStart({ GITHUB_ACTIONS: "true" })).toBe(false);
+  it("doesn't email from tests", () => {
+    expect(shouldEmailAppStart({ APP_ENV: "test", NEXT_RUNTIME: "nodejs" })).toBe(false);
   });
 });
 
 describe("emailAppStarted", () => {
-  it("emails Mailpit with how the app started", async () => {
+  it("emails Mailpit with the running commit and its settings", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ID: "mp_1" }));
     const logger = createLogger(() => {});
     const result = await emailAppStarted({
-      env: { NODE_ENV: "development", NEXT_RUNTIME: "nodejs" },
+      env: { NEXT_RUNTIME: "nodejs", APP_COMMIT: "c37fdfc23c0a" },
       logger,
       now: () => new Date("2026-12-18T00:00:00Z"),
       fetchImpl,
@@ -73,15 +71,15 @@ describe("emailAppStarted", () => {
 
     expect(result).toBe("sent");
     const body = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body));
-    expect(body.Subject).toBe("[Meda development] App started (next dev)");
+    expect(body.Subject).toBe("[Meda local] App started (c37fdfc)");
     expect(body.Text).toBe(
       [
         "Meda started at 2026-12-18T00:00:00.000Z.",
         "",
-        "Command: next dev",
-        "Environment: development",
+        "Environment: local",
         "Runtime: nodejs",
         "Email: mailpit (http://localhost:8025)",
+        "Commit: c37fdfc",
       ].join("\n"),
     );
   });

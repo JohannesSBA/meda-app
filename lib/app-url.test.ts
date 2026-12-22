@@ -5,9 +5,10 @@ describe("readAppUrl", () => {
   it("uses APP_URL, keeping only its origin", () => {
     expect(readAppUrl({ APP_URL: "https://meda.et/some/path" })).toBe("https://meda.et");
   });
-  it("falls back to Vercel's production domain, then localhost", () => {
-    expect(readAppUrl({ VERCEL_PROJECT_PRODUCTION_URL: "meda.vercel.app" })).toBe("https://meda.vercel.app");
+  it("falls back to localhost, but never in production", () => {
     expect(readAppUrl({})).toBe("http://localhost:3000");
+    expect(readAppUrl({ APP_ENV: "test" })).toBe("http://localhost:3000");
+    expect(() => readAppUrl({ APP_ENV: "production" })).toThrow(/APP_URL must be set/);
   });
   it("refuses a malformed APP_URL", () => {
     expect(() => readAppUrl({ APP_URL: "meda.et" })).toThrow(/APP_URL/);

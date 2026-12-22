@@ -12,7 +12,7 @@ describe("POST /api/webhooks/neon-auth", () => {
     vi.resetModules();
     vi.stubEnv("NEON_AUTH_BASE_URL", AUTH_URL);
     vi.stubEnv("NEON_AUTH_COOKIE_SECRET", "x".repeat(32));
-    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("APP_ENV", "");
     vi.stubEnv("EMAIL_PROVIDER", "");
     vi.stubEnv("MAILPIT_URL", "");
     vi.stubEnv("AUTH_EMAIL_FROM", "");

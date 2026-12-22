@@ -1,9 +1,19 @@
 import type { Instrumentation } from "next";
+import { readAppEnv } from "@/lib/app-env";
 import { emailAppStarted, logAppStarted, shouldEmailAppStart } from "@/lib/app-start";
+import { readAppUrl } from "@/lib/app-url";
 import { logger, reportError } from "@/lib/errors";
 
-/** Next calls this once when each server runtime starts (`next dev`, `next start`, or on Vercel). */
+/** Next calls this once when each server runtime starts (`next dev`, `next start` or the Docker image). */
 export function register() {
+  try {
+    readAppEnv();
+    readAppUrl();
+  } catch (error) {
+    // Throwing here would leave Next.js running and answering 500 to everyone. Exiting fails the deploy.
+    logger.error("app.settings_invalid", { error });
+    process.exit(1);
+  }
   logAppStarted(logger);
   // Not awaited: a slow or missing Mailpit must not hold up the server starting.
   if (shouldEmailAppStart()) void emailAppStarted({ logger });

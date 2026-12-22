@@ -1,7 +1,5 @@
 import "server-only";
 
-type Env = Record<string, string | undefined>;
-
 export type BuildResult = {
   exitCode: number;
   durationMs: number;
@@ -12,27 +10,19 @@ export type BuildResult = {
   finishedAt: Date;
 };
 
-/** CI runs the build on every push with no inbox to send to; everywhere else, email it. */
-export function shouldEmailBuild(env: Env = process.env): boolean {
-  return !env.GITHUB_ACTIONS;
-}
-
 /** The email for a finished build: success or failure, and the output tail when it failed. */
-export function buildReportEmail(result: BuildResult, env: Env = process.env) {
+export function buildReportEmail(result: BuildResult) {
   const ok = result.exitCode === 0;
-  const where = env.VERCEL ? `Vercel ${env.VERCEL_ENV ?? ""}`.trim() : "local";
   const seconds = Math.round(result.durationMs / 1000);
   const lines = [
-    `The ${where} build ${ok ? "succeeded" : `failed with exit code ${result.exitCode}`} after ${seconds}s.`,
+    `The build ${ok ? "succeeded" : `failed with exit code ${result.exitCode}`} after ${seconds}s.`,
     "",
     `Finished: ${result.finishedAt.toISOString()}`,
     ...(result.commit ? [`Commit: ${result.commit}`] : []),
-    ...(env.VERCEL_GIT_COMMIT_REF ? [`Branch: ${env.VERCEL_GIT_COMMIT_REF}`] : []),
-    ...(env.VERCEL_URL ? [`Deployment: https://${env.VERCEL_URL}`] : []),
     ...(ok ? [] : ["", "Last lines of the build output:", "", ...result.outputTail]),
   ];
   return {
-    subject: `Build ${ok ? "succeeded" : "FAILED"} (${where}${result.commit ? `, ${result.commit}` : ""})`,
+    subject: `Build ${ok ? "succeeded" : "FAILED"}${result.commit ? ` (${result.commit})` : ""}`,
     text: lines.join("\n"),
   };
 }

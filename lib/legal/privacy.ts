@@ -106,7 +106,7 @@ export const PRIVACY: LegalDocument = {
             "Maps, on the events map and on each event page, come from Geoapify, a map service built on OpenStreetMap data. Test copies of Meda that aren't set up with Geoapify use OpenStreetMap's own servers instead. When you open a map, your browser asks that service for it, so it sees your internet address and the place you're looking at. The Directions link opens Google Maps.",
           ],
         },
-        { kind: "pending", text: "Where Meda will be hosted when it launches (Vercel is planned)." },
+        { kind: "pending", text: "Where Meda will be hosted when it launches (AletCloud, a hosting company in Ethiopia, is planned)." },
       ],
     },
     {

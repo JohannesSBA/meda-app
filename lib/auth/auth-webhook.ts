@@ -17,7 +17,7 @@ const MAX_REMEMBERED_EVENTS = 500;
 
 /**
  * Handles Neon Auth webhooks. `send.otp` and `send.magic_link` are emailed through our own
- * provider (Mailpit locally, Resend on Vercel); other events are acknowledged and ignored.
+ * provider (Mailpit locally, Resend in production); other events are acknowledged and ignored.
  * A failed send throws, so the route answers 5xx and Neon retries (up to 3 attempts).
  */
 export function createAuthWebhookHandler({ verify, send, logger, now = () => new Date() }: Deps) {
