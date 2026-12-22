@@ -81,7 +81,7 @@ describe("test data makes sense", () => {
     for (const file of files) expect(detectPictureType(file.data)).toBe("image/png");
   });
 
-  it("shows open events in search, and hides held, members-only, banned and cancelled ones", async () => {
+  it("shows open events in search, and hides private, link-only, held, members-only, banned and cancelled ones", async () => {
     const found = new Set<string>();
     for (let page = 1, more = true; more; page += 1) {
       const result = await searchEvents(test.db, { query: "", page, now: NOW });
@@ -89,7 +89,7 @@ describe("test data makes sense", () => {
       more = result.hasNextPage;
     }
     expect(found).toContain(eventId("parkYoga"));
-    for (const hidden of ["heldConference", "membersGame", "bannedRace", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
+    for (const hidden of ["arenaLeague", "arenaTraining", "heldConference", "membersGame", "bannedRace", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
   });
 });
 
