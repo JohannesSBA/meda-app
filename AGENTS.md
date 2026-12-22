@@ -235,6 +235,9 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 
 Agents start without memory of earlier work. These are the decisions and traps found while building Meda; follow them unless a PR changes them here.
 
+**Startup instrumentation (MED-37)**
+- `instrumentation.ts` runs in both Node and Edge. Keep Node-only startup APIs (including `process.exit`) in `lib/app-start-node.ts`, dynamically imported inside the literal `process.env.NEXT_RUNTIME === "nodejs"` branch. Node startup validates settings and exits on invalid configuration; Edge registration skips it. Keep `onRequestError` available in both runtimes.
+
 **Data and time**
 - Money is integer santim everywhere (`priceSantim`, `amountSantim`); format only for display.
 - A server component or loader that reads the clock during prerender calls `await io()` (or reads a request API) before `new Date()`, or `cacheComponents` fails the build.
