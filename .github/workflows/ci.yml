@@ -60,10 +60,6 @@ jobs:
       - name: Check the image starts and migrates safely
         run: npm run docker:check
 
-      # The app migrates its database when it starts, before Playwright's own setup would create it.
-      - name: Create the end-to-end database
-        run: psql postgresql://meda:meda@localhost:5432/meda_app --command "create database meda_e2e"
-
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 

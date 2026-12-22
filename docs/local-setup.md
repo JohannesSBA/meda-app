@@ -271,6 +271,7 @@ migration. To run the browser tests against the image instead of `npm run build`
 
 ```bash
 docker build --tag meda-app .
+npm run db:up
 E2E_IMAGE=meda-app npm run test:e2e
 ```
 

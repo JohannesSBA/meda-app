@@ -52,8 +52,8 @@ const APP_ENV = {
   PICTURE_PUBLIC_URL: "",
 };
 
-/** Passes each setting by name, so Docker reads its value from the environment Playwright gives the command. */
-const runImage = `docker run --rm --network host ${[...Object.keys(APP_ENV), "PORT"].map((name) => `--env ${name}`).join(" ")} ${IMAGE}`;
+/** Creates the e2e database first, because the image migrates it on start. Passes each setting by name, so Docker reads its value from the environment Playwright gives the command. */
+const runImage = `npx tsx e2e/create-database.ts && docker run --rm --network host ${[...Object.keys(APP_ENV), "PORT"].map((name) => `--env ${name}`).join(" ")} ${IMAGE}`;
 
 export default defineConfig({
   testDir: "./e2e",
