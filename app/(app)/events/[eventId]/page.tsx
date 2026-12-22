@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { EventDetails } from "@/app/(app)/events/[eventId]/_components/event-details";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { getLocale } from "@/lib/i18n/server";
-import { loadEventDetails } from "@/lib/events/service";
+import { getSignedInUser } from "@/lib/auth/server";
+import { loadCanOpenEvent, loadEventDetails } from "@/lib/events/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime } from "@/lib/format";
 import { EVENT_SEARCH_PATH } from "@/lib/routes";
 
@@ -19,6 +20,8 @@ export async function generateMetadata({ params }: PageProps<"/events/[eventId]"
   // cancel; it says nothing to crawlers or share previews.
   if (details.hostBanned) return { robots: { index: false } };
   const { event } = details;
+  // A private event (MED-19) says nothing here either: its name and place would give it away.
+  if (event.visibility === "private" && !(await loadCanOpenEvent(event, (await getSignedInUser())?.id ?? null))) notFound();
   const copy = EVENT_PAGE_COPY[locale];
   const iso = event.startsAt.toISOString();
   const description = copy.share.description(
@@ -28,6 +31,8 @@ export async function generateMetadata({ params }: PageProps<"/events/[eventId]"
   return {
     title: copy.metaTitle(event.title),
     description,
+    // A link-only event still gets its share preview, but search engines leave it out.
+    ...(event.visibility === "public" ? {} : { robots: { index: false } }),
     openGraph: { title: event.title, description, type: "website", siteName: "Meda" },
     twitter: { card: "summary", title: event.title, description },
   };

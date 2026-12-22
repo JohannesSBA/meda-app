@@ -91,6 +91,19 @@ export function runsEvent(event: Pick<EventRow, "organizerId" | "organizationId"
   return event.organizerId === actor.userId;
 }
 
+/**
+ * The one rule for who may open an event's page (MED-19). Public and link-only events open for
+ * anyone; a private one only for those who run it, guests holding spots, and Meda's admins. Guests
+ * whose booking ended because the event was cancelled keep the page that says so.
+ */
+export function canOpenEvent(
+  event: Pick<EventRow, "visibility" | "cancelledAt">,
+  viewer: { runsIt: boolean; isAdmin: boolean; booking: "live" | "ended" | null },
+): boolean {
+  if (event.visibility !== "private") return true;
+  return viewer.runsIt || viewer.isAdmin || viewer.booking === "live" || (viewer.booking === "ended" && event.cancelledAt !== null);
+}
+
 /** The person's part in an event: they host it, or they have a booking for it. */
 export type MyEventRole = { kind: "hosting" } | { kind: "booked"; bookingId: string; spots: number; status: Exclude<BookingStatus, "cancelled"> };
 

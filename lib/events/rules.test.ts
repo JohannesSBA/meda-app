@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bookingTotalSantim,
+  canOpenEvent,
   clampSpots,
   eventEndsAt,
   eventViewerRole,
@@ -178,5 +179,29 @@ describe("runsEvent", () => {
     expect(runsEvent({ organizerId: "host", organizationId: null }, { userId: "guest", organizationId: null })).toBe(false);
     // An event whose host deleted their account belongs to nobody.
     expect(runsEvent({ organizerId: null, organizationId: null }, { userId: "guest", organizationId: null })).toBe(false);
+  });
+});
+
+describe("canOpenEvent", () => {
+  const outsider = { runsIt: false, isAdmin: false, booking: null };
+  const hidden = { visibility: "private" as const, cancelledAt: null };
+
+  it("opens public and link-only events for anyone", () => {
+    expect(canOpenEvent({ visibility: "public", cancelledAt: null }, outsider)).toBe(true);
+    expect(canOpenEvent({ visibility: "link", cancelledAt: null }, outsider)).toBe(true);
+  });
+
+  it("opens a private one only for those who run it, admins and guests holding spots", () => {
+    expect(canOpenEvent(hidden, outsider)).toBe(false);
+    expect(canOpenEvent(hidden, { ...outsider, runsIt: true })).toBe(true);
+    expect(canOpenEvent(hidden, { ...outsider, isAdmin: true })).toBe(true);
+    expect(canOpenEvent(hidden, { ...outsider, booking: "live" })).toBe(true);
+    expect(canOpenEvent(hidden, { ...outsider, booking: "ended" })).toBe(false);
+  });
+
+  it("keeps the page for guests whose bookings ended with the event", () => {
+    const cancelled = { ...hidden, cancelledAt: new Date("2026-12-22T09:00:00Z") };
+    expect(canOpenEvent(cancelled, { ...outsider, booking: "ended" })).toBe(true);
+    expect(canOpenEvent(cancelled, outsider)).toBe(false);
   });
 });

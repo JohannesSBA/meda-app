@@ -17,7 +17,7 @@ export function liveBookingSql(alias: string, now: Date): SQL<boolean> {
 /** The fields of an event that booking decisions need. */
 export type BookableEvent = Pick<
   EventRow,
-  "id" | "organizerId" | "organizationId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "salesPausedAt" | "reviewHeldAt"
+  "id" | "organizerId" | "organizationId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "visibility" | "salesPausedAt" | "reviewHeldAt"
 > & {
   /** An admin banned the host (issue #80): the event is hidden and can't be booked. */
   hostBanned?: boolean;
@@ -44,6 +44,7 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
       cancelledAt: events.cancelledAt,
       groupId: events.groupId,
       membersOnly: events.membersOnly,
+      visibility: events.visibility,
       salesPausedAt: events.salesPausedAt,
       reviewHeldAt: events.reviewHeldAt,
       hostBanned: hostBannedSql(),

@@ -2,8 +2,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, notifications, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, notifications, organizationMembers, organizations, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { canOpenEvent } from "@/lib/events/rules";
+import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { countUnread, listNotifications, markRead, notify } from "@/lib/notifications/queries";
 import { PAGE_SIZE } from "@/lib/pagination";
 
@@ -49,7 +51,7 @@ describe("notifications", () => {
     await db.update(notifications).set({ createdAt: new Date("2026-12-01T09:00:00Z") }).where(eq(notifications.id, older));
     await notify(db, { userId: SOMEONE, kind: "event_cancelled", eventId });
 
-    const page = await listNotifications(db, { userId: ME, page: 1 });
+    const page = await listNotifications(db, { userId: ME, page: 1, now: NOW });
     expect(page.items.map((item) => item.kind)).toEqual(["booking_confirmed", "event_changed"]);
     expect(page.items[0].event).toMatchObject({ id: eventId, title: "Saturday 5-a-side", area: "Bole" });
     expect(page.items[0].readAt).toBeNull();
@@ -65,8 +67,8 @@ describe("notifications", () => {
         createdAt: new Date(NOW.getTime() - index * 60_000),
       })),
     );
-    const first = await listNotifications(db, { userId: ME, page: 1 });
-    const second = await listNotifications(db, { userId: ME, page: 2 });
+    const first = await listNotifications(db, { userId: ME, page: 1, now: NOW });
+    const second = await listNotifications(db, { userId: ME, page: 2, now: NOW });
     expect(first.items).toHaveLength(PAGE_SIZE);
     expect(first.hasNextPage).toBe(true);
     expect(second.items).toHaveLength(1);
@@ -76,14 +78,14 @@ describe("notifications", () => {
     const a = await notify(db, { userId: ME, kind: "booking_confirmed", eventId });
     await notify(db, { userId: ME, kind: "payment_received", eventId });
     const theirs = await notify(db, { userId: SOMEONE, kind: "event_changed", eventId });
-    expect(await countUnread(db, ME)).toBe(2);
+    expect(await countUnread(db, { userId: ME, now: NOW })).toBe(2);
 
     // Someone else's id and junk are ignored.
     expect(await markRead(db, { userId: ME, ids: [a, theirs, "not-a-uuid"], now: NOW })).toBe(1);
-    expect(await countUnread(db, ME)).toBe(1);
-    expect(await countUnread(db, SOMEONE)).toBe(1);
+    expect(await countUnread(db, { userId: ME, now: NOW })).toBe(1);
+    expect(await countUnread(db, { userId: SOMEONE, now: NOW })).toBe(1);
 
-    const [read] = (await listNotifications(db, { userId: ME, page: 1 })).items.filter((item) => item.id === a);
+    const [read] = (await listNotifications(db, { userId: ME, page: 1, now: NOW })).items.filter((item) => item.id === a);
     expect(read.readAt).toEqual(NOW);
   });
 
@@ -94,8 +96,8 @@ describe("notifications", () => {
     await notify(db, { userId: ME, kind: "event_changed", eventId });
 
     expect(await markRead(db, { userId: ME, now: NOW })).toBe(1);
-    expect(await countUnread(db, ME)).toBe(0);
-    const items = (await listNotifications(db, { userId: ME, page: 1 })).items;
+    expect(await countUnread(db, { userId: ME, now: NOW })).toBe(0);
+    const items = (await listNotifications(db, { userId: ME, page: 1, now: NOW })).items;
     expect(items.find((item) => item.id === a)?.readAt).toEqual(earlier);
   });
 
@@ -103,13 +105,48 @@ describe("notifications", () => {
     await notify(db, { userId: ME, kind: "booking_confirmed", eventId });
     expect(await markRead(db, { userId: ME, ids: [], now: NOW })).toBe(0);
     expect(await markRead(db, { userId: ME, ids: ["junk"], now: NOW })).toBe(0);
-    expect(await countUnread(db, ME)).toBe(1);
+    expect(await countUnread(db, { userId: ME, now: NOW })).toBe(1);
   });
 
   it("goes with its event", async () => {
     await notify(db, { userId: ME, kind: "event_cancelled", eventId });
     await db.delete(events);
-    expect(await countUnread(db, ME)).toBe(0);
+    expect(await countUnread(db, { userId: ME, now: NOW })).toBe(0);
+  });
+
+  it("leaves out events the person can't open, by the same rule as the event page", async () => {
+    const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Arena", dealAmountSantim: 500000, dealPeriod: "month" }).returning({ id: organizations.id });
+    await db.insert(organizationMembers).values({ userId: "staff", organizationId, role: "staff" });
+    await db.insert(userProfiles).values({ userId: "admin", name: "Admin", isAdmin: true });
+    await db.insert(bookings).values([
+      { eventId, userId: "booked", spots: 1, status: "confirmed" },
+      { eventId, userId: "holding", spots: 1, status: "pending", holdExpiresAt: new Date(NOW.getTime() + 60_000) },
+      { eventId, userId: "lapsed", spots: 1, status: "pending", holdExpiresAt: NOW },
+      { eventId, userId: "left", spots: 1, status: "cancelled" },
+    ]);
+    const outsider = { runsIt: false, isAdmin: false, booking: null };
+    const viewers = {
+      staff: { ...outsider, runsIt: true },
+      admin: { ...outsider, isAdmin: true },
+      booked: { ...outsider, booking: "live" as const },
+      holding: { ...outsider, booking: "live" as const },
+      lapsed: { ...outsider, booking: "ended" as const },
+      left: { ...outsider, booking: "ended" as const },
+      stranger: outsider,
+    };
+    for (const userId of Object.keys(viewers)) await notify(db, { userId, kind: "event_changed", eventId });
+
+    for (const visibility of EVENT_VISIBILITIES) {
+      for (const cancelledAt of [null, NOW]) {
+        await db.update(events).set({ organizationId, visibility, cancelledAt });
+        for (const [userId, viewer] of Object.entries(viewers)) {
+          const shown = canOpenEvent({ visibility, cancelledAt }, viewer) ? 1 : 0;
+          const label = `${userId}, ${visibility}, ${cancelledAt ? "cancelled" : "on"}`;
+          expect((await listNotifications(db, { userId, page: 1, now: NOW })).items, label).toHaveLength(shown);
+          expect(await countUnread(db, { userId, now: NOW }), label).toBe(shown);
+        }
+      }
+    }
   });
 
   it("refuses unknown kinds in the database", async () => {
@@ -119,6 +156,6 @@ describe("notifications", () => {
   });
 
   it("needs a person", async () => {
-    await expect(countUnread(db, "")).rejects.toThrow("signed-in person's id");
+    await expect(countUnread(db, { userId: "", now: NOW })).rejects.toThrow("signed-in person's id");
   });
 });

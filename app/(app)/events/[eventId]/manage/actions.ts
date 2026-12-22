@@ -6,7 +6,7 @@ import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
-import { parseNewEvent, type NewEventFormState } from "@/lib/events/new-event";
+import { parseNewEvent, parseVisibility, type NewEventFormState } from "@/lib/events/new-event";
 import { cancelEvent, messageGuests, saveEventEdit } from "@/lib/events/service";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
@@ -26,17 +26,18 @@ export const editEventAction = withErrorReporting(
   async (eventId: string, _previous: NewEventFormState, formData: FormData): Promise<NewEventFormState> => {
     const user = await requireHost();
     const blocked = await blockedWhileViewingAs();
-    if (blocked) return { errors: {}, values: Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"], formError: blocked };
+    const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
+    const visibility = parseVisibility(formData);
+    if (blocked) return { errors: {}, values, visibility, formError: blocked };
     const now = new Date();
     const locale = await getLocale();
     const copy = MANAGE_COPY[locale];
     const parsed = parseNewEvent(formData, now, { editing: true, locale });
-    if (!parsed.ok) return parsed.state;
+    if (!parsed.ok) return { ...parsed.state, visibility };
 
-    const result = await saveEventEdit({ eventId, hostId: user.id, input: parsed.input, now, locale });
-    const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
+    const result = await saveEventEdit({ eventId, hostId: user.id, input: parsed.input, visibility, now, locale });
     if (!result.ok) {
-      return "errors" in result ? { errors: result.errors, values } : { errors: {}, values, formError: copy.refusals[result.reason] };
+      return "errors" in result ? { errors: result.errors, values, visibility } : { errors: {}, values, visibility, formError: copy.refusals[result.reason] };
     }
     refresh();
     return null;

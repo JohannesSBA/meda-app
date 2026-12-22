@@ -3,6 +3,7 @@ import { EmptyList, listHref, parseView, ViewLinks } from "@/app/(partner)/partn
 import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
 import { Pager } from "@/components/ui/pager";
+import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { formatDay, formatEtb, formatShortDate, formatTimeRange } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
@@ -41,7 +42,7 @@ function EventItem({ event, copy, locale }: { event: WorkspaceEvent; copy: Copy;
           {event.title}
         </Link>
         <p className="text-base break-words text-muted">
-          {event.venue} · {formatEtb(event.priceSantim, locale)}
+          {event.venue} · {formatEtb(event.priceSantim, locale)} · {EVENT_FORM_COPY[locale].visibility.options[event.visibility].label}
         </p>
         {status ? <p className="text-base font-semibold text-clay">{status}</p> : null}
       </div>

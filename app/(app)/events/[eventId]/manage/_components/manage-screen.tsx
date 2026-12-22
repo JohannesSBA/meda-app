@@ -8,8 +8,10 @@ import { MessageGuestsForm } from "@/app/(app)/events/[eventId]/manage/_componen
 import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
 import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app/(app)/_actions/pictures";
 import { GalleryEditor } from "@/app/(app)/_components/gallery-editor";
+import { CopyLink } from "@/components/ui/copy-link";
 import { mapTiles } from "@/lib/maps/tiles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { appUrl } from "@/lib/app-url";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
@@ -75,6 +77,17 @@ export async function ManageScreen({
           </p>
         ) : null}
       </div>
+
+      {/* Partners never see the public page, so this is where they get its link (MED-19). */}
+      {event.organizationId && editable ? (
+        <section aria-labelledby="share-title" className="grid gap-3">
+          <h2 id="share-title" className="text-2xl font-semibold">
+            {copy.share.title}
+          </h2>
+          <p className="max-w-prose text-base text-muted">{copy.share[event.visibility]}</p>
+          {event.visibility === "private" ? null : <CopyLink id="event-link" url={appUrl(eventPath(eventId))} words={copy.share} />}
+        </section>
+      ) : null}
 
       <section aria-labelledby="attendees-title" className="grid gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -164,6 +177,7 @@ export async function ManageScreen({
             minDate={addisAbabaDate(now)}
             initial={eventFormValues(event)}
             submitLabels={copy.save}
+            visibility={event.organizationId ? event.visibility : undefined}
           />
         </section>
       ) : null}

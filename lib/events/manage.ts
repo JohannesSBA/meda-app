@@ -6,6 +6,7 @@ import { lockEventActor } from "@/lib/events/access";
 import { runsEvent } from "@/lib/events/rules";
 import { decideEventCancel, decideEventEdit, type EditDecision, type EditRefusal } from "@/lib/events/manage-rules";
 import type { NewEventInput } from "@/lib/events/new-event";
+import type { EventVisibility } from "@/lib/events/visibility";
 import { notify } from "@/lib/notifications/queries";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
@@ -41,7 +42,7 @@ export type EditResult = (EditDecision & { ok: false }) | { ok: false; reason: "
 /** Saves the host's edit, and notifies everyone booked when the time or the place changed. */
 export async function editHostedEvent(
   db: Database,
-  { eventId, hostId, input, now, locale }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale },
+  { eventId, hostId, input, visibility, now, locale }: { eventId: string; hostId: string; input: NewEventInput; /** Who a partner shows it to (MED-19); left alone when missing. */ visibility?: EventVisibility; now: Date; locale?: Locale },
 ): Promise<EditResult> {
   if (!hostId) throw new Error("editHostedEvent needs the host's id");
   return db.transaction(async (tx) => {
@@ -59,7 +60,8 @@ export async function editHostedEvent(
       if (errors) return { ok: false, errors };
     }
 
-    await tx.update(events).set(input).where(eq(events.id, eventId));
+    // Only a partner can hide its events; everyone else's stay public.
+    await tx.update(events).set(current.organizationId && visibility ? { ...input, visibility } : input).where(eq(events.id, eventId));
     // A move after guests paid, or a price raised by a host Meda doesn't know yet, waits for an admin (issue #86).
     const inReview = await reviewEventEdit(tx, { current, input, hostId: sellerId, now });
     if (!decision.notifyGuests) return { ok: true, notifiedGuestIds: [], inReview };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etbToSantim, parseNewEvent } from "@/lib/events/new-event";
+import { etbToSantim, parseNewEvent, parseVisibility } from "@/lib/events/new-event";
 
 const NOW = new Date("2026-12-18T09:00:00Z");
 
@@ -88,5 +88,13 @@ describe("etbToSantim", () => {
 
   it("refuses anything else", () => {
     for (const value of ["-1", "1.234", "abc", "", "1e3", " 5"]) expect(etbToSantim(value), value).toBeNull();
+  });
+});
+
+describe("parseVisibility", () => {
+  it("reads the three choices and nothing else", () => {
+    for (const visibility of ["private", "link", "public"]) expect(parseVisibility(form({ visibility }))).toBe(visibility);
+    expect(parseVisibility(form())).toBeUndefined();
+    expect(parseVisibility(form({ visibility: "everyone" }))).toBeUndefined();
   });
 });

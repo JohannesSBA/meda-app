@@ -13,7 +13,7 @@ export type WorkspaceView = (typeof WORKSPACE_VIEWS)[number];
 
 export type WorkspaceEvent = Pick<
   EventRow,
-  "id" | "title" | "venue" | "startsAt" | "durationMinutes" | "capacity" | "priceSantim" | "cancelledAt" | "salesPausedAt" | "reviewHeldAt"
+  "id" | "title" | "venue" | "startsAt" | "durationMinutes" | "capacity" | "priceSantim" | "cancelledAt" | "salesPausedAt" | "reviewHeldAt" | "visibility"
 > & { spotsTaken: number };
 
 const eventFields = (now: Date) => ({
@@ -27,6 +27,7 @@ const eventFields = (now: Date) => ({
   cancelledAt: events.cancelledAt,
   salesPausedAt: events.salesPausedAt,
   reviewHeldAt: events.reviewHeldAt,
+  visibility: events.visibility,
   spotsTaken: spotsTakenSql(now),
 });
 

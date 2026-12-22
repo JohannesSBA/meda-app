@@ -79,7 +79,7 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Anyone can see public events, including the venue and how many spots are left.",
+            "Anyone can see public events, including the venue and how many spots are left. Anyone with its link can see a partner's link-only event the same way. A partner's private event can be opened only by the partner, guests already booked and Meda's admins.",
             "Each event page shows a card about its host: their name and picture, the month Meda first saw them, how many of their events have finished, and how many guests were checked in at their events in total. It doesn't show who those guests were.",
             "A host sees the names of people who booked their event, how many spots each booked, whether they paid and whether they were checked in. Hosts don't see guests' email addresses.",
             "When a partner runs the event, its owner and all its staff see the same, for every event the partner has, and a list of everyone who has booked with it: how often, how many spots and how often they came. The owner also sees the names and email addresses of the staff.",

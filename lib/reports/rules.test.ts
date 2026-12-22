@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decideReport, parseReportInput, readReportPolicy, REPORT_NOTE_MAX, shouldPauseSales } from "@/lib/reports/rules";
 
 const policy = { pauseThreshold: 3, perDay: 5 };
-const event = { organizerId: "host", organizationId: null, cancelledAt: null };
+const event = { organizerId: "host", organizationId: null, visibility: "public" as const, cancelledAt: null };
 
 describe("readReportPolicy", () => {
   it("defaults to 3 reports to pause and 5 reports a day", () => {
@@ -32,7 +32,7 @@ describe("parseReportInput", () => {
 });
 
 describe("decideReport", () => {
-  const base = { event, userId: "guest", alreadyReported: false, reportsToday: 0, policy };
+  const base = { event, userId: "guest", reporterBooked: false, alreadyReported: false, reportsToday: 0, policy };
 
   it("lets anyone but the host report a live event once", () => {
     expect(decideReport(base)).toEqual({ ok: true });
@@ -45,6 +45,13 @@ describe("decideReport", () => {
     expect(decideReport({ ...base, event: { ...event, cancelledAt: new Date() } })).toEqual({ ok: false, reason: "cancelled" });
     expect(decideReport({ ...base, reportsToday: 4 })).toEqual({ ok: true });
     expect(decideReport({ ...base, reportsToday: 5 })).toEqual({ ok: false, reason: "too-many" });
+  });
+
+  it("lets only guests who booked report a private event, and tells others there's no such event (MED-19)", () => {
+    const hidden = { ...event, visibility: "private" as const };
+    expect(decideReport({ ...base, event: hidden })).toEqual({ ok: false, reason: "not-found" });
+    expect(decideReport({ ...base, event: hidden, reporterBooked: true })).toEqual({ ok: true });
+    expect(decideReport({ ...base, event: { ...event, visibility: "link" } })).toEqual({ ok: true });
   });
 
   it("needs the reporter's id", () => {
