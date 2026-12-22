@@ -8,7 +8,7 @@ import { isUuid } from "@/lib/uuid";
 
 /**
  * Data access for the admin page (issue #80): finding accounts and events, bans, and the audit
- * log. Every function trusts its caller to have checked the admin (lib/admin/rules.ts isAdmin).
+ * log. Every function trusts its caller to have checked the admin (lib/admin/access.ts isAdmin).
  */
 
 /** How many accounts or events one admin search shows; the admin narrows the search for more. */
@@ -61,6 +61,7 @@ export type AdminAccount = {
   userId: string;
   name: string;
   email: string | null;
+  isAdmin: boolean;
   ban: { reason: string; bannedAt: Date; bannedBy: string } | null;
   /** Their payout account and selling limits (issue #83). */
   payoutAccount: { accountName: string; bankName: string; subaccountId: string; splitApproved: boolean } | null;
@@ -78,6 +79,7 @@ async function accountRows(db: Database, where: SQL | undefined, limit: number):
       userId: userProfiles.userId,
       name: userProfiles.name,
       email: userProfiles.email,
+      isAdmin: userProfiles.isAdmin,
       banReason: accountBans.reason,
       bannedAt: accountBans.bannedAt,
       bannedBy: accountBans.bannedBy,
@@ -233,4 +235,11 @@ export async function cancelEventAsAdmin(
     await recordAdminAction(tx, { adminId, action: "delete_event", targetKind: "event", targetId: eventId, targetLabel: current.title, reason, now });
     return { ...result, title: current.title };
   });
+}
+
+/** Authoritative, uncached authorization; absent profiles and absent ids never grant access. */
+export async function hasAdminAccess(db: Database, userId: string | null | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const [profile] = await db.select({ isAdmin: userProfiles.isAdmin }).from(userProfiles).where(eq(userProfiles.userId, userId));
+  return profile?.isAdmin === true;
 }

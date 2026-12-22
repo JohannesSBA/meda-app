@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { checkRefundAction, markRefundedAction, refundWithChapaAction, retryRefundAction } from "@/app/(app)/admin/refunds/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { Pager } from "@/components/ui/pager";
-import { isAdmin } from "@/lib/admin/rules";
+import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
 import { getSignedInUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
@@ -102,7 +102,7 @@ export async function RefundsList({ searchParams }: { searchParams: PageProps<"/
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   const copy = ADMIN_REFUNDS_COPY[locale];
   // Signed out gets the same 404 as a non-admin: nothing says an admin page is here.
-  if (!user || !isAdmin(user.id)) notFound();
+  if (!user || !(await isAdmin(user.id))) notFound();
 
   const notice = parseRefundNotice(params.notice);
   const page = await findOpenRefunds(getDb(), { page: parsePage(params.page) });

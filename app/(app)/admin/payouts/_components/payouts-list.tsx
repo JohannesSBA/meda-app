@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { releasePayoutAction, stopPayoutAction } from "@/app/(app)/admin/payouts/actions";
 import { ActionButton } from "@/components/ui/action-button";
-import { isAdmin } from "@/lib/admin/rules";
+import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_PAYOUTS_COPY, parsePayoutReviewNotice } from "@/lib/admin-payouts-copy";
 import { getSignedInUser } from "@/lib/auth/server";
 import { formatEtb, formatShortDate } from "@/lib/format";
@@ -17,7 +17,7 @@ const LINK =
 export async function PayoutsList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   // Signed out gets the same 404 as a non-admin: nothing says an admin page is here.
-  if (!user || !isAdmin(user.id)) notFound();
+  if (!user || !(await isAdmin(user.id))) notFound();
   const copy = ADMIN_PAYOUTS_COPY[locale];
   const notice = parsePayoutReviewNotice(params.notice);
   const payouts = await loadPayoutsForReview();

@@ -4,7 +4,7 @@ import { unverifyGroupAction, verifyGroupAction } from "@/app/(app)/admin/groups
 import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import { ActionButton } from "@/components/ui/action-button";
 import { Pager } from "@/components/ui/pager";
-import { isAdmin } from "@/lib/admin/rules";
+import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_GROUPS_COPY, parseGroupVerifyNotice } from "@/lib/admin-groups-copy";
 import { getSignedInUser } from "@/lib/auth/server";
 import { formatShortDate } from "@/lib/format";
@@ -29,7 +29,7 @@ function hrefFor(query: string, page: number): string {
 export async function GroupsList({ searchParams }: { searchParams: PageProps<"/admin/groups">["searchParams"] }) {
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   // Signed out gets the same 404 as a non-admin: nothing says an admin page is here.
-  if (!user || !isAdmin(user.id)) notFound();
+  if (!user || !(await isAdmin(user.id))) notFound();
   const copy = ADMIN_GROUPS_COPY[locale];
   const groupsCopy = GROUPS_COPY[locale];
 

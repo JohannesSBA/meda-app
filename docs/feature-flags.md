@@ -26,3 +26,13 @@ Recovery and later grants/revocations use a trusted operator command or direct d
 Use an infrastructure-only demonstration for initial acceptance; defer real product gating to MED-16 after infrastructure validation. Chapa is the sole selected existing capability. Inventory `lib/payments/service.ts`, `checkout.ts`, `chapa.ts`, `lib/payouts/service.ts`, settings payout UI, paid-event selling checks, booking payment actions, return-page reconciliation, and `/api/payments/chapa/{callback,webhook}`.
 
 Keep checkout, bank lookup/subaccount setup, and related new-payment UI under one product flag. Before disabling any verification/refund path, define durable recovery for money already received or owed. Callbacks, refunds, and reconciliation must not be discarded merely because new sales are off. Free bookings remain independent. Track all related Chapa controls in MED-16; no unrelated feature candidates are justified yet.
+
+## MED-6 operating procedure
+
+1. Deploy/apply migration 0025 while the prior version still runs. It adds a false admin default and backfills existing Neon accounts without granting access.
+2. With the intended DATABASE_URL and verified legacy ADMIN_USER_IDS, run `npx tsx scripts/bootstrap-admin-identity.ts --apply` once. The command preserves existing names/emails and creates inactive admin profiles as needed. Review `SELECT user_id, is_admin FROM user_profiles WHERE is_admin` using trusted operator access before switching application versions.
+3. Deploy the database-authorized code. No runtime fallback to environment ids is provided. Keep the database reachable; failures deny access with the existing error boundary/reporting.
+4. For later grants/revocations, use a trusted database connection: `UPDATE user_profiles SET is_admin = false, updated_at = now() WHERE user_id = '<verified-id>';` (true grants). Verify the affected row count and the next authenticated request. The internal `setAdminAccess` helper also refuses absent profiles. A bootstrap rerun intentionally does nothing, even if all admins were revoked; do not delete its marker to recover access.
+5. A rollback to the old application version restores its environment-based semantics; review the old environment allowlist first so it does not restore revoked access. Leave the additive database migration in place.
+
+Successful Meda sign-ups materialize profiles from the auth provider response, including unverified accounts. Previously inactive or externally created Neon accounts are materialized at their first authenticated Meda request; unknown profiles deny admin access. No runtime code writes authorization from client-supplied data. No production migration/bootstrap is performed by this development task.

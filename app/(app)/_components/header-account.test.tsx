@@ -2,6 +2,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const isAdmin = vi.hoisted(() => vi.fn(async () => false));
+vi.mock("@/lib/admin/access", () => ({ isAdmin }));
+
 const signedInUser = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/auth/actions", () => ({ signOutAction: vi.fn() }));
@@ -25,6 +28,7 @@ describe("HeaderAccount", () => {
 
     const html = renderToStaticMarkup(await HeaderAccount());
 
+    expect(isAdmin).toHaveBeenCalledWith("u1");
     expect(html).toContain("AB");
     expect(html).toContain("abebe@example.com");
   });
@@ -37,5 +41,6 @@ describe("HeaderAccount", () => {
     expect(html).toContain('href="/auth/sign-in?next=%2Fevents%2Fabc"');
     expect(html).toContain("Sign in");
     expect(html).not.toContain("Open your account menu");
+    expect(isAdmin).not.toHaveBeenCalled();
   });
 });

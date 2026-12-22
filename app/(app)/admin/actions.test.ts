@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const isAdmin = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/admin/access", () => ({ isAdmin }));
 const signedInUser = vi.fn();
 const service = { banAccount: vi.fn(), unbanAccount: vi.fn(), deleteAccountAsAdmin: vi.fn(), deleteEventAsAdmin: vi.fn(), startViewingAs: vi.fn() };
 const redirect = vi.fn((to: string) => {
@@ -27,7 +29,7 @@ function form(values: Record<string, string>): FormData {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("ADMIN_USER_IDS", "admin-1");
+  isAdmin.mockImplementation(async (id: string) => id === "admin-1");
   signedInUser.mockResolvedValue({ id: "admin-1" });
   for (const fn of Object.values(service)) fn.mockResolvedValue({ ok: true, guests: 0 });
   changeHostSelling.mockResolvedValue({ ok: true });
@@ -88,7 +90,7 @@ describe("host selling actions (issue #83)", () => {
   it("refuses an unknown change, the admin's own account and other admins before touching anything", async () => {
     await expect(changeHostSellingAction(form({ userId: "host", change: "delete" }))).rejects.toThrow("redirected to /admin?notice=unchanged");
     await expect(changeHostSellingAction(form({ userId: "admin-1", change: "lift-caps" }))).rejects.toThrow("redirected to /admin?notice=self");
-    vi.stubEnv("ADMIN_USER_IDS", "admin-1,admin-2");
+    isAdmin.mockImplementation(async (id: string) => id === "admin-1" || id === "admin-2");
     await expect(changeHostSellingAction(form({ userId: "admin-2", change: "lift-caps" }))).rejects.toThrow("redirected to /admin?notice=admin");
     expect(changeHostSelling).not.toHaveBeenCalled();
   });

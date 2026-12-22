@@ -2,7 +2,7 @@
 
 import { notFound, redirect } from "next/navigation";
 import type { AdminNotice } from "@/lib/admin-copy";
-import { isAdmin } from "@/lib/admin/rules";
+import { isAdmin } from "@/lib/admin/access";
 import { banAccount, deleteAccountAsAdmin, deleteEventAsAdmin, startViewingAs, unbanAccount } from "@/lib/admin/service";
 import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
@@ -12,7 +12,7 @@ import { ADMIN_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 /** The signed-in admin's id; anyone else, signed out too, gets the same 404 as a page that doesn't exist. */
 async function requireAdminId(): Promise<string> {
   const user = await getSignedInUser();
-  if (!user || !isAdmin(user.id)) notFound();
+  if (!user || !(await isAdmin(user.id))) notFound();
   return user.id;
 }
 
@@ -110,7 +110,7 @@ export const changeHostSellingAction = withErrorReporting(
     const change = parseHostSellingChange(formData.get("change"));
     if (!change) showNotice(formData, "unchanged");
     if (field(formData, "userId") === adminId) showNotice(formData, "self");
-    if (isAdmin(field(formData, "userId"))) showNotice(formData, "admin");
+    if (await isAdmin(field(formData, "userId"))) showNotice(formData, "admin");
     const result = await changeHostSelling({ adminId, userId: field(formData, "userId"), change, subaccountId: field(formData, "subaccountId") || null, now: new Date() });
     showNotice(formData, result.ok ? SELLING_DONE[change] : result.reason === "banned" ? "host-banned" : result.reason);
   },

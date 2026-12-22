@@ -1,7 +1,7 @@
 "use server";
 
 import { notFound, redirect } from "next/navigation";
-import { isAdmin } from "@/lib/admin/rules";
+import { isAdmin } from "@/lib/admin/access";
 import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import type { ReportNotice } from "@/lib/report-copy";
@@ -13,7 +13,7 @@ export const dismissReportsAction = withErrorReporting(
   (formData: FormData) => ({ operation: "admin.dismiss_reports_action", details: { eventId: formData.get("eventId") } }),
   async (formData: FormData): Promise<void> => {
     const user = await getSignedInUser();
-    if (!user || !isAdmin(user.id)) notFound();
+    if (!user || !(await isAdmin(user.id))) notFound();
     const eventId = formData.get("eventId");
     const result = await dismissEventReports({ adminId: user.id, eventId: typeof eventId === "string" ? eventId : "", now: new Date() });
     const notice: ReportNotice = result.ok ? "dismissed" : result.reason;

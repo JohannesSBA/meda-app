@@ -6,6 +6,7 @@ import { isAccountShutOut } from "@/lib/admin/ban-check";
 import { readAuthConfig } from "@/lib/auth/config";
 import { lookUpSession, SESSION_COOKIE_SUFFIX, toSignedInSession, type SessionUser, type SignedInSession } from "@/lib/auth/session-lookup";
 import { wasCachedSessionForgotten } from "@/lib/auth/session-cache";
+import { synchronizeAuthProfile } from "@/lib/people/service";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** Where signed-out visitors are sent when they open a page that needs an account. */
@@ -83,6 +84,7 @@ export async function getSignedInSession(): Promise<SignedInSession | null> {
   // Neon revokes a banned person's sessions, but the SDK's signed cookie cache can still vouch
   // for them for a few minutes, so Meda's own record of bans and admin deletions has the last word (issue #80).
   if (session && (await isAccountShutOut(session.user.id))) return null;
+  if (session) await synchronizeAuthProfile(session.user);
   return session;
 }
 

@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
-import { assertTestDatabase, E2E_DATABASE_URL } from "./database";
+import { assertTestDatabase, E2E_ADMIN_ID, E2E_DATABASE_URL } from "./database";
 import { startFakeChapa } from "./fake-chapa";
 
 /**
@@ -37,6 +37,8 @@ export default async function globalSetup() {
   await client.connect();
   try {
     await migrate(drizzle({ client }), { migrationsFolder: "./drizzle" });
+    await client.query(`INSERT INTO user_profiles (user_id, name, is_admin) VALUES ($1, 'E2E admin', true)
+      ON CONFLICT (user_id) DO UPDATE SET is_admin = true`, [E2E_ADMIN_ID]);
   } finally {
     await client.end();
   }

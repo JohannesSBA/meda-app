@@ -10,7 +10,7 @@ import * as schema from "@/lib/db/schema";
 export const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL ?? "postgresql://meda:meda@localhost:5432/meda_e2e";
 
-/** The one admin the app under test knows (ADMIN_USER_IDS in playwright.config.ts). */
+/** The database admin seeded by global-setup.ts. */
 export const E2E_ADMIN_ID = "e2e-admin";
 /** The e2e server's CRON_SECRET, so specs can call scheduled-job routes (playwright.config.ts). */
 export const E2E_CRON_SECRET = "e2e-cron-secret-0123456789abcdefghij";

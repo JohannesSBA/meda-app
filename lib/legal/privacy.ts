@@ -18,7 +18,7 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Your account: name, email address, when Meda first saw you, and your password, stored only as a scrambled form that can't be turned back into the password.",
+            "Your account: name, email address, when Meda first saw you, whether you are authorized as a Meda admin, and your password, stored only as a scrambled form that can't be turned back into the password.",
             "Your picture, if you upload one, made small in your browser before it reaches us.",
             "Your bookings: which events, how many spots, when you booked, cancelled or were checked in.",
             "Payments: amount, Chapa's reference, the email the receipt went to, and whether it was paid or refunded. When you pay, you enter your card, bank or mobile money details on Chapa's page; Meda never receives them.",

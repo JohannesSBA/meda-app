@@ -6,7 +6,8 @@ import type { HostSellingChange } from "@/lib/hosts/service";
 import { ActionButton } from "@/components/ui/action-button";
 import { ADMIN_COPY, ADMIN_DONE_NOTICES, parseAdminNotice } from "@/lib/admin-copy";
 import type { AdminAccount, AdminEvent, AdminLogEntry } from "@/lib/admin/queries";
-import { ADMIN_REASON_MAX, isAdmin } from "@/lib/admin/rules";
+import { ADMIN_REASON_MAX } from "@/lib/admin/rules";
+import { isAdmin } from "@/lib/admin/access";
 import { loadAdminOverview } from "@/lib/admin/service";
 import { getSignedInUser } from "@/lib/auth/server";
 import { hasStarted } from "@/lib/events/rules";
@@ -82,7 +83,7 @@ function SellingForm({ account, query, change, label, children }: { account: Adm
 
 function AccountRow({ account, adminId, query, copy, locale }: { account: AdminAccount; adminId: string; query: string; copy: Copy; locale: Locale }) {
   const c = copy.accounts;
-  const protectedAccount = account.userId === adminId || isAdmin(account.userId);
+  const protectedAccount = account.userId === adminId || account.isAdmin;
   return (
     <li>
       <article aria-label={account.name} className="grid gap-3 py-4 md:px-2">
@@ -90,7 +91,7 @@ function AccountRow({ account, adminId, query, copy, locale }: { account: AdminA
           <p className="flex flex-wrap items-center gap-2 text-lg font-semibold break-words">
             {account.name}
             {account.userId === adminId ? <span className={`${TAG} bg-ink/8`}>{c.youTag}</span> : null}
-            {isAdmin(account.userId) ? <span className={`${TAG} bg-ink/8`}>{c.adminTag}</span> : null}
+            {account.isAdmin ? <span className={`${TAG} bg-ink/8`}>{c.adminTag}</span> : null}
             {account.ban ? <span className={`${TAG} bg-clay/15 text-clay`}>{c.bannedTag}</span> : null}
           </p>
           <p className="text-base text-muted break-all">{account.email ?? c.noEmail}</p>
@@ -232,7 +233,7 @@ function LogRow({ entry, copy, locale }: { entry: AdminLogEntry; copy: Copy; loc
 export async function AdminOverview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   // Signed out gets the same 404 as a non-admin: nothing says an admin page is here.
-  if (!user || !isAdmin(user.id)) notFound();
+  if (!user || !(await isAdmin(user.id))) notFound();
   const copy = ADMIN_COPY[locale];
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const notice = parseAdminNotice(params.notice);

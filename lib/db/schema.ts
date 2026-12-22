@@ -518,6 +518,8 @@ export const userProfiles = pgTable(
     /** Neon Auth user id. */
     userId: text("user_id").primaryKey(),
     name: text("name").notNull(),
+    /** Meda authorization; changed only through trusted operator tooling (MED-6). */
+    isAdmin: boolean("is_admin").notNull().default(false),
     /** Where to email them about events they booked (changes, cancellations); null until they book. */
     email: text("email"),
     /**
@@ -632,3 +634,9 @@ export const hostPayouts = pgTable(
 );
 
 export type HostPayoutRow = typeof hostPayouts.$inferSelect;
+
+/** One-time operator cutovers; prevents a bootstrap rerun from restoring revoked admins. */
+export const adminIdentityBootstrap = pgTable("admin_identity_bootstrap", {
+  key: text("key").primaryKey(),
+  completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }).notNull(),
+});
