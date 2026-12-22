@@ -151,9 +151,9 @@ describe("running a partner's event", () => {
     for (const change of changes) {
       queries.length = 0;
       expect(await change(eventId)).toMatchObject({ ok: true });
-      const held = queries.findIndex((query) => /from "organizations".*for share/s.test(query));
+      const held = queries.findIndex((query) => /from "organizations".*for share/.test(query));
       const membership = queries.findIndex((query, index) => index > held && query.includes('from "organization_members"'));
-      const event = queries.findIndex((query) => /from "events".*for update/s.test(query));
+      const event = queries.findIndex((query) => /from "events".*for update/.test(query));
       expect(held).toBeGreaterThanOrEqual(0);
       expect(membership).toBeGreaterThan(held);
       expect(event).toBeGreaterThan(membership);
