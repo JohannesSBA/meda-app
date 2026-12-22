@@ -1,7 +1,7 @@
 "use server";
 
 import { notFound, redirect } from "next/navigation";
-import { isAdmin } from "@/lib/admin/rules";
+import { isAdmin } from "@/lib/admin/access";
 import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import type { RefundNotice } from "@/lib/payments/rules";
@@ -11,7 +11,7 @@ import { ADMIN_ROUTES } from "@/lib/routes";
 /** The signed-in admin's id; anyone else, signed out too, gets the same 404 as a page that doesn't exist. */
 async function requireAdminId(): Promise<string> {
   const user = await getSignedInUser();
-  if (!user || !isAdmin(user.id)) notFound();
+  if (!user || !(await isAdmin(user.id))) notFound();
   return user.id;
 }
 

@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const synchronizeAuthProfile = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/people/service", () => ({ synchronizeAuthProfile }));
+
 const connection = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("next/server", () => ({ connection }));
 
@@ -71,6 +74,7 @@ describe("getSignedInUser", () => {
     const { getSignedInUser } = await import("@/lib/auth/server");
 
     await expect(getSignedInUser()).resolves.toEqual(user);
+    expect(synchronizeAuthProfile).toHaveBeenCalledWith(user);
     expect(connection.mock.invocationCallOrder[0]).toBeLessThan(getSession.mock.invocationCallOrder[0]);
   });
 
@@ -82,6 +86,7 @@ describe("getSignedInUser", () => {
 
     await expect(getSignedInUser()).resolves.toBeNull();
     expect(isAccountShutOut).toHaveBeenCalledWith("banned-1");
+    expect(synchronizeAuthProfile).not.toHaveBeenCalled();
   });
 
   it("doesn't look for a ban when nobody is signed in", async () => {

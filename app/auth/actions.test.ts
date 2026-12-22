@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTH_COPY } from "@/lib/auth/copy";
 
 // Neon Auth is faked at our thin wrapper (AGENTS.md §14); nothing here touches the network.
+const synchronizeAuthProfile = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/people/service", () => ({ synchronizeAuthProfile }));
+
 const fakeAuth = vi.hoisted(() => ({
   signIn: { email: vi.fn() },
   signUp: { email: vi.fn() },
@@ -138,10 +141,11 @@ describe("signUpAction", () => {
   const valid = { name: "Abebe Bikila", email: "abebe@example.com", password: "marathon" };
 
   it("creates the account and asks for the emailed code", async () => {
-    fakeAuth.signUp.email.mockResolvedValue({ data: { user: { emailVerified: false } }, error: null });
+    fakeAuth.signUp.email.mockResolvedValue({ data: { user: { id: "new-person", name: "Hana", email: "hana@example.com", emailVerified: false } }, error: null });
 
     await expect(signUpAction(null, form(valid))).rejects.toMatchObject(redirectTo("/auth/verify-email"));
     expect(fakeAuth.signUp.email).toHaveBeenCalledWith(valid);
+    expect(synchronizeAuthProfile).toHaveBeenCalledWith(expect.objectContaining({ id: "new-person", emailVerified: false }));
     expect(pending.get("verify-email")).toBe(valid.email);
   });
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { clearReviewAction } from "@/app/(app)/admin/reviews/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { ActionLink } from "@/components/ui/action-link";
-import { isAdmin } from "@/lib/admin/rules";
+import { isAdmin } from "@/lib/admin/access";
 import { getSignedInUser } from "@/lib/auth/server";
 import { formatShortDate, formatTime } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
@@ -19,7 +19,7 @@ const TAG = "inline-flex items-center rounded-full bg-clay/15 px-2.5 py-0.5 text
 export async function ReviewsList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   // Signed out gets the same 404 as a non-admin: nothing says an admin page is here.
-  if (!user || !isAdmin(user.id)) notFound();
+  if (!user || !(await isAdmin(user.id))) notFound();
   const copy = REVIEW_COPY[locale];
   const notice = parseReviewNotice(params.notice);
   const held = await loadEventsInReview();

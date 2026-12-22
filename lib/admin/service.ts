@@ -1,4 +1,5 @@
 import "server-only";
+import { isAdmin } from "@/lib/admin/access";
 import { cancelEventAsAdmin, findAccount, listAdminActions, recordAdminAction, removeBan, saveBan, searchAccounts, searchEventsForAdmin, type AdminAccount, type AdminEvent, type AdminLogEntry } from "@/lib/admin/queries";
 import { confirmsName, decideAccountAction, parseAdminReason, type AccountActionRefusal } from "@/lib/admin/rules";
 import { deleteAccountData } from "@/lib/account/queries";
@@ -47,7 +48,7 @@ export type AccountActionResult =
 export const banAccount = withErrorReporting(
   ({ adminId, userId }: { adminId: string; userId: string; reason: unknown; now: Date }) => ({ operation: "admin.ban", userId: adminId, details: { target: userId } }),
   async ({ adminId, userId, reason: rawReason, now }: { adminId: string; userId: string; reason: unknown; now: Date }): Promise<AccountActionResult> => {
-    const allowed = decideAccountAction({ adminId, targetId: userId });
+    const allowed = decideAccountAction({ adminId, targetId: userId, targetIsAdmin: await isAdmin(userId) });
     if (!allowed.ok) return allowed;
     const reason = parseAdminReason(rawReason);
     if (!reason) return { ok: false, reason: "reason" };
@@ -97,7 +98,7 @@ export const unbanAccount = withErrorReporting(
 export const deleteAccountAsAdmin = withErrorReporting(
   ({ adminId, userId }: { adminId: string; userId: string; confirm: unknown; reason: unknown; now: Date }) => ({ operation: "admin.delete_account", userId: adminId, details: { target: userId } }),
   async ({ adminId, userId, confirm, reason: rawReason, now }: { adminId: string; userId: string; confirm: unknown; reason: unknown; now: Date }): Promise<AccountActionResult> => {
-    const allowed = decideAccountAction({ adminId, targetId: userId });
+    const allowed = decideAccountAction({ adminId, targetId: userId, targetIsAdmin: await isAdmin(userId) });
     if (!allowed.ok) return allowed;
     const reason = parseAdminReason(rawReason);
     if (!reason) return { ok: false, reason: "reason" };
@@ -155,7 +156,7 @@ export type ViewAsResult = { ok: true } | { ok: false; reason: AccountActionRefu
 export const startViewingAs = withErrorReporting(
   ({ adminId, userId }: { adminId: string; userId: string; now: Date }) => ({ operation: "admin.impersonate_start", userId: adminId, details: { target: userId } }),
   async ({ adminId, userId, now }: { adminId: string; userId: string; now: Date }): Promise<ViewAsResult> => {
-    const allowed = decideAccountAction({ adminId, targetId: userId });
+    const allowed = decideAccountAction({ adminId, targetId: userId, targetIsAdmin: await isAdmin(userId) });
     if (!allowed.ok) return allowed;
     const db = getDb();
     const account = await findAccount(db, userId);

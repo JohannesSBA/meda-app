@@ -42,7 +42,7 @@ beforeEach(async () => {
   await db.delete(payments);
   await db.delete(events);
   await db.delete(userProfiles);
-  vi.stubEnv("ADMIN_USER_IDS", "admin-1");
+  await db.insert(userProfiles).values({ userId: "admin-1", name: "Owner", isAdmin: true });
   signedInUser.mockResolvedValue({ id: "admin-1", name: "Owner", email: "o@example.com" });
 });
 

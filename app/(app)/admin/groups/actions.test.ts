@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const isAdmin = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/admin/access", () => ({ isAdmin }));
 const signedInUser = vi.fn();
 const verifyGroup = vi.fn();
 const redirect = vi.fn((to: string) => {
@@ -26,7 +28,7 @@ function form(extra: Record<string, string> = {}): FormData {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("ADMIN_USER_IDS", "admin-1");
+  isAdmin.mockImplementation(async (id: string) => id === "admin-1");
   signedInUser.mockResolvedValue({ id: "admin-1" });
   verifyGroup.mockResolvedValue({ ok: true });
 });

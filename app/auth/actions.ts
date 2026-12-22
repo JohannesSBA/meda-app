@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { synchronizeAuthProfile } from "@/lib/people/service";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import {
   isBannedError,
@@ -85,6 +86,8 @@ export const signUpAction = withErrorReporting(
       await reportUnexpected("sign_up", error, isExpectedAuthError(error.code));
       return { error: messageForAuthError(error.code, locale), values };
     }
+
+    if (data?.user) await synchronizeAuthProfile(data.user);
 
     // With verification required, Neon creates the account unconfirmed and emails a code.
     if (!data?.user?.emailVerified) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_REASON_MAX, confirmsName, decideAccountAction, isAdmin, parseAdminReason, readAdminIds } from "@/lib/admin/rules";
+import { ADMIN_REASON_MAX, confirmsName, decideAccountAction, parseAdminReason, readAdminIds } from "@/lib/admin/rules";
 
 describe("admins", () => {
   it("reads ADMIN_USER_IDS split by commas or spaces", () => {
@@ -7,13 +7,7 @@ describe("admins", () => {
     expect(readAdminIds({}).size).toBe(0);
   });
 
-  it("counts only listed people, and nobody without an id", () => {
-    const env = { ADMIN_USER_IDS: "owner-1" };
-    expect(isAdmin("owner-1", env)).toBe(true);
-    expect(isAdmin("someone", env)).toBe(false);
-    expect(isAdmin(null, env)).toBe(false);
-    expect(isAdmin("", { ADMIN_USER_IDS: "" })).toBe(false);
-  });
+
 });
 
 describe("admin action rules (issue #80)", () => {
@@ -33,9 +27,8 @@ describe("admin action rules (issue #80)", () => {
   });
 
   it("refuses banning or deleting yourself or another admin", () => {
-    const env = { ADMIN_USER_IDS: "admin-1,admin-2" };
-    expect(decideAccountAction({ adminId: "admin-1", targetId: "admin-1" }, env)).toEqual({ ok: false, reason: "self" });
-    expect(decideAccountAction({ adminId: "admin-1", targetId: "admin-2" }, env)).toEqual({ ok: false, reason: "admin" });
-    expect(decideAccountAction({ adminId: "admin-1", targetId: "person" }, env)).toEqual({ ok: true });
+    expect(decideAccountAction({ adminId: "admin-1", targetId: "admin-1", targetIsAdmin: true })).toEqual({ ok: false, reason: "self" });
+    expect(decideAccountAction({ adminId: "admin-1", targetId: "admin-2", targetIsAdmin: true })).toEqual({ ok: false, reason: "admin" });
+    expect(decideAccountAction({ adminId: "admin-1", targetId: "person", targetIsAdmin: false })).toEqual({ ok: true });
   });
 });

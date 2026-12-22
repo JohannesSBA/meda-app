@@ -39,7 +39,6 @@ describe("admin service (issue #80)", () => {
   });
   beforeEach(async () => {
     vi.clearAllMocks();
-    vi.stubEnv("ADMIN_USER_IDS", `${ADMIN},admin-2`);
     sent.length = 0;
     banAuthUser.mockResolvedValue({ ok: true });
     unbanAuthUser.mockResolvedValue({ ok: true });
@@ -56,7 +55,7 @@ describe("admin service (issue #80)", () => {
     await db.insert(userProfiles).values([
       { userId: "host", name: "Dawit Host", email: "dawit@example.com" },
       { userId: "guest", name: "Hana Guest", email: "hana@example.com" },
-      { userId: "admin-2", name: "Other Admin" },
+      { userId: "admin-2", name: "Other Admin", isAdmin: true },
     ]);
   });
   afterAll(async () => {
