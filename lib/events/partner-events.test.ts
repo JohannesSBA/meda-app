@@ -209,7 +209,7 @@ describe("who can see a partner's event (MED-19)", () => {
   };
   const AREA = { south: 8, north: 10, west: 38, east: 39 };
   const listed = async () => [
-    (await searchEvents(db, { query: "", page: 1, now: NOW })).items.length,
+    (await searchEvents(db, { query: "", now: NOW })).items.length,
     (await listEventsInArea(db, { bounds: AREA, now: NOW, limit: 10 })).length,
     (await listHappeningSoon(db, { userId: "guest", now: NOW, limit: 10 })).length,
   ];

@@ -36,8 +36,8 @@ export function EventFiltersForm({ filters, query, view, locale }: { filters: Ev
     <form action={EVENT_SEARCH_PATH} method="get" aria-label={copy.label} className="grid gap-4 border-y border-rule py-4">
       {query ? <input type="hidden" name={EVENT_SEARCH_PARAM} value={query} /> : null}
       {view === "map" ? <input type="hidden" name={EVENT_VIEW_PARAM} value="map" /> : null}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <label className={`${FIELD} col-span-2 md:col-span-1`}>
+      <div className="grid gap-3 min-[22rem]:grid-cols-2 md:grid-cols-4">
+        <label className={`${FIELD} min-[22rem]:col-span-2 md:col-span-1`}>
           {copy.kind}
           <select name={FILTER_PARAMS.kind} defaultValue={kindValue} className={CONTROL}>
             <option value="">{copy.anyKind}</option>
@@ -65,7 +65,7 @@ export function EventFiltersForm({ filters, query, view, locale }: { filters: Ev
           {copy.date}
           <input type="date" name={DATE_INPUT_PARAM} defaultValue={dateValue} className={CONTROL} />
         </label>
-        <label className={`${FIELD} col-span-2 md:col-span-1`}>
+        <label className={`${FIELD} min-[22rem]:col-span-2 md:col-span-1`}>
           {copy.price}
           <select name={FILTER_PARAMS.price} defaultValue={priceValue} className={CONTROL}>
             <option value="">{copy.anyPrice}</option>

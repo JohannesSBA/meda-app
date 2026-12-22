@@ -46,6 +46,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "When a host cancels an event, everyone booked is told by notification and email, and everyone who paid is owed a full refund.",
             "Hosts check guests in at the door by scanning the QR code on their ticket with any phone's camera, or by typing the code. The camera picture stays on the host's phone; only the code is sent to Meda.",
             "Every event page has a card about its host, so you can judge them before you book or pay: their name and picture, how long they've been on Meda, how many of their events have finished, and how many guests were checked in at them. A host with no finished events is marked as new. If the event belongs to a group, the card names it with its verified badge, and the group's members get a link to it.",
+            "The card opens the host's public profile: the same record, with their upcoming and past public events. Only people who host an event anyone can find have one. Members-only, private and link-only events never show there, and neither do a partner's.",
             "Hosts can add up to 6 pictures to an event and pick one as the cover. Anyone who can open the event's page can see them, and the cover shows in lists. A picture is made smaller in the host's browser before it uploads. Removing a picture deletes it.",
           ],
         },

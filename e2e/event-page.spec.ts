@@ -75,6 +75,25 @@ test.describe("event page", () => {
     await expect(page.getByRole("link", { name: "Sign in to book" })).toBeVisible();
   });
 
+  test("the host card opens the host's public profile, with their upcoming and past events", async ({ page }) => {
+    await page.goto(`/events/${eventId}`);
+    // Anywhere on the card, not only the name.
+    await page.getByRole("region", { name: "Your host" }).click({ position: { x: 30, y: 180 } });
+
+    await expect(page).toHaveURL(new RegExp(`/people/${host}$`));
+    await expect(page).toHaveTitle("Tirunesh Dibaba · Meda");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tirunesh Dibaba");
+    const hosted = page.getByRole("region", { name: "Events" }).getByRole("listitem");
+    await expect(hosted).toHaveCount(1);
+    await expect(hosted.first()).toContainText(`Friday ${word} 5-a-side`);
+
+    await page.getByRole("link", { name: "Past", exact: true }).click();
+    await expect(hosted.first()).toContainText(`Past ${word} run`);
+
+    await page.goto("/people/nobody-here");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("We can't show this profile");
+  });
+
   test("shows who hosts it and their record, in English and Amharic", async ({ context, page }) => {
     await page.goto(`/events/${eventId}`);
     const card = page.getByRole("region", { name: "Your host" });
