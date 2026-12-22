@@ -16,7 +16,7 @@ const PATHS = { back: () => PARTNER_ROUTES.events, checkIn: partnerCheckInPath, 
 
 async function PartnerEvent({ params }: { params: PageProps<"/partner/events/[eventId]">["params"] }) {
   const [workspace, locale] = await Promise.all([requireWorkspace(), getLocale()]);
-  return <ManageScreen params={params} paths={PATHS} backLabel={PARTNER_WORKSPACE_COPY[locale].event.back} showsMoney={workspace.role === "owner"} />;
+  return <ManageScreen params={params} paths={PATHS} backLabel={PARTNER_WORKSPACE_COPY[locale].event.back} showsMoney={workspace.role === "owner"} byHand={{ canAdd: workspace.pausedAt === null }} />;
 }
 
 /** One of the partner's events: who's coming, and everything to change it. */

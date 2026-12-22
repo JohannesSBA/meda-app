@@ -1,0 +1,75 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const signedInUser = vi.fn();
+const blocked = vi.fn();
+const refresh = vi.fn();
+const service = { bookByHand: vi.fn(), changeByHand: vi.fn(), cancelByHand: vi.fn() };
+vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
+vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
+vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
+vi.mock("@/lib/bookings/service", () => service);
+vi.mock("next/cache", () => ({ refresh }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirected to ${to}`);
+  },
+}));
+
+const { addBookingAction, cancelBookingAction, changeSpotsAction } = await import("@/app/(partner)/partner/events/[eventId]/actions");
+
+function form(values: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  signedInUser.mockResolvedValue({ id: "staff" });
+  blocked.mockResolvedValue(null);
+});
+
+describe("adding a booking", () => {
+  const typed = { name: "Kebede", phone: "0911 23 45 67", spots: "2", email: "", notes: "" };
+
+  it("books as the signed-in person and names the guest as saved", async () => {
+    service.bookByHand.mockResolvedValue({ ok: true, name: "Kebede Worku" });
+    expect(await addBookingAction("e1", null, form(typed))).toEqual({ notice: "Kebede Worku is booked for 2 spots." });
+    expect(service.bookByHand).toHaveBeenCalledWith({ eventId: "e1", actorId: "staff", contact: { name: "Kebede", phone: "+251911234567", email: null, notes: null }, spots: 2, now: expect.any(Date) });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("keeps what was typed and says why it was refused", async () => {
+    expect(await addBookingAction("e1", null, form({ ...typed, phone: "12" }))).toEqual({ error: "Check the marked fields.", errors: { phone: true }, values: { ...typed, phone: "12" } });
+    expect(service.bookByHand).not.toHaveBeenCalled();
+    service.bookByHand.mockResolvedValueOnce({ ok: false, reason: "not-enough-spots", spotsLeft: 1 }).mockResolvedValueOnce({ ok: false, reason: "already-booked" });
+    expect(await addBookingAction("e1", null, form(typed))).toEqual({ error: "Only 1 spot is left.", errors: {}, values: typed });
+    expect(await addBookingAction("e1", null, form(typed))).toMatchObject({ error: expect.stringContaining("already has a booking") });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+it("changes the spots of a booking, and cancels it", async () => {
+  service.changeByHand.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "ended" });
+  service.cancelByHand.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "checked-in" });
+  expect(await changeSpotsAction("e1", "b1", null, form({ spots: "4" }))).toEqual({ notice: "Saved." });
+  expect(service.changeByHand).toHaveBeenCalledWith({ eventId: "e1", bookingId: "b1", actorId: "staff", spots: 4, now: expect.any(Date) });
+  expect(await changeSpotsAction("e1", "b1", null, form({ spots: "4" }))).toEqual({ error: "This event has ended, so its bookings can't change." });
+  expect(await changeSpotsAction("e1", "b1", null, form({ spots: "none" }))).toEqual({ error: "Enter a whole number, at least 1." });
+  expect(await cancelBookingAction("e1", "b1")).toBeNull();
+  expect(service.cancelByHand).toHaveBeenCalledWith({ eventId: "e1", bookingId: "b1", actorId: "staff", now: expect.any(Date) });
+  expect(await cancelBookingAction("e1", "b1")).toMatchObject({ error: expect.stringContaining("already checked in") });
+});
+
+it("does nothing for an admin viewing as the partner, or a visitor", async () => {
+  blocked.mockResolvedValue("Not while viewing as someone");
+  const refused = { error: "Not while viewing as someone" };
+  expect(await addBookingAction("e1", null, form({ name: "K" }))).toMatchObject(refused);
+  expect(await changeSpotsAction("e1", "b1", null, form({ spots: "4" }))).toEqual(refused);
+  expect(await cancelBookingAction("e1", "b1")).toEqual(refused);
+  signedInUser.mockResolvedValue(null);
+  await expect(cancelBookingAction("e1", "b1")).rejects.toThrow("redirected to /auth/sign-in");
+  for (const change of Object.values(service)) expect(change).not.toHaveBeenCalled();
+});

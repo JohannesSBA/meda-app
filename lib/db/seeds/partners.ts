@@ -1,10 +1,13 @@
 import { inArray } from "drizzle-orm";
-import { events, organizationInvites, organizationMembers, organizations, type OrganizationRow } from "@/lib/db/schema";
+import { events, organizationContacts, organizationInvites, organizationMembers, organizations, type OrganizationRow } from "@/lib/db/schema";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
 import type { OrganizationRole } from "@/lib/organizations/rules";
 import { addisAbabaDate } from "@/lib/time";
+
+/** Guests a partner added by hand. `null` where they gave no number. */
+type SeedContact = { name: string; phone: string | null; email?: string; notes?: string };
 
 type SeedPartner = {
   name: string;
@@ -17,6 +20,7 @@ type SeedPartner = {
   people: Partial<Record<OrganizationRole, PersonKey>>;
   /** `code` opens the invite at /partner-invite/<code>. */
   invite?: { email: string; role: OrganizationRole; code: string };
+  contacts?: Record<string, SeedContact>;
 };
 
 export const PARTNERS = {
@@ -28,6 +32,11 @@ export const PARTNERS = {
     notes: "Two pitches. Pays by bank transfer on the first of the month.",
     people: { owner: "tigist", staff: "samuel" },
     invite: { email: "new-staff@example.com", role: "staff", code: "seed-staff-invite" },
+    contacts: {
+      kebede: { name: "Kebede Worku", phone: "+251911000101", notes: "Books for his office team. Prefers the far pitch." },
+      almaz: { name: "Almaz Girma", phone: "+251911000102", email: "almaz@example.com" },
+      walkIn: { name: "Dereje (walk-in)", phone: null },
+    },
   },
   paused: { name: "Sarbet Futsal Hall", deal: { dealAmountSantim: 4_800_000, dealPeriod: "year" }, paidUntil: -25, daysOnMeda: 390, paused: true, people: { owner: "bereket" } },
   invited: {
@@ -44,6 +53,13 @@ export type PartnerKey = keyof typeof PARTNERS;
 
 export function partnerId(key: PartnerKey): string {
   return seedId(`partner:${key}`);
+}
+
+/** Guests Bole Sports Arena added by hand. */
+export type ContactKey = keyof (typeof PARTNERS)["arena"]["contacts"];
+
+export function contactId(key: string): string {
+  return seedId(`partner-contact:${key}`);
 }
 
 const INVITE_DAYS_LEFT = 12;
@@ -81,6 +97,14 @@ export const partners: SeedArea = {
           role,
           joinedAt: daysFrom(now, -PEOPLE[person].daysOnMeda),
         })),
+      ),
+    );
+    await db.insert(organizationContacts).values(
+      all.flatMap(([key, { contacts, daysOnMeda }]) =>
+        Object.entries(contacts ?? {}).map(([contact, details]) => {
+          const createdAt = daysFrom(now, -Math.min(daysOnMeda, 30));
+          return { id: contactId(contact), organizationId: partnerId(key), ...details, createdAt, updatedAt: createdAt };
+        }),
       ),
     );
     await db.insert(organizationInvites).values(
