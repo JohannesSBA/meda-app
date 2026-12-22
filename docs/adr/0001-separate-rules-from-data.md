@@ -54,8 +54,8 @@ agree at the boundary. New rules that must run in SQL follow the same pairing.
 ## Consequences
 
 - Booking and payments can check and take seats in one transaction on every database.
-- The WebSocket pool costs a connection handshake on a cold start that HTTP didn't. On Vercel's
-  Node runtime the pool is reused across requests in one instance. If cold starts hurt, a later
+- The WebSocket pool costs a connection handshake on a cold start that HTTP didn't. The Node
+  runtime reuses the pool across requests in one instance. If cold starts hurt, a later
   change can use HTTP for reads and the pool only for transactions.
 - Not verified against real Neon from the agent's sandbox (it can't reach `*.neon.tech`). The owner
   should run the app against Neon dev once (see docs/local-setup.md) to confirm.

@@ -24,6 +24,6 @@ function getHandler() {
 /**
  * Neon Auth calls this for every sign-up code, password reset code and auth link, instead of
  * sending its own email (see the webhook settings on the Neon branch). We email them through
- * lib/email: Mailpit locally, Resend on Vercel.
+ * lib/email: Mailpit locally, Resend in production.
  */
 export const POST = withErrorReporting({ operation: "auth.webhook" }, (request: Request) => getHandler()(request));

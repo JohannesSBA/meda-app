@@ -32,6 +32,7 @@ services:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
     env_file: .env
     environment:
+      APP_ENV: local
       DATABASE_URL: postgresql://meda:meda@postgres:5432/meda_app
       EMAIL_PROVIDER: mailpit
       MAILPIT_URL: http://mailpit:8025

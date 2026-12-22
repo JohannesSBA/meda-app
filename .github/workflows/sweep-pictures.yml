@@ -4,7 +4,7 @@
 #
 # Needs the same two repository secrets as end-lapsed-holds.yml:
 #   APP_URL      the production address, e.g. https://meda.example (no trailing slash)
-#   CRON_SECRET  the same value as CRON_SECRET in Vercel
+#   CRON_SECRET  the same value as CRON_SECRET in the app's settings
 # Until both are set (Meda isn't deployed yet), each run skips quietly instead of failing.
 name: Sweep removed pictures
 

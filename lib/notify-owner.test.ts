@@ -20,21 +20,21 @@ describe("notifyOwner", () => {
     expect(url).toBe("http://localhost:8025/api/v1/send");
     const body = JSON.parse(String(init?.body));
     expect(body.To).toEqual([{ Email: "ops@meda.et" }]);
-    expect(body.Subject).toBe("[Meda development] Build succeeded");
+    expect(body.Subject).toBe("[Meda local] Build succeeded");
     expect(body.Text).toBe("Body");
   });
 
-  it("goes through Resend on Vercel", async () => {
+  it("goes through Resend in production", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ id: "re_1" }));
-    const { run } = setup({ VERCEL: "1", VERCEL_ENV: "preview", RESEND_API_KEY: "re_k" }, fetchImpl);
+    const { run } = setup({ APP_ENV: "production", RESEND_API_KEY: "re_k" }, fetchImpl);
 
     await expect(run()).resolves.toBe("sent");
     expect(fetchImpl.mock.calls[0][0]).toBe("https://api.resend.com/emails");
-    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).subject).toBe("[Meda preview] Build succeeded");
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).subject).toBe("[Meda production] Build succeeded");
   });
 
   it("logs and carries on when email is off, settings are bad, or sending fails", async () => {
-    const off = setup({ VERCEL: "1" });
+    const off = setup({ APP_ENV: "production" });
     await expect(off.run()).resolves.toBe("disabled");
     expect(off.logs[0]).toMatchObject({ event: "notify.email_disabled", reason: "RESEND_API_KEY is not set" });
 
