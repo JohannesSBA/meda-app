@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   doublePrecision,
   index,
   integer,
@@ -17,8 +18,10 @@ import {
 } from "drizzle-orm/pg-core";
 import { ADMIN_ACTIONS, ADMIN_REASON_MAX, ADMIN_TARGETS } from "@/lib/admin/rules";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
+import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
+import { DEAL_PERIODS, ORGANIZATION_ROLES } from "@/lib/organizations/rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
 import { REVIEW_FLAGS } from "@/lib/review/rules";
 import { PAYOUT_REVIEW_REASONS, PAYOUT_STATUSES } from "@/lib/payouts/release";
@@ -56,6 +59,16 @@ export const events = pgTable(
      * events created before hosts were recorded.
      */
     organizerId: text("organizer_id"),
+    /**
+     * The partner running it (MED-18): everyone in the partner manages it (`runsEvent` in lib/events/rules.ts), and
+     * `organizerId` is the partner's owner, who is paid for it. Null for everyone else's events.
+     */
+    organizationId: uuid("organization_id").references((): AnyPgColumn => organizations.id, { onDelete: "restrict" }),
+    /**
+     * Who can open and book it (MED-19): only the partner and guests already booked, anyone with the
+     * link, or everyone. Only a partner's event can be anything but public.
+     */
+    visibility: text("visibility", { enum: EVENT_VISIBILITIES }).notNull().default("public"),
     /** When the host cancelled it (issue #32). Cancelled events leave search and the map; their bookings are cancelled too. */
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
     /** The group this is a game of (issue #34), if any. Deleting the group keeps the event. */
@@ -86,7 +99,10 @@ export const events = pgTable(
     index("events_group_idx").on(table.groupId, table.startsAt),
     index("events_location_idx").on(table.latitude, table.longitude),
     index("events_organizer_idx").on(table.organizerId, table.startsAt),
+    index("events_organization_idx").on(table.organizationId, table.startsAt).where(sql`${table.organizationId} is not null`),
     index("events_review_held_idx").on(table.reviewHeldAt).where(sql`${table.reviewHeldAt} is not null`),
+    check("events_visibility_valid", sql`${table.visibility} in ('private', 'link', 'public')`),
+    check("events_hidden_needs_partner", sql`${table.visibility} = 'public' or ${table.organizationId} is not null`),
     check("events_title_not_blank", sql`length(trim(${table.title})) > 0`),
     check("events_duration_positive", sql`${table.durationMinutes} > 0`),
     check("events_price_not_negative", sql`${table.priceSantim} >= 0`),
@@ -659,3 +675,85 @@ export const featureFlagChanges = pgTable("feature_flag_changes", {
   version: integer("version").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("feature_flag_change_version_idx").on(table.key, table.version)]);
+
+/** A fixed list of words as SQL literals, for check constraints. */
+const oneOf = (words: readonly string[]) => sql.raw(words.map((word) => `'${word}'`).join(", "));
+
+/**
+ * Partners (MED-17): pitches and organizations a Meda admin set up after making a deal. The deal
+ * is a flat fee they pay Meda outside the app; admins move `paid_until` by hand when it arrives.
+ * A paused partner keeps its data but can't add to it.
+ */
+export const organizations = pgTable(
+  "organizations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    /** What they pay Meda each period, in santim. */
+    dealAmountSantim: integer("deal_amount_santim").notNull(),
+    dealPeriod: text("deal_period", { enum: DEAL_PERIODS }).notNull(),
+    /** The last day their payments cover, as a calendar day in Addis Ababa; null until they pay. */
+    paidUntil: date("paid_until", { mode: "string" }),
+    /** Admins' own notes on the deal. */
+    notes: text("notes"),
+    pausedAt: timestamp("paused_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    /** Set by the app on every change, so a form opened before someone else's change is refused. */
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("organizations_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("organizations_deal_amount_positive", sql`${table.dealAmountSantim} > 0`),
+    check("organizations_deal_period_known", sql`${table.dealPeriod} in (${oneOf(DEAL_PERIODS)})`),
+  ],
+);
+
+export type OrganizationRow = typeof organizations.$inferSelect;
+
+/** Who runs a partner. An account belongs to one partner at most, so its workspace is never ambiguous. */
+export const organizationMembers = pgTable(
+  "organization_members",
+  {
+    /** Neon Auth user id. */
+    userId: text("user_id").primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ORGANIZATION_ROLES }).notNull(),
+    joinedAt: timestamp("joined_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("organization_members_organization_idx").on(table.organizationId),
+    check("organization_members_role_known", sql`${table.role} in (${oneOf(ORGANIZATION_ROLES)})`),
+  ],
+);
+
+/**
+ * Invites waiting to be accepted. Deleted once accepted. Only a hash of the emailed code is kept,
+ * and accepting also needs an account with the invited, confirmed address.
+ */
+export const organizationInvites = pgTable(
+  "organization_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Lowercase. */
+    email: text("email").notNull(),
+    role: text("role", { enum: ORGANIZATION_ROLES }).notNull(),
+    codeHash: text("code_hash").notNull(),
+    /** When this address was first invited. An account older than this isn't a partner account. */
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("organization_invites_email_idx").on(table.email),
+    uniqueIndex("organization_invites_code_idx").on(table.codeHash),
+    index("organization_invites_organization_idx").on(table.organizationId),
+    check("organization_invites_email_lowercase", sql`${table.email} = lower(${table.email})`),
+    check("organization_invites_role_known", sql`${table.role} in (${oneOf(ORGANIZATION_ROLES)})`),
+  ],
+);
+
+export type OrganizationInviteRow = typeof organizationInvites.$inferSelect;

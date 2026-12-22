@@ -78,6 +78,32 @@ export function hasStarted(event: Pick<EventRow, "startsAt">, now: Date): boolea
   return event.startsAt.getTime() <= now.getTime();
 }
 
+/** Someone acting on an event: their account, and the partner it belongs to, if any (MED-18). */
+export type EventActor = { userId: string; organizationId: string | null };
+
+/**
+ * The one rule for who runs an event: anyone in the partner it belongs to, or else its host.
+ * Everything a host can do (edit, cancel, message, check in, pictures) asks this. The server gets
+ * the actor from `loadEventActor` (lib/events/access.ts).
+ */
+export function runsEvent(event: Pick<EventRow, "organizerId" | "organizationId">, actor: EventActor): boolean {
+  if (event.organizationId !== null) return event.organizationId === actor.organizationId;
+  return event.organizerId === actor.userId;
+}
+
+/**
+ * The one rule for who may open an event's page (MED-19). Public and link-only events open for
+ * anyone; a private one only for those who run it, guests holding spots, and Meda's admins. Guests
+ * whose booking ended because the event was cancelled keep the page that says so.
+ */
+export function canOpenEvent(
+  event: Pick<EventRow, "visibility" | "cancelledAt">,
+  viewer: { runsIt: boolean; isAdmin: boolean; booking: "live" | "ended" | null },
+): boolean {
+  if (event.visibility !== "private") return true;
+  return viewer.runsIt || viewer.isAdmin || viewer.booking === "live" || (viewer.booking === "ended" && event.cancelledAt !== null);
+}
+
 /** The person's part in an event: they host it, or they have a booking for it. */
 export type MyEventRole = { kind: "hosting" } | { kind: "booked"; bookingId: string; spots: number; status: Exclude<BookingStatus, "cancelled"> };
 

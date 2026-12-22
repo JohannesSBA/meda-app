@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const isAdmin = vi.hoisted(() => vi.fn(async () => false));
 vi.mock("@/lib/admin/access", () => ({ isAdmin }));
 
+const loadMembership = vi.hoisted(() => vi.fn(async (): Promise<object | null> => null));
+vi.mock("@/lib/organizations/workspace", () => ({ loadMembership }));
+
 const signedInUser = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/auth/actions", () => ({ signOutAction: vi.fn() }));
@@ -31,6 +34,17 @@ describe("HeaderAccount", () => {
     expect(isAdmin).toHaveBeenCalledWith("u1");
     expect(html).toContain("AB");
     expect(html).toContain("abebe@example.com");
+  });
+
+  it("gives a partner account only what its workspace has", async () => {
+    signedInUser.mockResolvedValue({ id: "u1", name: "Abebe Bikila", email: "abebe@example.com", image: null });
+    loadMembership.mockResolvedValueOnce({ organizationId: "o1", organizationName: "Bole pitch", role: "staff", pausedAt: null });
+
+    const html = renderToStaticMarkup(await HeaderAccount());
+
+    expect(loadMembership).toHaveBeenCalledWith("u1");
+    expect(html).toContain('href="/partner"');
+    expect(html).not.toContain('href="/my-events"');
   });
 
   it("offers signed-out visitors a sign-in link instead of the menu", async () => {

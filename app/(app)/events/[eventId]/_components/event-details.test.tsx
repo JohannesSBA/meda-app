@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, events, groupMembers, groups, hostMessages, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, bookings, eventReports, events, groupMembers, groups, hostMessages, organizations, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
 // A real (in-memory) database with every migration applied, and whoever is signed in.
@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+const { generateMetadata } = await import("@/app/(app)/events/[eventId]/page");
 const { EventDetails } = await import("@/app/(app)/events/[eventId]/_components/event-details");
 
 const game: NewEventRow = {
@@ -49,6 +50,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.delete(events);
+  await db.delete(organizations);
   await db.delete(groups);
   await db.delete(userProfiles);
   await db.delete(accountBans);
@@ -328,6 +330,43 @@ describe("EventDetails", () => {
     signedInUser.mockResolvedValue({ id: "host", name: "H", email: "h@example.com" });
     await show(id);
     expect(section()).toHaveTextContent("Bring a dark shirt");
+  });
+
+  it("hides a private event from everyone but guests who booked and admins, in its metadata too (MED-19)", async () => {
+    const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
+    const [{ id }] = await db.insert(events).values({ ...game, organizationId, visibility: "private" }).returning({ id: events.id });
+    await db.insert(userProfiles).values({ userId: "admin", name: "Admin", isAdmin: true });
+    await db.insert(bookings).values({ eventId: id, userId: "guest", spots: 1, status: "confirmed" });
+    const metadata = () => generateMetadata({ params: Promise.resolve({ eventId: id }), searchParams: Promise.resolve({}) });
+
+    for (const viewer of [null, { id: "stranger", name: "S", email: "s@example.com" }]) {
+      signedInUser.mockResolvedValue(viewer);
+      await expect(show(id)).rejects.toThrow("NOT_FOUND");
+      await expect(metadata()).rejects.toThrow("NOT_FOUND");
+    }
+
+    signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "guest@example.com" });
+    await show(id);
+    expect(screen.getByText("You've booked 1 spot.")).toBeInTheDocument();
+    expect(screen.getByText("Report this event")).toBeInTheDocument();
+    expect(await metadata()).toMatchObject({ robots: { index: false } });
+    cleanup();
+
+    signedInUser.mockResolvedValue({ id: "admin", name: "Admin", email: "admin@example.com" });
+    await show(id);
+    expect(screen.getByText("This event is private, so it can't be booked on Meda.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Book/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Report this event")).not.toBeInTheDocument();
+  });
+
+  it("opens a link-only event for anyone, with a share preview but out of search engines (MED-19)", async () => {
+    const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
+    const [linkOnly, listed] = await db.insert(events).values([{ ...game, organizationId, visibility: "link" }, { ...game, organizationId }]).returning({ id: events.id });
+    await show(linkOnly.id);
+    expect(screen.getByRole("link", { name: "Sign in to book" })).toBeInTheDocument();
+    const metadata = (eventId: string) => generateMetadata({ params: Promise.resolve({ eventId }), searchParams: Promise.resolve({}) });
+    expect(await metadata(linkOnly.id)).toMatchObject({ robots: { index: false }, openGraph: { title: "Saturday 5-a-side" } });
+    expect(await metadata(listed.id)).not.toHaveProperty("robots");
   });
 
   it("is a 404 for an unknown or malformed id", async () => {

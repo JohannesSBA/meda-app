@@ -1,0 +1,116 @@
+import "server-only";
+import { notFound, redirect, unstable_rethrow } from "next/navigation";
+import { cache } from "react";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import type { SessionUser } from "@/lib/auth/session-lookup";
+import { getDb } from "@/lib/db/client";
+import { reportError, withErrorReporting } from "@/lib/errors";
+import { addDays, dayStart, monthWeeks } from "@/lib/organizations/calendar";
+import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
+import { emailInvite } from "@/lib/organizations/service";
+import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
+import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, listWorkspaceGuests, type WorkspaceView } from "@/lib/organizations/workspace-queries";
+import { PARTNER_ROUTES } from "@/lib/routes";
+import { isUuid } from "@/lib/uuid";
+
+/** The partner workspace for its screens and actions (MED-18). */
+
+/** The partner this account belongs to, or null for a regular account. Asked once per request. */
+export const loadMembership = cache(
+  withErrorReporting(
+    (userId: string) => ({ operation: "organizations.membership", userId }),
+    (userId: string) => findMembership(getDb(), userId),
+  ),
+);
+
+export type Workspace = Membership & { user: SessionUser };
+
+/** Who is working in which partner. Every workspace screen starts here: a regular account gets a 404. */
+export const requireWorkspace = cache(async (): Promise<Workspace> => {
+  const user = await getSignedInUser();
+  // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
+  if (!user) redirect(SIGN_IN_PATH);
+  const membership = await loadMembership(user.id);
+  if (!membership) notFound();
+  return { ...membership, user };
+});
+
+/**
+ * On pages for regular accounts: sends a partner account to its workspace. If the lookup fails, the
+ * page shows as usual, because a regular account should never lose its pages over this.
+ */
+export async function sendPartnersToWorkspace(path: string = PARTNER_ROUTES.calendar): Promise<void> {
+  let isPartner = false;
+  try {
+    const user = await getSignedInUser();
+    isPartner = user !== null && (await findMembership(getDb(), user.id)) !== null;
+  } catch (error) {
+    unstable_rethrow(error);
+    await reportError(error, { operation: "organizations.send_to_workspace" });
+  }
+  if (isPartner) redirect(path);
+}
+
+/** The month's weeks with each day's events, for the calendar. */
+export const loadCalendar = withErrorReporting(
+  ({ organizationId, month }: { organizationId: string; month: string; now: Date }) => ({ operation: "organizations.calendar", details: { organizationId, month } }),
+  async ({ organizationId, month, now }: { organizationId: string; month: string; now: Date }) => {
+    const weeks = monthWeeks(month);
+    const lastWeek = weeks[weeks.length - 1];
+    const from = dayStart(weeks[0][0]);
+    const to = dayStart(addDays(lastWeek[lastWeek.length - 1], 1));
+    if (!from || !to) throw new RangeError(`Expected a month like 2026-12, got ${month}`);
+    return { weeks, days: await listCalendarDays(getDb(), { organizationId, from, to, now }) };
+  },
+);
+
+type ListRequest = { organizationId: string; page: number; now: Date };
+
+export const loadWorkspaceEvents = withErrorReporting(
+  ({ organizationId, page }: ListRequest & { when: { view: WorkspaceView } | { day: string } }) => ({ operation: "organizations.events", details: { organizationId, page } }),
+  async ({ when, ...request }: ListRequest & { when: { view: WorkspaceView } | { day: string } }) => {
+    if ("view" in when) return listWorkspaceEvents(getDb(), { ...request, when });
+    const from = dayStart(when.day);
+    if (!from) throw new RangeError(`Expected a day like 2026-12-22, got ${when.day}`);
+    return listWorkspaceEvents(getDb(), { ...request, when: { from, to: new Date(from.getTime() + 24 * 60 * 60 * 1000) } });
+  },
+);
+
+export const loadWorkspaceBookings = withErrorReporting(
+  ({ organizationId, page }: ListRequest & { view: WorkspaceView }) => ({ operation: "organizations.bookings", details: { organizationId, page } }),
+  (request: ListRequest & { view: WorkspaceView }) => listWorkspaceBookings(getDb(), request),
+);
+
+export const loadWorkspaceGuests = withErrorReporting(
+  ({ organizationId, page }: ListRequest) => ({ operation: "organizations.guests", details: { organizationId, page } }),
+  (request: ListRequest) => listWorkspaceGuests(getDb(), request),
+);
+
+/** The deal and the staff, for the owner's settings. */
+export const loadOwnerSettings = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.owner_settings", details: { organizationId } }),
+  async (organizationId: string) => {
+    const db = getDb();
+    const [deal, team] = await Promise.all([findDeal(db, organizationId), listTeam(db, organizationId)]);
+    return { deal, team };
+  },
+);
+
+/** Invites staff and emails the link. `ownerId` is the signed-in person; the change itself checks they own a partner. */
+export const inviteToTeam = withErrorReporting(
+  ({ ownerId }: { ownerId: string; email: string; now: Date }) => ({ operation: "organizations.invite_staff", userId: ownerId }),
+  async (request: { ownerId: string; email: string; now: Date }) => {
+    const result = await inviteStaff(getDb(), request);
+    return result.ok ? { ok: true as const, emailed: await emailInvite(request.ownerId, "staff", result.invite) } : result;
+  },
+);
+
+export const withdrawInvite = withErrorReporting(
+  ({ ownerId }: { ownerId: string; inviteId: string }) => ({ operation: "organizations.withdraw_invite", userId: ownerId }),
+  async (request: { ownerId: string; inviteId: string }) => (isUuid(request.inviteId) ? withdrawStaffInvite(getDb(), request) : { ok: true as const }),
+);
+
+export const removeFromTeam = withErrorReporting(
+  ({ ownerId }: { ownerId: string; userId: string }) => ({ operation: "organizations.remove_staff", userId: ownerId }),
+  (request: { ownerId: string; userId: string }) => removeStaff(getDb(), request),
+);

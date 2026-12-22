@@ -2,12 +2,12 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { accountBans, featureFlagChanges, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { accountBans, featureFlagChanges, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 import { markRefundDue } from "@/lib/payments/queries";
 
 /**
  * Removes what Meda keeps about a person whose account was deleted: their bookings, group
- * memberships, notifications, profile picture, ban record, payout account (their Chapa subaccount stays with Chapa) and remembered name, and who made their payments, and any group that has no one left in it. Events they host stay, so other
+ * memberships, notifications, profile picture, ban record, partner membership, payout account (their Chapa subaccount stays with Chapa) and remembered name, and who made their payments, and any group that has no one left in it. Events they host stay, so other
  * people's bookings survive.
  *
  * A group they were the only organizer of, with others still in it, gets its longest-standing
@@ -118,6 +118,10 @@ async function removeEverything(tx: Database, userId: string): Promise<void> {
     -- Payouts are money records too (issue #82): they stay, without the host.
     anonymised_payouts as (
       update ${hostPayouts} set host_id = null where ${hostPayouts.hostId} = ${userId}
+    ),
+    -- The partner and its deal stay as Meda's business record; an admin can invite a new owner (MED-17).
+    removed_partner_membership as (
+      delete from ${organizationMembers} where ${organizationMembers.userId} = ${userId}
     ),
     removed_profile as (
       delete from ${userProfiles} where ${userProfiles.userId} = ${userId}

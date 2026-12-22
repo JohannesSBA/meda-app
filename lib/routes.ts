@@ -24,7 +24,29 @@ export const SIGNED_IN_ROUTES = {
   tickets: "/tickets",
   /** Group invite links, one per group (issue #34). Needs an account, so joining knows who joins. */
   join: "/join",
+  /** Where partner accounts work instead of the pages above (MED-18). */
+  partner: "/partner",
 } as const;
+
+/** The partner workspace's screens (MED-18). All need an account in a partner. */
+export const PARTNER_ROUTES = {
+  calendar: SIGNED_IN_ROUTES.partner,
+  events: `${SIGNED_IN_ROUTES.partner}/events`,
+  newEvent: `${SIGNED_IN_ROUTES.partner}/events/new`,
+  bookings: `${SIGNED_IN_ROUTES.partner}/bookings`,
+  guests: `${SIGNED_IN_ROUTES.partner}/guests`,
+  settings: `${SIGNED_IN_ROUTES.partner}/settings`,
+  notifications: `${SIGNED_IN_ROUTES.partner}/notifications`,
+} as const;
+
+/** One event in the workspace: its bookings, and everything to change it. */
+export function partnerEventPath(eventId: string): string {
+  return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;
+}
+
+export function partnerCheckInPath(eventId: string): string {
+  return `${partnerEventPath(eventId)}/check-in`;
+}
 
 /**
  * Admin-only screens. The proxy leaves them alone: anyone who isn't an admin, signed in or not,
@@ -44,7 +66,17 @@ export const ADMIN_ROUTES = {
   reports: "/admin/reports",
   /** Paid events red flags sent to an admin before they go live (issue #86). */
   reviews: "/admin/reviews",
+  /** Pitches and organizations with a deal, and their owners' invites (MED-17). */
+  partners: "/admin/partners",
 } as const;
+
+/** One partner's deal and owner, for admins. */
+export function adminPartnerPath(organizationId: string): string {
+  return `${ADMIN_ROUTES.partners}/${encodeURIComponent(organizationId)}`;
+}
+
+/** The form that adds a partner. */
+export const NEW_PARTNER_PATH = `${ADMIN_ROUTES.partners}/new`;
 
 /** A group's own page. */
 export function groupPath(groupId: string): string {
@@ -86,7 +118,17 @@ export const PUBLIC_ROUTES = {
   eventSearch: "/events",
   /** Where Chapa sends people back after paying (issue #30). Public: the tx_ref is the key. */
   paymentReturn: "/payments/return",
+  /**
+   * A partner owner's invite link (MED-17). Public, so someone without an account sees what it is
+   * for before signing up; accepting it needs the invited address.
+   */
+  partnerInvite: "/partner-invite",
 } as const;
+
+/** The link emailed to a partner's owner. */
+export function partnerInvitePath(code: string): string {
+  return `${PUBLIC_ROUTES.partnerInvite}/${encodeURIComponent(code)}`;
+}
 
 export const EVENT_SEARCH_PATH = PUBLIC_ROUTES.eventSearch;
 

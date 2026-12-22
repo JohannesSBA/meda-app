@@ -40,7 +40,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           items: [
             "An event has a type, a start time and length, a venue on the map, a number of spots and a price. A price of 0 makes it free.",
             "Times are shown in East Africa Time (UTC+3).",
-            "Public events appear in search and on the map. A group can make an event members-only: it is left out of search and the map, and only the group's members can book it. Anyone who has its link can still open its page.",
+            "Public events appear in search and on the map. A group can make an event members-only: it is left out of search and the map, and only the group's members can book it. Anyone who has its link can still open its page. Partners can also hide events (see “The partner workspace”).",
             "When a host changes an event's time or place, everyone booked gets a notification and an email.",
             "Hosts can send a short message (up to 500 characters) to everyone booked. Guests get it by email and as a notification, and it shows on the event page under “From the host” for the host and everyone booked.",
             "When a host cancels an event, everyone booked is told by notification and email, and everyone who paid is owed a full refund.",
@@ -261,6 +261,49 @@ export const HOW_MEDA_WORKS: LegalDocument = {
       ],
     },
     {
+      id: "partners",
+      heading: "Partners",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "Some pitches and organizations have a deal with Meda and get a partner account. They pay Meda a set fee each month or year, outside the app. Only a Meda admin can set one up; regular accounts don't change.",
+        },
+        {
+          kind: "list",
+          items: [
+            "The admin emails the partner's owner a link that works for 14 days. Only an account with that confirmed address can accept it, and only one created after the invite.",
+            "Meda records what the partner pays, the day they've paid until and admins' notes. Admins record payments by hand; Meda never charges a partner automatically.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "partner-workspace",
+      heading: "The partner workspace",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "A partner's owner and staff work on their own screens: a calendar, events, bookings, guests and settings. The pages everyone else uses send them back there. Nobody outside the partner can open its workspace.",
+        },
+        {
+          kind: "list",
+          items: [
+            "The owner invites staff by email, with the same kind of link as the owner's. A partner can have up to 20 people, waiting invites included.",
+            "Everyone in the partner can add its events, change, cancel and message about them, see who booked, and check guests in, whoever added the event.",
+            "The partner chooses who can see each event: private, link only or public. New ones start private. Only the partner, guests already booked and Meda's admins can open a private event, and nobody can book it on Meda. Anyone with the link can open and book a link-only event, which isn't in search or on the map.",
+            "Guests who booked before an event turned private keep their spots and can still open it, pay for spots they hold, or cancel.",
+            "Only the owner sees the deal with Meda, sets up the bank account and is paid for tickets. Staff don't see earnings.",
+            "Event pages name the partner as the host, not the person who added the event.",
+            "The owner can remove staff at any time. They lose access right away and their account becomes a regular one. The events they added stay with the partner.",
+            "If the owner deletes their account, the partner can't add events until Meda invites a new owner, who takes over its events.",
+            "While an admin has paused a partner, it can't add events and nobody new can book them. Its people still see everything, can change or cancel events, and check in guests who already booked.",
+          ],
+        },
+      ],
+    },
+    {
       id: "admins",
       heading: "Meda admins",
       status: "live",
@@ -277,6 +320,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "verify groups;",
             "review reported events: dismiss the reports, or remove the event;",
             "check paid events held before they go live: let them go live, or remove them;",
+            "set up partners, invite their owners, and record what they pay Meda (see \u201cPartners\u201d);",
             "view Meda as a person sees it, to help with a support request. A banner on every screen shows this is happening and has a button to stop. It ends by itself within an hour and can't be used on other admins. While it lasts, the admin can't pay, book, cancel bookings, add a payout account, change, message or cancel a hosted event, change the password or delete the account.",
           ],
         },

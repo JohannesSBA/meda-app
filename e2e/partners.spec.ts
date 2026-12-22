@@ -1,0 +1,204 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { eq, inArray } from "drizzle-orm";
+import { hashInviteCode } from "@/lib/organizations/invite-code";
+import { E2E_ADMIN_ID, openTestDatabase } from "./database";
+import { withFlagToItself } from "./feature-flags";
+import { signInAs } from "./session";
+
+/** An admin sets up a partner, its owner accepts the invite, and the deal shows on the admin page (MED-17). */
+test.describe("partners", () => {
+  const database = openTestDatabase();
+  test.afterAll(() => database.close());
+
+  test("from a new deal to an owner who accepted", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const name = `Pitch ${tag}`;
+    const email = `owner-${tag}@example.com`;
+    const adminContext = await browser.newContext();
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Admin", email: "admin@example.com" });
+    const admin = await adminContext.newPage();
+
+    await withFlagToItself(database, "partner_workspace", async () => {
+      await admin.goto("/admin/partners");
+      await expect(admin.getByText(/Partner accounts are turned off/)).toBeVisible();
+      await expect(admin.getByRole("link", { name: "Add a partner" })).toHaveCount(0);
+
+      await db.update(schema.featureFlags).set({ enabled: true }).where(eq(schema.featureFlags.key, "partner_workspace"));
+      await admin.reload();
+      await admin.getByRole("link", { name: "Add a partner" }).click();
+      await admin.getByLabel("Pitch or organization").fill(name);
+      await admin.getByLabel("Owner's email").fill(email);
+      await admin.getByLabel("Fee in ETB").fill("lots");
+      await admin.getByRole("button", { name: "Add and send invite" }).click();
+      await expect(admin.getByText(/Enter an amount from/)).toBeVisible();
+      await admin.getByLabel("Fee in ETB").fill("5000");
+      await admin.getByRole("button", { name: "Add and send invite" }).click();
+      // Email is off in e2e, so the page says to send it again.
+      await expect(admin.getByRole("main").getByRole("status")).toHaveText(/the invite email didn't go out/);
+      await expect(admin.getByRole("heading", { level: 1, name })).toBeVisible();
+      await expect(admin.getByRole("region", { name: "Deal", exact: true }).getByText("Not paid yet")).toBeVisible();
+
+      // The code is only ever in the email, so give the invite one this test knows.
+      const code = `e2e-${randomUUID()}`;
+      await db.update(schema.organizationInvites).set({ codeHash: hashInviteCode(code) }).where(eq(schema.organizationInvites.email, email));
+      const ownerContext = await browser.newContext();
+      const owner = await ownerContext.newPage();
+      await owner.goto(`/partner-invite/${code}`);
+      await expect(owner.getByRole("heading", { name: `Run ${name} on Meda` })).toBeVisible();
+      await owner.getByRole("link", { name: "Create account" }).click();
+      await expect(owner).toHaveURL(/\/auth\/sign-up/);
+      await signInAs(ownerContext, { id: `owner-${tag}`, name: "Sara Owner", email });
+      await owner.goto(`/partner-invite/${code}`);
+      await owner.getByRole("button", { name: "Accept invite" }).click();
+      await expect(owner).toHaveURL(/\/partner$/);
+      await expect(owner.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+      await owner.goto("/admin/partners");
+      await expect(owner.getByText("This page could not be found.")).toBeVisible();
+      await ownerContext.close();
+
+      await admin.reload();
+      await expect(admin.getByText("Sara Owner")).toBeVisible();
+      await admin.getByRole("button", { name: /^Mark paid until/ }).click();
+      await expect(admin.getByRole("main").getByRole("status")).toHaveText("Payment recorded.");
+      await admin.getByRole("button", { name: "Pause partner" }).click();
+      await expect(admin.getByRole("main").getByRole("status")).toHaveText("Partner paused.");
+      await expect(admin.getByRole("button", { name: "Resume partner" })).toBeVisible();
+      await expect(admin.getByText(/^Paid until/).first()).toBeVisible();
+    });
+    await db.delete(schema.organizations).where(eq(schema.organizations.name, name));
+    await adminContext.close();
+  });
+
+  test("a partner sees only the workspace, and its people share its events (MED-18)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const people = { owner: `owner-${tag}`, staff: `staff-${tag}`, regular: `regular-${tag}`, guest: `guest-${tag}` };
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await db.insert(schema.organizationMembers).values([
+      { userId: people.owner, organizationId, role: "owner" },
+      { userId: people.staff, organizationId, role: "staff" },
+    ]);
+    await db.insert(schema.userProfiles).values([
+      { userId: people.owner, name: "Sara Owner", email: `${people.owner}@example.com` },
+      { userId: people.staff, name: "Dawit Staff", email: `${people.staff}@example.com` },
+      { userId: people.guest, name: "Derartu Tulu" },
+    ]);
+    const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const title = `League ${tag}`;
+    const [{ id: eventId }] = await db
+      .insert(schema.events)
+      .values({ title, kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.9935, longitude: 38.7861, startsAt, durationMinutes: 90, priceSantim: 0, capacity: 10, organizerId: people.owner, organizationId })
+      .returning({ id: schema.events.id });
+    await db.insert(schema.bookings).values({ eventId, userId: people.guest, spots: 2, status: "confirmed" });
+
+    const as = async (id: string) => {
+      const context = await browser.newContext();
+      await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+      await signInAs(context, { id, name: `Name ${id}`, email: `${id}@example.com` });
+      return { context, page: await context.newPage() };
+    };
+
+    // Staff: every regular page leads back to the workspace, and the event opens there.
+    const staff = await as(people.staff);
+    for (const path of ["/", "/dashboard", "/my-events", "/my-groups", "/events", "/settings", "/profile"]) {
+      await staff.page.goto(path);
+      await expect(staff.page, path).toHaveURL(/\/partner$/);
+    }
+    await staff.page.goto("/events/new");
+    await expect(staff.page).toHaveURL(/\/partner\/events\/new$/);
+    await staff.page.goto(`/events/${eventId}`);
+    await expect(staff.page).toHaveURL(new RegExp(`/partner/events/${eventId}$`));
+    await expect(staff.page.getByRole("main").getByText("Derartu Tulu")).toBeVisible();
+    await staff.page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Guests" }).click();
+    await expect(staff.page.getByRole("listitem").filter({ hasText: "Derartu Tulu" })).toBeVisible();
+    await staff.page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Bookings" }).click();
+    await expect(staff.page.getByRole("link", { name: title })).toBeVisible();
+    await staff.page.goto("/partner/settings");
+    await expect(staff.page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    await expect(staff.page.getByRole("heading", { name: "Your deal" })).toHaveCount(0);
+
+    // Staff change an event the owner added.
+    await staff.page.goto(`/partner/events/${eventId}`);
+    await staff.page.getByLabel("Name", { exact: true }).fill(`${title} moved`);
+    await staff.page.getByRole("button", { name: "Save changes" }).click();
+    await expect.poll(async () => (await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].title).toBe(`${title} moved`);
+
+    // Hidden, shared by link, then listed (MED-19). It was seeded public.
+    const visitorContext = await browser.newContext();
+    const visitor = await visitorContext.newPage();
+    const inSearch = visitor.getByRole("link", { name: `${title} moved` });
+    const mapHasIt = async () => (await (await visitor.request.get("/api/events/in-area?bbox=8,38,10,39")).text()).includes(eventId);
+    const showTo = async (choice: string, stored: string) => {
+      await staff.page.getByRole("radio", { name: choice }).check();
+      await staff.page.getByRole("button", { name: "Save changes" }).click();
+      await expect.poll(async () => (await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].visibility).toBe(stored);
+    };
+    await showTo("Private", "private");
+    await expect(staff.page.getByText(/^This event is private/)).toBeVisible();
+    await visitor.goto(`/events/${eventId}`);
+    await expect(visitor.getByRole("heading", { name: "We couldn't find that event" })).toBeVisible();
+    await expect(visitor).not.toHaveTitle(new RegExp(tag));
+    await visitor.goto(`/events?q=${tag}`);
+    await expect(visitor.getByRole("main")).toBeVisible();
+    await expect(inSearch).toHaveCount(0);
+    expect(await mapHasIt()).toBe(false);
+
+    await showTo("Link only", "link");
+    await expect(staff.page.getByLabel("Event link")).toHaveValue(new RegExp(`/events/${eventId}$`));
+    await visitor.goto(`/events/${eventId}`);
+    await expect(visitor.getByRole("link", { name: "Sign in to book" })).toBeVisible();
+    await visitor.goto(`/events?q=${tag}`);
+    await expect(inSearch).toHaveCount(0);
+    expect(await mapHasIt()).toBe(false);
+
+    await showTo("Public", "public");
+    await visitor.reload();
+    await expect(inSearch).toBeVisible();
+    expect(await mapHasIt()).toBe(true);
+    await visitorContext.close();
+
+    // The form for a new one starts private.
+    await staff.page.goto("/partner/events/new");
+    await expect(staff.page.getByRole("radio", { name: "Private" })).toBeChecked();
+
+    // Paused by an admin: nothing new, but guests already booked can still come in.
+    await db.update(schema.organizations).set({ pausedAt: new Date() }).where(eq(schema.organizations.id, organizationId));
+    await staff.page.goto("/partner/events");
+    await expect(staff.page.getByText(/Meda has paused this account/)).toBeVisible();
+    await expect(staff.page.getByRole("link", { name: "Add event" })).toHaveCount(0);
+    await staff.page.goto(`/partner/events/${eventId}/check-in`);
+    await staff.page.getByRole("button", { name: "Check in Derartu Tulu" }).click();
+    await expect.poll(async () => (await db.select().from(schema.bookings).where(eq(schema.bookings.eventId, eventId)))[0].checkedInAt).not.toBeNull();
+
+    // The owner sees the deal, and removing staff takes effect at once.
+    const owner = await as(people.owner);
+    await owner.page.goto("/partner/settings");
+    await expect(owner.page.getByRole("heading", { name: "Your deal" })).toBeVisible();
+    // Signing in saved the name below over the seeded one.
+    const removeStaff = `Remove Name ${people.staff}`;
+    await owner.page.getByText("Remove", { exact: true }).click();
+    await owner.page.getByRole("button", { name: removeStaff }).click();
+    await expect(owner.page.getByRole("button", { name: removeStaff })).toHaveCount(0);
+    await staff.page.goto("/partner/events");
+    await expect(staff.page.getByText("This page could not be found.")).toBeVisible();
+
+    // A regular account can't open any of it.
+    const regular = await as(people.regular);
+    for (const path of ["/partner", "/partner/bookings", "/partner/settings", `/partner/events/${eventId}`]) {
+      await regular.page.goto(path);
+      await expect(regular.page.getByText("This page could not be found."), path).toBeVisible();
+    }
+
+    for (const { context } of [staff, owner, regular]) await context.close();
+    await db.delete(schema.events).where(eq(schema.events.id, eventId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.userProfiles).where(inArray(schema.userProfiles.userId, Object.values(people)));
+  });
+});

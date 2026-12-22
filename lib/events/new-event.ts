@@ -1,5 +1,6 @@
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { isEventKind, type EventKindName } from "@/lib/events/categories";
+import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibility";
 import { addisAbabaToUtc } from "@/lib/time";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
@@ -64,6 +65,8 @@ export type NewEventFormState = {
   formError?: string;
   /** The group game's "only members can book" box, kept ticked after a refused submit (issue #34). */
   membersOnly?: boolean;
+  /** Who a partner chose to show the event to, kept after a refused submit (MED-19). */
+  visibility?: EventVisibility;
 } | null;
 
 export type NewEventParse = { ok: true; input: NewEventInput } | { ok: false; state: NonNullable<NewEventFormState> };
@@ -71,6 +74,11 @@ export type NewEventParse = { ok: true; input: NewEventInput } | { ok: false; st
 function text(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
+/** Who a partner's form shows the event to (MED-19); undefined when it doesn't say. */
+export function parseVisibility(formData: FormData): EventVisibility | undefined {
+  return EVENT_VISIBILITIES.find((visibility) => visibility === formData.get("visibility"));
 }
 
 /** "150", "150.5" or "150.50" ETB to santim; null for anything else (negative, 3 decimals, text). */

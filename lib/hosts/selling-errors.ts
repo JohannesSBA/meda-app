@@ -4,9 +4,19 @@ import { formatEtb } from "@/lib/format";
 import type { SellingDecision } from "@/lib/hosts/selling";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
-/** The form errors for a refused paid event (issue #83), on the field the host should change. */
-export function sellingErrors(decision: Extract<SellingDecision, { ok: false }>, locale: Locale = DEFAULT_LOCALE): Partial<Record<NewEventField, string>> {
+/** Reasons about the payout account and terms, not about this event. */
+const ACCOUNT_REASONS: ReadonlySet<string> = new Set(["needs-host-terms", "needs-payout-account", "payout-name-mismatch"]);
+
+/**
+ * The form errors for a refused paid event (issue #83), on the field the host should change.
+ * `isOwnAccount` is false when a partner's staff publish: only the owner can fix the terms and bank account.
+ */
+export function sellingErrors(
+  decision: Extract<SellingDecision, { ok: false }>,
+  { locale = DEFAULT_LOCALE, isOwnAccount }: { locale?: Locale; isOwnAccount: boolean },
+): Partial<Record<NewEventField, string>> {
   const errors = EVENT_FORM_COPY[locale].errors;
+  if (!isOwnAccount && ACCOUNT_REASONS.has(decision.reason)) return { priceEtb: errors.needsOwner };
   switch (decision.reason) {
     case "needs-host-terms":
       return { priceEtb: errors.needsHostTerms };

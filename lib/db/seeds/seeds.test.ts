@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { assertLocalDatabase, seedDatabase } from "@/lib/db/seeds";
 import { eventId } from "@/lib/db/seeds/events";
+import { partnerId } from "@/lib/db/seeds/partners";
 import { createTestDb } from "@/lib/db/test-db";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { searchEvents } from "@/lib/events/queries";
@@ -80,7 +81,7 @@ describe("test data makes sense", () => {
     for (const file of files) expect(detectPictureType(file.data)).toBe("image/png");
   });
 
-  it("shows open events in search, and hides held, members-only, banned and cancelled ones", async () => {
+  it("shows open events in search, and hides private, link-only, held, members-only, banned and cancelled ones", async () => {
     const found = new Set<string>();
     for (let page = 1, more = true; more; page += 1) {
       const result = await searchEvents(test.db, { query: "", page, now: NOW });
@@ -88,7 +89,7 @@ describe("test data makes sense", () => {
       more = result.hasNextPage;
     }
     expect(found).toContain(eventId("parkYoga"));
-    for (const hidden of ["heldConference", "membersGame", "bannedRace", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
+    for (const hidden of ["arenaLeague", "arenaTraining", "heldConference", "membersGame", "bannedRace", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
   });
 });
 
@@ -106,12 +107,15 @@ describe("seedDatabase, run again", () => {
       const [booking] = await own.db.insert(schema.bookings).values({ eventId: eventId("danceWorkshop"), userId: "dev", spots: 1, status: "confirmed" }).returning();
       await own.db.insert(schema.payments).values({ txRef: "meda-dev", bookingId: booking.id, eventId: eventId("danceWorkshop"), userId: "dev", amountSantim: 40_000, spots: 1, status: "paid" });
       await own.db.update(schema.events).set({ title: "Changed" }).where(inArray(schema.events.id, [eventId("parkYoga")]));
+      // An event added in a seeded partner's workspace goes with that partner.
+      await own.db.insert(schema.events).values({ title: "Added to the arena", kind: "5-a-side", venue: "Arena", area: "Bole", latitude: 9, longitude: 38.7, startsAt: NOW, durationMinutes: 60, priceSantim: 0, capacity: 5, organizationId: partnerId("arena") });
       const count = (await own.db.select().from(schema.events)).length;
 
       await seedDatabase(own.db, new Date("2027-02-15T09:00:00Z"));
 
       const events = await own.db.select().from(schema.events);
-      expect(events).toHaveLength(count);
+      expect(events).toHaveLength(count - 1);
+      expect(events.some((event) => event.title === "Added to the arena")).toBe(false);
       expect(events.find((event) => event.id === mine.id)?.title).toBe("My own event");
       const yoga = events.find((event) => event.id === eventId("parkYoga"));
       expect(yoga?.title).toBe("Morning yoga in the park");

@@ -2,6 +2,8 @@ import "server-only";
 import QRCode from "qrcode";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
+import { loadEventActor, lockEventActor } from "@/lib/events/access";
+import { runsEvent } from "@/lib/events/rules";
 import { getEventDetails } from "@/lib/events/queries";
 import { readTicketCode, ticketCode } from "@/lib/tickets/codes";
 import { findForCheckIn, getTicket, listGuests, markCheckedIn, type Guest, type Ticket } from "@/lib/tickets/queries";
@@ -21,13 +23,13 @@ export const loadTicket = withErrorReporting(
 
 export type CheckInList = { eventTitle: string; startsAt: Date; guests: Guest[]; booked: number; arrived: number };
 
-/** The host's guest list for check-in, or null when the person isn't this event's host. */
+/** The host's guest list for check-in, or null when the person doesn't run this event. */
 export const loadCheckInList = withErrorReporting(
   ({ hostId, eventId }: { hostId: string; eventId: string; now: Date }) => ({ operation: "tickets.check_in_list", userId: hostId, details: { eventId } }),
   async ({ hostId, eventId, now }: { hostId: string; eventId: string; now: Date }): Promise<CheckInList | null> => {
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
-    if (!details || details.event.organizerId !== hostId) return null;
+    if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
     const guests = await listGuests(db, eventId);
     return { eventTitle: details.event.title, startsAt: details.event.startsAt, guests, ...checkInCounts(guests) };
   },
@@ -38,8 +40,8 @@ export type CheckInResult =
   | { ok: false; reason: CheckInRefusal | "not-host" | "bad-code" };
 
 /**
- * Checks a guest in, from a scanned (or typed) ticket code or from the list. Only the event's
- * host can; the booking must be confirmed and for this event.
+ * Checks a guest in, from a scanned (or typed) ticket code or from the list. Only people who
+ * run the event can (its host, or anyone in its partner); the booking must be confirmed and for this event.
  */
 export const checkInGuest = withErrorReporting(
   ({ hostId, eventId }: { hostId: string; eventId: string; ticket: { code: string } | { bookingId: string }; now: Date }) => ({
@@ -58,22 +60,25 @@ export const checkInGuest = withErrorReporting(
     ticket: { code: string } | { bookingId: string };
     now: Date;
   }): Promise<CheckInResult> => {
-    const db = getDb();
-    const details = await getEventDetails(db, eventId, now);
-    if (!details || details.event.organizerId !== hostId) return { ok: false, reason: "not-host" };
-    const bookingId = "code" in ticket ? readTicketCode(ticket.code) : ticket.bookingId;
-    if (!bookingId) return { ok: false, reason: "bad-code" };
+    return getDb().transaction(async (tx): Promise<CheckInResult> => {
+      // Held until the arrival is saved, so staff can't be removed halfway through a check-in.
+      const actor = await lockEventActor(tx, hostId);
+      const details = await getEventDetails(tx, eventId, now);
+      if (!details || !runsEvent(details.event, actor)) return { ok: false, reason: "not-host" };
+      const bookingId = "code" in ticket ? readTicketCode(ticket.code) : ticket.bookingId;
+      if (!bookingId) return { ok: false, reason: "bad-code" };
 
-    const booking = await findForCheckIn(db, bookingId);
-    const decision = decideCheckIn(booking, eventId);
-    if (!decision.ok || !booking) return decision.ok ? { ok: false, reason: "not-found" } : decision;
-    if (decision.alreadyAt) return { ok: true, name: booking.name, spots: booking.spots, alreadyAt: decision.alreadyAt };
-    if (await markCheckedIn(db, { bookingId, now })) return { ok: true, name: booking.name, spots: booking.spots, alreadyAt: null };
-    // The booking changed between our read and our write: another scan admitted it, or the guest
-    // cancelled. Decide again from what is there now.
-    const current = await findForCheckIn(db, bookingId);
-    const again = decideCheckIn(current, eventId);
-    if (!again.ok || !current) return again.ok ? { ok: false, reason: "not-found" } : again;
-    return { ok: true, name: current.name, spots: current.spots, alreadyAt: again.alreadyAt ?? now };
+      const booking = await findForCheckIn(tx, bookingId);
+      const decision = decideCheckIn(booking, eventId);
+      if (!decision.ok || !booking) return decision.ok ? { ok: false, reason: "not-found" } : decision;
+      if (decision.alreadyAt) return { ok: true, name: booking.name, spots: booking.spots, alreadyAt: decision.alreadyAt };
+      if (await markCheckedIn(tx, { bookingId, now })) return { ok: true, name: booking.name, spots: booking.spots, alreadyAt: null };
+      // The booking changed between our read and our write: another scan admitted it, or the guest
+      // cancelled. Decide again from what is there now.
+      const current = await findForCheckIn(tx, bookingId);
+      const again = decideCheckIn(current, eventId);
+      if (!again.ok || !current) return again.ok ? { ok: false, reason: "not-found" } : again;
+      return { ok: true, name: current.name, spots: current.spots, alreadyAt: again.alreadyAt ?? now };
+    });
   },
 );

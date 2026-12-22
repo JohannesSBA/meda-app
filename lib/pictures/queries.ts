@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { events, galleryPictures, groupMembers, groups, type GalleryPictureRow } from "@/lib/db/schema";
+import { loadEventActor, lockEventActor } from "@/lib/events/access";
+import { runsEvent } from "@/lib/events/rules";
 import { GALLERY_MAX, type GalleryPictureType, type PictureOwner } from "@/lib/pictures/rules";
 import { isUuid } from "@/lib/uuid";
 
@@ -14,23 +16,25 @@ function ownerValues(owner: PictureOwner) {
 
 /**
  * Locks the event or group row so changes to one gallery happen one at a time (the count, the
- * cover). False when there is no such event or group.
+ * cover). For an event it first holds the partner's row, so staff can't be removed halfway through
+ * a change. False when there is no such event or group.
  */
-async function lockOwner(tx: Database, owner: PictureOwner): Promise<boolean> {
+async function lockOwner(tx: Database, owner: PictureOwner, userId: string): Promise<boolean> {
+  if (owner.kind === "event") await lockEventActor(tx, userId);
   const table = owner.kind === "event" ? events : groups;
   const rows = await tx.select({ id: table.id }).from(table).where(eq(table.id, owner.id)).for("update");
   return rows.length > 0;
 }
 
 /**
- * Whether `userId` may change this gallery: the event's host, or one of the group's organizers.
+ * Whether `userId` may change this gallery: someone who runs the event, or one of the group's organizers.
  * The same people who may edit the event or the group.
  */
 export async function canEditGallery(db: Database, owner: PictureOwner, userId: string): Promise<boolean> {
   if (!isUuid(owner.id) || !userId) return false;
   if (owner.kind === "event") {
-    const [row] = await db.select({ hostId: events.organizerId }).from(events).where(eq(events.id, owner.id));
-    return row?.hostId === userId;
+    const [row] = await db.select({ organizerId: events.organizerId, organizationId: events.organizationId }).from(events).where(eq(events.id, owner.id));
+    return row ? runsEvent(row, await loadEventActor(db, userId)) : false;
   }
   const [row] = await db
     .select({ role: groupMembers.role })
@@ -65,7 +69,7 @@ export async function addGalleryPicture(
   input: { owner: PictureOwner; userId: string; id: string; storageKey: string; contentType: GalleryPictureType; now: Date },
 ): Promise<AddPictureResult> {
   return db.transaction(async (tx) => {
-    if (!(await lockOwner(tx, input.owner))) return { ok: false, reason: "no-owner" };
+    if (!(await lockOwner(tx, input.owner, input.userId))) return { ok: false, reason: "no-owner" };
     // Checked again under the lock: an organizer who left (or a host who lost the event) while the
     // file uploaded must not publish it. Group changes take the same lock.
     if (!(await canEditGallery(tx, input.owner, input.userId))) return { ok: false, reason: "not-allowed" };
@@ -95,7 +99,7 @@ export async function detachGalleryPicture(
 ): Promise<boolean> {
   if (!isUuid(pictureId) || !isUuid(owner.id)) return false;
   return db.transaction(async (tx) => {
-    if (!(await lockOwner(tx, owner))) return false;
+    if (!(await lockOwner(tx, owner, userId))) return false;
     if (!(await canEditGallery(tx, owner, userId))) return false;
     const [removed] = await tx
       .update(galleryPictures)
@@ -130,7 +134,7 @@ export async function setGalleryCover(
 ): Promise<"ok" | "not-allowed" | "no-picture"> {
   if (!isUuid(pictureId) || !isUuid(owner.id)) return "no-picture";
   return db.transaction(async (tx) => {
-    if (!(await lockOwner(tx, owner))) return "no-picture";
+    if (!(await lockOwner(tx, owner, userId))) return "no-picture";
     if (!(await canEditGallery(tx, owner, userId))) return "not-allowed";
     const [picture] = await tx
       .select({ id: galleryPictures.id })

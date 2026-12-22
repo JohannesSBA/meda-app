@@ -1,3 +1,6 @@
+import type { EventVisibility } from "@/lib/events/visibility";
+import { runsEvent } from "@/lib/events/rules";
+
 /**
  * Guests reporting an event (issue #85). Pure rules: no database, no Next, so client
  * components can use the reasons and limits too.
@@ -49,19 +52,26 @@ export type ReportRefusal = "not-found" | "host" | "cancelled" | "already-report
 export function decideReport({
   event,
   userId,
+  organizationId = null,
+  reporterBooked,
   alreadyReported,
   reportsToday,
   policy,
 }: {
-  event: { organizerId: string | null; cancelledAt: Date | null; hostBanned?: boolean } | null;
+  event: { organizerId: string | null; organizationId: string | null; visibility: EventVisibility; cancelledAt: Date | null; hostBanned?: boolean } | null;
   userId: string;
+  /** The partner the person belongs to, if any (MED-18). */
+  organizationId?: string | null;
+  /** Whether they have a confirmed booking: outsiders aren't told a private event exists (MED-19). */
+  reporterBooked: boolean;
   alreadyReported: boolean;
   reportsToday: number;
   policy: ReportPolicy;
 }): { ok: true } | { ok: false; reason: ReportRefusal } {
   if (!userId) throw new Error("decideReport needs the reporter's id");
   if (!event) return { ok: false, reason: "not-found" };
-  if (event.organizerId === userId) return { ok: false, reason: "host" };
+  if (runsEvent(event, { userId, organizationId })) return { ok: false, reason: "host" };
+  if (event.visibility === "private" && !reporterBooked) return { ok: false, reason: "not-found" };
   if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (alreadyReported) return { ok: false, reason: "already-reported" };
   if (reportsToday >= policy.perDay) return { ok: false, reason: "too-many" };

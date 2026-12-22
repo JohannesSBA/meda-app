@@ -3,6 +3,7 @@ import { recordAdminAction } from "@/lib/admin/queries";
 import { lockEventForBooking } from "@/lib/bookings/queries";
 import { getDb } from "@/lib/db/client";
 import { logger, withErrorReporting } from "@/lib/errors";
+import { loadEventActor } from "@/lib/events/access";
 import { notify } from "@/lib/notifications/queries";
 import { notifyOwner } from "@/lib/notify-owner";
 import { rememberPerson } from "@/lib/people/queries";
@@ -67,15 +68,16 @@ export const reportEvent = withErrorReporting(
       // The reporter first, so their daily count can't be read twice at once; then the event, as everywhere.
       await lockReporter(tx, userId);
       const event = await lockEventForBooking(tx, eventId);
+      const reporterBooked = await hasConfirmedBooking(tx, { eventId, userId });
       const decision = decideReport({
         event,
-        userId,
+        reporterBooked,
+        ...(await loadEventActor(tx, userId)),
         alreadyReported: event ? await hasReported(tx, { eventId, userId }) : false,
         reportsToday: await reportsSince(tx, { userId, since: new Date(now.getTime() - DAY_MS) }),
         policy,
       });
       if (!decision.ok || !event) return decision.ok ? ({ ok: false, reason: "not-found" } as const) : decision;
-      const reporterBooked = await hasConfirmedBooking(tx, { eventId, userId });
       await insertReport(tx, { eventId, userId, input, reporterBooked, now });
       await rememberPerson(tx, { userId, name, now });
       const paused = shouldPauseSales(await openBookedReports(tx, eventId), policy) && (await pauseSales(tx, { eventId, now }));

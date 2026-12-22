@@ -40,7 +40,7 @@ describe("NotificationsBell", () => {
   it("counts the signed-in person's unread notifications", async () => {
     countUnread.mockResolvedValue(2);
     render(await NotificationsBell());
-    expect(countUnread).toHaveBeenCalledWith({}, "user-me");
+    expect(countUnread).toHaveBeenCalledWith({}, { userId: "user-me", now: expect.any(Date) });
     expect(screen.getByRole("link", { name: "Notifications, 2 unread" })).toBeInTheDocument();
   });
 

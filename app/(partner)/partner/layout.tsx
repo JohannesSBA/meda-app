@@ -1,0 +1,56 @@
+import { Suspense, type ReactNode } from "react";
+import { AppHeaderFrame } from "@/app/(app)/_components/app-header";
+import { ViewingAsBanner } from "@/app/(app)/_components/viewing-as-banner";
+import { WorkspaceHeader } from "@/app/(partner)/partner/_components/workspace-header";
+import { WorkspaceNav } from "@/app/(partner)/partner/_components/workspace-nav";
+import { LocaleFrame } from "@/app/_components/locale-frame";
+import { ReaderSiteFooter } from "@/app/_components/site-footer";
+import { FeatureFlagsFrame } from "@/components/feature-flags/frame";
+import { getLocale } from "@/lib/i18n/server";
+import { requireWorkspace } from "@/lib/organizations/workspace";
+import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
+
+async function WorkspaceFrame({ children }: { children: ReactNode }) {
+  const [workspace, locale] = await Promise.all([requireWorkspace(), getLocale()]);
+  const copy = PARTNER_WORKSPACE_COPY[locale];
+  return (
+    <>
+      <WorkspaceHeader name={workspace.organizationName} />
+      <div className="mx-auto flex w-full max-w-7xl flex-1 md:gap-8 md:px-8">
+        <WorkspaceNav />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {workspace.pausedAt ? (
+            <p role="status" className="mx-4 mt-6 rounded-lg bg-clay/10 px-4 py-3 text-base font-medium md:mx-0">
+              {copy.paused}
+            </p>
+          ) : null}
+          {children}
+        </div>
+      </div>
+      {/* The phone's tab bar is fixed over the page, so the footer keeps clear of it. */}
+      <div className="pb-20 md:pb-0">
+        <ReaderSiteFooter />
+      </div>
+    </>
+  );
+}
+
+/**
+ * Where a partner's owner and staff work (MED-18), apart from the pages everyone else sees. A
+ * regular account gets a 404. Layouts don't run again between pages, so each page also calls
+ * `requireWorkspace`.
+ */
+export default function WorkspaceLayout({ children }: LayoutProps<"/partner">) {
+  return (
+    <Suspense fallback={<AppHeaderFrame />}>
+      <LocaleFrame>
+        <FeatureFlagsFrame>
+          <Suspense fallback={null}>
+            <ViewingAsBanner />
+          </Suspense>
+          <WorkspaceFrame>{children}</WorkspaceFrame>
+        </FeatureFlagsFrame>
+      </LocaleFrame>
+    </Suspense>
+  );
+}

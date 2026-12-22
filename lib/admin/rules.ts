@@ -26,11 +26,17 @@ export const ADMIN_ACTIONS = [
   "revoke_split_payouts",
   "dismiss_reports",
   "clear_review",
+  "create_partner",
+  "edit_partner",
+  "record_partner_payment",
+  "pause_partner",
+  "resume_partner",
+  "invite_partner_owner",
 ] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
 /** What an admin action was done to. */
-export const ADMIN_TARGETS = ["account", "event", "group"] as const;
+export const ADMIN_TARGETS = ["account", "event", "group", "organization"] as const;
 export type AdminTarget = (typeof ADMIN_TARGETS)[number];
 
 /** Longest reason an admin can give for a ban or a deletion. */

@@ -19,6 +19,8 @@ export type EventActionState = {
   hasBooking?: boolean;
   /** A red flag sent the event to Meda (issue #86): not on sale until an admin clears it. */
   inReview?: boolean;
+  /** Private (MED-19): of those who don't run it, only guests already booked and Meda's admins get here, and nobody can book. */
+  isPrivate?: boolean;
 };
 
 /**
@@ -61,6 +63,7 @@ export function EventAction({
     );
   }
   if (state.role === "guest" && state.hasBooking) return booking ?? null;
+  if (state.isPrivate) return <p className="text-lg font-medium">{copy.private}</p>;
   if (state.hasStarted) return <p className="text-lg font-medium">{copy.started}</p>;
   if (state.spotsLeft === 0) return <p className="text-lg font-medium">{copy.full}</p>;
   if (state.role === "visitor") {

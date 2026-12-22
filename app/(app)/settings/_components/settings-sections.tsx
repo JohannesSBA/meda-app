@@ -20,7 +20,7 @@ import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { LanguageChoice } from "@/app/_components/language-switch";
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="grid gap-4 border-t border-rule pt-6 md:grid-cols-[14rem_1fr] md:gap-8">
       <h2 id={id} className="text-xl font-semibold">
@@ -94,16 +94,20 @@ function HostTerms({ acceptedAt, locale }: { acceptedAt: Date | null; locale: Lo
   );
 }
 
-/** Every account setting the signed-in person can change, one section each. */
-export async function SettingsSections() {
+/**
+ * Every account setting the signed-in person can change, one section each. The partner workspace
+ * (MED-18) puts its own sections `first` and hides getting paid from staff: the owner is paid.
+ */
+export async function SettingsSections({ first, isPaid = true, deleteNote }: { first?: ReactNode; isPaid?: boolean; deleteNote?: string } = {}) {
   const [user, locale] = await Promise.all([getSignedInUser(), getLocale()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
-  const [payouts, hostTermsAt] = await Promise.all([loadPayoutSettings(user.id), loadHostTermsAcceptedAt(user.id)]);
+  const paid = isPaid ? await Promise.all([loadPayoutSettings(user.id), loadHostTermsAcceptedAt(user.id)]) : null;
   const copy = SETTINGS_COPY[locale];
 
   return (
     <div className="grid gap-8">
+      {first}
       <Section id="settings-name-title" title={copy.name.title}>
         <NameForm name={user.name} action={updateNameAction} />
       </Section>
@@ -118,17 +122,22 @@ export async function SettingsSections() {
         <LanguageChoice locale={locale} label={copy.language.label} />
         <p className="text-base text-muted">{copy.language.body}</p>
       </Section>
-      <Section id="settings-payouts-title" title={copy.payouts.title}>
-        <Payouts settings={payouts} locale={locale} />
-      </Section>
-      <Section id="settings-host-terms-title" title={copy.hostTerms.title}>
-        <HostTerms acceptedAt={hostTermsAt} locale={locale} />
-      </Section>
+      {paid ? (
+        <>
+          <Section id="settings-payouts-title" title={copy.payouts.title}>
+            <Payouts settings={paid[0]} locale={locale} />
+          </Section>
+          <Section id="settings-host-terms-title" title={copy.hostTerms.title}>
+            <HostTerms acceptedAt={paid[1]} locale={locale} />
+          </Section>
+        </>
+      ) : null}
       <Section id="settings-notifications-title" title={copy.notifications.title}>
         <p className="text-base text-muted">{copy.notifications.body}</p>
       </Section>
       <Section id="settings-delete-title" title={copy.delete.title}>
         <p className="text-base text-muted">{copy.delete.body}</p>
+        {deleteNote ? <p className="text-base">{deleteNote}</p> : null}
         <DeleteAccountForm action={deleteAccountAction} />
       </Section>
     </div>

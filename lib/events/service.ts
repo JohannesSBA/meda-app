@@ -1,20 +1,28 @@
 import "server-only";
 import { io } from "next/cache";
 import { cache } from "react";
+import { isAdmin } from "@/lib/admin/access";
+import { findBooking } from "@/lib/bookings/queries";
+import { isLiveBooking } from "@/lib/bookings/rules";
 import { getDb, type Database } from "@/lib/db/client";
+import type { EventRow } from "@/lib/db/schema";
+import type { EventVisibility } from "@/lib/events/visibility";
 import { logger, reportError, withErrorReporting } from "@/lib/errors";
 import { notifyOwner } from "@/lib/notify-owner";
 import { reviewNewEvent } from "@/lib/review/check";
 import type { ReviewFlag } from "@/lib/review/rules";
 import type { NewEventField, NewEventInput } from "@/lib/events/new-event";
 import { checkHostCanSell } from "@/lib/hosts/check";
-import { getHostCard } from "@/lib/hosts/card-queries";
+import { getHostCard, getPartnerHostCard } from "@/lib/hosts/card-queries";
 import { getEventDetails, insertEvent } from "@/lib/events/queries";
 import { appUrl } from "@/lib/app-url";
 import { appEmailSender } from "@/lib/email/app-sender";
 import type { EmailMessage } from "@/lib/email/send-email";
 import { eventCancelledEmail, eventChangedEmail, HOST_MESSAGE_MAX, hostMessageEmail } from "@/lib/events/emails";
+import { loadEventActor } from "@/lib/events/access";
+import { canOpenEvent, runsEvent } from "@/lib/events/rules";
 import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage, type CancelEventResult, type EditResult } from "@/lib/events/manage";
+import { lockWorkspace } from "@/lib/organizations/queries";
 import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
 import { contactsFor, rememberPerson } from "@/lib/people/queries";
@@ -36,14 +44,32 @@ export const loadEventDetails = cache(
   ),
 );
 
-/** The host card for an event page (issue #84): who hosts it and their track record on Meda. */
+/** Whether this person, or a signed-out visitor, may open the event's page (MED-19). Shared by the page and its metadata. */
+export const loadCanOpenEvent = cache(
+  withErrorReporting(
+    (event: EventRow, userId: string | null) => ({ operation: "events.can_open", userId: userId ?? undefined, details: { eventId: event.id } }),
+    async (event: EventRow, userId: string | null): Promise<boolean> => {
+      if (event.visibility !== "private") return true;
+      if (!userId) return false;
+      const db = getDb();
+      const [actor, admin, booking] = await Promise.all([loadEventActor(db, userId), isAdmin(userId), findBooking(db, { eventId: event.id, userId })]);
+      return canOpenEvent(event, {
+        runsIt: runsEvent(event, actor),
+        isAdmin: admin,
+        booking: booking ? (isLiveBooking(booking, new Date()) ? "live" : "ended") : null,
+      });
+    },
+  ),
+);
+
+/** The host card for an event page (issue #84): who hosts it, or the partner that runs it, and their track record on Meda. */
 export const loadHostCard = cache(
   withErrorReporting(
-    (hostId: string) => ({ operation: "events.host_card", details: { hostId } }),
-    async (hostId: string) => {
+    (hostId: string, organizationId: string | null = null) => ({ operation: "events.host_card", details: { hostId, organizationId } }),
+    async (hostId: string, organizationId: string | null = null) => {
       // "Events hosted" counts events that have ended, which depends on the clock.
       await io();
-      return getHostCard(getDb(), hostId, new Date());
+      return organizationId ? getPartnerHostCard(getDb(), organizationId, new Date()) : getHostCard(getDb(), hostId, new Date());
     },
   ),
 );
@@ -54,17 +80,24 @@ export const loadHostCard = cache(
  */
 export type HostEventResult =
   /** `inReview` lists the red flags that sent it to an admin before it goes live (issue #86). */
-  | { ok: true; eventId: string; inReview: ReviewFlag[] }
+  | { ok: true; eventId: string; /** The partner it belongs to, if any. */ organizationId: string | null; inReview: ReviewFlag[] }
   | { ok: false; reason: "not-organizer" }
+  /** The host's partner is paused by an admin, or has no owner to host it (MED-18). */
+  | { ok: false; reason: "paused" | "no-owner" }
+  /** A partner's form was sent by someone who isn't in the partner any more. */
+  | { ok: false; reason: "not-partner" }
   /** The host can't sell this paid event yet (issue #83): errors per form field. */
   | { ok: false; reason: "cannot-sell"; errors: Partial<Record<NewEventField, string>> };
 
 /**
  * Publishes the event with `host` as its host. With `group`, it is a game of that group: only its
  * organizers may schedule one, and every other member is notified (issue #34).
+ *
+ * When `host` belongs to a partner (MED-18), the event is the partner's: everyone in it manages it,
+ * and its owner is the organizer, because they are paid and hold the payout account.
  */
 export const hostEvent = withErrorReporting(
-  ({ host, group }: { host: { id: string; name: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; locale?: Locale }) => ({
+  ({ host, group }: { host: { id: string; name: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; asPartner?: boolean; visibility?: EventVisibility; locale?: Locale }) => ({
     operation: "events.create",
     userId: host.id,
     details: group ? { groupId: group.id } : undefined,
@@ -74,28 +107,41 @@ export const hostEvent = withErrorReporting(
     input,
     now,
     group,
+    asPartner = false,
+    visibility = "private",
     locale,
   }: {
     host: { id: string; name: string };
     input: NewEventInput;
     now: Date;
     group?: { id: string; membersOnly: boolean };
+    /** Sent from the partner workspace, so it must never become the person's own event. */
+    asPartner?: boolean;
+    /** Who a partner's event is shown to (MED-19). Everyone else's events are public. */
+    visibility?: EventVisibility;
     locale?: Locale;
   }): Promise<HostEventResult> => {
     const result = await getDb().transaction(async (tx): Promise<HostEventResult> => {
+      const workspace = await lockWorkspace(tx, host.id);
+      if (asPartner && !workspace) return { ok: false, reason: "not-partner" };
+      if (workspace?.pausedAt) return { ok: false, reason: "paused" };
+      if (workspace && !workspace.ownerId) return { ok: false, reason: "no-owner" };
+      // Groups are for regular accounts, so a partner's event never belongs to one.
+      if (workspace && group) return { ok: false, reason: "not-organizer" };
       const members = group ? await listMembers(tx, group.id) : [];
       if (group && members.find((member) => member.userId === host.id)?.role !== "organizer") {
         return { ok: false, reason: "not-organizer" };
       }
       await rememberPerson(tx, { userId: host.id, name: host.name, now });
-      const errors = await checkHostCanSell(tx, { hostId: host.id, input, now, locale });
+      const organizerId = workspace?.ownerId ?? host.id;
+      const errors = await checkHostCanSell(tx, { hostId: organizerId, actorId: host.id, input, now, locale });
       if (errors) return { ok: false, reason: "cannot-sell", errors };
-      const eventId = await insertEvent(tx, { organizerId: host.id, input, group });
-      const inReview = await reviewNewEvent(tx, { eventId, hostId: host.id, priceSantim: input.priceSantim, now });
+      const eventId = await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, visibility: workspace ? visibility : "public", input, group });
+      const inReview = await reviewNewEvent(tx, { eventId, hostId: organizerId, priceSantim: input.priceSantim, now });
       for (const member of members) {
         if (member.userId !== host.id) await notify(tx, { userId: member.userId, kind: "group_game", eventId });
       }
-      return { ok: true, eventId, inReview };
+      return { ok: true, eventId, organizationId: workspace?.organizationId ?? null, inReview };
     });
     if (result.ok && result.inReview.length > 0) await alertOwnerOfReview({ eventId: result.eventId, title: input.title, flags: result.inReview });
     return result;
@@ -113,13 +159,13 @@ async function alertOwnerOfReview({ eventId, title, flags }: { eventId: string; 
   );
 }
 
-/** The host's manage screen: the event and everyone who booked. Null for anyone but the host. */
+/** The manage screen: the event and everyone who booked. Null for anyone who doesn't run it. */
 export const loadManageView = withErrorReporting(
   ({ eventId, hostId }: { eventId: string; hostId: string; now: Date }) => ({ operation: "events.manage_view", userId: hostId, details: { eventId } }),
   async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }) => {
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
-    if (!details || details.event.organizerId !== hostId) return null;
+    if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
     return { event: details.event, spotsTaken: details.spotsTaken, attendees: await listAttendees(db, eventId) };
   },
 );
@@ -148,9 +194,9 @@ async function emailGuests(
 
 /** Saves the host's edit; guests are notified and emailed when the time or the place moved. */
 export const saveEventEdit = withErrorReporting(
-  ({ eventId, hostId }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale }) => ({ operation: "events.edit", userId: hostId, details: { eventId } }),
-  async ({ eventId, hostId, input, now, locale }: { eventId: string; hostId: string; input: NewEventInput; now: Date; locale?: Locale }): Promise<EditResult> => {
-    const result = await editHostedEvent(getDb(), { eventId, hostId, input, now, locale });
+  ({ eventId, hostId }: { eventId: string; hostId: string; input: NewEventInput; visibility?: EventVisibility; now: Date; locale?: Locale }) => ({ operation: "events.edit", userId: hostId, details: { eventId } }),
+  async ({ eventId, hostId, input, visibility, now, locale }: { eventId: string; hostId: string; input: NewEventInput; visibility?: EventVisibility; now: Date; locale?: Locale }): Promise<EditResult> => {
+    const result = await editHostedEvent(getDb(), { eventId, hostId, input, visibility, now, locale });
     if (result.ok && result.inReview.length > 0) await alertOwnerOfReview({ eventId, title: input.title, flags: result.inReview });
     if (result.ok) {
       await emailGuests(result.notifiedGuestIds, ({ name, email }) => eventChangedEmail({ to: email, name, event: input, link: appUrl(eventPath(eventId)) }), eventId);

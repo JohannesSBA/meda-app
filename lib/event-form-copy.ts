@@ -1,4 +1,6 @@
+import type { EventVisibility } from "@/lib/events/visibility";
 import { defineCopies } from "@/lib/i18n/copy";
+
 /** Words on the "Host an event" form, in one place so they can be translated later. */
 const event_form_copy_en = {
   metaTitle: "Host an event · Meda",
@@ -37,6 +39,14 @@ const event_form_copy_en = {
   notPinned: "No pin yet",
   mapLabel: "Map: tap to place the venue's pin",
   coordinates: { toggle: "Enter coordinates instead", latitude: "Latitude", longitude: "Longitude" },
+  visibility: {
+    legend: "Who can see it",
+    options: {
+      private: { label: "Private", hint: "Only you and your team. Guests who already booked can still open it." },
+      link: { label: "Link only", hint: "Anyone you send the link to can open and book it. Meda doesn't list it." },
+      public: { label: "Public", hint: "Anyone can find and book it on Meda." },
+    } satisfies Record<EventVisibility, { label: string; hint: string }>,
+  },
   submit: "Publish event",
   submitting: "Publishing…",
   errors: {
@@ -59,6 +69,7 @@ const event_form_copy_en = {
     needsHostTerms: "To sell tickets, accept Meda's host terms under Settings, Getting paid, then publish. Free events don't need them.",
     needsPayoutAccount: "To sell tickets, add the bank account you'll be paid into, under Settings, then publish. Free events don't need one.",
     payoutNameMismatch: "The name on your payout account doesn't match your name on Meda. Use your full name as your bank has it, in your profile or on the account.",
+    needsOwner: "The owner has to accept the host terms and set up the bank account under Settings before you can charge. Free events work now.",
     overTicketCap: (left: number, cap: number) =>
       left > 0 ? `New hosts can sell up to ${cap} spots at a time. You have ${left} left, so lower the spots.` : `New hosts can sell up to ${cap} spots at a time, and yours are all on sale. The limit grows after each paid event that's paid out.`,
     overSalesCap: (left: string, cap: string) =>
@@ -105,6 +116,14 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
   notPinned: "እስካሁን ምልክት የለም",
   mapLabel: "ካርታ፦ የቦታውን ምልክት ለማድረግ ይንኩ",
   coordinates: { toggle: "በምትኩ መጋጠሚያዎችን ያስገቡ", latitude: "ኬክሮስ", longitude: "ኬንትሮስ" },
+  visibility: {
+    legend: "ማን ማየት ይችላል",
+    options: {
+      private: { label: "የግል", hint: "እርስዎና ቡድንዎ ብቻ። አስቀድመው ቦታ የያዙ እንግዶች አሁንም መክፈት ይችላሉ።" },
+      link: { label: "በሊንክ ብቻ", hint: "ሊንኩን የላኩለት ማንኛውም ሰው ከፍቶ ቦታ መያዝ ይችላል። Meda በዝርዝሩ ላይ አያሳየውም።" },
+      public: { label: "ለሁሉም ክፍት", hint: "ማንኛውም ሰው በMeda ላይ አግኝቶ ቦታ መያዝ ይችላል።" },
+    },
+  },
   submit: "ዝግጅቱን አትም",
   submitting: "በማተም ላይ…",
   errors: {
@@ -127,6 +146,7 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
     needsHostTerms: "ትኬት ለመሸጥ በቅንብሮች ውስጥ «ክፍያ መቀበል» ስር የMedaን የአዘጋጅ ውሎች ይቀበሉ፣ ከዚያ ያትሙ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",
     needsPayoutAccount: "ትኬት ለመሸጥ ገንዘቡ የሚገባበትን የባንክ ሂሳብ በቅንብሮች ውስጥ ያክሉ፣ ከዚያ ያትሙ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",
     payoutNameMismatch: "በክፍያ ሂሳብዎ ላይ ያለው ስም በMeda ላይ ካለው ስምዎ ጋር አይዛመድም። ባንክዎ የያዘውን ሙሉ ስምዎን በመገለጫዎ ወይም በሂሳቡ ላይ ይጠቀሙ።",
+    needsOwner: "ክፍያ ከመጠየቅዎ በፊት ባለቤቱ የአዘጋጅ ውሎቹን መቀበልና የባንክ ሂሳቡን በቅንብሮች ውስጥ ማዘጋጀት አለባቸው። ነጻ ዝግጅቶች አሁንም ይሠራሉ።",
     overTicketCap: (left: number, cap: number) =>
       left > 0 ? `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} ቦታዎች መሸጥ ይችላሉ። የቀረዎት ${left} ነው፤ ስለዚህ የቦታዎችን ብዛት ይቀንሱ።` : `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} ቦታዎች መሸጥ ይችላሉ፤ የእርስዎ ሁሉም በሽያጭ ላይ ናቸው። ክፍያው በተፈጸመ እያንዳንዱ የሚከፈልበት ዝግጅት በኋላ ገደቡ ያድጋል።`,
     overSalesCap: (left: string, cap: string) =>

@@ -12,7 +12,7 @@ import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { kindName } from "@/lib/events/categories";
 import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
-import { loadEventDetails, loadHostCard, loadHostMessages } from "@/lib/events/service";
+import { loadCanOpenEvent, loadEventDetails, loadHostCard, loadHostMessages } from "@/lib/events/service";
 import { loadIsGroupMember } from "@/lib/groups/service";
 import { loadHasReported } from "@/lib/reports/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
@@ -44,14 +44,16 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   // A banned host's events are hidden (issue #80), except from guests who already hold spots:
   // they keep this page so they can still cancel, and be refunded, before it starts.
   if (details.hostBanned && !booking) notFound();
+  if (!(await loadCanOpenEvent(event, user?.id ?? null))) notFound();
+  const isPrivate = event.visibility === "private";
   const started = hasStarted(event, now);
   // The host's notes are for the people coming (issue #60), not for anyone browsing.
   // Signed-in people other than the host can report a live event (issue #85).
-  const canReport = user !== null && role !== "host" && event.cancelledAt === null;
+  const canReport = user !== null && role !== "host" && event.cancelledAt === null && (!isPrivate || booking !== null);
   const [messages, pictures, host, inGroup, reported] = await Promise.all([
     role === "host" || booking ? loadHostMessages(event.id) : Promise.resolve([]),
     loadPictures({ kind: "event", id: event.id }),
-    event.organizerId ? loadHostCard(event.organizerId) : Promise.resolve(null),
+    event.organizerId ? loadHostCard(event.organizerId, event.organizationId) : Promise.resolve(null),
     // A group's page is for its members only, so the host card links only them to it.
     event.groupId && user ? loadIsGroupMember({ groupId: event.groupId, userId: user.id }) : Promise.resolve(false),
     canReport ? loadHasReported({ eventId: event.id, userId: user.id }) : Promise.resolve(false),
@@ -60,7 +62,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
     event.groupId && groupName
       ? { name: groupName, verified: groupVerified, membersOnly: event.membersOnly, href: inGroup ? groupPath(event.groupId) : null }
       : null;
-  const state = { role, eventId: event.id, isCancelled: event.cancelledAt !== null, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null, inReview: event.reviewHeldAt !== null };
+  const state = { role, eventId: event.id, isCancelled: event.cancelledAt !== null, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null, inReview: event.reviewHeldAt !== null, isPrivate };
 
   return (
     <article className="grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
@@ -102,7 +104,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
           <EventAction
             state={state}
             locale={locale}
-            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} salesPaused={event.salesPausedAt !== null} inReview={event.reviewHeldAt !== null} locale={locale} />}
+            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} salesPaused={event.salesPausedAt !== null} inReview={event.reviewHeldAt !== null} partnerPaused={details.partnerPaused} locale={locale} />}
           />
         </div>
 

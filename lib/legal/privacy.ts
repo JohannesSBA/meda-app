@@ -26,6 +26,7 @@ export const PRIVACY: LegalDocument = {
             "Your groups and your role in them, pictures you add to a group as an organizer, and your notifications.",
             "Reports you send about an event: the reason, your note, whether you had booked it, and when.",
             "If you host paid events: which version of the host terms you accepted, and when.",
+            "If you run a partner account: which partner, your role and when you joined. For an invite to a partner, as owner or staff: the invited email address, until the invite is accepted, withdrawn or replaced.",
             "Your language choice.",
           ],
         },
@@ -78,9 +79,10 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Anyone can see public events, including the venue and how many spots are left.",
+            "Anyone can see public events, including the venue and how many spots are left. Anyone with its link can see a partner's link-only event the same way. A partner's private event can be opened only by the partner, guests already booked and Meda's admins.",
             "Each event page shows a card about its host: their name and picture, the month Meda first saw them, how many of their events have finished, and how many guests were checked in at their events in total. It doesn't show who those guests were.",
             "A host sees the names of people who booked their event, how many spots each booked, whether they paid and whether they were checked in. Hosts don't see guests' email addresses.",
+            "When a partner runs the event, its owner and all its staff see the same, for every event the partner has, and a list of everyone who has booked with it: how often, how many spots and how often they came. The owner also sees the names and email addresses of the staff.",
             "Group members see the group's other members.",
             "When you report an event, only Meda's admins see that it was you. The host is told sales are paused, never who reported.",
             "Meda's admins can see account and payment records to help with support, refunds and safety. Every admin action is recorded with who did it, to whom, when and why. Feature flag changes record the feature, previous and new state, time and administrator; deleting an administrator account removes its identity from that flag history. If an admin bans an account, Meda keeps the reason, who banned it and when, until the ban is lifted or the account is deleted. When an account is deleted, the admin record keeps the account's id but drops its name.",
@@ -139,7 +141,7 @@ export const PRIVACY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "We keep your information while you have an account. When you delete your account in Settings, your bookings for events that haven't started are cancelled and paid ones refunded, then your sign-in, name, picture, bookings, group memberships and notifications are deleted. Payment records stay as money records, with your name and email removed; a refund still goes back to the way you paid. Reports you sent about events stay, without your name. Events you host stay up so guests keep their bookings.",
+          text: "We keep your information while you have an account. When you delete your account in Settings, your bookings for events that haven't started are cancelled and paid ones refunded, then your sign-in, name, picture, bookings, group memberships, partner membership and notifications are deleted. If you own a partner, the partner and its deal with Meda stay. Payment records stay as money records, with your name and email removed; a refund still goes back to the way you paid. Reports you sent about events stay, without your name. Events you host stay up so guests keep their bookings.",
         },
         { kind: "pending", text: "How long payment records and error reports are kept." },
       ],
