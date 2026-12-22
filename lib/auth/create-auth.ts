@@ -6,6 +6,7 @@ import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { isBanned } from "@/lib/admin/queries";
+import { CODE_PURPOSES, type CodePurpose } from "@/lib/auth/codes";
 import type { AuthConfig } from "@/lib/auth/config";
 import { CODE_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/forms";
 import { viewAs } from "@/lib/auth/view-as-plugin";
@@ -18,9 +19,6 @@ export const CODE_MINUTES = 5;
 const WRONG_CODES_ALLOWED = 3;
 
 export const COOKIE_PREFIX = "meda";
-
-/** What an emailed code is for. */
-export type CodePurpose = "email-verification" | "forget-password";
 
 export type AuthDeps = {
   db: Database;
@@ -88,8 +86,9 @@ export function createAuth({ db, config, sendCode, runAfterResponse }: AuthDeps)
         // A plain hash of six digits could be looked up; a keyed one can't be without the secret.
         storeOTP: { hash: async (code) => createHmac("sha256", config.secret).update(`code:${code}`).digest("base64url") },
         async sendVerificationOTP({ email, otp, type }) {
-          if (type !== "email-verification" && type !== "forget-password") throw new Error(`Meda sends no "${type}" codes`);
-          await sendCode({ email, code: otp, purpose: type });
+          const purpose = CODE_PURPOSES.find((known) => known === type);
+          if (!purpose) throw new Error(`Meda sends no "${type}" codes`);
+          await sendCode({ email, code: otp, purpose });
         },
       }),
       viewAs(),

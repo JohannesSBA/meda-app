@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { like } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
-import { accountBans, accounts, hostLimits, hostPayoutAccounts, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
+import { codeIdentifier } from "@/lib/auth/codes";
+import { accountBans, accounts, authAttempts, hostLimits, hostPayoutAccounts, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
 import { daysFrom, isSeededPerson, minutesFrom, personId, type SeedArea } from "@/lib/db/seeds/shared";
 import { HOST_TERMS_VERSION } from "@/lib/hosts/terms";
 
@@ -33,6 +34,8 @@ export function emailOf(person: PersonKey): string {
 /** Signs in as anyone in the test data, for example selam@example.com or admin@example.com. */
 export const TEST_PASSWORD = "meda-test-password";
 
+const SEEDED_ATTEMPT = "seed-attempt";
+
 const HOSTS: readonly PersonKey[] = ["selam", "hanna", "robel"];
 
 export const people: SeedArea = {
@@ -41,6 +44,7 @@ export const people: SeedArea = {
     await db.delete(accountBans).where(isSeededPerson(accountBans.userId));
     await db.delete(hostLimits).where(isSeededPerson(hostLimits.userId));
     await db.delete(hostPayoutAccounts).where(isSeededPerson(hostPayoutAccounts.userId));
+    await db.delete(authAttempts).where(eq(authAttempts.key, SEEDED_ATTEMPT));
     await db.delete(verifications).where(like(verifications.identifier, "%@example.com"));
     // Takes their passwords and sessions with it.
     await db.delete(users).where(isSeededPerson(users.id));
@@ -62,7 +66,10 @@ export const people: SeedArea = {
       { id: "seed-session-viewing", token: randomUUID(), userId: PEOPLE.yonas.id, impersonatedBy: PEOPLE.admin.id, expiresAt: minutesFrom(now, 60) },
     ]);
     // A password reset nobody finished. No code matches this value.
-    await db.insert(verifications).values({ id: "seed-verification", identifier: `forget-password-otp-${emailOf("liya")}`, value: "no-code:1", expiresAt: minutesFrom(now, 5) });
+    await db.insert(verifications).values({ id: "seed-verification", identifier: codeIdentifier("forget-password", emailOf("liya")), value: "no-code:1", expiresAt: minutesFrom(now, 5) });
+
+    // Someone tried a few times. Real keys are hashes, so this one never limits anybody.
+    await db.insert(authAttempts).values({ key: SEEDED_ATTEMPT, attempts: 3, resetsAt: minutesFrom(now, 15) });
 
     await db.insert(userProfiles).values(
       everyone.map((key) => {

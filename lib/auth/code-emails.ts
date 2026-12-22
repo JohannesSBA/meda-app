@@ -1,5 +1,6 @@
 import "server-only";
-import { CODE_MINUTES, type CodePurpose } from "@/lib/auth/create-auth";
+import type { CodePurpose } from "@/lib/auth/codes";
+import { CODE_MINUTES } from "@/lib/auth/create-auth";
 import { createEmailSender, readEmailProvider } from "@/lib/email/email-provider";
 import { DEFAULT_EMAIL_FROM } from "@/lib/email/app-sender";
 import type { EmailMessage } from "@/lib/email/send-email";

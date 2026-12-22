@@ -13,10 +13,6 @@ import { detectPictureType } from "@/lib/profile/picture-rules";
 
 const NOW = new Date("2027-01-15T09:00:00Z");
 
-/** Tables that stay empty, and why. */
-const UNSEEDED_TABLES = new Map([
-  ["auth_attempts", "keys are hashed with each developer's own secret"],
-]);
 /** Columns that can only hold their default, and why. */
 const DEFAULT_ONLY_COLUMNS = new Map([["payments.currency", "Meda only takes birr"]]);
 
@@ -45,8 +41,6 @@ describe("test data covers the schema", () => {
   // AGENTS.md §14: a feature that adds a table or a column adds test data for it.
   it.each(tables.map((table) => [getTableName(table), table] as const))("%s", async (name, table) => {
     const rows = (await test.db.select().from(table)) as Record<string, unknown>[];
-    if (UNSEEDED_TABLES.has(name)) return expect(rows).toEqual([]);
-
     const gaps = Object.entries(getTableColumns(table)).flatMap(([key, column]) => {
       const gap = DEFAULT_ONLY_COLUMNS.has(`${name}.${column.name}`) ? null : gapIn(column as PgColumn, rows.map((row) => row[key]));
       return gap ? [`${column.name} ${gap}`] : [];

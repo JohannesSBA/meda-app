@@ -10,7 +10,7 @@ import { isExpectedAuthError, messageForAuthError, parseCode, parseEmailOnly, pa
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
 import { takeReturnPath } from "@/lib/auth/return-cookie";
 import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
-import type { CodePurpose } from "@/lib/auth/create-auth";
+import type { CodePurpose } from "@/lib/auth/codes";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
