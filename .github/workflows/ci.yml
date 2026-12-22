@@ -54,10 +54,15 @@ jobs:
         env:
           DATABASE_URL: postgresql://meda:meda@localhost:5432/meda_app
 
-      - name: Build
-        run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: 1
+      - name: Build the image
+        run: docker build --tag meda-app .
+
+      - name: Check the image starts and migrates safely
+        run: npm run docker:check
+
+      # The app migrates its database when it starts, before Playwright's own setup would create it.
+      - name: Create the end-to-end database
+        run: psql postgresql://meda:meda@localhost:5432/meda_app --command "create database meda_e2e"
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
@@ -65,7 +70,7 @@ jobs:
       - name: End-to-end tests
         run: npm run test:e2e
         env:
-          NEXT_TELEMETRY_DISABLED: 1
+          E2E_IMAGE: meda-app
 
       - name: Upload Playwright report
         if: failure()

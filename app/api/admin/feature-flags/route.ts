@@ -1,3 +1,4 @@
+import { readAppUrl } from "@/lib/app-url";
 import { withErrorReporting } from "@/lib/errors";
 import { changeFeatureFlag, flagAdminId, loadFlagManagement } from "@/lib/feature-flags/manage";
 const HEADERS = { "Cache-Control": "private, no-store" };
@@ -7,7 +8,8 @@ export const GET = withErrorReporting({ operation: "feature_flags.api.manage" },
 });
 export const PATCH = withErrorReporting({ operation: "feature_flags.api.update" }, async (request: Request) => {
   if (!(await flagAdminId())) return Response.json({ error: "not_found" }, { status: 404, headers: HEADERS });
-  if (request.headers.get("origin") !== new URL(request.url).origin) return Response.json({ error: "origin" }, { status: 403, headers: HEADERS });
+  // Not request.url: behind a proxy or in a container it holds the address the server listens on.
+  if (request.headers.get("origin") !== readAppUrl()) return Response.json({ error: "origin" }, { status: 403, headers: HEADERS });
   let input: unknown;
   try {
     const text = await request.text();

@@ -6,6 +6,7 @@ import { EventFiltersForm } from "@/app/(app)/events/_components/event-filters-f
 import { ViewToggle } from "@/app/(app)/events/_components/view-toggle";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { getLocale } from "@/lib/i18n/server";
+import { mapTiles } from "@/lib/maps/tiles";
 import { parsePage } from "@/lib/pagination";
 import { parseEventView, EVENT_SEARCH_PARAM, EVENT_VIEW_PARAM } from "@/lib/routes";
 import { eventFilterParams, parseEventFilters } from "@/lib/events/filters";
@@ -39,7 +40,7 @@ async function EventsView({ searchParams }: { searchParams: PageProps<"/events">
       {/* Keyed by what's applied: the controls keep what was picked otherwise, after client-side navigation (Clear filters, a shared link) changed the URL under them. */}
       <EventFiltersForm key={filterQuery || "none"} filters={filters} query={query} view={view} locale={locale} />
       {view === "map" ? (
-        <EventMap filterQuery={filterQuery} />
+        <EventMap tiles={mapTiles()} filterQuery={filterQuery} />
       ) : (
         <EventSearchResults query={query} filters={filters} page={parsePage(params.page)} />
       )}

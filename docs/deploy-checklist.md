@@ -93,12 +93,12 @@ Vercel → Project → Settings → Environment Variables → **Production**. Ev
 | `TICKET_SIGNING_SECRET` | new: `openssl rand -base64 32`. Never change it after launch: old tickets stop scanning |
 | `ADMIN_USER_IDS` | not read by the running app. Set it only in the shell that runs the one-time admin bootstrap (docs/feature-flags.md, MED-6 operating procedure): your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users). Also choose **Make admin** next to your account in Auth → Users, or banning from /admin is refused |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
-| `NEXT_PUBLIC_GEOAPIFY_API_KEY` | step 6 (once #62 is merged) |
+| `GEOAPIFY_API_KEY` | step 6 (once #62 is merged) |
 | `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY` | step 6b (main branch's bucket and keys) |
 
 Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `PICTURE_STORAGE`, `CHAPA_API_URL`, `NEON_DEV_BRANCH_ID` and `AUTH_EMAILS_PUBLIC_URL` unset.
 
-- [ ] All of the above set, then **Redeploy** (public `NEXT_PUBLIC_` values are built into the page).
+- [ ] All of the above set, then **Redeploy**.
 
 ## 8. Scheduled job (owner, once #64 is merged)
 
