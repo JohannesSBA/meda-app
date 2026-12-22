@@ -75,7 +75,7 @@ refuses() {
   [ "$status" != 0 ] && [ "$status" != 124 ] || fail "the server kept running although it should have refused: $1"
   grep --quiet "$1" "$WORK/log" || fail "the server didn't say '$1': $(tail -5 "$WORK/log")"
 }
-refuses "APP_URL must be set"
+refuses "APP_URL must be set" --env BETTER_AUTH_SECRET="$SECRET"
 refuses "APP_ENV must be" --env APP_ENV=staging
 refuses "BETTER_AUTH_SECRET is not set" --env APP_ENV=test
 echo "ok: the server refuses to start without its address or its sign-in secret, or on an unknown APP_ENV"

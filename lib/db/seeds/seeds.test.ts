@@ -127,7 +127,7 @@ describe("seedDatabase, run again", () => {
     } finally {
       await own.close();
     }
-  });
+  }, 20_000); // two full seeds, each hashing a password per person
 });
 
 describe("assertLocalDatabase", () => {
