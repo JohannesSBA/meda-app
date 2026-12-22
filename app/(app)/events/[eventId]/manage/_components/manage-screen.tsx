@@ -1,3 +1,4 @@
+import { FeatureGate } from "@/components/feature-flags/provider";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cancelEventAction, editEventAction, messageGuestsAction } from "@/app/(app)/events/[eventId]/manage/actions";
@@ -97,12 +98,12 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
           </dl>
           {money.payout ? <p className="max-w-prose text-base">{copy.earnings.payout(money.payout, formatEtb(money.earnings.owedByMedaSantim, locale), locale)}</p> : null}
           {money.hasPayoutAccount ? null : (
-            <div className="grid gap-2">
+            <FeatureGate feature="chapa_payments"><div className="grid gap-2">
               <p className="max-w-prose text-base text-muted">{copy.earnings.noAccount}</p>
               <Link href={`${SIGNED_IN_ROUTES.settings}#settings-payouts-title`} className={BACK}>
                 {copy.earnings.addAccount}
               </Link>
-            </div>
+            </div></FeatureGate>
           )}
         </section>
       ) : null}

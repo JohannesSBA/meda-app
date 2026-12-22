@@ -23,6 +23,7 @@ export function isLiveBooking(booking: BookingState, now: Date): boolean {
 }
 
 export type BookingRefusal =
+  | "payments-off"
   | "not-found"
   | "cancelled"
   | "members-only"

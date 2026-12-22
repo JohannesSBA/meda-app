@@ -1,6 +1,8 @@
 "use client";
+import { FeatureGate } from "@/components/feature-flags/provider";
+import { BOOKING_COPY } from "@/lib/booking-copy";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { LocationPicker } from "@/app/(app)/events/new/_components/location-picker";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
@@ -58,6 +60,9 @@ export function NewEventForm({ action, minDate, initial, submitLabels, group }: 
   const [state, formAction, isPending] = useActionState(action, null);
   const value = (field: NewEventField) => state?.values[field] ?? initial?.[field];
   const fields = copy.fields;
+  // Lives outside the payments gate, so a price already typed is never swapped for the default (free)
+  // when the gate closes; the server refuses new paid events while payments are off.
+  const [price, setPrice] = useState(initial?.priceEtb ?? "0");
 
   return (
     <form action={formAction} className="grid gap-8" noValidate>
@@ -156,11 +161,13 @@ export function NewEventForm({ action, minDate, initial, submitLabels, group }: 
 
       <section className="grid gap-5 md:grid-cols-2">
         <div className="grid content-start gap-2">
+          <FeatureGate feature="chapa_payments" fallback={<><input type="hidden" name="priceEtb" value={price} /><p className="text-base text-muted">{BOOKING_COPY[locale].paymentsUnavailable}</p></>}>
           <label htmlFor="priceEtb" className={LABEL}>
             {fields.priceEtb.label}
           </label>
-          <input id="priceEtb" name="priceEtb" type="text" inputMode="decimal" defaultValue={value("priceEtb") ?? "0"} className={`${FIELD} tabular-nums`} {...described("priceEtb", state, true)} />
+          <input id="priceEtb" name="priceEtb" type="text" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} className={`${FIELD} tabular-nums`} {...described("priceEtb", state, true)} />
           <FieldMessage field="priceEtb" state={state} hint={fields.priceEtb.hint} />
+          </FeatureGate>
         </div>
         <div className="grid content-start gap-2">
           <label htmlFor="capacity" className={LABEL}>

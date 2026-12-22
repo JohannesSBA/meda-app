@@ -11,6 +11,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
   summary:
     "The rules behind booking, paying, refunds, hosting, groups, account deletion and admin tools. Some parts are still being built; they are marked.",
   sections: [
+    { id: "feature-availability", heading: "Feature availability", status: "live", blocks: [{ kind: "p", text: "Meda admins can pause new online payments and payout-account setup. Free bookings continue. Existing payments are still checked and money owed back can still be refunded while new payments are paused." }] },
     {
       id: "accounts",
       heading: "Accounts",

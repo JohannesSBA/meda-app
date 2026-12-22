@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, events, hostPayoutAccounts, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, featureFlags, bookings, events, hostPayoutAccounts, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { savePayoutAccount } from "@/lib/payouts/queries";
 import { createTestDb } from "@/lib/db/test-db";
 import type { PaymentGateway } from "@/lib/payments/chapa";
@@ -49,9 +49,10 @@ describe("startCheckout and confirmPayment", () => {
   let close: () => Promise<void>;
 
   beforeAll(async () => {
-    ({ db, close } = await createTestDb());
+    ({ db, close } = await createTestDb({ enableChapa: true }));
   });
   beforeEach(async () => {
+    await db.update(featureFlags).set({ enabled: true }).where(eq(featureFlags.key, "chapa_payments"));
     await db.delete(payments);
     await db.delete(accountBans);
     await db.delete(notifications);
@@ -166,6 +167,8 @@ describe("startCheckout and confirmPayment", () => {
     const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
 
+    // New sales may be off while existing money still needs settlement (MED-16).
+    await db.update(featureFlags).set({ enabled: false }).where(eq(featureFlags.key, "chapa_payments"));
     const first = await confirmPayment(db, gateway, { txRef: started.txRef, now: later });
     const again = await confirmPayment(db, gateway, { txRef: started.txRef, now: later });
 

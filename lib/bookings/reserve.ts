@@ -1,3 +1,4 @@
+import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import type { Database } from "@/lib/db/client";
 import { decideBooking, decideCancel, type BookingRefusal, type CancelRefusal } from "@/lib/bookings/rules";
 import { type BookableEvent, findBooking, liveSpotsTaken, lockEventForBooking, markBookingCancelled, saveBooking } from "@/lib/bookings/queries";
@@ -25,6 +26,7 @@ export async function reserveSpots(
   if (!isUuid(eventId)) return { ok: false, reason: "not-found" };
   return db.transaction(async (tx) => {
     const event = await lockEventForBooking(tx, eventId);
+    if (event && event.priceSantim > 0 && !(await readFeatureFlag(tx, "chapa_payments"))) return { ok: false, reason: "payments-off" };
     const [taken, existing] = event
       ? await Promise.all([
           liveSpotsTaken(tx, { eventId, exceptUserId: user.id, now }),

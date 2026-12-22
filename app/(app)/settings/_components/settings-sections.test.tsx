@@ -1,7 +1,10 @@
+import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getLocale } from "@/lib/i18n/server";
 
+// These legacy screen fixtures model enabled payments; actual flag boundaries are tested separately.
+vi.mock("@/components/feature-flags/provider", () => ({ FeatureGate: ({ children }: { children: ReactNode }) => children }));
 const signedInUser = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/(app)/settings/actions", () => ({

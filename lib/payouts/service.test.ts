@@ -25,7 +25,7 @@ const host = { id: "host-1", name: "Abebe Bikila" };
 const raw = { bankCode: "128", accountName: "Abebe Bikila", accountNumber: "1000 1234 56789" };
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ enableChapa: true }));
 });
 
 afterAll(async () => {

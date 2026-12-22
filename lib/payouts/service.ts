@@ -1,4 +1,5 @@
 import "server-only";
+import { featureEnabled } from "@/lib/feature-flags/service";
 import { getDb } from "@/lib/db/client";
 import { logger, reportError, withErrorReporting } from "@/lib/errors";
 import { ChapaError, createChapaGateway, readChapaConfig, type ChapaBank, type PayoutGateway } from "@/lib/payments/chapa";
@@ -34,6 +35,7 @@ export type PayoutSettings =
 export const loadPayoutSettings = withErrorReporting(
   (userId: string) => ({ operation: "payouts.settings", userId }),
   async (userId: string): Promise<PayoutSettings> => {
+    if (!(await featureEnabled("chapa_payments"))) return { paymentsOn: false };
     const chapa = gateway();
     if (!chapa) return { paymentsOn: false };
     const [account, banks] = await Promise.all([findPayoutAccount(getDb(), userId), banksOrNull(chapa, userId)]);
@@ -54,6 +56,7 @@ export type AddPayoutAccountResult =
 export const addPayoutAccount = withErrorReporting(
   ({ host }: { host: { id: string; name: string }; raw: Record<string, unknown>; now: Date }) => ({ operation: "payouts.add_account", userId: host.id }),
   async ({ host, raw, now }: { host: { id: string; name: string }; raw: { bankCode: unknown; accountName: unknown; accountNumber: unknown }; now: Date }): Promise<AddPayoutAccountResult> => {
+    if (!(await featureEnabled("chapa_payments"))) return { ok: false, reason: "payments-off" };
     const chapa = gateway();
     if (!chapa) return { ok: false, reason: "payments-off" };
     const banks = await banksOrNull(chapa, host.id);
