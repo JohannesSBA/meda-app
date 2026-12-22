@@ -212,7 +212,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
   - `### Changes`: what was changed, grouped by area, as a short list.
   - `### Testing`: how it was checked (commands run, screens checked, sizes) and the results.
   - `### Additional Notes`: follow-ups, risks, open questions. Write "None" if there are none.
-  - `### Screenshots` (optional section, always last): **required whenever the PR changes anything a user can see** (pages, components, styles, copy). Show every changed screen at phone (390px wide) and desktop (1440px wide), and before/after when changing an existing screen. Drag the images into the PR description so GitHub hosts them; if you can't upload (for example as an agent), commit them under `docs/screenshots/eng-XXXX/` on the branch and link them. Delete the section only when the PR has no visible change.
+  - `### Screenshots` (optional section, always last): **required whenever the PR changes anything a user can see** (pages, components, styles, copy). Show every changed screen at phone (390px wide) and desktop (1440px wide), and before/after when changing an existing screen. Drag the images into the PR description so GitHub hosts them; if you can't upload (for example as an agent), commit them under `docs/screenshots/<linear-issue-id>/` on the branch and link them. Delete the section only when the PR has no visible change.
 - CI must be green before merge.
 
 ## 16. Rules for AI agents
