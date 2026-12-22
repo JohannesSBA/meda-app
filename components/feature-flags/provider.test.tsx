@@ -1,0 +1,33 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { FeatureFlagsProvider, FeatureGate, FLAGS_CHANGED_EVENT } from "@/components/feature-flags/provider";
+const path = vi.hoisted(() => ({ value: "/one" }));
+vi.mock("next/navigation", () => ({ usePathname: () => path.value }));
+afterEach(() => { vi.unstubAllGlobals(); path.value = "/one"; });
+const content = <FeatureGate feature="feature_flags_demo">Protected UI</FeatureGate>;
+it("hides while pending, shows enabled values, and fails closed after a refresh error", async () => {
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ feature_flags_demo: true })).mockRejectedValueOnce(new Error("offline"));
+  vi.stubGlobal("fetch", request);
+  render(<FeatureFlagsProvider initialFlags={{}}>{content}<FeatureGate feature="unknown">Unknown UI</FeatureGate></FeatureFlagsProvider>);
+  expect(screen.queryByText("Protected UI")).toBeNull();
+  await screen.findByText("Protected UI");
+  expect(screen.queryByText("Unknown UI")).toBeNull();
+  act(() => { window.dispatchEvent(new Event("focus")); });
+  await waitFor(() => expect(screen.queryByText("Protected UI")).toBeNull());
+});
+it("refreshes navigation and admin changes, ignores old responses and aborts on unmount", async () => {
+  let resolveFirst: (value: Response) => void = () => {};
+  const first = new Promise<Response>((resolve) => { resolveFirst = resolve; });
+  const request = vi.fn().mockReturnValueOnce(first).mockResolvedValue(Response.json({ feature_flags_demo: false }));
+  vi.stubGlobal("fetch", request);
+  const view = render(<FeatureFlagsProvider initialFlags={{}}>{content}</FeatureFlagsProvider>);
+  act(() => { window.dispatchEvent(new Event(FLAGS_CHANGED_EVENT)); });
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  await act(async () => { resolveFirst(Response.json({ feature_flags_demo: true })); });
+  expect(screen.queryByText("Protected UI")).toBeNull();
+  path.value = "/two";
+  view.rerender(<FeatureFlagsProvider initialFlags={{}}>{content}</FeatureFlagsProvider>);
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  view.unmount();
+  expect(request.mock.calls[2][1].signal.aborted).toBe(true);
+});

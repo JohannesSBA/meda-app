@@ -1,3 +1,4 @@
+import { FeatureFlagsFrame } from "@/components/feature-flags/frame";
 import { Suspense } from "react";
 import { AppHeader, AppHeaderFrame } from "@/app/(app)/_components/app-header";
 import { ViewingAsBanner } from "@/app/(app)/_components/viewing-as-banner";
@@ -14,6 +15,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <Suspense fallback={<AppHeaderFrame />}>
       <LocaleFrame>
+        <FeatureFlagsFrame>
         {/* Only while an admin views Meda as this person (issue #80); nothing to hold space for otherwise. */}
         <Suspense fallback={null}>
           <ViewingAsBanner />
@@ -21,6 +23,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <AppHeader />
         {children}
         <ReaderSiteFooter />
+        </FeatureFlagsFrame>
       </LocaleFrame>
     </Suspense>
   );
