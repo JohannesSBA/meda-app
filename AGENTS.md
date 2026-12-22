@@ -366,3 +366,5 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 <!-- END:nextjs-agent-feedback -->
 
 Feature guards (MED-10): `runWithFeature` checks at execution time before invoking the callback. Callers still authorize the user; an enabled flag never grants permission. Queued work rechecks at execution time. An operation that has already passed its guard may finish after a toggle commits.
+
+Flag administration (MED-9): `changeFeatureFlag` derives identity from the authenticated session, refuses impersonation, locks the admin role row and flag row, rejects stale versions, and commits state plus audit atomically. No-op writes do not change version/history. Admin PATCH requires same-origin Origin; the console uses a Server Action with Next's CSRF protection. Client GET is authenticated and no-store, returning only safe booleans. Admin GET returns at most 30 recent audit records.
