@@ -62,14 +62,14 @@ export const editPartnerAction = withErrorReporting(
   },
 );
 
-/** Invites an owner, or replaces the invite that is waiting. Admins only. */
+/** Invites an owner, or replaces the invite that is waiting. `organizationId` and `seen` are bound by the page. Admins only. */
 export const inviteOwnerAction = withErrorReporting(
   { operation: "admin.partner_invite" },
-  async (organizationId: string, _previous: PartnerFormState, formData: FormData): Promise<PartnerFormState> => {
+  async (organizationId: string, seen: string, _previous: PartnerFormState, formData: FormData): Promise<PartnerFormState> => {
     const adminId = await requireAdminId();
     const email = parseEmailField(formData);
     if (!email.ok) return refuse(formData, "fields", email.errors);
-    const result = await inviteOwner({ adminId, organizationId, email: email.input, now: new Date() });
+    const result = await inviteOwner({ adminId, organizationId, seen, email: email.input, now: new Date() });
     if (!result.ok) return refuseInvite(formData, result.reason);
     showPartner(organizationId, result.emailed ? "invited" : "invited-no-email");
   },

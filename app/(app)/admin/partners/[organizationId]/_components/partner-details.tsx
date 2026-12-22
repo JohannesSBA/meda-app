@@ -98,7 +98,7 @@ function OwnerSection({ partner, copy, locale, now }: SectionProps) {
                 : words.waiting(invite.email, formatDay(addisAbabaDate(invite.expiresAt), locale))
               : words.none}
           </p>
-          <InviteOwnerForm key={invite?.expiresAt.toISOString()} action={inviteOwnerAction.bind(null, partner.id)} invitedEmail={invite?.email} />
+          <InviteOwnerForm key={invite?.expiresAt.toISOString()} action={inviteOwnerAction.bind(null, partner.id, partner.updatedAt.toISOString())} invitedEmail={invite?.email} />
         </>
       )}
     </section>

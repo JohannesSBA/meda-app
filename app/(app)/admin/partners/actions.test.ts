@@ -65,10 +65,10 @@ describe("partner actions", () => {
 
   it("sends the invite again, or says what is wrong with the address", async () => {
     service.inviteOwner.mockResolvedValueOnce({ ok: true, emailed: true }).mockResolvedValueOnce({ ok: false, reason: "email-invited" });
-    await expect(inviteOwnerAction(ID, null, form({ email: "Owner@pitch.et" }))).rejects.toThrow("notice=invited");
-    expect(service.inviteOwner).toHaveBeenCalledWith(expect.objectContaining({ email: "owner@pitch.et" }));
-    expect(await inviteOwnerAction(ID, null, form({ email: "owner@pitch.et" }))).toMatchObject({ errors: { email: "email-invited" } });
-    expect(await inviteOwnerAction(ID, null, form({ email: "nope" }))).toMatchObject({ errors: { email: "email" } });
+    await expect(inviteOwnerAction(ID, SEEN, null, form({ email: "Owner@pitch.et" }))).rejects.toThrow("notice=invited");
+    expect(service.inviteOwner).toHaveBeenCalledWith(expect.objectContaining({ seen: SEEN, email: "owner@pitch.et" }));
+    expect(await inviteOwnerAction(ID, SEEN, null, form({ email: "owner@pitch.et" }))).toMatchObject({ errors: { email: "email-invited" } });
+    expect(await inviteOwnerAction(ID, SEEN, null, form({ email: "nope" }))).toMatchObject({ errors: { email: "email" } });
   });
 
   it.each([
@@ -94,7 +94,7 @@ describe("partner actions", () => {
       signedInUser.mockResolvedValue(user);
       await expect(addPartnerAction(null, form(DEAL))).rejects.toThrow("not found");
       await expect(editPartnerAction(ID, SEEN, null, form(DEAL))).rejects.toThrow("not found");
-      await expect(inviteOwnerAction(ID, null, form({}))).rejects.toThrow("not found");
+      await expect(inviteOwnerAction(ID, SEEN, null, form({}))).rejects.toThrow("not found");
       await expect(changePartnerAction(form({ change: "pause" }))).rejects.toThrow("not found");
     }
     for (const call of Object.values(service)) expect(call).not.toHaveBeenCalled();

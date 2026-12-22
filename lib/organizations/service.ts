@@ -59,7 +59,7 @@ export const addPartner = withErrorReporting(
   },
 );
 
-type OwnerInvite = { adminId: string; organizationId: string; email: string; now: Date };
+type OwnerInvite = { adminId: string; organizationId: string; seen: string; email: string; now: Date };
 
 export const inviteOwner = withErrorReporting(
   ({ adminId, organizationId }: OwnerInvite) => ({ operation: "organizations.invite_owner", userId: adminId, details: { organizationId } }),
@@ -77,7 +77,7 @@ type PartnerChange =
   | { kind: "resume" };
 type PartnerChangeRequest = { adminId: string; organizationId: string; seen: string; change: PartnerChange; now: Date };
 
-/** Edits the deal, records a payment, or pauses or resumes the partner. `seen` is the `updatedAt` on the admin's page. */
+/** Edits the deal, records a payment, or pauses or resumes the partner. `seen`, here and in `inviteOwner`, is the `updatedAt` on the admin's page. */
 export const changePartner = withErrorReporting(
   ({ adminId, organizationId, change }: PartnerChangeRequest) => ({
     operation: "organizations.change",
