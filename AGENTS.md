@@ -200,11 +200,10 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 ## 15. Git and pull requests
 
 - Branch from `main`; never push to `main` directly.
-- **Every branch is named `johannes/eng-XXXX/<short-kebab-description>`**, e.g. `johannes/eng-0001/add-new-skills-for-the-frontend`.
-  - `XXXX` is a 4-digit, zero-padded ticket number that goes up by one for each new piece of work (`eng-0001`, `eng-0002`, ...). Never reuse a number.
-  - To find the next number, list the existing ones (`git fetch --all && git branch -a | grep -o 'eng-[0-9]\{4\}' | sort -u | tail -1`) and add one.
-  - One branch per ticket number; follow-up work on the same ticket stays on that branch.
-- **Every PR title starts with its ticket number**: `ENG-XXXX: <what it does>`, e.g. `ENG-0001: Add frontend design skills`. [GUESS on the title format]
+- Use the exact `gitBranchName` returned by Linear for the issue being implemented. This replaces the former ENG numbering scheme (owner instruction, December 22, 2026).
+- PR titles begin with the Linear issue identifier, e.g. `MED-6: Persist admin identity`.
+- Assign all new issues to Johannes Bekele (Linear user `dff1645e-70ae-4ccd-89bd-ae510bf0c223`) and set him as project lead. Keep issue statuses current: In Progress when work starts; Done only when the issue's acceptance criteria are verified. Record validation gaps in Linear.
+- Update this file as implementation decisions change; keep durable architecture and operating instructions here and detailed contracts in `docs/`.
 - Commit messages follow Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`. [GUESS]
 - Keep PRs small and focused on one change.
 - **Every PR description uses these sections**, in this order (the template is `.github/pull_request_template.md`):
