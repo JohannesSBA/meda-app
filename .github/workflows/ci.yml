@@ -1,3 +1,5 @@
+# One job per concern, so a failure names what broke and the rest still reports. The image is built
+# once and handed to the two jobs that test it, so both test the same thing.
 name: CI
 
 on:
@@ -13,11 +15,30 @@ permissions:
   contents: read
 
 jobs:
-  lint-test-build:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # The end-to-end tests read and write a real Postgres (e2e/database.ts); same major version as Neon.
-    services:
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run lint
+
+  test:
+    name: Unit and integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm test
+
+  database:
+    name: Migrations and seeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Same major version as Neon. Each job that needs a database gets its own.
+    services: &postgres
       postgres:
         image: postgres:17-alpine
         env:
@@ -31,39 +52,80 @@ jobs:
           --health-interval 2s
           --health-timeout 5s
           --health-retries 15
+    env:
+      DATABASE_URL: postgresql://meda:meda@localhost:5432/meda_app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      - name: Migrate
+        run: npm run db:migrate
+
+      - name: Seed
+        run: npm run db:seed
+
+      - name: Seed again, on a database that already has the data
+        run: npm run db:seed
+
+  image:
+    name: Build the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Unit and integration tests
-        run: npm test
-
-      # Twice: running the seeds again must work on a database that already has them.
-      - name: Seed a real Postgres
-        run: npm run db:migrate && npm run db:seed && npm run db:seed
-        env:
-          DATABASE_URL: postgresql://meda:meda@localhost:5432/meda_app
-
-      - name: Build the image
+      - name: Build
         run: docker build --tag meda-app .
 
-      - name: Check the image starts and migrates safely
+      - name: Save
+        run: docker save meda-app | gzip --fast > "$RUNNER_TEMP/meda-app.tar.gz"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: ${{ runner.temp }}/meda-app.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  image-check:
+    name: Image starts and migrates safely
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services: *postgres
+    steps:
+      - uses: actions/checkout@v7
+
+      - &download-image
+        uses: actions/download-artifact@v8
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - &load-image
+        name: Load the image
+        run: docker load --input "$RUNNER_TEMP/meda-app.tar.gz"
+
+      - name: Check
         run: npm run docker:check
+
+  e2e:
+    name: End-to-end tests
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The tests read and write a real Postgres (e2e/database.ts).
+    services: *postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - *download-image
+      - *load-image
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      - name: End-to-end tests
+      - name: Test
         run: npm run test:e2e
         env:
           E2E_IMAGE: meda-app
