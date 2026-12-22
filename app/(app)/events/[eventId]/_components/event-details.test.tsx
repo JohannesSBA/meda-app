@@ -380,7 +380,7 @@ it("tells a guest what to pay the partner, and that Meda doesn't cover it (MED-3
   const [{ id: eventId }] = await db.insert(events).values({ ...game, organizationId, payment: "direct" }).returning({ id: events.id });
   signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "g@example.com" });
   await show(eventId);
-  expect(screen.getByText(/You pay the organizer, not Meda/)).toBeInTheDocument();
+  expect(screen.getByText(/You pay the organizer directly/)).toBeInTheDocument();
   expect(screen.queryByText(/Covered by Meda's buyer guarantee/)).toBeNull();
   cleanup();
   const [{ id: bookingId }] = await db.insert(bookings).values({ eventId, userId: "guest", spots: 2, status: "confirmed" }).returning({ id: bookings.id });

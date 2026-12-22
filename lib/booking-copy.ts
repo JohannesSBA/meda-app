@@ -12,7 +12,7 @@ const booking_copy_en = {
   booking: "Booking…",
   bookFree: (spots: number) => (spots === 1 ? "Book 1 spot" : `Book ${spots} spots`),
   direct: {
-    note: "Your spots are confirmed right away. You pay the organizer, not Meda.",
+    note: "Your spots are confirmed right away. You can cancel any time before it starts.",
     due: (amount: string) => `Pay the organizer ${amount}.`,
     paid: (amount: string) => `You've paid the organizer ${amount}.`,
     notCovered: "You pay the organizer directly. Meda doesn't collect or refund this money, and the buyer guarantee doesn't cover it.",
@@ -74,7 +74,7 @@ export const BOOKING_COPY = defineCopies(booking_copy_en, {
   booking: "በመያዝ ላይ…",
   bookFree: (spots: number) => (spots === 1 ? "1 ቦታ ያዝ" : `${spots} ቦታዎች ያዝ`),
   direct: {
-    note: "ቦታዎችዎ ወዲያውኑ ይረጋገጣሉ። የሚከፍሉት ለአዘጋጁ እንጂ ለMeda አይደለም።",
+    note: "ቦታዎችዎ ወዲያውኑ ይረጋገጣሉ። ከመጀመሩ በፊት በማንኛውም ጊዜ መሰረዝ ይችላሉ።",
     due: (amount: string) => `ለአዘጋጁ ${amount} ይክፈሉ።`,
     paid: (amount: string) => `ለአዘጋጁ ${amount} ከፍለዋል።`,
     notCovered: "በቀጥታ ለአዘጋጁ ይከፍላሉ። Meda ይህን ገንዘብ አይሰበስብም፣ አይመልስምም፤ የገዢ ዋስትናውም አይሸፍነውም።",
