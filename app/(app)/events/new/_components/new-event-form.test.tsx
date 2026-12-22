@@ -127,8 +127,10 @@ describe("NewEventForm", () => {
     const sent: (string | null)[] = [];
     const action = vi.fn(async (_previous: NewEventFormState, formData: FormData): Promise<NewEventFormState> => {
       sent.push(formData.get("payment") as string | null);
+      await new Promise<void>((resolve) => (finish = resolve));
       return { errors: {}, values: Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"] };
     });
+    let finish = () => {};
     render(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" />);
     expect(screen.queryByRole("group", { name: "How guests pay" })).toBeNull();
     const price = screen.getByLabelText("Price per spot (ETB)");
@@ -138,10 +140,18 @@ describe("NewEventForm", () => {
     for (const choice of [/^Online on Meda/, /^They pay you directly/, /^Online on Meda/]) {
       await userEvent.click(screen.getByRole("radio", { name: choice }));
       await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
+      finish();
       // React resets the form after an action: the choice just sent must stay picked.
-      await waitFor(() => expect(screen.getByRole("radio", { name: choice })).toBeChecked());
+      await screen.findByRole("button", { name: "Publish event" });
+      expect(screen.getByRole("radio", { name: choice })).toBeChecked();
     }
     expect(sent).toEqual(["online", "direct", "online"]);
+    // Changed while the form is being sent: the newer choice stays.
+    await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^They pay you directly/ }));
+    finish();
+    await screen.findByRole("button", { name: "Publish event" });
+    expect(screen.getByRole("radio", { name: /^They pay you directly/ })).toBeChecked();
   });
 
   it("offers a partner only direct payment while online payments are off, and regular hosts no choice", async () => {

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { deleteAccountData } from "@/lib/account/queries";
 import { addHandBooking } from "@/lib/bookings/by-hand";
 import { findBooking } from "@/lib/bookings/queries";
 import { cancelSpots, reserveSpots } from "@/lib/bookings/reserve";
@@ -9,7 +10,7 @@ import { bookings, directPayments, events, organizationMembers, organizations, p
 import { createTestDb } from "@/lib/db/test-db";
 import { listAttendees } from "@/lib/events/manage";
 import { listWorkspaceBookings } from "@/lib/organizations/workspace-queries";
-import { markPaidDirectly, undoPaidDirectly } from "@/lib/payments/direct";
+import { listPaymentsWithoutBooking, markPaidDirectly, undoPaidDirectly } from "@/lib/payments/direct";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const AFTER = new Date("2026-12-26T12:00:00Z");
@@ -121,4 +122,15 @@ it("takes money directly on an online event only from guests added by hand", asy
   await addHandBooking(db, { eventId, actorId: "staff", contact: { name: "Kebede", phone: null, email: null, notes: null }, spots: 2, now: NOW });
   const [{ id }] = await db.select({ id: bookings.id }).from(bookings).where(eq(bookings.eventId, eventId)).orderBy(bookings.userId).limit(1).offset(1);
   expect(await mark({ bookingId: id })).toEqual({ ok: true });
+});
+
+it("keeps what a guest paid after they delete their account, and lets the partner take it back", async () => {
+  await mark();
+  await deleteAccountData(db, { userId: "guest", now: NOW });
+  expect(await listAttendees(db, eventId)).toEqual([]);
+  const [kept, ...others] = await listPaymentsWithoutBooking(db, eventId);
+  expect(kept).toMatchObject({ amountSantim: 30_000, method: "cash" });
+  expect(others).toEqual([]);
+  expect(await undo(kept.id)).toEqual({ ok: true });
+  expect(await listPaymentsWithoutBooking(db, eventId)).toEqual([]);
 });

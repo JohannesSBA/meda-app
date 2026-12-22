@@ -1,9 +1,9 @@
-import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { findBookingById } from "@/lib/bookings/queries";
 import { lockPartnerEvent } from "@/lib/bookings/partner-event";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, payments } from "@/lib/db/schema";
+import { bookings, directPayments, events, payments, type DirectPaymentRow } from "@/lib/db/schema";
 import { decideDirectPayment, dueToPartnerSantim, type DirectPaymentInput, type DirectPaymentRefusal } from "@/lib/payments/direct-rules";
 import { isUuid } from "@/lib/uuid";
 
@@ -20,6 +20,17 @@ export const bookingPaidSql = sql<boolean>`(
   exists (select 1 from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid')
   or coalesce(${directPayments.amountSantim} >= ${events.priceSantim} * ${bookings.spots}, false)
 )`;
+
+export type RecordedPayment = Pick<DirectPaymentRow, "id" | "amountSantim" | "method">;
+
+/** What guests paid for the event before they deleted their account, and their booking with it. The partner still has the money. */
+export async function listPaymentsWithoutBooking(db: Database, eventId: string): Promise<RecordedPayment[]> {
+  return db
+    .select({ id: directPayments.id, amountSantim: directPayments.amountSantim, method: directPayments.method })
+    .from(directPayments)
+    .where(and(eq(directPayments.eventId, eventId), isNull(directPayments.bookingId), isNull(directPayments.undoneAt)))
+    .orderBy(asc(directPayments.createdAt), asc(directPayments.id));
+}
 
 export type MarkPaidResult = { ok: true } | { ok: false; reason: DirectPaymentRefusal | "not-yours" };
 

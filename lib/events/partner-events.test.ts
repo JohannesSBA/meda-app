@@ -5,7 +5,7 @@ import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
 import { listEventsInArea, listHappeningSoon, searchEvents } from "@/lib/events/queries";
 import type { EventVisibility } from "@/lib/events/visibility";
-import { bookings, events, featureFlags, notifications, organizationMembers, organizations, userProfiles } from "@/lib/db/schema";
+import { bookings, events, featureFlags, notifications, organizationMembers, organizations, payments, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addGalleryPicture, canEditGallery, detachGalleryPicture, setGalleryCover } from "@/lib/pictures/queries";
 
@@ -291,5 +291,18 @@ describe("paying the partner directly (MED-35)", () => {
     expect(await edit({ payment: "online" })).toMatchObject({ ok: false, errors: { priceEtb: expect.any(String) } });
     expect(await edit({ priceSantim: 20_000, capacity: 40 })).toMatchObject({ ok: true, inReview: [] });
     expect(await edit({ priceSantim: 0, payment: "online" })).toMatchObject({ ok: true });
+  });
+
+  it("can't start on an event where someone went to pay on Meda, even after their hold ran out", async () => {
+    const result = await host("staff", { input: paid, visibility: "link" });
+    if (!result.ok) throw new Error(result.reason);
+    const { eventId } = result;
+    await db.update(events).set({ payment: "online" }).where(eq(events.id, eventId));
+    const lapsed = { status: "cancelled", holdExpiresAt: NOW, cancelledAt: NOW } as const;
+    const [{ id: bookingId }] = await db.insert(bookings).values({ eventId, userId: "guest", spots: 1, ...lapsed }).returning({ id: bookings.id });
+    await db.insert(payments).values({ txRef: "late", bookingId, eventId, userId: "guest", amountSantim: 15_000, spots: 1, status: "initialized" });
+    expect(await saveEventEdit({ eventId, hostId: "staff", input: paid, now: NOW })).toMatchObject({ ok: false, errors: { payment: expect.stringContaining("gone to pay") } });
+    await db.delete(payments);
+    expect(await saveEventEdit({ eventId, hostId: "staff", input: paid, now: NOW })).toMatchObject({ ok: true });
   });
 });

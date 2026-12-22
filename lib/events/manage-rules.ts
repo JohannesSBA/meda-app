@@ -43,13 +43,15 @@ export type EditDecision =
 /**
  * Whether the host may save `input` over `current`. Once people have booked: capacity can't drop
  * below the spots they hold, and neither the price nor how it is paid can change (they agreed to,
- * and may have paid, the old one). Guests are told when the time or the place changes. Errors are worded in `locale`.
+ * and may have paid, the old one). How it is paid is also kept once anyone went to pay on Meda: Chapa can
+ * still confirm a payment after its hold ran out. Guests are told when the time or the place changes. Errors are worded in `locale`.
  */
 export function decideEventEdit({
   current,
   input,
   heldSpots,
   hasBookings,
+  hasCheckouts,
   now,
   locale = DEFAULT_LOCALE,
 }: {
@@ -58,6 +60,8 @@ export function decideEventEdit({
   input: NewEventInput;
   heldSpots: number;
   hasBookings: boolean;
+  /** Whether anyone ever went to pay on Meda for this event. */
+  hasCheckouts: boolean;
   now: Date;
 }): EditDecision {
   if (current.cancelledAt) return { ok: false, reason: "cancelled" };
@@ -71,7 +75,7 @@ export function decideEventEdit({
   }
   if (input.capacity < heldSpots) errors.capacity = say.belowBooked(heldSpots);
   if (hasBookings && input.priceSantim !== current.priceSantim) errors.priceEtb = say.priceLocked;
-  else if (hasBookings && (input.payment ?? current.payment) !== current.payment) errors.payment = say.paymentLocked;
+  else if ((hasBookings || hasCheckouts) && (input.payment ?? current.payment) !== current.payment) errors.payment = say.paymentLocked;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const moved =

@@ -7,7 +7,7 @@ import { CancelEventForm } from "@/app/(app)/events/[eventId]/manage/_components
 import { MessageGuestsForm } from "@/app/(app)/events/[eventId]/manage/_components/message-guests-form";
 import { AddBookingForm } from "@/app/(partner)/partner/events/[eventId]/_components/add-booking-form";
 import { ChangeBooking } from "@/app/(partner)/partner/events/[eventId]/_components/change-booking";
-import { DirectPayment } from "@/app/(partner)/partner/events/[eventId]/_components/direct-payment";
+import { DirectPayment, PaidDirectly } from "@/app/(partner)/partner/events/[eventId]/_components/direct-payment";
 import { addBookingAction, cancelBookingAction, changeSpotsAction, markPaidAction, undoPaidAction } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
 import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app/(app)/_actions/pictures";
@@ -68,7 +68,7 @@ export async function ManageScreen({
   const view = await loadManageView({ eventId, hostId: user.id, now });
   if (!view) notFound();
 
-  const { event, attendees, spotsTaken } = view;
+  const { event, attendees, spotsTaken, paymentsWithoutBooking } = view;
   const owner: PictureOwner = { kind: "event", id: event.id };
   const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id }), loadPictures(owner)]);
   const copy = MANAGE_COPY[locale];
@@ -80,7 +80,7 @@ export async function ManageScreen({
   const directWords = DIRECT_PAYMENT_COPY[locale];
   /** What the guest pays the partner: nothing for a booking that ended, or one paid through Chapa. */
   const dueSantim = (row: Attendee) => (isLiveBooking(row, now) && !row.paid ? dueToPartnerSantim(event, { contactId: row.contact?.id ?? null, spots: row.spots }) : 0);
-  const receivedSantim = attendees.reduce((sum, row) => sum + (row.direct?.amountSantim ?? 0), 0);
+  const receivedSantim = [...attendees.map((row) => row.direct), ...paymentsWithoutBooking].reduce((sum, payment) => sum + (payment?.amountSantim ?? 0), 0);
   const toPaySantim = attendees.reduce((sum, row) => sum + Math.max(0, dueSantim(row) - (row.direct?.amountSantim ?? 0)), 0);
   // Cancelling the event ended everyone's booking, and the ones added by hand still need a call.
   const handNote = (event.cancelledAt ? attendees : live).some((row) => row.contact) ? <p className="max-w-prose text-base font-medium">{words.tellThem}</p> : null;
@@ -169,6 +169,18 @@ export async function ManageScreen({
               : undefined
           }
         />
+        {byHand && paymentsWithoutBooking.length > 0 ? (
+          <div className="grid gap-2">
+            <h3 className="text-lg font-semibold">{directWords.deletedAccounts}</h3>
+            <ul className="divide-y divide-rule border-y border-rule">
+              {paymentsWithoutBooking.map((payment) => (
+                <li key={payment.id} className="py-3">
+                  <PaidDirectly name={directWords.deletedAccount} dueSantim={0} paid={payment} undoAction={undoPaidAction.bind(null, eventId, payment.id)} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </section>
 
       {showsMoney && (event.payment === "direct" || receivedSantim > 0 || toPaySantim > 0) ? (

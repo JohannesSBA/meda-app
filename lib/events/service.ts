@@ -25,6 +25,7 @@ import { loadEventActor } from "@/lib/events/access";
 import { canOpenEvent, runsEvent } from "@/lib/events/rules";
 import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage, type CancelEventResult, type EditResult } from "@/lib/events/manage";
 import { lockWorkspace } from "@/lib/organizations/queries";
+import { listPaymentsWithoutBooking } from "@/lib/payments/direct";
 import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
 import { contactsFor, rememberPerson } from "@/lib/people/queries";
@@ -171,7 +172,8 @@ export const loadManageView = withErrorReporting(
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
     if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
-    return { event: details.event, spotsTaken: details.spotsTaken, attendees: await listAttendees(db, eventId) };
+    const [attendees, paymentsWithoutBooking] = await Promise.all([listAttendees(db, eventId), listPaymentsWithoutBooking(db, eventId)]);
+    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking };
   },
 );
 

@@ -83,9 +83,7 @@ function VisibilityChoice({ initial }: { initial: EventVisibility }) {
 }
 
 /**
- * How guests pay a partner's event (MED-35). While online payments are off, only an event already sold that way keeps it.
- * Keyed by the saved or sent choice where it's used, because React's form reset after an action moves the radios.
- */
+ * How guests pay a partner's event (MED-35). While online payments are off, only an event already sold that way keeps it. */
 function PaymentChoice({ chosen, onChoose, state }: { chosen: EventPayment; onChoose: (payment: EventPayment) => void; state: NewEventFormState }) {
   const locale = useLocale();
   const copy = EVENT_FORM_COPY[locale].payment;
@@ -97,7 +95,20 @@ function PaymentChoice({ chosen, onChoose, state }: { chosen: EventPayment; onCh
         const isOff = option === "online" && !canSellOnline;
         return (
           <label key={option} className="flex items-start gap-3 py-2 text-base">
-            <input type="radio" name="payment" value={option} checked={option === chosen} disabled={isOff} onChange={() => onChoose(option)} aria-describedby={`payment-${option}-hint`} className="mt-1 size-5 shrink-0 accent-clay" />
+            <input
+              // React resets the form after an action, which picks each radio's default: keep that at the choice made.
+              ref={(radio) => {
+                if (radio) radio.defaultChecked = option === chosen;
+              }}
+              type="radio"
+              name="payment"
+              value={option}
+              checked={option === chosen}
+              disabled={isOff}
+              onChange={() => onChoose(option)}
+              aria-describedby={`payment-${option}-hint`}
+              className="mt-1 size-5 shrink-0 accent-clay"
+            />
             <span className="grid gap-0.5">
               <span className="font-medium">{copy.options[option].label}</span>
               <span id={`payment-${option}-hint`} className="text-sm text-muted">
@@ -263,7 +274,7 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
         </div>
         {isPartner && price.trim() !== "" && etbToSantim(price.trim()) !== 0 ? (
           <div className="md:col-span-2">
-            <PaymentChoice key={state?.values.payment || initial?.payment} chosen={payment} onChoose={setPayment} state={state} />
+            <PaymentChoice chosen={payment} onChoose={setPayment} state={state} />
           </div>
         ) : null}
       </section>

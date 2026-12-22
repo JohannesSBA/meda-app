@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { accountIds, liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, hostMessages, organizationContacts, payments, userProfiles, type BookingStatus, type DirectPaymentRow, type EventRow, type HostMessageRow, type OrganizationContactRow } from "@/lib/db/schema";
+import { bookings, directPayments, events, hostMessages, organizationContacts, payments, userProfiles, type BookingStatus, type EventRow, type HostMessageRow, type OrganizationContactRow } from "@/lib/db/schema";
 import { lockEventActor } from "@/lib/events/access";
 import { onlinePriceSantim } from "@/lib/events/payment";
 import { runsEvent } from "@/lib/events/rules";
@@ -11,7 +11,7 @@ import type { NewEventInput } from "@/lib/events/new-event";
 import type { EventVisibility } from "@/lib/events/visibility";
 import { notify } from "@/lib/notifications/queries";
 import { guestNameSql } from "@/lib/people/queries";
-import { standingPayment } from "@/lib/payments/direct";
+import { standingPayment, type RecordedPayment } from "@/lib/payments/direct";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
 import { checkHostCanSell } from "@/lib/hosts/check";
@@ -54,7 +54,8 @@ export async function editHostedEvent(
     if (!current) return { ok: false, reason: "not-host" };
     const heldSpots = await liveSpotsTaken(tx, { eventId, now });
     const guests = await liveGuestIds(tx, { eventId, now });
-    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: heldSpots > 0, now, locale });
+    const checkouts = await tx.select({ id: payments.id }).from(payments).where(eq(payments.eventId, eventId)).limit(1);
+    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: heldSpots > 0, hasCheckouts: checkouts.length > 0, now, locale });
     if (!decision.ok) return decision;
     const payment = input.payment ?? current.payment;
     if (payment === "direct" && !current.organizationId) return { ok: false, errors: { payment: EVENT_FORM_COPY[locale ?? DEFAULT_LOCALE].errors.directPartnersOnly } };
@@ -132,7 +133,7 @@ export type Attendee = {
   /** Paid through Chapa. */
   paid: boolean;
   /** What the partner recorded as paid to it directly (MED-35). */
-  direct: Pick<DirectPaymentRow, "id" | "amountSantim" | "method"> | null;
+  direct: RecordedPayment | null;
   checkedInAt: Date | null;
 };
 

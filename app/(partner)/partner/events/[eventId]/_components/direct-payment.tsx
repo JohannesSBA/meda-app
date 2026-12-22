@@ -7,45 +7,65 @@ import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { DIRECT_PAYMENT_COPY } from "@/lib/direct-payment-copy";
 import { santimToEtb } from "@/lib/events/new-event";
-import type { Attendee } from "@/lib/events/manage";
 import { formatEtb } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/locale-context";
+import type { RecordedPayment } from "@/lib/payments/direct";
 import { DIRECT_PAYMENT_METHODS } from "@/lib/payments/direct-rules";
 
-type DirectPaymentProps = {
-  bookingId: string;
+type PaidDirectlyProps = {
   name: string;
-  /** What the whole booking costs; 0 once it's cancelled. */
+  /** What the whole booking costs; 0 once it's cancelled or gone. */
   dueSantim: number;
-  paid: Attendee["direct"];
-  markAction: (previous: ChangeBookingState, formData: FormData) => Promise<ChangeBookingState>;
+  paid: RecordedPayment;
   undoAction: () => Promise<ChangeBookingState>;
 };
 
+/** What a guest paid the partner directly, and a way to take the record back. */
+export function PaidDirectly({ name, dueSantim, paid, undoAction }: PaidDirectlyProps) {
+  const locale = useLocale();
+  const copy = DIRECT_PAYMENT_COPY[locale];
+  const [undone, submitUndo, isUndoing] = useActionState(undoAction, null);
+  const left = dueSantim - paid.amountSantim;
+  return (
+    <div className="grid w-full gap-1">
+      <p aria-live="polite" className="text-base font-medium tabular-nums">
+        {copy.paid(formatEtb(paid.amountSantim, locale), paid.method)}
+        {left > 0 ? ` ${copy.stillToPay(formatEtb(left, locale))}` : null}
+        {dueSantim === 0 ? ` ${copy.gaveBack}` : null}
+      </p>
+      <form action={submitUndo} className="grid gap-2">
+        <ActionButton type="submit" variant="quiet" disabled={isUndoing} aria-label={copy.undoFor(name)} className="justify-self-start">
+          {isUndoing ? copy.undoing : copy.undo}
+        </ActionButton>
+        <FormStatus state={undone} />
+      </form>
+    </div>
+  );
+}
+
+type DirectPaymentProps = Omit<PaidDirectlyProps, "paid"> & {
+  bookingId: string;
+  paid: RecordedPayment | null;
+  markAction: (previous: ChangeBookingState, formData: FormData) => Promise<ChangeBookingState>;
+};
+
 /** What a guest owes or paid the partner directly, with a way to record it or take it back (MED-35). */
-export function DirectPayment({ bookingId, name, dueSantim, paid, markAction, undoAction }: DirectPaymentProps) {
+export function DirectPayment({ bookingId, paid, markAction, ...booking }: DirectPaymentProps) {
+  return paid ? <PaidDirectly paid={paid} {...booking} /> : <MarkPaid bookingId={bookingId} markAction={markAction} {...booking} />;
+}
+
+/** What a guest owes the partner, and a form to record that they paid. */
+function MarkPaid({ bookingId, name, dueSantim, markAction }: Pick<DirectPaymentProps, "bookingId" | "name" | "dueSantim" | "markAction">) {
   const locale = useLocale();
   const copy = DIRECT_PAYMENT_COPY[locale];
   const [marked, submitPaid, isSaving] = useActionState(markAction, null);
-  const [undone, submitUndo, isUndoing] = useActionState(undoAction, null);
-  const left = dueSantim - (paid?.amountSantim ?? 0);
   const amountId = `amount-${bookingId}`;
   const methodId = `method-${bookingId}`;
   return (
     <div className="grid w-full gap-1">
       <p aria-live="polite" className="text-base font-medium tabular-nums">
-        {paid ? copy.paid(formatEtb(paid.amountSantim, locale), paid.method) : copy.toPay(formatEtb(dueSantim, locale))}
-        {paid && left > 0 ? ` ${copy.stillToPay(formatEtb(left, locale))}` : null}
-        {paid && dueSantim === 0 ? ` ${copy.gaveBack}` : null}
+        {copy.toPay(formatEtb(dueSantim, locale))}
       </p>
-      {paid ? (
-        <form action={submitUndo} className="grid gap-2">
-          <ActionButton type="submit" variant="quiet" disabled={isUndoing} aria-label={copy.undoFor(name)} className="justify-self-start">
-            {isUndoing ? copy.undoing : copy.undo}
-          </ActionButton>
-          <FormStatus state={undone} />
-        </form>
-      ) : (
         <details>
           <summary aria-label={copy.markPaidFor(name)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">
             {copy.markPaid}
@@ -77,7 +97,6 @@ export function DirectPayment({ bookingId, name, dueSantim, paid, markAction, un
             <FormStatus state={marked} />
           </form>
         </details>
-      )}
     </div>
   );
 }
