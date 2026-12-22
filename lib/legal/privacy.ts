@@ -26,6 +26,7 @@ export const PRIVACY: LegalDocument = {
             "Your groups and your role in them, pictures you add to a group as an organizer, and your notifications.",
             "Reports you send about an event: the reason, your note, whether you had booked it, and when.",
             "If you host paid events: which version of the host terms you accepted, and when.",
+            "If you run a partner account: which partner, your role and when you joined. For a partner's invite: the invited email address, until the invite is accepted or replaced.",
             "Your language choice.",
           ],
         },
@@ -139,7 +140,7 @@ export const PRIVACY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "We keep your information while you have an account. When you delete your account in Settings, your bookings for events that haven't started are cancelled and paid ones refunded, then your sign-in, name, picture, bookings, group memberships and notifications are deleted. Payment records stay as money records, with your name and email removed; a refund still goes back to the way you paid. Reports you sent about events stay, without your name. Events you host stay up so guests keep their bookings.",
+          text: "We keep your information while you have an account. When you delete your account in Settings, your bookings for events that haven't started are cancelled and paid ones refunded, then your sign-in, name, picture, bookings, group memberships, partner membership and notifications are deleted. If you own a partner, the partner and its deal with Meda stay. Payment records stay as money records, with your name and email removed; a refund still goes back to the way you paid. Reports you sent about events stay, without your name. Events you host stay up so guests keep their bookings.",
         },
         { kind: "pending", text: "How long payment records and error reports are kept." },
       ],

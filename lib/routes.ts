@@ -44,7 +44,17 @@ export const ADMIN_ROUTES = {
   reports: "/admin/reports",
   /** Paid events red flags sent to an admin before they go live (issue #86). */
   reviews: "/admin/reviews",
+  /** Pitches and organizations with a deal, and their owners' invites (MED-17). */
+  partners: "/admin/partners",
 } as const;
+
+/** One partner's deal and owner, for admins. */
+export function adminPartnerPath(organizationId: string): string {
+  return `${ADMIN_ROUTES.partners}/${encodeURIComponent(organizationId)}`;
+}
+
+/** The form that adds a partner. */
+export const NEW_PARTNER_PATH = `${ADMIN_ROUTES.partners}/new`;
 
 /** A group's own page. */
 export function groupPath(groupId: string): string {
@@ -86,7 +96,17 @@ export const PUBLIC_ROUTES = {
   eventSearch: "/events",
   /** Where Chapa sends people back after paying (issue #30). Public: the tx_ref is the key. */
   paymentReturn: "/payments/return",
+  /**
+   * A partner owner's invite link (MED-17). Public, so someone without an account sees what it is
+   * for before signing up; accepting it needs the invited address.
+   */
+  partnerInvite: "/partner-invite",
 } as const;
+
+/** The link emailed to a partner's owner. */
+export function partnerInvitePath(code: string): string {
+  return `${PUBLIC_ROUTES.partnerInvite}/${encodeURIComponent(code)}`;
+}
 
 export const EVENT_SEARCH_PATH = PUBLIC_ROUTES.eventSearch;
 

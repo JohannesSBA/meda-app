@@ -261,6 +261,35 @@ export const HOW_MEDA_WORKS: LegalDocument = {
       ],
     },
     {
+      id: "partners",
+      heading: "Partners",
+      status: "live",
+      blocks: [
+        {
+          kind: "p",
+          text: "Some pitches and organizations have a deal with Meda and get a partner account. They pay Meda a set fee each month or year, outside the app. Only a Meda admin can set one up; regular accounts don't change.",
+        },
+        {
+          kind: "list",
+          items: [
+            "The admin emails the partner's owner a link that works for 14 days. Only an account with that confirmed address can accept it, and only one created after the invite.",
+            "Meda records what the partner pays, the day they've paid until and admins' notes. Admins record payments by hand; Meda never charges a partner automatically.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "partner-workspace",
+      heading: "Partner workspace: what's coming",
+      status: "building",
+      blocks: [
+        {
+          kind: "p",
+          text: "Partners will get their own screens for their events, bookings and guests instead of the ones other people see. An admin will be able to pause a partner, who then can't add events or bookings but can still see everything and check in guests who already booked.",
+        },
+      ],
+    },
+    {
       id: "admins",
       heading: "Meda admins",
       status: "live",
@@ -277,6 +306,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "verify groups;",
             "review reported events: dismiss the reports, or remove the event;",
             "check paid events held before they go live: let them go live, or remove them;",
+            "set up partners, invite their owners, and record what they pay Meda (see \u201cPartners\u201d);",
             "view Meda as a person sees it, to help with a support request. A banner on every screen shows this is happening and has a button to stop. It ends by itself within an hour and can't be used on other admins. While it lasts, the admin can't pay, book, cancel bookings, add a payout account, change, message or cancel a hosted event, change the password or delete the account.",
           ],
         },

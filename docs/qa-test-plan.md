@@ -152,7 +152,21 @@ Use Chapa's test numbers (`0900123456`, OTP `12345`). Any other number fails.
 | 11.1 | Trigger a booking, payment, change, cancellation and group game | Each shows in the bell with an unread count. |
 | 11.2 | Mark one read, then all read | Count updates. |
 
-## 12. Everywhere
+## 12. Partners (admin)
+
+Turn on "Partner accounts" at `/admin/feature-flags` first.
+
+- [ ] `/admin/partners` is a "not found" page for anyone who isn't an admin, signed out too.
+- [ ] Add a partner with a fee and an owner's email. The email arrives with a link, and the partner shows "Not paid yet".
+- [ ] Adding a partner with an email that already has a Meda account is refused.
+- [ ] Open the link signed out: it names the pitch and the invited address. Create the account, enter the code, and you come back to accept.
+- [ ] Open the link while signed in as someone else: it says the invite is for another address.
+- [ ] After accepting, the admin page shows the owner, and the link no longer works for anyone else.
+- [ ] "Mark paid" moves the date one month or year. A date in the past shows "Overdue" and puts the partner at the top of the list.
+- [ ] Pause and resume show on the list, and every change is in the log at `/admin`.
+- [ ] With the flag off, partners can't be added and invites say partner accounts aren't open yet.
+
+## 13. Everywhere
 
 | # | Try | Expect |
 |---|---|---|

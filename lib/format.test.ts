@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   dayKey,
-  formatEtb,
+    formatDay,
+formatEtb,
   formatLongDate,
   formatShortDate,
   formatMonthYear,
@@ -95,5 +96,12 @@ describe("in Amharic", () => {
     expect(formatShortWeekday(saturdayAfternoon, "am")).toBe("ቅዳሜ");
     expect(formatMonthYear(saturdayAfternoon, "am")).toBe("ዲሴምበር 2026");
     expect(formatLongDate(saturdayAfternoon, "am")).toBe("19 ዲሴምበር 2026");
+  });
+});
+
+describe("formatDay", () => {
+  it("shows a calendar day as written, whatever the time zone", () => {
+    expect(formatDay("2027-01-01")).toBe("Jan 1, 2027");
+    expect(formatDay("2026-12-31", "am")).toMatch(/31.*2026|2026.*31/);
   });
 });
