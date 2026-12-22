@@ -10,12 +10,15 @@ import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { categoryName, EVENT_CATEGORIES, kindName } from "@/lib/events/categories";
 import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibility";
 import { useLocale } from "@/lib/i18n/locale-context";
+import type { MapTiles } from "@/lib/maps/tiles";
 import { NEW_EVENT_LIMITS, type NewEventField, type NewEventFormState } from "@/lib/events/new-event";
 
 const ERROR = "text-sm font-medium text-clay";
 
 type NewEventFormProps = {
   action: (previous: NewEventFormState, formData: FormData) => Promise<NewEventFormState>;
+  /** Where the location map's tiles come from. */
+  tiles: MapTiles;
   /** Today's date in Addis Ababa, the earliest the date picker offers. */
   minDate: string;
   /** Starting values, when editing an event that exists (issue #32). */
@@ -82,7 +85,7 @@ function VisibilityChoice({ initial }: { initial: EventVisibility }) {
  * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
  * server. Also the host's edit form, started from `initial`.
  */
-export function NewEventForm({ action, minDate, initial, submitLabels, group, visibility }: NewEventFormProps) {
+export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility }: NewEventFormProps) {
   const locale = useLocale();
   const copy = EVENT_FORM_COPY[locale];
   const [state, formAction, isPending] = useActionState(action, null);
@@ -150,6 +153,7 @@ export function NewEventForm({ action, minDate, initial, submitLabels, group, vi
           </div>
         </div>
         <LocationPicker
+          tiles={tiles}
           // A failed submit remounts the picker with what was typed.
           key={`${value("latitude") ?? ""},${value("longitude") ?? ""}`}
           defaultValue={{ latitude: value("latitude") ?? "", longitude: value("longitude") ?? "" }}

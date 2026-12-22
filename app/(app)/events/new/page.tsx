@@ -11,6 +11,7 @@ import { getGroupForMember } from "@/lib/groups/queries";
 import { getLocale } from "@/lib/i18n/server";
 import { sendPartnersToWorkspace } from "@/lib/organizations/workspace";
 import { PARTNER_ROUTES } from "@/lib/routes";
+import { mapTiles } from "@/lib/maps/tiles";
 import { addisAbabaDate } from "@/lib/time";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,6 +34,7 @@ async function FormWithToday({ searchParams }: { searchParams: PageProps<"/event
       {group ? <p className="text-lg font-medium">{EVENT_FORM_COPY[locale].group.intro(group.name)}</p> : null}
       <NewEventForm
         action={createEventAction}
+        tiles={mapTiles()}
         minDate={addisAbabaDate(new Date())}
         group={group?.role === "organizer" ? { id: group.id, name: group.name } : undefined}
       />

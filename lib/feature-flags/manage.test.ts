@@ -22,8 +22,10 @@ beforeEach(async () => {
   session.mockResolvedValue({ user: { id: "admin" }, impersonatedBy: null });
 });
 const change = { key: "feature_flags_demo", enabled: true, version: 0 };
+// The server listens on another address than the public one, as it does in the container.
+vi.stubEnv("APP_URL", "https://meda.test");
 function patch(body: string, origin: string | null = "https://meda.test") {
-  return new Request("https://meda.test/api/admin/feature-flags", { method: "PATCH", headers: origin ? { origin } : {}, body });
+  return new Request("http://0.0.0.0:3000/api/admin/feature-flags", { method: "PATCH", headers: origin ? { origin } : {}, body });
 }
 it("persists toggles with accurate audit history, rejects stale versions and leaves no-ops alone", async () => {
   expect(await changeFeatureFlag(change)).toEqual({ ok: true });
