@@ -1,0 +1,14 @@
+name: Set up Node and dependencies
+description: Installs the Node version Meda uses and the locked npm packages. Check out the repository first.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+
+    - name: Install
+      shell: bash
+      run: npm ci
