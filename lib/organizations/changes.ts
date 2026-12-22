@@ -52,6 +52,16 @@ export async function refusingTakenEmail<Ok, Reason extends string>(change: () =
   }
 }
 
+type SeenPartner = { adminId: string; organizationId: string; /** The partner's `updatedAt` on the admin's screen. */ seen: string; now: Date };
+
+/** Locks the partner, or says why it can't be changed: gone, or changed since the admin's page loaded. */
+async function lockSeen(tx: Database, { organizationId, seen }: SeenPartner) {
+  const organization = await lockOrganization(tx, organizationId);
+  if (!organization) return { ok: false, reason: "no-partner" } as const;
+  if (organization.updatedAt.toISOString() !== seen) return { ok: false, reason: "changed" } as const;
+  return { ok: true, organization } as const;
+}
+
 type CreatedPartner = { ok: true; organizationId: string; invite: SentInvite };
 
 export async function createPartner(
@@ -74,18 +84,20 @@ export async function createPartner(
 }
 
 type ReplacedInvite = { ok: true; invite: SentInvite };
-type InviteRefusal = EmailRefusal | "feature-disabled" | "no-partner" | "has-owner";
+type InviteRefusal = EmailRefusal | "feature-disabled" | "no-partner" | "changed" | "has-owner";
 
 /** Invites an owner, or sends a new link to replace the one waiting. The old link stops working. */
 export async function replaceOwnerInvite(
   db: Database,
-  { adminId, organizationId, email, now }: { adminId: string; organizationId: string; email: string; now: Date },
+  change: SeenPartner & { email: string },
 ): Promise<ReplacedInvite | Refused<InviteRefusal>> {
+  const { adminId, organizationId, email, now } = change;
   return refusingTakenEmail<ReplacedInvite, InviteRefusal>(() =>
     db.transaction(async (tx) => {
       if (!(await readFeatureFlag(tx, "partner_workspace"))) return { ok: false, reason: "feature-disabled" };
-      const organization = await lockOrganization(tx, organizationId);
-      if (!organization) return { ok: false, reason: "no-partner" };
+      const locked = await lockSeen(tx, change);
+      if (!locked.ok) return locked;
+      const { organization } = locked;
       const isOwner = and(eq(organizationMembers.organizationId, organizationId), eq(organizationMembers.role, "owner"));
       const owners = await tx.select({ userId: organizationMembers.userId }).from(organizationMembers).where(isOwner);
       if (owners.length > 0) return { ok: false, reason: "has-owner" };
@@ -97,20 +109,12 @@ export async function replaceOwnerInvite(
       if (!sameAddress && (await emailHasAccount(tx, email))) return { ok: false, reason: "email-used" };
       await tx.delete(organizationInvites).where(isWaiting);
       const code = await insertInvite(tx, { organizationId, email, role: "owner", firstInvitedAt: sameAddress ? waiting.createdAt : now, now });
+      // Another admin's page still shows the old invite; moving the version stops it replacing this one.
+      await tx.update(organizations).set({ updatedAt: now }).where(eq(organizations.id, organizationId));
       await recordAdminAction(tx, { adminId, action: "invite_partner_owner", targetKind: "organization", targetId: organizationId, targetLabel: organization.name, now });
       return { ok: true, invite: { email, code, organizationName: organization.name } };
     }),
   );
-}
-
-type SeenPartner = { adminId: string; organizationId: string; /** The partner's `updatedAt` on the admin's screen. */ seen: string; now: Date };
-
-/** Locks the partner, or says why it can't be changed: gone, or changed since the admin's page loaded. */
-async function lockSeen(tx: Database, { organizationId, seen }: SeenPartner) {
-  const organization = await lockOrganization(tx, organizationId);
-  if (!organization) return { ok: false, reason: "no-partner" } as const;
-  if (organization.updatedAt.toISOString() !== seen) return { ok: false, reason: "changed" } as const;
-  return { ok: true, organization } as const;
 }
 
 export type PartnerChangeResult = { ok: true } | Refused<"no-partner" | "changed">;

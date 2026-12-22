@@ -61,7 +61,7 @@ describe("partner service", () => {
     expect(reportError).toHaveBeenCalledOnce();
     if (!added.ok) return;
     sender.mockReturnValue(undefined);
-    expect(await inviteOwner({ adminId: "admin", organizationId: added.organizationId, email: INPUT.email, now: NOW })).toEqual({ ok: true, emailed: false });
+    expect(await inviteOwner({ adminId: "admin", organizationId: added.organizationId, seen: NOW.toISOString(), email: INPUT.email, now: NOW })).toEqual({ ok: true, emailed: false });
     expect((await loadPartners({ page: 1, now: NOW })).partners.items).toHaveLength(1);
   });
 
@@ -85,6 +85,6 @@ describe("partner service", () => {
     expect((await loadPartner(organizationId))?.paidUntil).toBe("2027-01-23");
     expect(await loadPartner("not-an-id")).toBeNull();
     expect(await changePartner({ adminId: "admin", organizationId: "x", seen: "", change: { kind: "pause" }, now: NOW })).toEqual({ ok: false, reason: "no-partner" });
-    expect(await inviteOwner({ adminId: "admin", organizationId: "x", email: "a@b.et", now: NOW })).toEqual({ ok: false, reason: "no-partner" });
+    expect(await inviteOwner({ adminId: "admin", organizationId: "x", seen: NOW.toISOString(), email: "a@b.et", now: NOW })).toEqual({ ok: false, reason: "no-partner" });
   });
 });

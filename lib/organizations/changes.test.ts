@@ -109,7 +109,7 @@ describe("sending the invite again", () => {
     const { organizationId, code } = await add();
     await db.insert(userProfiles).values({ userId: OWNER.id, name: "Owner", email: OWNER.email });
     const now = new Date("2027-01-20T00:00:00Z");
-    const again = await replaceOwnerInvite(db, { adminId: ADMIN, organizationId, email: OWNER.email, now });
+    const again = await replaceOwnerInvite(db, { adminId: ADMIN, organizationId, seen: NOW.toISOString(), email: OWNER.email, now });
     if (!again.ok) throw new Error(again.reason);
     expect(await acceptInvite(db, { code, user: OWNER, now })).toEqual({ ok: false, reason: "invalid" });
     expect(await acceptInvite(db, { code: again.invite.code, user: OWNER, now })).toMatchObject({ ok: true });
@@ -120,7 +120,7 @@ describe("sending the invite again", () => {
     const { organizationId, code } = await add();
     await add("second@pitch.et", { name: "Second pitch" });
     await db.insert(userProfiles).values({ userId: "sara", name: "Sara", email: "sara@example.com" });
-    const invite = (email: string) => replaceOwnerInvite(db, { adminId: ADMIN, organizationId, email, now: NOW });
+    const invite = (email: string) => replaceOwnerInvite(db, { adminId: ADMIN, organizationId, seen: NOW.toISOString(), email, now: NOW });
     expect(await invite("sara@example.com")).toEqual({ ok: false, reason: "email-used" });
     expect(await invite("second@pitch.et")).toEqual({ ok: false, reason: "email-invited" });
     expect(await findInvite(db, code)).not.toBeNull();
@@ -131,7 +131,16 @@ describe("sending the invite again", () => {
   it("is refused once the partner has an owner", async () => {
     const { organizationId, code } = await add();
     await acceptInvite(db, { code, user: OWNER, now: LATER });
-    expect(await replaceOwnerInvite(db, { adminId: ADMIN, organizationId, email: "x@pitch.et", now: LATER })).toEqual({ ok: false, reason: "has-owner" });
+    expect(await replaceOwnerInvite(db, { adminId: ADMIN, organizationId, seen: NOW.toISOString(), email: "x@pitch.et", now: LATER })).toEqual({ ok: false, reason: "has-owner" });
+  });
+
+  it("refuses a page that still shows the invite another admin replaced", async () => {
+    const { organizationId } = await add();
+    const invite = (email: string) => replaceOwnerInvite(db, { adminId: ADMIN, organizationId, seen: NOW.toISOString(), email, now: LATER });
+    const first = await invite("new@pitch.et");
+    if (!first.ok) throw new Error(first.reason);
+    expect(await invite("old@pitch.et")).toEqual({ ok: false, reason: "changed" });
+    expect((await findInvite(db, first.invite.code))?.invite.email).toBe("new@pitch.et");
   });
 });
 
