@@ -225,6 +225,13 @@
       "when": 1797981523346,
       "tag": "0031_direct_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797982882755,
+      "tag": "0032_erased_contacts",
+      "breakpoints": true
     }
   ]
 }

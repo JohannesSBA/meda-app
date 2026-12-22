@@ -809,6 +809,9 @@ export const organizationInvites = pgTable(
 
 export type OrganizationInviteRow = typeof organizationInvites.$inferSelect;
 
+/** Named so a duplicate phone number can be told apart from other errors (lib/organizations/contacts.ts). */
+export const CONTACT_PHONE_UNIQUE_INDEX = "organization_contacts_phone_idx";
+
 /**
  * A partner's own guests (MED-34): people its team books by hand, who may have no Meda account. They
  * belong to the partner, not to whoever typed them in, and nobody outside it sees them.
@@ -820,7 +823,8 @@ export const organizationContacts = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
+    /** Null once the partner erased who this was (MED-36): every other detail is then null too, and only their bookings are left. */
+    name: text("name"),
     /** With the country code and no spaces (lib/people/phone.ts), so one number is one guest. */
     phone: text("phone"),
     email: text("email"),
@@ -830,8 +834,9 @@ export const organizationContacts = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("organization_contacts_phone_idx").on(table.organizationId, table.phone),
+    uniqueIndex(CONTACT_PHONE_UNIQUE_INDEX).on(table.organizationId, table.phone),
     check("organization_contacts_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("organization_contacts_erased_whole", sql`${table.name} is not null or (${table.phone} is null and ${table.email} is null and ${table.notes} is null)`),
     check("organization_contacts_phone_format", sql`${table.phone} ~ '^\\+[0-9]{8,15}$'`),
   ],
 );

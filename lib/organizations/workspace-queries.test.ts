@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, organizations, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, listWorkspaceGuests } from "@/lib/organizations/workspace-queries";
+import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const DEAL = { dealAmountSantim: 500_000, dealPeriod: "month" } as const;
@@ -90,13 +90,5 @@ describe("what a partner's workspace lists", () => {
     const past = await list("past");
     expect(past.map((row) => row.event.title)).toEqual(["Recent", "Recent"]);
     expect(past.filter((row) => row.checkedInAt)).toHaveLength(1);
-  });
-
-  it("counts each guest once, by name, leaving out lapsed and cancelled bookings and other partners' guests", async () => {
-    const guests = await listWorkspaceGuests(db, { organizationId, page: 1, now: NOW });
-    expect(guests.items).toEqual([
-      { id: "abebe", name: "abebe", events: 1, spots: 1, arrived: 0, lastEventAt: at("21T09:00") },
-      { id: "tirunesh", name: "Tirunesh", events: 2, spots: 3, arrived: 1, lastEventAt: at("24T06:00") },
-    ]);
   });
 });

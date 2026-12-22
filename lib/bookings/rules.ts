@@ -23,6 +23,11 @@ export function isLiveBooking(booking: BookingState, now: Date): boolean {
   return booking.holdExpiresAt === null || booking.holdExpiresAt.getTime() > now.getTime();
 }
 
+/** The booking's status as people see it: a lapsed hold no longer holds spots, so it reads as cancelled. */
+export function bookingStatus(booking: BookingState, now: Date): BookingStatus {
+  return isLiveBooking(booking, now) ? booking.status : "cancelled";
+}
+
 export type BookingRefusal =
   | "payments-off"
   | "not-found"

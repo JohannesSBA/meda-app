@@ -252,6 +252,22 @@ test.describe("partners", () => {
     await page.goto("/partner/guests");
     await expect(page.getByRole("listitem").filter({ hasText: "Kebede Worku" })).toContainText("Checked in once");
 
+    // Found by phone, corrected, then erased when he asks (MED-36).
+    await page.getByRole("searchbox", { name: "Find a guest by name or phone" }).fill("0999");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByRole("heading", { name: /No guest matches/ })).toBeVisible();
+    await page.getByRole("searchbox", { name: "Find a guest by name or phone" }).fill("0911 23");
+    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("link", { name: "Kebede Worku" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kebede Worku");
+    await expect(page.getByRole("listitem").filter({ hasText: `Evening game ${tag}` })).toContainText("Checked in");
+    const guestUrl = page.url();
+    await page.getByText("Change details").click();
+    await page.getByLabel("Notes (optional)").fill("Prefers the far pitch");
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await expect(page.getByRole("paragraph").filter({ hasText: "Prefers the far pitch" })).toBeVisible();
+
     // Paused: the booking that's there can go, but nothing new can come in.
     await db.update(schema.bookings).set({ checkedInAt: null }).where(eq(schema.bookings.eventId, eventId));
     await db.update(schema.organizations).set({ pausedAt: new Date() }).where(eq(schema.organizations.id, organizationId));
@@ -261,6 +277,13 @@ test.describe("partners", () => {
     await row.getByRole("button", { name: "Cancel Kebede Worku's booking" }).click();
     await expect(page.getByText("0 of 4 spots taken")).toBeVisible();
     await expect(row.getByText("Cancelled")).toBeVisible();
+
+    await page.goto(guestUrl);
+    await page.getByText("Erase their details").click();
+    await page.getByRole("button", { name: "Erase Kebede Worku's details" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Details erased");
+    await expect(page.getByRole("listitem").filter({ hasText: `Evening game ${tag}` })).toContainText("Cancelled");
+    await expect(page.getByText("Prefers the far pitch")).toHaveCount(0);
 
     await context.close();
     await db.delete(schema.events).where(eq(schema.events.id, eventId));

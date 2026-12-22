@@ -80,6 +80,7 @@ export const HAND_BOOKINGS: readonly { event: EventKey; contact: ContactKey; spo
   { event: "arenaPickup", contact: "almaz", spots: 1, state: "confirmed" },
   { event: "arenaPast", contact: "kebede", spots: 4, state: "checked-in" },
   { event: "arenaPast", contact: "walkIn", spots: 1, state: "checked-in" },
+  { event: "arenaPast", contact: "erased", spots: 2, state: "confirmed" },
 ];
 
 /** What guests paid the arena directly for its pickup night, as its team recorded it. */

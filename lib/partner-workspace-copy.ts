@@ -55,14 +55,6 @@ const en = {
       past: { title: "No past bookings", body: "Bookings move here once their event ends." },
     },
   },
-  guests: {
-    title: "Guests",
-    intro: "Everyone who has booked with you.",
-    bookings: (count: number) => (count === 1 ? "1 booking" : `${count} bookings`),
-    arrived: (count: number) => (count === 0 ? "Never checked in" : count === 1 ? "Checked in once" : `Checked in ${count} times`),
-    lastEvent: (day: string) => `Latest event ${day}`,
-    empty: { title: "No guests yet", body: "People show here after their first booking." },
-  },
   settings: { title: "Settings" },
   deal: {
     title: "Your deal",
@@ -156,14 +148,6 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
       upcoming: { title: "እስካሁን የተያዘ ቦታ የለም", body: "አንድ ሰው በሚመጡት ዝግጅቶችዎ ላይ ቦታ ሲይዝ እዚህ ይታያል።" },
       past: { title: "ያለፈ የተያዘ ቦታ የለም", body: "ዝግጅታቸው ሲያልቅ ወደዚህ ይመጣሉ።" },
     },
-  },
-  guests: {
-    title: "እንግዶች",
-    intro: "ከእርስዎ ጋር ቦታ የያዙ ሁሉ።",
-    bookings: (count) => `${count} ጊዜ ቦታ ይዘዋል`,
-    arrived: (count) => (count === 0 ? "ገብተው አያውቁም" : `${count} ጊዜ ገብተዋል`),
-    lastEvent: (day) => `የቅርብ ዝግጅት ${day}`,
-    empty: { title: "እስካሁን እንግዶች የሉም", body: "ሰዎች ለመጀመሪያ ጊዜ ቦታ ከያዙ በኋላ እዚህ ይታያሉ።" },
   },
   settings: { title: "ቅንብሮች" },
   deal: {

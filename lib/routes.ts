@@ -44,6 +44,11 @@ export function partnerEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;
 }
 
+/** One guest of the partner: every event they booked. `guestId` is their account, or the contact the partner saved. */
+export function partnerGuestPath(guestId: string): string {
+  return `${PARTNER_ROUTES.guests}/${encodeURIComponent(guestId)}`;
+}
+
 export function partnerCheckInPath(eventId: string): string {
   return `${partnerEventPath(eventId)}/check-in`;
 }

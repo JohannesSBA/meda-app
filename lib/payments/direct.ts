@@ -32,6 +32,12 @@ export async function listPaymentsWithoutBooking(db: Database, eventId: string):
     .orderBy(asc(directPayments.createdAt), asc(directPayments.id));
 }
 
+/** What is paid for the booking in all, through Chapa or to the partner, and not given back. Needs the same joins as `bookingPaidSql`. */
+export const bookingPaidSantimSql = sql<number>`(
+  coalesce((select sum(p.amount_santim) from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid'), 0)
+  + coalesce(${directPayments.amountSantim}, 0)
+)`.mapWith(Number);
+
 export type MarkPaidResult = { ok: true } | { ok: false; reason: DirectPaymentRefusal | "not-yours" };
 
 /** Records that a guest paid the partner. Works after the event too, since some pay late. */
