@@ -24,7 +24,7 @@ export function listHref(path: string, { view = "upcoming", page = 1, day }: { v
 export function ViewLinks({ path, current, locale }: { path: string; current: WorkspaceView; locale: Locale }) {
   const copy = PARTNER_WORKSPACE_COPY[locale].views;
   return (
-    <nav aria-label={copy.label} className="flex gap-1 justify-self-start rounded-lg bg-ink/6 p-1">
+    <nav aria-label={copy.label} className="flex flex-wrap gap-1 justify-self-start rounded-lg bg-ink/6 p-1">
       {(["upcoming", "past"] as const).map((view) => (
         <Link
           key={view}

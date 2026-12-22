@@ -152,7 +152,7 @@ Use Chapa's test numbers (`0900123456`, OTP `12345`). Any other number fails.
 | 11.1 | Trigger a booking, payment, change, cancellation and group game | Each shows in the bell with an unread count. |
 | 11.2 | Mark one read, then all read | Count updates. |
 
-## 12. Partners (admin)
+## 12. Partners
 
 Turn on "Partner accounts" at `/admin/feature-flags` first.
 
@@ -165,6 +165,17 @@ Turn on "Partner accounts" at `/admin/feature-flags` first.
 - [ ] "Mark paid" moves the date one month or year. A date in the past shows "Overdue" and puts the partner at the top of the list.
 - [ ] Pause and resume show on the list, and every change is in the log at `/admin`.
 - [ ] With the flag off, partners can't be added and invites say partner accounts aren't open yet.
+
+As the partner's owner and staff:
+
+- [ ] After accepting, you land on the calendar. `/dashboard`, `/events`, `/my-events`, `/settings` and the home page all lead back to `/partner`.
+- [ ] A regular account gets a "not found" page at `/partner` and everything under it.
+- [ ] Add an event as staff. It shows on the calendar for the owner too, and its public page names the partner as the host.
+- [ ] As the owner, invite staff in Settings. The email arrives, and the link lets them join as staff. Withdraw an invite: its link stops working.
+- [ ] Staff can change, cancel, message about and check in for an event the owner added. They don't see the deal, "Getting paid" or earnings.
+- [ ] Remove a staff member while they have the workspace open: their next click gives "not found".
+- [ ] More than three events on a day show "more", which opens that day's list.
+- [ ] Pause the partner as an admin: a banner shows, "Add event" is gone, a guest can't book, and guests already booked can still be checked in.
 
 ## 13. Everywhere
 

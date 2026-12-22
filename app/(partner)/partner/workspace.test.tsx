@@ -1,0 +1,134 @@
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { WorkspaceEvent } from "@/lib/organizations/workspace-queries";
+
+const requireWorkspace = vi.fn();
+const load = { loadCalendar: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceBookings: vi.fn(), loadWorkspaceGuests: vi.fn() };
+const pathname = vi.fn(() => "/partner");
+vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, ...load }));
+vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
+vi.mock("next/navigation", () => ({ usePathname: pathname }));
+vi.mock("@/app/(partner)/partner/settings/actions", () => ({ inviteStaffAction: vi.fn(), removeStaffAction: vi.fn(), withdrawInviteAction: vi.fn() }));
+vi.mock("@/app/(app)/settings/_components/settings-sections", () => ({
+  Section: ({ title, children }: { title: string; children: React.ReactNode }) => <section aria-label={title}>{children}</section>,
+}));
+
+const { Calendar } = await import("@/app/(partner)/partner/_components/calendar");
+const { WorkspaceNav } = await import("@/app/(partner)/partner/_components/workspace-nav");
+const { EventsList } = await import("@/app/(partner)/partner/events/_components/events-list");
+const { BookingsList } = await import("@/app/(partner)/partner/bookings/_components/bookings-list");
+const { GuestsList } = await import("@/app/(partner)/partner/guests/_components/guests-list");
+const { OwnerSections } = await import("@/app/(partner)/partner/settings/_components/owner-sections");
+const { monthWeeks } = await import("@/lib/organizations/calendar");
+
+const NOW = new Date("2026-12-22T12:00:00Z");
+const PARTNER = { organizationId: "o1", organizationName: "Bole pitch", role: "owner", pausedAt: null };
+const EVENT: WorkspaceEvent = {
+  id: "e1",
+  title: "Friday 5-a-side",
+  venue: "Bole pitch",
+  startsAt: new Date("2026-12-25T13:00:00Z"),
+  durationMinutes: 90,
+  capacity: 10,
+  priceSantim: 0,
+  cancelledAt: null,
+  salesPausedAt: null,
+  reviewHeldAt: null,
+  spotsTaken: 4,
+};
+const params = (values: Record<string, string> = {}) => ({ searchParams: Promise.resolve(values) });
+const page = (items: object[], number = 1, hasNextPage = false) => ({ items, page: number, hasNextPage });
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  requireWorkspace.mockResolvedValue(PARTNER);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe("the calendar", () => {
+  it("shows the month's events with links to each, to the rest of a busy day and to other months", async () => {
+    load.loadCalendar.mockResolvedValue({ weeks: monthWeeks("2026-12"), days: new Map([["2026-12-25", { events: [EVENT], total: 6 }]]) });
+    render(await Calendar(params()));
+    expect(load.loadCalendar).toHaveBeenCalledWith({ organizationId: "o1", month: "2026-12", now: NOW });
+    expect(screen.getByRole("link", { name: /Friday 5-a-side/ })).toHaveAttribute("href", "/partner/events/e1");
+    expect(screen.getByText("4 of 10 booked")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /See every event on/ })).toHaveTextContent("5 more");
+    expect(screen.getByRole("link", { name: /See every event on/ })).toHaveAttribute("href", "/partner/events?day=2026-12-25");
+    expect(screen.getByRole("link", { name: "Next month" })).toHaveAttribute("href", "/partner?month=2027-01");
+    expect(screen.getByRole("link", { name: "Add event" })).toHaveAttribute("href", "/partner/events/new");
+    expect(screen.queryByRole("link", { name: "This month" })).not.toBeInTheDocument();
+  });
+
+  it("says an empty month is empty, and a paused partner can't add to it", async () => {
+    requireWorkspace.mockResolvedValue({ ...PARTNER, pausedAt: NOW });
+    load.loadCalendar.mockResolvedValue({ weeks: monthWeeks("2027-02"), days: new Map() });
+    render(await Calendar(params({ month: "2027-02" })));
+    expect(screen.getByText("Nothing scheduled this month.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "This month" })).toHaveAttribute("href", "/partner");
+    expect(screen.queryByRole("link", { name: "Add event" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the lists", () => {
+  it("shows events with their state, and keeps the view while paging", async () => {
+    load.loadWorkspaceEvents.mockResolvedValue(page([EVENT, { ...EVENT, id: "e2", title: "Off", cancelledAt: NOW }], 1, true));
+    render(await EventsList(params({ view: "past" })));
+    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith({ organizationId: "o1", when: { view: "past" }, page: 1, now: NOW });
+    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toContain("/partner/events?view=past&page=2");
+  });
+
+  it("shows one day picked in the calendar", async () => {
+    load.loadWorkspaceEvents.mockResolvedValue(page([]));
+    render(await EventsList(params({ day: "2026-12-25" })));
+    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ when: { day: "2026-12-25" } }));
+    expect(screen.getByText("Nothing on this day")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All events" })).toHaveAttribute("href", "/partner/events");
+  });
+
+  it("shows who booked, and counts a lapsed hold as cancelled", async () => {
+    const booking = { id: "b1", guestName: "Tirunesh", spots: 2, status: "confirmed", holdExpiresAt: null, checkedInAt: null, paid: true, event: { id: "e1", title: "Friday 5-a-side", startsAt: EVENT.startsAt } };
+    load.loadWorkspaceBookings.mockResolvedValue(page([booking, { ...booking, id: "b2", guestName: null, status: "pending", holdExpiresAt: new Date(NOW.getTime() - 1), paid: false }]));
+    render(await BookingsList(params()));
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(first).toHaveTextContent(/Tirunesh.*2 spots.*Friday 5-a-side.*Paid/);
+    expect(second).toHaveTextContent("Cancelled");
+  });
+
+  it("shows guests, and what to do past the last page", async () => {
+    load.loadWorkspaceGuests.mockResolvedValueOnce(page([{ userId: "g", name: "Haile", events: 2, spots: 3, arrived: 1, lastEventAt: EVENT.startsAt }])).mockResolvedValueOnce(page([], 9));
+    const { unmount } = render(await GuestsList(params()));
+    expect(screen.getByRole("listitem")).toHaveTextContent(/Haile.*2 bookings.*3 spots.*Checked in once/);
+    unmount();
+    render(await GuestsList(params({ page: "9" })));
+    expect(screen.getByRole("link", { name: "Go to the first page" })).toHaveAttribute("href", "/partner/guests");
+  });
+});
+
+it("marks the open section, including on an event's own page", () => {
+  pathname.mockReturnValue("/partner/events/e1");
+  render(<WorkspaceNav />);
+  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/partner", "/partner/events", "/partner/bookings", "/partner/guests", "/partner/settings"]);
+  expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Events");
+});
+
+it("shows the owner the deal and a way to remove staff, but not themselves", () => {
+  const member = { role: "staff" as const, name: "Sara", email: "sara@pitch.et", joinedAt: NOW };
+  render(
+    <OwnerSections
+      deal={{ dealAmountSantim: 500_000, dealPeriod: "month", paidUntil: "2026-12-01" }}
+      team={{ members: [{ ...member, userId: "owner", role: "owner", name: "Owner" }, { ...member, userId: "staff" }], invites: [{ id: "i1", email: "new@pitch.et", expiresAt: NOW }] }}
+      now={NOW}
+      locale="en"
+    />,
+  );
+  expect(within(screen.getByRole("region", { name: "Your deal" })).getByText(/Payment has been due since/)).toBeInTheDocument();
+  const staff = screen.getByRole("region", { name: "Staff" });
+  // Behind the closed "Remove" summary until it's opened.
+  expect(within(staff).getByText("Remove Sara")).toBeInTheDocument();
+  expect(within(staff).queryByText("Remove Owner")).not.toBeInTheDocument();
+  expect(within(staff).getByRole("button", { name: /new@pitch\.et/ })).toBeInTheDocument();
+});

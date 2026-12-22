@@ -84,7 +84,7 @@ export async function Calendar({ searchParams }: { searchParams: PageProps<"/par
           <Link href={monthHref(addMonths(month, -1))} aria-label={copy.calendar.previous} className={`${STEP} -ml-2.5`}>
             <ChevronDownIcon className="size-6 rotate-90" />
           </Link>
-          <h2 id="month" className="min-w-40 text-center text-xl font-semibold">
+          <h2 id="month" className="text-center sm:min-w-40 text-xl font-semibold">
             {formatMonthYear(start.toISOString(), locale)}
           </h2>
           <Link href={monthHref(addMonths(month, 1))} aria-label={copy.calendar.next} className={STEP}>

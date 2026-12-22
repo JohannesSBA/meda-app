@@ -10,6 +10,7 @@ import {
   isSoldOut,
   MAX_SPOTS_PER_BOOKING,
   myEventRole,
+  runsEvent,
   sortByStart,
   spotsLeft,
   type EventListing,
@@ -163,5 +164,19 @@ describe("hasStarted", () => {
     const event = { startsAt: new Date("2026-12-19T13:00:00Z") };
     expect(hasStarted(event, new Date("2026-12-19T12:59:59Z"))).toBe(false);
     expect(hasStarted(event, new Date("2026-12-19T13:00:00Z"))).toBe(true);
+  });
+});
+
+describe("runsEvent", () => {
+  it("goes by the partner for a partner's event, and by the host for any other", () => {
+    const partners = { organizerId: "owner", organizationId: "bole" };
+    expect(runsEvent(partners, { userId: "staff", organizationId: "bole" })).toBe(true);
+    expect(runsEvent(partners, { userId: "staff", organizationId: "other" })).toBe(false);
+    // Its organizer, once they left the partner.
+    expect(runsEvent(partners, { userId: "owner", organizationId: null })).toBe(false);
+    expect(runsEvent({ organizerId: "host", organizationId: null }, { userId: "host", organizationId: null })).toBe(true);
+    expect(runsEvent({ organizerId: "host", organizationId: null }, { userId: "guest", organizationId: null })).toBe(false);
+    // An event whose host deleted their account belongs to nobody.
+    expect(runsEvent({ organizerId: null, organizationId: null }, { userId: "guest", organizationId: null })).toBe(false);
   });
 });
