@@ -183,6 +183,12 @@ As the partner's owner and staff:
 - [ ] On an event, open "Add a booking" and book a guest with a name, a phone number like 0911 23 45 67 and 2 spots. They show under "Who's coming", on Bookings, Guests and the check-in list, and the calendar count goes up.
 - [ ] Asking for more spots than are left is refused and keeps what you typed. "Change" sets the spots or cancels; a guest who is checked in can't be cancelled.
 - [ ] While paused, "Add a booking" is gone and existing ones can still be cancelled.
+- [ ] With "Chapa payments" off, add an event with a price of 150. "They pay you directly" is picked and "Online on Meda" can't be. It publishes without a bank account.
+- [ ] As a guest, book it from its link. The booking is confirmed at once and the page says "Pay the organizer 150 ETB" and that the buyer guarantee doesn't cover it. The email says the same.
+- [ ] As staff, "Mark as paid" with an amount and a method. The row says so, and the guest's page says "You've paid". More than the price is refused; less shows what is still to pay. "Undo payment" brings it back to unpaid.
+- [ ] Once someone has booked, changing how guests pay is refused.
+- [ ] Only the owner sees "Paid to you directly" with the totals. Cancelling an event with money recorded tells the team to give it back.
+- [ ] A regular account's form never asks how guests pay.
 
 ## 13. Everywhere
 

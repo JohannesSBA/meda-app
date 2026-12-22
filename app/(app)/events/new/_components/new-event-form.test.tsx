@@ -5,8 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { NewEventFormState } from "@/lib/events/new-event";
 
+let canSellOnline = true;
 // These fixtures model enabled payments; flag visibility has separate coverage.
-vi.mock("@/components/feature-flags/provider", () => ({ FeatureGate: ({ children }: { children: ReactNode }) => children }));
+vi.mock("@/components/feature-flags/provider", () => ({ FeatureGate: ({ children }: { children: ReactNode }) => children, useFeature: () => canSellOnline }));
 
 // Leaflet needs a real browser layout; a stand-in map is enough here (the e2e test uses the real one).
 vi.mock("leaflet", () => {
@@ -45,6 +46,7 @@ describe("NewEventForm", () => {
         time: "18:00",
         durationMinutes: "60",
         priceEtb: "200",
+        payment: "",
         capacity: "14",
       },
     };
@@ -90,7 +92,7 @@ describe("NewEventForm", () => {
         date: "2026-12-20",
         time: "18:00",
         durationMinutes: "90",
-        priceEtb: "0",
+        payment: "online", priceEtb: "0",
         capacity: "10",
       },
       membersOnly: true,
@@ -104,7 +106,7 @@ describe("NewEventForm", () => {
   });
 
   it("offers who can see it only for a partner's event, and keeps the choice after a refused submit (MED-19)", async () => {
-    const values = { title: "", kind: "5-a-side", venue: "Bole", area: "Bole", latitude: "9", longitude: "38", date: "2026-12-20", time: "18:00", durationMinutes: "90", priceEtb: "0", capacity: "10" };
+    const values = { title: "", kind: "5-a-side", venue: "Bole", area: "Bole", latitude: "9", longitude: "38", date: "2026-12-20", time: "18:00", durationMinutes: "90", payment: "online", priceEtb: "0", capacity: "10" };
     const action = vi.fn(async (_previous: NewEventFormState, data: FormData): Promise<NewEventFormState> => ({ errors: { title: "Give the event a name." }, values, visibility: data.get("visibility") as "link" }));
     const { rerender } = render(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" />);
     expect(screen.queryByRole("group", { name: "Who can see it" })).not.toBeInTheDocument();
@@ -119,5 +121,38 @@ describe("NewEventForm", () => {
       await waitFor(() => expect(screen.getByRole("radio", { name: choice })).toBeChecked());
     }
     expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks a partner how guests pay once there's a price, starting from paying them directly (MED-35)", async () => {
+    const sent: (string | null)[] = [];
+    const action = vi.fn(async (_previous: NewEventFormState, formData: FormData): Promise<NewEventFormState> => {
+      sent.push(formData.get("payment") as string | null);
+      return { errors: {}, values: Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"] };
+    });
+    render(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" />);
+    expect(screen.queryByRole("group", { name: "How guests pay" })).toBeNull();
+    const price = screen.getByLabelText("Price per spot (ETB)");
+    await userEvent.clear(price);
+    await userEvent.type(price, "150");
+    expect(screen.getByRole("radio", { name: /^They pay you directly/ })).toBeChecked();
+    for (const choice of [/^Online on Meda/, /^They pay you directly/, /^Online on Meda/]) {
+      await userEvent.click(screen.getByRole("radio", { name: choice }));
+      await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
+      // React resets the form after an action: the choice just sent must stay picked.
+      await waitFor(() => expect(screen.getByRole("radio", { name: choice })).toBeChecked());
+    }
+    expect(sent).toEqual(["online", "direct", "online"]);
+  });
+
+  it("offers a partner only direct payment while online payments are off, and regular hosts no choice", async () => {
+    canSellOnline = false;
+    const { rerender } = render(<NewEventForm key="partner" action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" />);
+    await userEvent.type(screen.getByLabelText("Price per spot (ETB)"), "5");
+    expect(screen.getByRole("radio", { name: /^Online on Meda/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /^Online on Meda/ })).toHaveAccessibleDescription("Online payments are currently unavailable.");
+    canSellOnline = true;
+    rerender(<NewEventForm key="regular" action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" />);
+    await userEvent.type(screen.getByLabelText("Price per spot (ETB)"), "5");
+    expect(screen.queryByRole("group", { name: "How guests pay" })).toBeNull();
   });
 });

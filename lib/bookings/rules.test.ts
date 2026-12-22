@@ -7,6 +7,7 @@ const event = {
   organizationId: null,
   startsAt: new Date("2026-12-19T13:00:00Z"),
   priceSantim: 15000,
+  payment: "online" as const,
   capacity: 10,
   cancelledAt: null,
   membersOnly: false,

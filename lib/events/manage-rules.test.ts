@@ -13,6 +13,7 @@ const current = {
   startsAt: new Date("2026-12-19T13:00:00Z"),
   durationMinutes: 90,
   priceSantim: 15050,
+  payment: "online" as const,
   capacity: 10,
   cancelledAt: null,
 };
@@ -39,6 +40,12 @@ describe("decideEventEdit", () => {
     const result = decideEventEdit({ current, input: { ...same, capacity: 3, priceSantim: 100 }, heldSpots: 4, hasBookings: true, now });
     expect(result).toMatchObject({ ok: false, errors: { capacity: expect.stringContaining("4"), priceEtb: expect.any(String) } });
     expect(decideEventEdit({ current, input: { ...same, priceSantim: 100 }, heldSpots: 0, hasBookings: false, now })).toMatchObject({ ok: true });
+  });
+  it("keeps how guests pay once people booked (MED-35)", () => {
+    const direct = { ...same, payment: "direct" as const };
+    expect(decideEventEdit({ current, input: direct, heldSpots: 1, hasBookings: true, now })).toEqual({ ok: false, errors: { payment: expect.stringContaining("already booked") } });
+    expect(decideEventEdit({ current, input: direct, heldSpots: 0, hasBookings: false, now })).toMatchObject({ ok: true });
+    expect(decideEventEdit({ current: { ...current, payment: "direct" }, input: { ...same, payment: undefined }, heldSpots: 1, hasBookings: true, now })).toMatchObject({ ok: true });
   });
   it("lets a host keep a start that is minutes away, but not move it there", () => {
     const fiveMinutesBefore = new Date(current.startsAt.getTime() - 5 * 60_000);

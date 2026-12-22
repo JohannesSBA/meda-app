@@ -7,7 +7,8 @@ import { CancelEventForm } from "@/app/(app)/events/[eventId]/manage/_components
 import { MessageGuestsForm } from "@/app/(app)/events/[eventId]/manage/_components/message-guests-form";
 import { AddBookingForm } from "@/app/(partner)/partner/events/[eventId]/_components/add-booking-form";
 import { ChangeBooking } from "@/app/(partner)/partner/events/[eventId]/_components/change-booking";
-import { addBookingAction, cancelBookingAction, changeSpotsAction } from "@/app/(partner)/partner/events/[eventId]/actions";
+import { DirectPayment } from "@/app/(partner)/partner/events/[eventId]/_components/direct-payment";
+import { addBookingAction, cancelBookingAction, changeSpotsAction, markPaidAction, undoPaidAction } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
 import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app/(app)/_actions/pictures";
 import { GalleryEditor } from "@/app/(app)/_components/gallery-editor";
@@ -17,15 +18,19 @@ import { actionClassName } from "@/components/ui/action-styles";
 import { appUrl } from "@/lib/app-url";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
+import { DIRECT_PAYMENT_COPY } from "@/lib/direct-payment-copy";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
+import { onlinePriceSantim } from "@/lib/events/payment";
 import { eventFormValues } from "@/lib/events/manage-rules";
 import { hasFinished, hasStarted } from "@/lib/events/rules";
+import type { Attendee } from "@/lib/events/manage";
 import { loadManageView } from "@/lib/events/service";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import { checkInPath, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { formatEtb } from "@/lib/format";
+import { dueToPartnerSantim } from "@/lib/payments/direct-rules";
 import { loadHostEarnings } from "@/lib/payouts/service";
 import { addisAbabaDate } from "@/lib/time";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
@@ -72,6 +77,11 @@ export async function ManageScreen({
   const words = HAND_BOOKING_COPY[locale];
   const live = attendees.filter((row) => isLiveBooking(row, now));
   const hasReachableGuests = live.some((row) => row.userId !== null);
+  const directWords = DIRECT_PAYMENT_COPY[locale];
+  /** What the guest pays the partner: nothing for a booking that ended, or one paid through Chapa. */
+  const dueSantim = (row: Attendee) => (isLiveBooking(row, now) && !row.paid ? dueToPartnerSantim(event, { contactId: row.contact?.id ?? null, spots: row.spots }) : 0);
+  const receivedSantim = attendees.reduce((sum, row) => sum + (row.direct?.amountSantim ?? 0), 0);
+  const toPaySantim = attendees.reduce((sum, row) => sum + Math.max(0, dueSantim(row) - (row.direct?.amountSantim ?? 0)), 0);
   // Cancelling the event ended everyone's booking, and the ones added by hand still need a call.
   const handNote = (event.cancelledAt ? attendees : live).some((row) => row.contact) ? <p className="max-w-prose text-base font-medium">{words.tellThem}</p> : null;
 
@@ -129,23 +139,59 @@ export async function ManageScreen({
           now={now}
           locale={locale}
           renderControls={
-            canChangeBookings
+            byHand
               ? (row) => (
-                  <ChangeBooking
-                    bookingId={row.bookingId}
-                    name={row.name ?? copy.unknownName}
-                    spots={row.spots}
-                    canCancel={row.checkedInAt === null}
-                    changeAction={changeSpotsAction.bind(null, eventId, row.bookingId)}
-                    cancelAction={cancelBookingAction.bind(null, eventId, row.bookingId)}
-                  />
+                  <>
+                    {row.direct || dueSantim(row) > 0 ? (
+                      <DirectPayment
+                        // A new payment, or none, starts the form over.
+                        key={row.direct?.id ?? "unpaid"}
+                        bookingId={row.bookingId}
+                        name={row.name ?? copy.unknownName}
+                        dueSantim={dueSantim(row)}
+                        paid={row.direct}
+                        markAction={markPaidAction.bind(null, eventId, row.bookingId)}
+                        undoAction={undoPaidAction.bind(null, eventId, row.direct?.id ?? "")}
+                      />
+                    ) : null}
+                    {canChangeBookings && row.contact && isLiveBooking(row, now) ? (
+                      <ChangeBooking
+                        bookingId={row.bookingId}
+                        name={row.name ?? copy.unknownName}
+                        spots={row.spots}
+                        canCancel={row.checkedInAt === null}
+                        changeAction={changeSpotsAction.bind(null, eventId, row.bookingId)}
+                        cancelAction={cancelBookingAction.bind(null, eventId, row.bookingId)}
+                      />
+                    ) : null}
+                  </>
                 )
               : undefined
           }
         />
       </section>
 
-      {showsMoney && (event.priceSantim > 0 || money.earnings.paidSantim > 0 || money.earnings.refundsSantim > 0 || money.earnings.refundedSantim > 0) ? (
+      {showsMoney && (event.payment === "direct" || receivedSantim > 0 || toPaySantim > 0) ? (
+        <section aria-labelledby="direct-title" className="grid gap-4">
+          <h2 id="direct-title" className="text-2xl font-semibold">
+            {directWords.totals.title}
+          </h2>
+          <dl className="grid grid-cols-2 gap-x-8 gap-y-3 md:grid-cols-4">
+            {[
+              [directWords.totals.received, receivedSantim] as const,
+              [directWords.totals.toPay, toPaySantim] as const,
+            ].map(([label, santim]) => (
+              <div key={label} className="grid gap-0.5">
+                <dt className="text-sm text-muted">{label}</dt>
+                <dd className="text-xl font-semibold tabular-nums">{santim > 0 ? formatEtb(santim, locale) : directWords.totals.none}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="max-w-prose text-base text-muted">{directWords.totals.note}</p>
+        </section>
+      ) : null}
+
+      {showsMoney && (onlinePriceSantim(event) > 0 || money.earnings.paidSantim > 0 || money.earnings.refundsSantim > 0 || money.earnings.refundedSantim > 0) ? (
         <section aria-labelledby="earnings-title" className="grid gap-4">
           <h2 id="earnings-title" className="text-2xl font-semibold">
             {copy.earnings.title}
@@ -228,7 +274,8 @@ export async function ManageScreen({
           <h2 id="cancel-title" className="text-2xl font-semibold">
             {copy.cancelTitle}
           </h2>
-          <p className="max-w-prose text-base text-muted">{copy.cancelBody}</p>
+          <p className="max-w-prose text-base text-muted">{event.payment === "direct" ? directWords.cancelBody : copy.cancelBody}</p>
+          {receivedSantim > 0 ? <p className="max-w-prose text-base font-medium">{directWords.cancelGiveBack}</p> : null}
           {handNote}
           <CancelEventForm action={cancelEventAction.bind(null, eventId)} />
         </section>

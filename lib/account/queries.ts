@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { forgetAccountInLog } from "@/lib/admin/queries";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { accountBans, featureFlagChanges, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { accountBans, featureFlagChanges, bookings, directPayments, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, payments, profilePictures, userProfiles } from "@/lib/db/schema";
 import { markRefundDue } from "@/lib/payments/queries";
 
 /**
@@ -46,6 +46,9 @@ export async function deleteAccountData(db: Database, { userId, now }: { userId:
     await tx.update(hostPayouts).set({ reviewedBy: null }).where(eq(hostPayouts.reviewedBy, userId));
     // And reports an admin dismissed stay dismissed (issue #85).
     await tx.update(eventReports).set({ dismissedBy: null }).where(eq(eventReports.dismissedBy, userId));
+    // What a partner was paid stays its record, without who wrote it down or took it back (MED-35).
+    await tx.update(directPayments).set({ recordedBy: null }).where(eq(directPayments.recordedBy, userId));
+    await tx.update(directPayments).set({ undoneBy: null }).where(eq(directPayments.undoneBy, userId));
     // The admin log keeps that the account was acted on, but not their name (issue #80).
     await forgetAccountInLog(tx, userId);
     return { refundDue };

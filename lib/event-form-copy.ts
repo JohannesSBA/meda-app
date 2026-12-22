@@ -1,3 +1,4 @@
+import type { EventPayment } from "@/lib/events/payment";
 import type { EventVisibility } from "@/lib/events/visibility";
 import { defineCopies } from "@/lib/i18n/copy";
 
@@ -47,6 +48,13 @@ const event_form_copy_en = {
       public: { label: "Public", hint: "Anyone can find and book it on Meda." },
     } satisfies Record<EventVisibility, { label: string; hint: string }>,
   },
+  payment: {
+    legend: "How guests pay",
+    options: {
+      direct: { label: "They pay you directly", hint: "By cash, bank transfer or mobile money. You mark who has paid. Meda takes no fee, and can't hold or refund this money." },
+      online: { label: "Online on Meda", hint: "Guests pay with Chapa when they book. Meda takes its fee and handles refunds." },
+    } satisfies Record<EventPayment, { label: string; hint: string }>,
+  },
   submit: "Publish event",
   submitting: "Publishing…",
   errors: {
@@ -65,6 +73,8 @@ const event_form_copy_en = {
     capacityRange: (min: number, max: number) => `Spots must be a whole number from ${min} to ${max}.`,
     belowBooked: (held: number) => `People already hold ${held} spots, so there must be at least ${held}.`,
     priceLocked: "People have already booked at this price, so it can't change.",
+    paymentLocked: "People have already booked, so how they pay can't change.",
+    directPartnersOnly: "Only partner accounts can take payment directly.",
     tooLong: (max: number) => `Keep it under ${max} characters.`,
     needsHostTerms: "To sell tickets, accept Meda's host terms under Settings, Getting paid, then publish. Free events don't need them.",
     needsPayoutAccount: "To sell tickets, add the bank account you'll be paid into, under Settings, then publish. Free events don't need one.",
@@ -124,6 +134,13 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
       public: { label: "ለሁሉም ክፍት", hint: "ማንኛውም ሰው በMeda ላይ አግኝቶ ቦታ መያዝ ይችላል።" },
     },
   },
+  payment: {
+    legend: "እንግዶች እንዴት ይከፍላሉ",
+    options: {
+      direct: { label: "በቀጥታ ለእርስዎ ይከፍላሉ", hint: "በጥሬ ገንዘብ፣ በባንክ ወይም በሞባይል ገንዘብ። የከፈለውን እርስዎ ይመዘግባሉ። Meda ክፍያ አይወስድም፤ ገንዘቡንም መያዝ ወይም መመለስ አይችልም።" },
+      online: { label: "በMeda ላይ በመስመር", hint: "እንግዶች ቦታ ሲይዙ በቻፓ ይከፍላሉ። Meda የአገልግሎት ክፍያውን ይወስዳል፤ ገንዘብ መመለስንም ያስተናግዳል።" },
+    },
+  },
   submit: "ዝግጅቱን አትም",
   submitting: "በማተም ላይ…",
   errors: {
@@ -142,6 +159,8 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
     capacityRange: (min: number, max: number) => `የቦታዎች ብዛት ከ${min} እስከ ${max} ያለ ሙሉ ቁጥር መሆን አለበት።`,
     belowBooked: (held: number) => `ሰዎች አስቀድመው ${held} ቦታዎች ይዘዋል፤ ስለዚህ ቢያንስ ${held} መሆን አለበት።`,
     priceLocked: "ሰዎች በዚህ ዋጋ አስቀድመው ቦታ ይዘዋል፤ ስለዚህ ሊቀየር አይችልም።",
+    paymentLocked: "ሰዎች አስቀድመው ቦታ ስለያዙ የክፍያው መንገድ ሊቀየር አይችልም።",
+    directPartnersOnly: "ክፍያን በቀጥታ መቀበል የሚችሉት የአጋር መለያዎች ብቻ ናቸው።",
     tooLong: (max: number) => `ከ${max} ቁምፊዎች በታች ያድርጉት።`,
     needsHostTerms: "ትኬት ለመሸጥ በቅንብሮች ውስጥ «ክፍያ መቀበል» ስር የMedaን የአዘጋጅ ውሎች ይቀበሉ፣ ከዚያ ያትሙ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",
     needsPayoutAccount: "ትኬት ለመሸጥ ገንዘቡ የሚገባበትን የባንክ ሂሳብ በቅንብሮች ውስጥ ያክሉ፣ ከዚያ ያትሙ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",

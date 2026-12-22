@@ -1,9 +1,10 @@
 import { inArray, or } from "drizzle-orm";
-import { bookings as bookingsTable, events as eventsTable, payments, type NewBookingRow } from "@/lib/db/schema";
+import { bookings as bookingsTable, directPayments, events as eventsTable, payments, type NewBookingRow } from "@/lib/db/schema";
 import { EVENTS, eventId, startOf, type EventKey } from "@/lib/db/seeds/events";
 import { emailOf, PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { contactId, type ContactKey } from "@/lib/db/seeds/partners";
 import { daysFrom, isSeeded, minutesFrom, seedId, type SeedArea } from "@/lib/db/seeds/shared";
+import type { DirectPaymentMethod } from "@/lib/payments/direct-rules";
 import { TX_REF_PREFIX, type PaymentStatus, type RefundMethod } from "@/lib/payments/rules";
 import { feeSantim } from "@/lib/payouts/rules";
 
@@ -53,6 +54,9 @@ export const BOOKINGS: readonly SeedBooking[] = [
   { event: "arenaLeague", guest: "yonas", spots: 5, state: "confirmed" },
   { event: "arenaLeague", guest: "liya", spots: 2, state: "confirmed" },
   { event: "arenaTraining", guest: "marta", spots: 1, state: "confirmed" },
+  { event: "arenaPickup", guest: "yonas", spots: 2, state: "confirmed" },
+  { event: "arenaPickup", guest: "liya", spots: 1, state: "confirmed" },
+  { event: "arenaPickup", guest: "abel", spots: 1, state: "cancelled" },
   { event: "arenaPast", guest: "yonas", spots: 5, state: "checked-in" },
   { event: "arenaPast", guest: "abel", spots: 3, state: "confirmed" },
   { event: "pausedFutsal", guest: "liya", spots: 2, state: "confirmed" },
@@ -72,8 +76,20 @@ export const HAND_BOOKINGS: readonly { event: EventKey; contact: ContactKey; spo
   { event: "arenaLeague", contact: "kebede", spots: 5, state: "confirmed" },
   { event: "arenaLeague", contact: "almaz", spots: 1, state: "cancelled" },
   { event: "arenaTraining", contact: "almaz", spots: 2, state: "confirmed" },
+  { event: "arenaPickup", contact: "kebede", spots: 5, state: "confirmed" },
+  { event: "arenaPickup", contact: "almaz", spots: 1, state: "confirmed" },
   { event: "arenaPast", contact: "kebede", spots: 4, state: "checked-in" },
   { event: "arenaPast", contact: "walkIn", spots: 1, state: "checked-in" },
+];
+
+/** What guests paid the arena directly for its pickup night, as its team recorded it. */
+const DIRECT_PAYMENTS: readonly { booking: string; amountSantim: number; method: DirectPaymentMethod; undone?: true }[] = [
+  { booking: "yonas", amountSantim: 30_000, method: "cash" },
+  // Cancelled after paying: the arena still has the money.
+  { booking: "abel", amountSantim: 15_000, method: "mobile_money" },
+  // Part of what five spots cost
+  { booking: "contact:kebede", amountSantim: 50_000, method: "bank_transfer" },
+  { booking: "contact:almaz", amountSantim: 15_000, method: "cash", undone: true },
 ];
 
 function bookingId({ event, guest }: SeedBooking): string {
@@ -144,12 +160,29 @@ function paymentRow(booking: SeedBooking, status: PaymentStatus, now: Date): typ
   };
 }
 
+function directPaymentRow({ booking, amountSantim, method, undone }: (typeof DIRECT_PAYMENTS)[number], now: Date): typeof directPayments.$inferInsert {
+  const createdAt = minutesFrom(now, -90);
+  return {
+    id: seedId(`direct-payment:${booking}`),
+    eventId: eventId("arenaPickup"),
+    bookingId: seedId(`booking:arenaPickup:${booking}`),
+    amountSantim,
+    method,
+    recordedBy: PEOPLE.samuel.id,
+    createdAt,
+    ...(undone ? { undoneAt: minutesFrom(createdAt, 30), undoneBy: PEOPLE.tigist.id } : {}),
+  };
+}
+
 export const bookings: SeedArea = {
   name: "bookings",
   async clear(db) {
     // Payments outlive their event (the link is set to null), so ones made while testing a seeded event go here too.
     const seededEvents = db.select({ id: eventsTable.id }).from(eventsTable).where(isSeeded(eventsTable.id));
     await db.delete(payments).where(or(isSeeded(payments.id), inArray(payments.eventId, seededEvents)));
+    // An event with money recorded on it can't be deleted, and partners.ts deletes every event of a seeded partner.
+    const partnerEvents = db.select({ id: eventsTable.id }).from(eventsTable).where(isSeeded(eventsTable.organizationId));
+    await db.delete(directPayments).where(inArray(directPayments.eventId, partnerEvents));
     await db.delete(bookingsTable).where(isSeeded(bookingsTable.id));
   },
   async fill(db, now) {
@@ -158,5 +191,6 @@ export const bookings: SeedArea = {
       ...HAND_BOOKINGS.map((booking) => bookingRow(booking, { id: seedId(`booking:${booking.event}:contact:${booking.contact}`), contactId: contactId(booking.contact) }, now)),
     ]);
     await db.insert(payments).values(BOOKINGS.flatMap((booking) => (booking.payment ? [paymentRow(booking, booking.payment, now)] : [])));
+    await db.insert(directPayments).values(DIRECT_PAYMENTS.map((payment) => directPaymentRow(payment, now)));
   },
 };

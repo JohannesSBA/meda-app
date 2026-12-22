@@ -5,7 +5,7 @@ import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
 import { listEventsInArea, listHappeningSoon, searchEvents } from "@/lib/events/queries";
 import type { EventVisibility } from "@/lib/events/visibility";
-import { bookings, events, notifications, organizationMembers, organizations, userProfiles } from "@/lib/db/schema";
+import { bookings, events, featureFlags, notifications, organizationMembers, organizations, userProfiles } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addGalleryPicture, canEditGallery, detachGalleryPicture, setGalleryCover } from "@/lib/pictures/queries";
 
@@ -258,5 +258,38 @@ describe("who can see a partner's event (MED-19)", () => {
     expect(await book(eventId, "late")).toEqual({ ok: false, reason: "not-found" });
     await cancelEvent({ eventId, hostId: "staff", now: NOW });
     expect(await canOpen(eventId, "guest")).toBe(true);
+  });
+});
+
+describe("paying the partner directly (MED-35)", () => {
+  const paid = { ...input, priceSantim: 15_000, payment: "direct" as const };
+  const sellOnline = (enabled: boolean) => db.update(featureFlags).set({ enabled }).where(eq(featureFlags.key, "chapa_payments"));
+
+  it("publishes with Chapa off and no bank account, and books at once", async () => {
+    await sellOnline(false);
+    const result = await host("staff", { input: paid, visibility: "link" });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.inReview).toEqual([]);
+    expect(await book(result.eventId, "guest")).toMatchObject({ ok: true, status: "confirmed", holdExpiresAt: null, totalSantim: 15_000 });
+    // The same event online needs Chapa.
+    expect(await host("staff", { input: { ...paid, payment: "online" } })).toMatchObject({ ok: false, reason: "cannot-sell" });
+    await sellOnline(true);
+  });
+
+  it("is refused for a regular account, by the server and by the database", async () => {
+    expect(await host("guest", { input: paid, asPartner: false })).toEqual({ ok: false, reason: "cannot-sell", errors: { payment: "Only partner accounts can take payment directly." } });
+    const own = await host("guest", { asPartner: false });
+    if (!own.ok) throw new Error(own.reason);
+    expect(await saveEventEdit({ eventId: own.eventId, hostId: "guest", input: paid, now: NOW })).toMatchObject({ ok: false, errors: { payment: expect.any(String) } });
+    await expect(db.update(events).set({ priceSantim: 15_000, payment: "direct" }).where(eq(events.id, own.eventId))).rejects.toThrow();
+  });
+
+  it("checks the owner may sell when it moves online, and a free event has no way to pay", async () => {
+    const result = await host("staff", { input: paid });
+    if (!result.ok) throw new Error(result.reason);
+    const edit = (change: object) => saveEventEdit({ eventId: result.eventId, hostId: "staff", input: { ...paid, ...change }, now: NOW });
+    expect(await edit({ payment: "online" })).toMatchObject({ ok: false, errors: { priceEtb: expect.any(String) } });
+    expect(await edit({ priceSantim: 20_000, capacity: 40 })).toMatchObject({ ok: true, inReview: [] });
+    expect(await edit({ priceSantim: 0, payment: "online" })).toMatchObject({ ok: true });
   });
 });

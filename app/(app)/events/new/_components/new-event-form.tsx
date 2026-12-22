@@ -1,5 +1,5 @@
 "use client";
-import { FeatureGate } from "@/components/feature-flags/provider";
+import { FeatureGate, useFeature } from "@/components/feature-flags/provider";
 import { BOOKING_COPY } from "@/lib/booking-copy";
 
 import { useActionState, useState } from "react";
@@ -11,7 +11,8 @@ import { categoryName, EVENT_CATEGORIES, kindName } from "@/lib/events/categorie
 import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibility";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { MapTiles } from "@/lib/maps/tiles";
-import { NEW_EVENT_LIMITS, type NewEventField, type NewEventFormState } from "@/lib/events/new-event";
+import { EVENT_PAYMENTS, type EventPayment } from "@/lib/events/payment";
+import { etbToSantim, NEW_EVENT_LIMITS, type NewEventField, type NewEventFormState } from "@/lib/events/new-event";
 
 const ERROR = "text-sm font-medium text-clay";
 
@@ -27,7 +28,7 @@ type NewEventFormProps = {
   submitLabels?: { idle: string; pending: string };
   /** The group this is a game of, when an organizer schedules one from the group's page (issue #34). */
   group?: { id: string; name: string };
-  /** Who the event is shown to, for a partner's events only (MED-19): the choice isn't offered without it. */
+  /** Who the event is shown to, for a partner's events only (MED-19): without it, neither this nor how guests pay (MED-35) is offered. */
   visibility?: EventVisibility;
 };
 
@@ -82,6 +83,36 @@ function VisibilityChoice({ initial }: { initial: EventVisibility }) {
 }
 
 /**
+ * How guests pay a partner's event (MED-35). While online payments are off, only an event already sold that way keeps it.
+ * Keyed by the saved or sent choice where it's used, because React's form reset after an action moves the radios.
+ */
+function PaymentChoice({ chosen, onChoose, state }: { chosen: EventPayment; onChoose: (payment: EventPayment) => void; state: NewEventFormState }) {
+  const locale = useLocale();
+  const copy = EVENT_FORM_COPY[locale].payment;
+  const canSellOnline = useFeature("chapa_payments");
+  return (
+    <fieldset className="grid gap-1" {...described("payment", state, false)}>
+      <legend className={LABEL}>{copy.legend}</legend>
+      {EVENT_PAYMENTS.toReversed().map((option) => {
+        const isOff = option === "online" && !canSellOnline;
+        return (
+          <label key={option} className="flex items-start gap-3 py-2 text-base">
+            <input type="radio" name="payment" value={option} checked={option === chosen} disabled={isOff} onChange={() => onChoose(option)} aria-describedby={`payment-${option}-hint`} className="mt-1 size-5 shrink-0 accent-clay" />
+            <span className="grid gap-0.5">
+              <span className="font-medium">{copy.options[option].label}</span>
+              <span id={`payment-${option}-hint`} className="text-sm text-muted">
+                {isOff ? BOOKING_COPY[locale].paymentsUnavailable : copy.options[option].hint}
+              </span>
+            </span>
+          </label>
+        );
+      })}
+      <FieldMessage field="payment" state={state} />
+    </fieldset>
+  );
+}
+
+/**
  * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
  * server. Also the host's edit form, started from `initial`.
  */
@@ -94,6 +125,18 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
   // Lives outside the payments gate, so a price already typed is never swapped for the default (free)
   // when the gate closes; the server refuses new paid events while payments are off.
   const [price, setPrice] = useState(initial?.priceEtb ?? "0");
+  const isPartner = visibility !== undefined;
+  // A free event has no way to pay, so a partner that puts a price on one starts from paying directly.
+  const [payment, setPayment] = useState<EventPayment>(initial?.payment === "online" && initial.priceEtb !== "0" ? "online" : "direct");
+  const priceField = (
+    <>
+      <label htmlFor="priceEtb" className={LABEL}>
+        {fields.priceEtb.label}
+      </label>
+      <input id="priceEtb" name="priceEtb" type="text" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} className={`${FIELD} tabular-nums`} {...described("priceEtb", state, true)} />
+      <FieldMessage field="priceEtb" state={state} hint={fields.priceEtb.hint} />
+    </>
+  );
 
   return (
     <form action={formAction} className="grid gap-8" noValidate>
@@ -193,13 +236,13 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
 
       <section className="grid gap-5 md:grid-cols-2">
         <div className="grid content-start gap-2">
-          <FeatureGate feature="chapa_payments" fallback={<><input type="hidden" name="priceEtb" value={price} /><p className="text-base text-muted">{BOOKING_COPY[locale].paymentsUnavailable}</p></>}>
-          <label htmlFor="priceEtb" className={LABEL}>
-            {fields.priceEtb.label}
-          </label>
-          <input id="priceEtb" name="priceEtb" type="text" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} className={`${FIELD} tabular-nums`} {...described("priceEtb", state, true)} />
-          <FieldMessage field="priceEtb" state={state} hint={fields.priceEtb.hint} />
-          </FeatureGate>
+          {isPartner ? (
+            priceField
+          ) : (
+            <FeatureGate feature="chapa_payments" fallback={<><input type="hidden" name="priceEtb" value={price} /><p className="text-base text-muted">{BOOKING_COPY[locale].paymentsUnavailable}</p></>}>
+              {priceField}
+            </FeatureGate>
+          )}
         </div>
         <div className="grid content-start gap-2">
           <label htmlFor="capacity" className={LABEL}>
@@ -218,6 +261,11 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
           />
           <FieldMessage field="capacity" state={state} hint={fields.capacity.hint} />
         </div>
+        {isPartner && price.trim() !== "" && etbToSantim(price.trim()) !== 0 ? (
+          <div className="md:col-span-2">
+            <PaymentChoice key={state?.values.payment || initial?.payment} chosen={payment} onChoose={setPayment} state={state} />
+          </div>
+        ) : null}
       </section>
 
       {group ? (

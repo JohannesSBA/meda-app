@@ -84,6 +84,7 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "Payments go through Chapa, in Ethiopian birr. Meda never sees your card, bank or mobile money details.",
             "Your booking counts as paid only after Meda checks the payment with Chapa. Coming back to Meda's page alone doesn't confirm it.",
             "Chapa may add its own processing fee. That fee is Chapa's, not Meda's.",
+            "Some partners take payment themselves, in cash, by bank transfer or by mobile money. The event page says so before you book. Your booking is confirmed straight away and you pay the partner. Meda never holds this money, takes no fee from it and can't refund it, and the buyer guarantee doesn't cover it.",
           ],
         },
         {
@@ -294,6 +295,8 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "Everyone in the partner can add its events, change, cancel and message about them, see who booked, and check guests in, whoever added the event.",
             "The partner's team can also add bookings by hand, for guests who call or walk in, until the event ends. These take spots like any other booking and can't overfill the event. Meda can't message these guests, so the partner tells them about changes. Guests' own bookings stay theirs to cancel.",
             "The partner chooses who can see each event: private, link only or public. New ones start private. Only the partner, guests already booked and Meda's admins can open a private event, and nobody can book it on Meda. Anyone with the link can open and book a link-only event, which isn't in search or on the map.",
+            "For each event with a price, the partner chooses whether guests pay online on Meda or pay the partner directly. This can't change once people have booked. Other accounts can only sell online.",
+            "When guests pay directly, and for guests the partner added by hand, its team records who paid, how much and how, and can undo it. Meda keeps undone records too. If a paid booking or event is cancelled, giving the money back is up to the partner.",
             "Guests who booked before an event turned private keep their spots and can still open it, pay for spots they hold, or cancel.",
             "Only the owner sees the deal with Meda, sets up the bank account and is paid for tickets. Staff don't see earnings.",
             "Event pages name the partner as the host, not the person who added the event.",

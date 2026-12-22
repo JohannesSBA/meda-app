@@ -22,6 +22,7 @@ export async function loadListingFacts(
       and(
         eq(events.organizerId, hostId),
         gt(events.priceSantim, 0),
+        eq(events.payment, "online"),
         gt(events.createdAt, since),
         exceptEventId ? ne(events.id, exceptEventId) : undefined,
       ),

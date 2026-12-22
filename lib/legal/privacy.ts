@@ -22,6 +22,7 @@ export const PRIVACY: LegalDocument = {
             "Your picture, if you upload one, made small in your browser before it reaches us.",
             "Your bookings: which events, how many spots, when you booked, cancelled or were checked in.",
             "Payments: amount, Chapa's reference, the email the receipt went to, and whether it was paid or refunded. When you pay, you enter your card, bank or mobile money details on Chapa's page; Meda never receives them.",
+            "If you pay a partner directly, what its team records: how much, by cash, bank transfer or mobile money, when, and who recorded or undid it.",
             "Events you host, including the venue and its place on the map, pictures you add, and messages you send to guests.",
             "Your groups and your role in them, pictures you add to a group as an organizer, and your notifications.",
             "Reports you send about an event: the reason, your note, whether you had booked it, and when.",
@@ -84,6 +85,7 @@ export const PRIVACY: LegalDocument = {
             "Each event page shows a card about its host: their name and picture, the month Meda first saw them, how many of their events have finished, and how many guests were checked in at their events in total. It doesn't show who those guests were.",
             "A host sees the names of people who booked their event, how many spots each booked, whether they paid and whether they were checked in. Hosts don't see guests' email addresses.",
             "When a partner runs the event, its owner and all its staff see the same, for every event the partner has, and a list of everyone who has booked with it: how often, how many spots and how often they came. The owner also sees the names and email addresses of the staff.",
+            "What you paid a partner directly is seen by you and by that partner's owner and staff.",
             "The details a partner adds about a guest by hand are seen only by that partner's owner and staff. Other partners, hosts and guests never see them.",
             "Group members see the group's other members.",
             "When you report an event, only Meda's admins see that it was you. The host is told sales are paused, never who reported.",
@@ -143,7 +145,7 @@ export const PRIVACY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "We keep your information while you have an account. When you delete your account in Settings, your bookings for events that haven't started are cancelled and paid ones refunded, then your sign-in, name, picture, bookings, group memberships, partner membership and notifications are deleted. If you own a partner, the partner and its deal with Meda stay. Payment records stay as money records, with your name and email removed; a refund still goes back to the way you paid. Reports you sent about events stay, without your name. Events you host stay up so guests keep their bookings.",
+          text: "We keep your information while you have an account. When you delete your account in Settings, your bookings for events that haven't started are cancelled and paid ones refunded, then your sign-in, name, picture, bookings, group memberships, partner membership and notifications are deleted. If you own a partner, the partner and its deal with Meda stay. Payment records stay as money records, with your name and email removed; a refund still goes back to the way you paid. What a partner recorded about money you paid it directly stays too, without a link to you. Reports you sent about events stay, without your name. Events you host stay up so guests keep their bookings.",
         },
         {
           kind: "p",

@@ -64,14 +64,18 @@ describe("test data makes sense", () => {
   });
 
   it("charges what the spots cost, and only takes money for paid events", async () => {
-    const [events, bookings, payments] = await Promise.all([test.db.select().from(schema.events), test.db.select().from(schema.bookings), test.db.select().from(schema.payments)]);
+    const [events, bookings, payments, direct] = await Promise.all([test.db.select().from(schema.events), test.db.select().from(schema.bookings), test.db.select().from(schema.payments), test.db.select().from(schema.directPayments)]);
     const eventById = new Map(events.map((event) => [event.id, event]));
     for (const booking of bookings) {
       const event = eventById.get(booking.eventId);
       const payment = payments.find((row) => row.bookingId === booking.id);
-      expect(payment !== undefined, event?.title).toBe((event?.priceSantim ?? 0) > 0);
+      expect(payment !== undefined, event?.title).toBe(event?.payment === "online" && event.priceSantim > 0);
       if (payment) expect(payment.amountSantim).toBe(event!.priceSantim * booking.spots);
       if (payment?.status === "paid") expect(booking.status).toBe("confirmed");
+      for (const paid of direct.filter((row) => row.bookingId === booking.id)) {
+        expect(event?.payment).toBe("direct");
+        expect(paid.amountSantim).toBeLessThanOrEqual(event!.priceSantim * booking.spots);
+      }
     }
   });
 
@@ -108,7 +112,8 @@ describe("seedDatabase, run again", () => {
       await own.db.insert(schema.payments).values({ txRef: "meda-dev", bookingId: booking.id, eventId: eventId("danceWorkshop"), userId: "dev", amountSantim: 40_000, spots: 1, status: "paid" });
       await own.db.update(schema.events).set({ title: "Changed" }).where(inArray(schema.events.id, [eventId("parkYoga")]));
       // An event added in a seeded partner's workspace goes with that partner.
-      await own.db.insert(schema.events).values({ title: "Added to the arena", kind: "5-a-side", venue: "Arena", area: "Bole", latitude: 9, longitude: 38.7, startsAt: NOW, durationMinutes: 60, priceSantim: 0, capacity: 5, organizationId: partnerId("arena") });
+      const [added] = await own.db.insert(schema.events).values({ title: "Added to the arena", payment: "direct", kind: "5-a-side", venue: "Arena", area: "Bole", latitude: 9, longitude: 38.7, startsAt: NOW, durationMinutes: 60, priceSantim: 10_000, capacity: 5, organizationId: partnerId("arena") }).returning();
+      await own.db.insert(schema.directPayments).values({ eventId: added.id, amountSantim: 10_000, method: "cash" });
       const count = (await own.db.select().from(schema.events)).length;
 
       await seedDatabase(own.db, new Date("2027-02-15T09:00:00Z"));

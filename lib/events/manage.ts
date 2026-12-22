@@ -1,20 +1,23 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { accountIds, liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostMessages, organizationContacts, payments, userProfiles, type BookingStatus, type EventRow, type HostMessageRow, type OrganizationContactRow } from "@/lib/db/schema";
+import { bookings, directPayments, events, hostMessages, organizationContacts, payments, userProfiles, type BookingStatus, type DirectPaymentRow, type EventRow, type HostMessageRow, type OrganizationContactRow } from "@/lib/db/schema";
 import { lockEventActor } from "@/lib/events/access";
+import { onlinePriceSantim } from "@/lib/events/payment";
 import { runsEvent } from "@/lib/events/rules";
+import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { decideEventCancel, decideEventEdit, type EditDecision, type EditRefusal } from "@/lib/events/manage-rules";
 import type { NewEventInput } from "@/lib/events/new-event";
 import type { EventVisibility } from "@/lib/events/visibility";
 import { notify } from "@/lib/notifications/queries";
 import { guestNameSql } from "@/lib/people/queries";
+import { standingPayment } from "@/lib/payments/direct";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
 import { checkHostCanSell } from "@/lib/hosts/check";
 import { reviewEventEdit } from "@/lib/review/check";
 import type { ReviewFlag } from "@/lib/review/rules";
-import type { Locale } from "@/lib/i18n/locales";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
  * A host's changes to their own event (issue #32), each in one transaction with the event row
@@ -53,18 +56,22 @@ export async function editHostedEvent(
     const guests = await liveGuestIds(tx, { eventId, now });
     const decision = decideEventEdit({ current, input, heldSpots, hasBookings: heldSpots > 0, now, locale });
     if (!decision.ok) return decision;
+    const payment = input.payment ?? current.payment;
+    if (payment === "direct" && !current.organizationId) return { ok: false, errors: { payment: EVENT_FORM_COPY[locale ?? DEFAULT_LOCALE].errors.directPartnersOnly } };
     // More spots or a higher price puts more on sale: the host must be allowed to sell it (issue #83).
+    // So does moving from paying the partner directly to paying on Meda.
     // For a partner's event that is its owner, whoever edits it: they are the one paid.
     const sellerId = current.organizerId ?? hostId;
-    if (input.capacity > current.capacity || input.priceSantim > current.priceSantim) {
-      const errors = await checkHostCanSell(tx, { hostId: sellerId, actorId: hostId, input, exceptEventId: eventId, now, locale });
+    const priceSantim = onlinePriceSantim({ ...input, payment });
+    if (input.capacity > current.capacity || priceSantim > onlinePriceSantim(current)) {
+      const errors = await checkHostCanSell(tx, { hostId: sellerId, actorId: hostId, input: { capacity: input.capacity, priceSantim }, exceptEventId: eventId, now, locale });
       if (errors) return { ok: false, errors };
     }
 
     // Only a partner can hide its events; everyone else's stay public.
     await tx.update(events).set(current.organizationId && visibility ? { ...input, visibility } : input).where(eq(events.id, eventId));
     // A move after guests paid, or a price raised by a host Meda doesn't know yet, waits for an admin (issue #86).
-    const inReview = await reviewEventEdit(tx, { current, input, hostId: sellerId, now });
+    const inReview = await reviewEventEdit(tx, { current, input: { ...input, payment }, hostId: sellerId, now });
     if (!decision.notifyGuests) return { ok: true, notifiedGuestIds: [], inReview };
     for (const userId of guests) await notify(tx, { userId, kind: "event_changed", eventId });
     return { ok: true, notifiedGuestIds: guests, inReview };
@@ -122,7 +129,10 @@ export type Attendee = {
   spots: number;
   status: BookingStatus;
   holdExpiresAt: Date | null;
+  /** Paid through Chapa. */
   paid: boolean;
+  /** What the partner recorded as paid to it directly (MED-35). */
+  direct: Pick<DirectPaymentRow, "id" | "amountSantim" | "method"> | null;
   checkedInAt: Date | null;
 };
 
@@ -138,11 +148,13 @@ export async function listAttendees(db: Database, eventId: string): Promise<Atte
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
       paid: sql<boolean>`exists (select 1 from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid')`,
+      direct: { id: directPayments.id, amountSantim: directPayments.amountSantim, method: directPayments.method },
       checkedInAt: bookings.checkedInAt,
     })
     .from(bookings)
     .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
+    .leftJoin(directPayments, standingPayment)
     .where(eq(bookings.eventId, eventId))
     .orderBy(sql`${bookings.status} = 'cancelled'`, asc(guestNameSql), asc(bookings.createdAt));
 }
