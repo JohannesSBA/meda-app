@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
-import { assertTestDatabase, E2E_ADMIN_ID, E2E_DATABASE_URL } from "./database";
+import { E2E_ADMIN_ID, E2E_DATABASE_URL, ensureTestDatabase } from "./database";
 import { startFakeChapa } from "./fake-chapa";
 
 /**
@@ -10,28 +10,7 @@ import { startFakeChapa } from "./fake-chapa";
  * Also starts the fake Chapa (e2e/fake-chapa.ts) and returns the teardown that stops it.
  */
 export default async function globalSetup() {
-  assertTestDatabase(E2E_DATABASE_URL);
-  const target = new URL(E2E_DATABASE_URL);
-  const name = target.pathname.slice(1);
-
-  const admin = new URL(E2E_DATABASE_URL);
-  admin.pathname = "/postgres";
-  const adminClient = new Client({ connectionString: admin.toString() });
-  try {
-    await adminClient.connect();
-  } catch (error) {
-    throw new Error(
-      `End-to-end tests need Postgres at ${target.host}. Start it with \`npm run db:up\` (or set E2E_DATABASE_URL).`,
-      { cause: error },
-    );
-  }
-  try {
-    const { rowCount } = await adminClient.query("select 1 from pg_database where datname = $1", [name]);
-    // The name was checked by assertTestDatabase and is quoted as an identifier.
-    if (!rowCount) await adminClient.query(`create database "${name.replaceAll('"', '""')}"`);
-  } finally {
-    await adminClient.end();
-  }
+  await ensureTestDatabase();
 
   const client = new Client({ connectionString: E2E_DATABASE_URL });
   await client.connect();

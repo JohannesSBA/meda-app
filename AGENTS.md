@@ -20,6 +20,8 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 | Build (also type-checks) | `npm run build` (runs `scripts/build.ts`: `next build`, then emails whether it passed) |
 | Unit and integration tests | `npm test` (Vitest; `npm run test:watch` while working) |
 | End-to-end tests | `npm run db:up`, then `npm run build && npm run test:e2e` (Playwright, runs against the production build and its own `meda_e2e` database, see `e2e/database.ts`) |
+| Run the production image locally, with Postgres and Mailpit | `npm run docker:up` (http://localhost:3000; `docs/local-setup.md`, step 13) |
+| Check a built image starts and migrates safely | `docker build --tag meda-app . && npm run docker:check` |
 | Start / stop local Postgres (Docker) | `npm run db:up` / `npm run db:down` (`npm run db:reset` wipes its data) |
 | New migration after editing `lib/db/schema.ts` | `npm run db:generate` (commit the files it writes in `drizzle/`) |
 | Apply migrations | `npm run db:migrate` (needs `DATABASE_URL`) |
@@ -35,7 +37,7 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 A change is done when:
 
 1. `npm run lint` passes with zero errors **and zero warnings**. [GUESS on warnings]
-2. `npm run build` passes (CI runs both on every PR).
+2. `npm run build` passes (CI runs lint, and builds inside the Docker image, on every PR).
 3. **The change has tests, and `npm test` and `npm run test:e2e` pass.** See §14 for which kinds of test a change needs.
 4. The change was checked in the running app if it touches UI, and **the PR has screenshots of every changed screen** (see §15).
 5. No `// @ts-ignore`, `eslint-disable`, or `any` was added to get there, unless the line has a comment saying why.
@@ -173,7 +175,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 ## 12. Security and secrets
 
 - Never commit `.env*` files or secrets. Document new env vars in `.env.example`. [GUESS]
-- Only `NEXT_PUBLIC_` variables may reach the browser; never put a secret in one.
+- A setting reaches the browser only as a prop a server component passes on purpose (§17); never pass a secret.
 - Server-only modules import `server-only` so they can't be bundled into client code.
 
 ## 13. Dependencies
@@ -198,7 +200,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - **A feature that adds a table or a column adds test data for it in the same PR** (owner's rule, December 22, 2026), in the matching file of `lib/db/seeds/`, or a new file listed in its `index.ts`. `seeds.test.ts` fails when a table has no rows, a column has no value or only its default, or an allowed value never appears. A new state (a paused partner, a new payment status) gets a row someone can open and look at.
 - Server Actions and `route.ts` handlers get integration tests that call them directly; Chapa and other vendors are faked at the thin `lib/` module that wraps them (§3.2), never called for real in tests.
 - No skipped (`.skip`, `.only`) or flaky tests on `main`. If a test is flaky, fix it or remove it in the same PR and say why.
-- CI runs lint, unit and integration tests, the seeds against a real Postgres, the build, then the e2e tests on every PR. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
+- CI runs lint, unit and integration tests, the seeds against a real Postgres, builds and checks the Docker image, then runs the e2e tests against that image on every PR. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
 
 ## 15. Git and pull requests
 
@@ -237,6 +239,8 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - A server component or loader that reads the clock during prerender calls `await io()` (or reads a request API) before `new Date()`, or `cacheComponents` fails the build.
 - In Drizzle subqueries, qualify columns by hand with an alias (`b`, `mine`, `m`): Drizzle doesn't qualify columns in raw `sql` fragments, and an unqualified `event_id` silently binds to the outer table.
 - Migrations: never edit one that is on `main`. Editing an unmerged one means patching its SQL **and** its snapshot JSON (plus later snapshots), then `npx drizzle-kit generate --name check` must say "No schema changes". Every new user-keyed table is added to `deleteAccountData` in `lib/account/queries.ts` so account deletion removes it.
+- `scripts/migrate.mjs` applies migrations everywhere: `npm run db:migrate`, and the container before its server starts, one at a time under a lock. The old version keeps serving while a new one migrates, so every migration must work with both: stop using a column in one release, drop it in the next.
+- One image runs in every environment, so nothing may read a setting at build time: no `NEXT_PUBLIC_` variables. A server component reads the setting and passes it down as a prop (`mapTiles()`), under something that makes the screen render per request.
 - Account deletion never leaves a group unrun: a group the person organized alone passes to its longest-standing member.
 - Account deletion first cancels the person's live, not-checked-in bookings on events that haven't started (issue #88), with those events locked in id order before the groups, so paid ones become `refund_due`; `deleteAccountData` returns their tx_refs and both callers (Settings, admin) alert the owner with `reportRefundsOwed`.
 

@@ -3,6 +3,7 @@ import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form"
 import { addPartnerEventAction } from "@/app/(partner)/partner/events/new/actions";
 import { Screen } from "@/app/(partner)/partner/_components/screen";
 import { getLocale } from "@/lib/i18n/server";
+import { mapTiles } from "@/lib/maps/tiles";
 import { requireWorkspace } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { addisAbabaDate } from "@/lib/time";
@@ -18,7 +19,7 @@ async function AddEvent() {
   if (workspace.pausedAt) return <p className="text-lg">{PARTNER_WORKSPACE_COPY[locale].newEvent.refusals.paused}</p>;
   return (
     <div className="max-w-3xl">
-      <NewEventForm action={addPartnerEventAction} minDate={addisAbabaDate(new Date())} />
+      <NewEventForm action={addPartnerEventAction} tiles={mapTiles()} minDate={addisAbabaDate(new Date())} />
     </div>
   );
 }

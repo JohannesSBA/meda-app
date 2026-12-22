@@ -1,7 +1,6 @@
-# Local Postgres for development (issue #23). Start it with `npm run db:up`.
-# Matches the Neon project's major version (Postgres 17). Data lives in the `postgres-data`
-# volume, so it survives restarts; `npm run db:reset` wipes it.
-# The connection string for this database is in .env.example.
+# Meda on your own machine: Postgres, Mailpit and the production image (docs/local-setup.md).
+# `npm run db:up` starts only Postgres, for daily work with `npm run dev`; `npm run docker:up`
+# starts all three. Ports are only reachable from this machine; set *_PORT if one is taken.
 name: meda
 
 services:
@@ -12,7 +11,6 @@ services:
       POSTGRES_PASSWORD: meda
       POSTGRES_DB: meda_app
     ports:
-      # Only reachable from this machine. Set POSTGRES_PORT if 5432 is taken.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -21,6 +19,34 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  app:
+    build: .
+    image: meda-app
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://meda:meda@postgres:5432/meda_app
+      EMAIL_PROVIDER: mailpit
+      MAILPIT_URL: http://mailpit:8025
+      PICTURE_STORAGE: database
+      APP_URL: http://localhost:${APP_PORT:-3000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/events').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
 volumes:
   postgres-data:

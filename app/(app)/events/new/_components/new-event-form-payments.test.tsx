@@ -1,3 +1,4 @@
+import { mapTiles } from "@/lib/maps/tiles";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -23,7 +24,7 @@ async function typePriceThenRefocus(flags: object) {
   request.mockResolvedValue(Response.json(flags));
   render(
     <FeatureFlagsProvider initialFlags={{ chapa_payments: true }}>
-      <NewEventForm action={action} minDate="2026-12-18" />
+      <NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" />
     </FeatureFlagsProvider>,
   );
   const price = screen.getByLabelText("Price per spot (ETB)");

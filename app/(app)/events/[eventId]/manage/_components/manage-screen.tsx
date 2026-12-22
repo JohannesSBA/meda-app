@@ -8,6 +8,7 @@ import { MessageGuestsForm } from "@/app/(app)/events/[eventId]/manage/_componen
 import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
 import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app/(app)/_actions/pictures";
 import { GalleryEditor } from "@/app/(app)/_components/gallery-editor";
+import { mapTiles } from "@/lib/maps/tiles";
 import { actionClassName } from "@/components/ui/action-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
@@ -159,6 +160,7 @@ export async function ManageScreen({
           </div>
           <NewEventForm
             action={editEventAction.bind(null, eventId)}
+            tiles={mapTiles()}
             minDate={addisAbabaDate(now)}
             initial={eventFormValues(event)}
             submitLabels={copy.save}

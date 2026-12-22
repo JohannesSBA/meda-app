@@ -14,6 +14,8 @@ const ACCOUNT_SCREEN_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Only the Dockerfile sets this: `next start` (npm start, local e2e) needs the normal output.
+  output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
   async headers() {
     return [
       { source: "/auth/:path*", headers: ACCOUNT_SCREEN_HEADERS },

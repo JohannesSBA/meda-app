@@ -8,7 +8,7 @@ import type { MapPin } from "@/lib/events/map-pins";
 import { DEFAULT_MAP_CENTER } from "@/lib/events/new-event";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortDate, formatTime } from "@/lib/format";
 import { formatBounds, MAX_BOUNDS_SPAN_DEGREES } from "@/lib/maps/bounds";
-import { MAP_TILES } from "@/lib/maps/tiles";
+import type { MapTiles } from "@/lib/maps/tiles";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { Locale } from "@/lib/i18n/locales";
 
@@ -44,7 +44,7 @@ function pinCard(pin: MapPin, locale: Locale): HTMLElement {
  * each time the map settles after moving or the filters change (`filterQuery`, the browse filters
  * as URL params, issue #63), and cancels a request the next one makes stale.
  */
-export function EventMap({ filterQuery = "" }: { filterQuery?: string }) {
+export function EventMap({ tiles, filterQuery = "" }: { tiles: MapTiles; filterQuery?: string }) {
   const locale = useLocale();
   const copy = EVENT_SEARCH_COPY[locale].map;
   // Pin cards read the language when they open, so switching language keeps the map where it is.
@@ -54,6 +54,7 @@ export function EventMap({ filterQuery = "" }: { filterQuery?: string }) {
   }, [locale]);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
+  const tileSource = useRef(tiles);
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [locating, setLocating] = useState<"idle" | "locating" | "failed">("idle");
   // Read when loading, so new filters reload the pins without rebuilding the map or moving it.
@@ -73,7 +74,7 @@ export function EventMap({ filterQuery = "" }: { filterQuery?: string }) {
     import("leaflet").then((L) => {
       if (cancelled || !container.current) return;
       const created = L.map(container.current).setView([DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude], 13);
-      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom, referrerPolicy: MAP_TILES.referrerPolicy }).addTo(created);
+      L.tileLayer(tileSource.current.url, { attribution: tileSource.current.attribution, maxZoom: tileSource.current.maxZoom, referrerPolicy: tileSource.current.referrerPolicy }).addTo(created);
       const pins: LayerGroup = L.layerGroup().addTo(created);
       const pinIcon = (fill: string) =>
         L.divIcon({ className: `rounded-full border-2 border-paper shadow-md ${fill}`, iconSize: [20, 20], iconAnchor: [10, 10], popupAnchor: [0, -10] });

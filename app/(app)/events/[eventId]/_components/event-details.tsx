@@ -18,7 +18,7 @@ import { loadHasReported } from "@/lib/reports/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { groupPath } from "@/lib/routes";
 import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
-import { GEOAPIFY_API_KEY, TILE_REFERRER_POLICY } from "@/lib/maps/tiles";
+import { geoapifyApiKey, TILE_REFERRER_POLICY } from "@/lib/maps/tiles";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
 import { loadPictures } from "@/lib/pictures/service";
 
@@ -37,7 +37,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const iso = event.startsAt.toISOString();
   const left = spotsLeft(event.capacity, spotsTaken);
   // Geoapify's key is restricted to Meda's domains, so the picture sends the site's origin (TILE_REFERRER_POLICY).
-  const map = placeMap(event.latitude, event.longitude, GEOAPIFY_API_KEY);
+  const map = placeMap(event.latitude, event.longitude, geoapifyApiKey());
   const role = eventViewerRole(event, user?.id ?? null);
   const saved = user && role === "guest" ? await loadMyBooking(event.id, user.id) : null;
   const booking = saved && isLiveBooking(saved, now) ? saved : null;
