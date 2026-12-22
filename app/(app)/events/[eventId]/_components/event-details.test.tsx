@@ -97,6 +97,18 @@ describe("EventDetails", () => {
     expect(card.getByText("Guests checked in").nextElementSibling).toHaveTextContent("3");
   });
 
+  it("opens the host's public profile from the card, unless they have none", async () => {
+    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    const [members] = await db.insert(events).values({ ...game, membersOnly: true }).returning({ id: events.id });
+    await show(members.id);
+    expect(screen.queryByRole("link", { name: "Abebe Bikila" })).toBeNull();
+    cleanup();
+
+    const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
+    await show(id);
+    expect(screen.getByRole("link", { name: "Abebe Bikila" })).toHaveAttribute("href", "/people/host");
+  });
+
   it("tells guests when the host has no finished events yet, and links group members to the verified group", async () => {
     const [group] = await db
       .insert(groups)

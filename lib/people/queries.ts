@@ -1,6 +1,6 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { organizationContacts, userProfiles } from "@/lib/db/schema";
+import { bookings, organizationContacts, userProfiles } from "@/lib/db/schema";
 
 /**
  * Records the name `userId` goes by, so others can see it (lib/db/schema.ts, userProfiles).
@@ -50,4 +50,9 @@ export async function contactsFor(db: Database, userIds: readonly string[]): Pro
     .select({ userId: userProfiles.userId, name: userProfiles.name, email: userProfiles.email })
     .from(userProfiles)
     .where(inArray(userProfiles.userId, ids));
+}
+
+/** How many events `userId` was checked in at as a guest. */
+export async function countEventsAttended(db: Database, userId: string): Promise<number> {
+  return db.$count(bookings, and(eq(bookings.userId, userId), isNotNull(bookings.checkedInAt)));
 }

@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, organizations, profilePictures, userProfiles } from "@/lib/db/schema";
-import { finishedSql } from "@/lib/events/queries";
+import { finishedSql, publiclyHostedSql } from "@/lib/events/queries";
 import { profilePictureUrl } from "@/lib/profile/picture-rules";
 
 /** What the host card on an event page shows about the person hosting it (issue #84). */
@@ -15,6 +15,8 @@ export type HostCard = {
   eventsHosted: number;
   /** Guests checked in across all their events with an account (each spot of a checked-in booking counts). */
   guestsCheckedIn: number;
+  /** Whether they have a public profile: only people who host an event anyone can find do. */
+  hasPublicProfile: boolean;
 };
 
 /** Events that have ended and guests checked in, over the events `mine` picks. Guests a partner added by hand don't count: it could add any number (MED-34). */
@@ -40,12 +42,15 @@ export async function getHostCard(db: Database, hostId: string, now: Date): Prom
     .leftJoin(profilePictures, eq(profilePictures.userId, userProfiles.userId))
     .where(eq(userProfiles.userId, hostId));
   if (!profile) return null;
+  const [listed] = await db.select({ id: events.id }).from(events).where(publiclyHostedSql(hostId)).limit(1);
 
   return {
     name: profile.name,
     image: profile.pictureAt ? profilePictureUrl(hostId, profile.pictureAt.getTime()) : null,
     onMedaSince: profile.createdAt,
-    ...(await trackRecord(db, eq(events.organizerId, hostId), now)),
+    // A partner's events count for the partner's card, not for the person who owns it.
+    ...(await trackRecord(db, and(eq(events.organizerId, hostId), isNull(events.organizationId)) as SQL, now)),
+    hasPublicProfile: listed !== undefined,
   };
 }
 
@@ -56,5 +61,5 @@ export async function getPartnerHostCard(db: Database, organizationId: string, n
     .from(organizations)
     .where(eq(organizations.id, organizationId));
   if (!partner) return null;
-  return { name: partner.name, image: null, onMedaSince: partner.createdAt, ...(await trackRecord(db, eq(events.organizationId, organizationId), now)) };
+  return { name: partner.name, image: null, onMedaSince: partner.createdAt, ...(await trackRecord(db, eq(events.organizationId, organizationId), now)), hasPublicProfile: false };
 }
