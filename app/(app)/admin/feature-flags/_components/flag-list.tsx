@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect } from "react";
 import { changeFeatureFlagAction } from "@/app/(app)/admin/feature-flags/actions";
+import { FormStatus } from "@/app/(app)/settings/_components/form-status";
 import { ActionButton } from "@/components/ui/action-button";
 import { FLAGS_CHANGED_EVENT } from "@/components/feature-flags/provider";
 import { FEATURE_FLAGS_COPY } from "@/lib/feature-flags-copy";
@@ -26,7 +27,7 @@ function FlagToggle({ flag, feature, locale }: { flag: Flag; feature: FeatureKey
         <input type="hidden" name="enabled" value={String(!flag.enabled)} />
         <input type="hidden" name="version" value={flag.version} />
         <ActionButton type="submit" variant="quiet" disabled={pending} aria-label={`${flag.enabled ? c.disable : c.enable}: ${definition.name}`}>{pending ? c.saving : flag.enabled ? c.disable : c.enable}</ActionButton>
-        {state ? <p role={state.status === "saved" ? "status" : "alert"} className="max-w-xs text-base">{c[state.status]}</p> : null}
+        <FormStatus state={state && (state.status === "saved" ? { notice: c.saved } : { error: c[state.status] })} errorId={`flag-${feature}-error`} />
       </form>
     </li>
   );
