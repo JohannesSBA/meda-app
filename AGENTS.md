@@ -266,6 +266,7 @@ Agents start without memory of earlier work. These are the decisions and traps f
 
 **Feature flags (MED-7 onward)**
 - `lib/feature-flags/rules.ts` is the reviewed registry. Add a stable key and migration; all new flags start disabled. `registerFeatureFlags` inserts missing rows without overwriting operator choices.
+- `featureEnabled` and `loadClientFlags` read committed database state without cross-request caching. Unknown/missing flags and storage errors fail closed; caught errors are reported. Never wrap them in `use cache`.
 - `feature_flags` holds global boolean state plus monotonic versions; `feature_flag_changes` retains transactional history and anonymizes deleted actors in `deleteAccountData`.
 - Open implementation PRs ready for review (never draft), stacked on their actual dependency branch. Use the exact Linear branch for each issue; include the parent PR and merge order in descriptions.
 
