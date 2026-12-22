@@ -89,7 +89,7 @@ Vercel → Project → Settings → Environment Variables → **Production**. Ev
 | `MEDA_REPORT_PAUSE_THRESHOLD`, `MEDA_REPORTS_PER_DAY` | step 5 (optional, defaults 3 and 5) |
 | `MEDA_REVIEW_NEW_ACCOUNT_DAYS`, `MEDA_REVIEW_HIGH_PRICE_ETB`, `MEDA_REVIEW_BURST_EVENTS`, `MEDA_REVIEW_BURST_HOURS` | step 5 (optional, defaults 7, 1000, 3 and 24) |
 | `TICKET_SIGNING_SECRET` | new: `openssl rand -base64 32`. Never change it after launch: old tickets stop scanning |
-| `ADMIN_USER_IDS` | your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users). Then choose **Make admin** next to your account in Auth → Users, or banning from /admin is refused |
+| `ADMIN_USER_IDS` | not read by the running app. Set it only in the shell that runs the one-time admin bootstrap (docs/feature-flags.md, MED-6 operating procedure): your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users). Also choose **Make admin** next to your account in Auth → Users, or banning from /admin is refused |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
 | `NEXT_PUBLIC_GEOAPIFY_API_KEY` | step 6 (once #62 is merged) |
 | `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY` | step 6b (main branch's bucket and keys) |
