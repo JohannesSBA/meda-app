@@ -3,6 +3,7 @@ import type { Database } from "@/lib/db/client";
 import { bookings, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import type { BookingState } from "@/lib/bookings/rules";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
+import { partnerPausedSql } from "@/lib/organizations/paused-sql";
 
 /**
  * SQL twin of `isLiveBooking` (lib/bookings/rules.ts) for the booking table aliased `alias`:
@@ -16,10 +17,12 @@ export function liveBookingSql(alias: string, now: Date): SQL<boolean> {
 /** The fields of an event that booking decisions need. */
 export type BookableEvent = Pick<
   EventRow,
-  "id" | "organizerId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "salesPausedAt" | "reviewHeldAt"
+  "id" | "organizerId" | "organizationId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "salesPausedAt" | "reviewHeldAt"
 > & {
   /** An admin banned the host (issue #80): the event is hidden and can't be booked. */
   hostBanned?: boolean;
+  /** An admin paused the partner running it (MED-18): no new bookings. */
+  partnerPaused?: boolean;
 };
 
 /**
@@ -31,6 +34,7 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
     .select({
       id: events.id,
       organizerId: events.organizerId,
+      organizationId: events.organizationId,
       startsAt: events.startsAt,
       priceSantim: events.priceSantim,
       capacity: events.capacity,
@@ -43,6 +47,7 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
       salesPausedAt: events.salesPausedAt,
       reviewHeldAt: events.reviewHeldAt,
       hostBanned: hostBannedSql(),
+      partnerPaused: partnerPausedSql(),
     })
     .from(events)
     .where(eq(events.id, eventId))

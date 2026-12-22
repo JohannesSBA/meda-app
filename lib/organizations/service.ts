@@ -13,25 +13,25 @@ import {
   setPartnerPaused,
   type SentInvite,
 } from "@/lib/organizations/changes";
-import { ownerInviteEmail } from "@/lib/organizations/emails";
+import { inviteEmail } from "@/lib/organizations/emails";
 import type { DealInput } from "@/lib/organizations/partner-form";
 import { findInvite, findMembership, getPartner, listPartners } from "@/lib/organizations/queries";
-import { decideInvite, type InviteDecision, type InviteUser } from "@/lib/organizations/rules";
+import { decideInvite, type InviteDecision, type InviteUser, type OrganizationRole } from "@/lib/organizations/rules";
 import { partnerInvitePath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 import { isUuid } from "@/lib/uuid";
 
 /** Partner accounts for the screens and actions (MED-17). Admin functions expect `adminId` to be checked by the caller. */
 
-/** Emails the link. False when it didn't go out, so the admin can send it again; the partner is saved either way. */
-async function emailInvite(adminId: string, { email, code, organizationName }: SentInvite): Promise<boolean> {
+/** Emails the link. False when it didn't go out, so whoever invited them can send it again; the invite is saved either way. */
+export async function emailInvite(senderId: string, role: OrganizationRole, { email, code, organizationName }: SentInvite): Promise<boolean> {
   const send = appEmailSender();
   if (!send) return false;
   try {
-    await send(ownerInviteEmail({ to: email, organizationName, link: appUrl(partnerInvitePath(code)) }));
+    await send(inviteEmail({ to: email, role, organizationName, link: appUrl(partnerInvitePath(code)) }));
     return true;
   } catch (error) {
-    await reportError(error, { operation: "organizations.invite_email", userId: adminId });
+    await reportError(error, { operation: "organizations.invite_email", userId: senderId });
     return false;
   }
 }
@@ -55,7 +55,7 @@ export const addPartner = withErrorReporting(
   ({ adminId }: { adminId: string; input: DealInput & { email: string }; now: Date }) => ({ operation: "organizations.create", userId: adminId }),
   async (request: { adminId: string; input: DealInput & { email: string }; now: Date }) => {
     const result = await createPartner(getDb(), request);
-    return result.ok ? { ok: true as const, organizationId: result.organizationId, emailed: await emailInvite(request.adminId, result.invite) } : result;
+    return result.ok ? { ok: true as const, organizationId: result.organizationId, emailed: await emailInvite(request.adminId, "owner", result.invite) } : result;
   },
 );
 
@@ -66,7 +66,7 @@ export const inviteOwner = withErrorReporting(
   async (request: OwnerInvite) => {
     if (!isUuid(request.organizationId)) return { ok: false as const, reason: "no-partner" as const };
     const result = await replaceOwnerInvite(getDb(), request);
-    return result.ok ? { ok: true as const, emailed: await emailInvite(request.adminId, result.invite) } : result;
+    return result.ok ? { ok: true as const, emailed: await emailInvite(request.adminId, "owner", result.invite) } : result;
   },
 );
 
@@ -100,7 +100,7 @@ export const changePartner = withErrorReporting(
 );
 
 export type PartnerInviteView =
-  | { state: Exclude<InviteDecision, "expired">; organizationName: string; email: string }
+  | { state: Exclude<InviteDecision, "expired">; organizationName: string; email: string; role: OrganizationRole }
   | { state: "expired" | "invalid" | "closed" }
   | { state: "accepted"; organizationName: string };
 
@@ -116,7 +116,7 @@ export const loadPartnerInvite = withErrorReporting(
     if (!found) return { state: "invalid" };
     const state = decideInvite({ invite: found.invite, user, now });
     if (state === "expired") return { state };
-    return { state, organizationName: found.organizationName, email: found.invite.email };
+    return { state, organizationName: found.organizationName, email: found.invite.email, role: found.invite.role };
   },
 );
 

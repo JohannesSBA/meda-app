@@ -1,0 +1,87 @@
+import { Section } from "@/app/(app)/settings/_components/settings-sections";
+import { InviteStaffForm } from "@/app/(partner)/partner/settings/_components/invite-staff-form";
+import { TeamButton } from "@/app/(partner)/partner/settings/_components/team-button";
+import { inviteStaffAction, removeStaffAction, withdrawInviteAction } from "@/app/(partner)/partner/settings/actions";
+import { formatDay, formatEtb } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/locales";
+import type { Deal } from "@/lib/organizations/queries";
+import { dealState } from "@/lib/organizations/rules";
+import type { StaffInvite, TeamMember } from "@/lib/organizations/team";
+import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
+import { addisAbabaDate } from "@/lib/time";
+
+function DealSummary({ deal, now, locale }: { deal: Deal; now: Date; locale: Locale }) {
+  const copy = PARTNER_WORKSPACE_COPY[locale].deal;
+  const state = dealState(deal.paidUntil, addisAbabaDate(now));
+  const day = deal.paidUntil ? formatDay(deal.paidUntil, locale) : "";
+  return (
+    <>
+      <p className="text-lg font-medium tabular-nums">{copy.amountPer[deal.dealPeriod](formatEtb(deal.dealAmountSantim, locale))}</p>
+      <p className={`text-base ${state === "paid" ? "" : "font-semibold text-clay"}`}>{state === "unpaid" ? copy.unpaid : copy[state](day)}</p>
+      <p className="text-base text-muted">{copy.note}</p>
+    </>
+  );
+}
+
+function Team({ members, invites, now, locale }: { members: TeamMember[]; invites: StaffInvite[]; now: Date; locale: Locale }) {
+  const copy = PARTNER_WORKSPACE_COPY[locale].team;
+  return (
+    <>
+      <p className="text-base text-muted">{copy.intro}</p>
+      <ul className="divide-y divide-rule border-y border-rule">
+        {members.map((member) => {
+          const name = member.name ?? member.email ?? copy.unnamed;
+          return (
+            <li key={member.userId} className="grid gap-1 py-3">
+              <p className="text-lg font-medium break-words">{name}</p>
+              <p className="text-base break-words text-muted">
+                {copy.roles[member.role]}
+                {member.name && member.email ? ` · ${member.email}` : null}
+              </p>
+              {member.role === "staff" ? (
+                <details>
+                  <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.remove}</summary>
+                  <div className="grid gap-3 py-2">
+                    <p className="text-base">{copy.removeWarning(name)}</p>
+                    <TeamButton action={removeStaffAction.bind(null, member.userId)} label={copy.removeConfirm(name)} />
+                  </div>
+                </details>
+              ) : null}
+            </li>
+          );
+        })}
+        {invites.map((invite) => (
+          <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="text-lg font-medium break-words">{invite.email}</p>
+              <p className="text-base text-muted">
+                {invite.expiresAt.getTime() <= now.getTime() ? copy.expired : copy.invited(formatDay(addisAbabaDate(invite.expiresAt), locale))}
+              </p>
+            </div>
+            <TeamButton action={withdrawInviteAction.bind(null, invite.id)} label={copy.withdraw} name={copy.withdrawFor(invite.email)} />
+          </li>
+        ))}
+      </ul>
+      <InviteStaffForm action={inviteStaffAction} />
+    </>
+  );
+}
+
+type OwnerSectionsProps = { deal: Deal | null; team: { members: TeamMember[]; invites: StaffInvite[] }; now: Date; locale: Locale };
+
+/** What only the owner sees in Settings: the staff and the deal with Meda. */
+export function OwnerSections({ deal, team, now, locale }: OwnerSectionsProps) {
+  const copy = PARTNER_WORKSPACE_COPY[locale];
+  return (
+    <>
+      <Section id="settings-staff-title" title={copy.team.title}>
+        <Team {...team} now={now} locale={locale} />
+      </Section>
+      {deal ? (
+        <Section id="settings-deal-title" title={copy.deal.title}>
+          <DealSummary deal={deal} now={now} locale={locale} />
+        </Section>
+      ) : null}
+    </>
+  );
+}

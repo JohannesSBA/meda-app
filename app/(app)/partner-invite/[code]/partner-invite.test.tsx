@@ -35,7 +35,7 @@ beforeEach(() => {
 
 describe("partner invite page", () => {
   it("sends a new owner to sign up and back here", async () => {
-    await show({ state: "sign-up", organizationName: "Bole pitch", email: "owner@pitch.et" }, null);
+    await show({ state: "sign-up", role: "owner", organizationName: "Bole pitch", email: "owner@pitch.et" }, null);
     expect(screen.getByRole("heading", { name: "Run Bole pitch on Meda" })).toBeInTheDocument();
     expect(screen.getByText(/Create your account with owner@pitch\.et/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/auth/sign-up?next=%2Fpartner-invite%2Fabc");
@@ -43,12 +43,18 @@ describe("partner invite page", () => {
   });
 
   it("offers to accept only when the person can", async () => {
-    await show({ state: "ready", organizationName: "Bole pitch", email: "owner@pitch.et" });
+    await show({ state: "ready", role: "owner", organizationName: "Bole pitch", email: "owner@pitch.et" });
     expect(screen.getByRole("button", { name: "Accept invite" })).toBeEnabled();
   });
 
+  it("tells staff they join, not own", async () => {
+    await show({ state: "ready", role: "staff", organizationName: "Bole pitch", email: "owner@pitch.et" });
+    expect(screen.getByRole("heading", { name: "Join Bole pitch on Meda" })).toBeInTheDocument();
+    expect(screen.getByText(/Accept to join the staff/)).toBeInTheDocument();
+  });
+
   it.each([
-    [{ state: "accepted", organizationName: "Bole pitch" }, "You run Bole pitch"],
+    [{ state: "accepted", organizationName: "Bole pitch" }, "You're part of Bole pitch"],
     [{ state: "wrong-email", organizationName: "Bole pitch", email: "other@pitch.et" }, "This invite is for another address"],
     [{ state: "invalid" }, "This link doesn't work"],
     [{ state: "expired" }, "This invite has expired"],
@@ -62,15 +68,15 @@ describe("partner invite page", () => {
 });
 
 describe("accepting", () => {
-  it("accepts as the signed-in person and shows the page again", async () => {
+  it("accepts as the signed-in person and opens the workspace", async () => {
     acceptPartnerInvite.mockResolvedValue({ ok: true });
-    await expect(acceptPartnerInviteAction("abc")).rejects.toThrow("redirected to /partner-invite/abc");
+    await expect(acceptPartnerInviteAction("abc")).rejects.toThrow(/^redirected to \/partner$/);
     expect(acceptPartnerInvite).toHaveBeenCalledWith({ code: "abc", user: USER, now: expect.any(Date) });
   });
 
   it("says why it was refused", async () => {
     acceptPartnerInvite.mockResolvedValue({ ok: false, reason: "expired" });
-    expect(await acceptPartnerInviteAction("abc")).toEqual({ error: "This invite has expired. Ask Meda for a new one." });
+    expect(await acceptPartnerInviteAction("abc")).toEqual({ error: "This invite has expired. Ask whoever invited you for a new one." });
   });
 
   it("needs an account, and isn't done by an admin viewing as someone", async () => {

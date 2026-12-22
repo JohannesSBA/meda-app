@@ -1,0 +1,57 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const signedInUser = vi.fn();
+const hostEvent = vi.fn();
+const blocked = vi.fn();
+vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
+vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
+vi.mock("@/lib/events/service", () => ({ hostEvent }));
+vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirected to ${to}`);
+  },
+}));
+
+const { addPartnerEventAction } = await import("@/app/(partner)/partner/events/new/actions");
+
+function form(overrides: Record<string, string> = {}): FormData {
+  const data = new FormData();
+  const values = { title: "Friday 5-a-side", kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: "8.99", longitude: "38.78", date: "2099-12-19", time: "16:00", durationMinutes: "90", priceEtb: "0", capacity: "10", ...overrides };
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  signedInUser.mockResolvedValue({ id: "staff", name: "Sara" });
+  blocked.mockResolvedValue(null);
+});
+
+describe("adding an event from the workspace", () => {
+  it("adds it as the partner's and opens it there", async () => {
+    hostEvent.mockResolvedValue({ ok: true, eventId: "e1" });
+    await expect(addPartnerEventAction(null, form())).rejects.toThrow("redirected to /partner/events/e1");
+    expect(hostEvent).toHaveBeenCalledWith(expect.objectContaining({ host: { id: "staff", name: "Sara" }, asPartner: true }));
+  });
+
+  it.each([
+    ["paused", /paused this account/],
+    ["no-owner", /no owner right now/],
+    ["not-partner", /no longer part of this account/],
+  ])("keeps the form and explains %s", async (reason, message) => {
+    hostEvent.mockResolvedValue({ ok: false, reason });
+    expect(await addPartnerEventAction(null, form())).toMatchObject({ values: { title: "Friday 5-a-side" }, formError: expect.stringMatching(message) });
+  });
+
+  it("shows field errors, and stops an admin viewing as someone and a visitor", async () => {
+    expect((await addPartnerEventAction(null, form({ title: "" })))?.errors.title).toBeTruthy();
+    blocked.mockResolvedValue("Not while viewing as someone");
+    expect(await addPartnerEventAction(null, form())).toMatchObject({ formError: "Not while viewing as someone" });
+    signedInUser.mockResolvedValue(null);
+    await expect(addPartnerEventAction(null, form())).rejects.toThrow("redirected to /auth/sign-in");
+    expect(hostEvent).not.toHaveBeenCalled();
+  });
+});

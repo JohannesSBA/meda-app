@@ -1,0 +1,73 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const signedInUser = vi.fn();
+const blocked = vi.fn();
+const refresh = vi.fn();
+const team = { inviteToTeam: vi.fn(), withdrawInvite: vi.fn(), removeFromTeam: vi.fn() };
+vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
+vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
+vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
+vi.mock("@/lib/organizations/workspace", () => team);
+vi.mock("next/cache", () => ({ refresh }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirected to ${to}`);
+  },
+}));
+
+const { inviteStaffAction, removeStaffAction, withdrawInviteAction } = await import("@/app/(partner)/partner/settings/actions");
+
+function form(email: string): FormData {
+  const data = new FormData();
+  data.set("email", email);
+  return data;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  signedInUser.mockResolvedValue({ id: "owner" });
+  blocked.mockResolvedValue(null);
+});
+
+describe("managing staff", () => {
+  it("invites as the signed-in person and says whether the email went out", async () => {
+    team.inviteToTeam.mockResolvedValueOnce({ ok: true, emailed: true }).mockResolvedValueOnce({ ok: true, emailed: false });
+    expect(await inviteStaffAction(null, form(" Staff@Pitch.et "))).toEqual({ notice: "Invite sent to staff@pitch.et." });
+    expect(team.inviteToTeam).toHaveBeenCalledWith({ ownerId: "owner", email: "staff@pitch.et", now: expect.any(Date) });
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(await inviteStaffAction(null, form("staff@pitch.et"))).toEqual({ notice: expect.stringContaining("didn't go out") });
+  });
+
+  it("keeps what was typed when it's refused", async () => {
+    expect(await inviteStaffAction(null, form(""))).toEqual({ error: "Enter their email address.", email: "" });
+    expect(await inviteStaffAction(null, form("nope"))).toMatchObject({ error: expect.stringContaining("name@example.com"), email: "nope" });
+    expect(team.inviteToTeam).not.toHaveBeenCalled();
+    team.inviteToTeam.mockResolvedValue({ ok: false, reason: "not-owner" });
+    expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Only the owner can do that.", email: "a@b.et" });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("removes and withdraws as the signed-in person", async () => {
+    team.removeFromTeam.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "not-owner" });
+    team.withdrawInvite.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "not-owner" });
+    expect(await removeStaffAction("staff")).toEqual({ notice: "Removed from your staff." });
+    expect(team.removeFromTeam).toHaveBeenCalledWith({ ownerId: "owner", userId: "staff" });
+    expect(await withdrawInviteAction("i1")).toEqual({ notice: "Invite withdrawn." });
+    expect(team.withdrawInvite).toHaveBeenCalledWith({ ownerId: "owner", inviteId: "i1" });
+    expect(await removeStaffAction("staff")).toEqual({ error: "Only the owner can do that." });
+    expect(await withdrawInviteAction("i1")).toEqual({ error: "Only the owner can do that." });
+  });
+
+  it("does nothing for an admin viewing as the owner, or a visitor", async () => {
+    blocked.mockResolvedValue("Not while viewing as someone");
+    const refused = { error: "Not while viewing as someone" };
+    expect(await inviteStaffAction(null, form("a@b.et"))).toMatchObject(refused);
+    expect(await removeStaffAction("staff")).toEqual(refused);
+    expect(await withdrawInviteAction("i1")).toEqual(refused);
+    signedInUser.mockResolvedValue(null);
+    await expect(removeStaffAction("staff")).rejects.toThrow("redirected to /auth/sign-in");
+    for (const call of Object.values(team)) expect(call).not.toHaveBeenCalled();
+  });
+});

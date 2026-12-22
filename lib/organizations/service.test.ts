@@ -47,7 +47,7 @@ describe("partner service", () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: "owner@pitch.et", subject: "Set up Bole pitch on Meda" }));
     const code = sentCode();
     const view = (user: typeof OWNER | null) => loadPartnerInvite({ code, user, now: NOW });
-    expect(await view(null)).toEqual({ state: "sign-up", organizationName: "Bole pitch", email: "owner@pitch.et" });
+    expect(await view(null)).toEqual({ state: "sign-up", role: "owner", organizationName: "Bole pitch", email: "owner@pitch.et" });
     expect(await view(OWNER)).toMatchObject({ state: "ready" });
     expect(await acceptPartnerInvite({ code, user: OWNER, now: NOW })).toMatchObject({ ok: true });
     expect(await view(OWNER)).toEqual({ state: "accepted", organizationName: "Bole pitch" });

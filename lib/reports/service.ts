@@ -3,6 +3,7 @@ import { recordAdminAction } from "@/lib/admin/queries";
 import { lockEventForBooking } from "@/lib/bookings/queries";
 import { getDb } from "@/lib/db/client";
 import { logger, withErrorReporting } from "@/lib/errors";
+import { loadEventActor } from "@/lib/events/access";
 import { notify } from "@/lib/notifications/queries";
 import { notifyOwner } from "@/lib/notify-owner";
 import { rememberPerson } from "@/lib/people/queries";
@@ -69,7 +70,7 @@ export const reportEvent = withErrorReporting(
       const event = await lockEventForBooking(tx, eventId);
       const decision = decideReport({
         event,
-        userId,
+        ...(await loadEventActor(tx, userId)),
         alreadyReported: event ? await hasReported(tx, { eventId, userId }) : false,
         reportsToday: await reportsSince(tx, { userId, since: new Date(now.getTime() - DAY_MS) }),
         policy,

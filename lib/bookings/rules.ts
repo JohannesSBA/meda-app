@@ -1,5 +1,5 @@
 import type { BookingStatus, EventRow } from "@/lib/db/schema";
-import { hasStarted, MAX_SPOTS_PER_BOOKING } from "@/lib/events/rules";
+import { hasStarted, MAX_SPOTS_PER_BOOKING, runsEvent } from "@/lib/events/rules";
 
 /**
  * Booking rules (issue #29). Pure: the transaction in lib/bookings/reserve.ts feeds them what it
@@ -33,6 +33,7 @@ export type BookingRefusal =
   | "invalid-spots"
   | "not-enough-spots"
   | "sales-paused"
+  | "partner-paused"
   | "in-review";
 
 export type BookingDecision =
@@ -49,14 +50,17 @@ export function decideBooking({
   taken,
   existing,
   userId,
+  organizationId = null,
   isGroupMember = false,
   spots,
   now,
 }: {
-  event: (Pick<EventRow, "organizerId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly"> & { hostBanned?: boolean; salesPausedAt?: Date | null; reviewHeldAt?: Date | null }) | null;
+  event: (Pick<EventRow, "organizerId" | "organizationId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly"> & { hostBanned?: boolean; partnerPaused?: boolean; salesPausedAt?: Date | null; reviewHeldAt?: Date | null }) | null;
   taken: number;
   existing: BookingState | null;
   userId: string;
+  /** The partner the person belongs to, if any (MED-18). */
+  organizationId?: string | null;
   /** Whether the person belongs to the event's group; only asked about for members-only games. */
   isGroupMember?: boolean;
   spots: number;
@@ -66,11 +70,13 @@ export function decideBooking({
   if (!event || event.hostBanned) return { ok: false, reason: "not-found" };
   if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (hasStarted(event, now)) return { ok: false, reason: "started" };
-  if (event.organizerId === userId) return { ok: false, reason: "host" };
+  if (runsEvent(event, { userId, organizationId })) return { ok: false, reason: "host" };
   // Guests reported the event (issue #85): no new spots until an admin looks.
   if (event.salesPausedAt) return { ok: false, reason: "sales-paused" };
   // A red flag sent the event to an admin (issue #86): it isn't on sale until one clears it.
   if (event.reviewHeldAt) return { ok: false, reason: "in-review" };
+  // An admin paused the partner (MED-18): guests who booked keep their spots, but nobody new can.
+  if (event.partnerPaused) return { ok: false, reason: "partner-paused" };
   if (event.membersOnly && !isGroupMember) return { ok: false, reason: "members-only" };
   if (existing && isLiveBooking(existing, now)) return { ok: false, reason: "already-booked" };
   if (!Number.isInteger(spots) || spots < 1 || spots > MAX_SPOTS_PER_BOOKING) return { ok: false, reason: "invalid-spots" };

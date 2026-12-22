@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import { SettingsSections } from "@/app/(app)/settings/_components/settings-sections";
+import { Screen } from "@/app/(partner)/partner/_components/screen";
+import { OwnerSections } from "@/app/(partner)/partner/settings/_components/owner-sections";
+import { getLocale } from "@/lib/i18n/server";
+import { loadOwnerSettings, requireWorkspace } from "@/lib/organizations/workspace";
+import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const copy = PARTNER_WORKSPACE_COPY[await getLocale()];
+  return { title: copy.metaTitle(copy.settings.title), robots: { index: false } };
+}
+
+/** The deal, the staff and getting paid are loaded for the owner only, so they never reach staff. */
+async function WorkspaceSettings() {
+  const [workspace, locale] = await Promise.all([requireWorkspace(), getLocale()]);
+  if (workspace.role !== "owner") return <SettingsSections isPaid={false} />;
+  const owner = await loadOwnerSettings(workspace.organizationId);
+  return <SettingsSections first={<OwnerSections {...owner} now={new Date()} locale={locale} />} deleteNote={PARTNER_WORKSPACE_COPY[locale].deleteNote} />;
+}
+
+/** The person's own account, and for the owner also the staff, the deal and getting paid. */
+export default async function PartnerSettingsPage() {
+  const copy = PARTNER_WORKSPACE_COPY[await getLocale()];
+  return (
+    <Screen title={copy.settings.title} loading={copy.loading}>
+      <WorkspaceSettings />
+    </Screen>
+  );
+}

@@ -280,12 +280,24 @@ export const HOW_MEDA_WORKS: LegalDocument = {
     },
     {
       id: "partner-workspace",
-      heading: "Partner workspace: what's coming",
-      status: "building",
+      heading: "The partner workspace",
+      status: "live",
       blocks: [
         {
           kind: "p",
-          text: "Partners will get their own screens for their events, bookings and guests instead of the ones other people see. An admin will be able to pause a partner, who then can't add events or bookings but can still see everything and check in guests who already booked.",
+          text: "A partner's owner and staff work on their own screens: a calendar, events, bookings, guests and settings. The pages everyone else uses send them back there. Nobody outside the partner can open its workspace.",
+        },
+        {
+          kind: "list",
+          items: [
+            "The owner invites staff by email, with the same kind of link as the owner's. A partner can have up to 20 people, waiting invites included.",
+            "Everyone in the partner can add its events, change, cancel and message about them, see who booked, and check guests in, whoever added the event.",
+            "Only the owner sees the deal with Meda, sets up the bank account and is paid for tickets. Staff don't see earnings.",
+            "Event pages name the partner as the host, not the person who added the event.",
+            "The owner can remove staff at any time. They lose access right away and their account becomes a regular one. The events they added stay with the partner.",
+            "If the owner deletes their account, the partner can't add events until Meda invites a new owner, who takes over its events.",
+            "While an admin has paused a partner, it can't add events and nobody new can book them. Its people still see everything, can change or cancel events, and check in guests who already booked.",
+          ],
         },
       ],
     },

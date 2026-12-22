@@ -29,8 +29,24 @@ import { loadPictures, picturesEnabled } from "@/lib/pictures/service";
 const BACK =
   "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
-/** Loads the event for its host; anyone else gets the not-found screen. */
-export async function ManageScreen({ params }: { params: PageProps<"/events/[eventId]/manage">["params"] }) {
+type ManagePaths = { back: (eventId: string) => string; checkIn: (eventId: string) => string; settings: string };
+const HOST_PATHS: ManagePaths = { back: eventPath, checkIn: checkInPath, settings: SIGNED_IN_ROUTES.settings };
+
+/**
+ * Loads the event for whoever runs it; anyone else gets the not-found screen. The partner workspace
+ * (MED-18) shows it too, with its own `paths`, its own way back, and the money only to the owner.
+ */
+export async function ManageScreen({
+  params,
+  paths = HOST_PATHS,
+  backLabel,
+  showsMoney = true,
+}: {
+  params: Promise<{ eventId: string }>;
+  paths?: ManagePaths;
+  backLabel?: string;
+  showsMoney?: boolean;
+}) {
   const { eventId } = await params;
   const user = await getSignedInUser();
   if (!user) redirect(SIGN_IN_PATH);
@@ -40,7 +56,7 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
 
   const { event, attendees, spotsTaken } = view;
   const owner: PictureOwner = { kind: "event", id: event.id };
-  const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: user.id }), loadPictures(owner)]);
+  const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id }), loadPictures(owner)]);
   const copy = MANAGE_COPY[locale];
   const editable = !event.cancelledAt && !hasStarted(event, now);
   const hasGuests = attendees.some((row) => isLiveBooking(row, now));
@@ -48,8 +64,8 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
   return (
     <>
       <div className="grid gap-1">
-        <Link href={eventPath(eventId)} className={BACK}>
-          {copy.back}
+        <Link href={paths.back(eventId)} className={BACK}>
+          {backLabel ?? copy.back}
         </Link>
         <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
         <p className="text-lg text-muted">{event.title}</p>
@@ -69,7 +85,7 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
             <p className="text-base text-muted tabular-nums">{copy.attendeesCount(spotsTaken, event.capacity)}</p>
           </div>
           {event.cancelledAt ? null : (
-            <Link href={checkInPath(eventId)} className={actionClassName("quiet")}>
+            <Link href={paths.checkIn(eventId)} className={actionClassName("quiet")}>
               {copy.checkIn}
             </Link>
           )}
@@ -77,7 +93,7 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
         <AttendeeList attendees={attendees} now={now} locale={locale} />
       </section>
 
-      {event.priceSantim > 0 || money.earnings.paidSantim > 0 || money.earnings.refundsSantim > 0 || money.earnings.refundedSantim > 0 ? (
+      {showsMoney && (event.priceSantim > 0 || money.earnings.paidSantim > 0 || money.earnings.refundsSantim > 0 || money.earnings.refundedSantim > 0) ? (
         <section aria-labelledby="earnings-title" className="grid gap-4">
           <h2 id="earnings-title" className="text-2xl font-semibold">
             {copy.earnings.title}
@@ -101,7 +117,7 @@ export async function ManageScreen({ params }: { params: PageProps<"/events/[eve
           {money.hasPayoutAccount ? null : (
             <FeatureGate feature="chapa_payments"><div className="grid gap-2">
               <p className="max-w-prose text-base text-muted">{copy.earnings.noAccount}</p>
-              <Link href={`${SIGNED_IN_ROUTES.settings}#settings-payouts-title`} className={BACK}>
+              <Link href={`${paths.settings}#settings-payouts-title`} className={BACK}>
                 {copy.earnings.addAccount}
               </Link>
             </div></FeatureGate>

@@ -53,6 +53,13 @@ describe("UserMenu", () => {
     expect(screen.getByRole("button", { name: menu.signOut })).toBeVisible();
   });
 
+  it("leads a partner account only to its workspace (MED-18)", async () => {
+    render(<UserMenu user={user} isPartner />);
+    await userEvent.click(openButton());
+    const nav = screen.getByRole("navigation", { name: header.menuLabel });
+    expect(within(nav).getAllByRole("link").every((link) => link.getAttribute("href")?.startsWith("/partner"))).toBe(true);
+  });
+
   it("adds the admin page for admins only (issue #80)", async () => {
     render(<UserMenu user={user} isAdmin />);
     await userEvent.click(openButton());

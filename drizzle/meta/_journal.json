@@ -197,6 +197,13 @@
       "when": 1797971937190,
       "tag": "0027_partner_organizations",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797973110961,
+      "tag": "0028_event_organization",
+      "breakpoints": true
     }
   ]
 }

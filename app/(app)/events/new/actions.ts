@@ -7,7 +7,8 @@ import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { parseNewEvent, type NewEventFormState } from "@/lib/events/new-event";
 import { hostEvent } from "@/lib/events/service";
-import { eventPath } from "@/lib/routes";
+import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
+import { eventPath, partnerEventPath } from "@/lib/routes";
 import { isUuid } from "@/lib/uuid";
 
 /** The group a game is for, from the form's hidden field, when an organizer schedules one (issue #34). */
@@ -35,8 +36,9 @@ export const createEventAction = withErrorReporting(
       const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
       const membersOnly = formData.get("membersOnly") === "yes";
       if (result.reason === "cannot-sell") return { errors: result.errors, values, membersOnly };
-      return { errors: {}, values, formError: EVENT_FORM_COPY[locale].group.notOrganizer, membersOnly };
+      const formError = result.reason === "not-organizer" ? EVENT_FORM_COPY[locale].group.notOrganizer : PARTNER_WORKSPACE_COPY[locale].newEvent.refusals[result.reason];
+      return { errors: {}, values, formError, membersOnly };
     }
-    redirect(eventPath(result.eventId));
+    redirect(result.organizationId ? partnerEventPath(result.eventId) : eventPath(result.eventId));
   },
 );

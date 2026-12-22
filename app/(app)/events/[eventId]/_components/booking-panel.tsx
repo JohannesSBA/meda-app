@@ -20,6 +20,7 @@ import { formatTime } from "@/lib/format";
  * `hostBanned` when an admin banned the host (issue #80): a held booking can be cancelled, not paid.
  * `salesPaused` when guests reported the event (issue #85): no new bookings, and a hold can't be paid.
  * `inReview` when a red flag sent the event to Meda (issue #86): the same, with its own note.
+ * `partnerPaused` when an admin paused the partner running it (MED-18): no new bookings, but a hold can still be paid.
  */
 const GUARANTEE_LINK =
   "rounded-sm font-semibold text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -33,6 +34,7 @@ export function BookingPanel({
   hostBanned = false,
   salesPaused = false,
   inReview = false,
+  partnerPaused = false,
   locale = DEFAULT_LOCALE,
 }: {
   eventId: string;
@@ -43,6 +45,7 @@ export function BookingPanel({
   hostBanned?: boolean;
   salesPaused?: boolean;
   inReview?: boolean;
+  partnerPaused?: boolean;
   locale?: Locale;
 }) {
   const copy = BOOKING_COPY[locale];
@@ -59,6 +62,7 @@ export function BookingPanel({
     ) : null;
   if (!booking) {
     if (pausedNote) return <p className="text-base text-muted">{pausedNote}</p>;
+    if (partnerPaused) return <p className="text-base text-muted">{copy.refusals["partner-paused"]}</p>;
     const content = (
       <div className="grid gap-3">
         <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />

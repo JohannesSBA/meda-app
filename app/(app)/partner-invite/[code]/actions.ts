@@ -8,11 +8,11 @@ import { withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
 import { acceptPartnerInvite } from "@/lib/organizations/service";
 import { PARTNER_INVITE_COPY } from "@/lib/partner-invite-copy";
-import { partnerInvitePath } from "@/lib/routes";
+import { PARTNER_ROUTES, partnerInvitePath } from "@/lib/routes";
 
 export type AcceptInviteState = { error: string } | null;
 
-/** Accepts the invite whose code is bound as the first argument. The page then says it's done. */
+/** Accepts the invite whose code is bound as the first argument. Then their workspace opens. */
 export const acceptPartnerInviteAction = withErrorReporting(
   { operation: "organizations.accept_invite_action" },
   async (code: string): Promise<AcceptInviteState> => {
@@ -22,6 +22,6 @@ export const acceptPartnerInviteAction = withErrorReporting(
     if (blocked) return { error: blocked };
     const result = await acceptPartnerInvite({ code, user, now: new Date() });
     if (!result.ok) return { error: PARTNER_INVITE_COPY[await getLocale()].acceptErrors[result.reason] };
-    redirect(partnerInvitePath(code));
+    redirect(PARTNER_ROUTES.calendar);
   },
 );

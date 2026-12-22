@@ -2,6 +2,7 @@ import { and, asc, between, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, 
 import { bookings, events, groups, type EventRow } from "@/lib/db/schema";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import { hostBannedSql, hostNotBannedSql } from "@/lib/admin/ban-sql";
+import { partnerPausedSql } from "@/lib/organizations/paused-sql";
 import type { Database } from "@/lib/db/client";
 import { myEventRole, type MyEvent } from "@/lib/events/rules";
 import { isUuid } from "@/lib/uuid";
@@ -158,6 +159,8 @@ export type EventDetails = {
   groupVerified: boolean;
   /** Whether an admin banned the host (issue #80): the event page then shows nothing. */
   hostBanned: boolean;
+  /** Whether an admin paused the partner running it (MED-18): no new bookings. */
+  partnerPaused: boolean;
 };
 
 /** The event with this id, or null when there is none (a malformed id included). */
@@ -170,6 +173,7 @@ export async function getEventDetails(db: Database, eventId: string, now: Date):
       groupName: groups.name,
       groupVerified: sql<boolean>`coalesce(${groups.verifiedAt} is not null, false)`,
       hostBanned: hostBannedSql(),
+      partnerPaused: partnerPausedSql(),
     })
     .from(events)
     .leftJoin(groups, eq(groups.id, events.groupId))
@@ -182,14 +186,15 @@ export async function insertEvent(
   db: Database,
   {
     organizerId,
+    organizationId = null,
     input,
     group,
-  }: { organizerId: string; input: NewEventInput; group?: { id: string; membersOnly: boolean } },
+  }: { organizerId: string; /** The partner whose event it is (MED-18). */ organizationId?: string | null; input: NewEventInput; group?: { id: string; membersOnly: boolean } },
 ): Promise<string> {
   if (!organizerId) throw new Error("insertEvent needs the host's id");
   const [row] = await db
     .insert(events)
-    .values({ ...input, organizerId, groupId: group?.id ?? null, membersOnly: group?.membersOnly ?? false })
+    .values({ ...input, organizerId, organizationId, groupId: group?.id ?? null, membersOnly: group?.membersOnly ?? false })
     .returning({ id: events.id });
   return row.id;
 }

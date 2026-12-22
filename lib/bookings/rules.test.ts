@@ -4,6 +4,7 @@ import { decideBooking, decideCancel, isLiveBooking, PENDING_HOLD_MINUTES } from
 const NOW = new Date("2026-12-18T09:00:00Z");
 const event = {
   organizerId: "host",
+  organizationId: null,
   startsAt: new Date("2026-12-19T13:00:00Z"),
   priceSantim: 15000,
   capacity: 10,

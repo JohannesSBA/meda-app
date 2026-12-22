@@ -15,6 +15,9 @@ export type DealPeriod = (typeof DEAL_PERIODS)[number];
 /** How long an invite link works. Sending it again starts the count over. */
 export const INVITE_DAYS = 14;
 
+/** The most people a partner can have, counting invites not accepted yet. */
+export const TEAM_MAX = 20;
+
 export type DealState = "unpaid" | "overdue" | "paid";
 
 /** Whether the deal is paid up on `today` ("YYYY-MM-DD"). The paid-until day itself is still covered. */

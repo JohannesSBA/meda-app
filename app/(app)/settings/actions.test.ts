@@ -12,6 +12,8 @@ const acceptHostTerms = vi.fn();
 vi.mock("@/lib/hosts/service", () => ({ acceptHostTerms }));
 vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
 vi.mock("server-only", () => ({}));
+const loadMembership = vi.fn();
+vi.mock("@/lib/organizations/workspace", () => ({ loadMembership }));
 vi.mock("@/lib/payouts/service", () => ({ addPayoutAccount }));
 vi.mock("@/lib/people/queries", () => ({ rememberPerson }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
@@ -45,6 +47,7 @@ function form(values: Record<string, string>): FormData {
 beforeEach(() => {
   viewing.by = null;
   vi.clearAllMocks();
+  loadMembership.mockResolvedValue(null);
   signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe", email: "abebe@example.com" });
   for (const fn of Object.values(account)) fn.mockResolvedValue({ ok: true });
   deleteAccountData.mockResolvedValue({ refundDue: [] });
@@ -155,6 +158,15 @@ describe("addPayoutAccountAction", () => {
     expect(await addPayoutAccountAction(null, form(details))).toEqual({ notice: "Bank account saved. Your share of new payments goes there." });
     expect(addPayoutAccount).toHaveBeenCalledWith({ host: { id: "user-me", name: "Abebe" }, raw: details, now: expect.any(Date) });
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("refuses a partner's staff, because only its owner is paid", async () => {
+    loadMembership.mockResolvedValue({ role: "staff" });
+    expect(await addPayoutAccountAction(null, form(details))).toEqual({ error: expect.stringContaining("owner") });
+    expect(addPayoutAccount).not.toHaveBeenCalled();
+    loadMembership.mockResolvedValue({ role: "owner" });
+    addPayoutAccount.mockResolvedValue({ ok: true });
+    expect(await addPayoutAccountAction(null, form(details))).toMatchObject({ notice: expect.any(String) });
   });
 
   it("explains each wrong field and never echoes the account number", async () => {

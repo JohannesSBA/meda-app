@@ -16,6 +16,8 @@ const groupForMember = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("@/lib/groups/queries", () => ({ getGroupForMember: (_db: unknown, input: unknown) => groupForMember(input) }));
+const sendPartnersToWorkspace = vi.fn();
+vi.mock("@/lib/organizations/workspace", () => ({ sendPartnersToWorkspace }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);
@@ -60,6 +62,12 @@ describe("NewEventPage", () => {
     groupForMember.mockResolvedValue({ id: "g1", name: "Bole Lions", role: "member" });
     await renderPage({ group: "g1" });
     expect(screen.getByText("form from 2026-12-19")).toBeInTheDocument();
+  });
+
+  it("sends a partner account to its workspace, where its events belong", async () => {
+    signedInUser.mockResolvedValue({ id: "u1", name: "Abebe", email: "a@example.com" });
+    sendPartnersToWorkspace.mockRejectedValueOnce(new Error("redirect:/partner"));
+    await expect(renderPage()).rejects.toThrow("redirect:/partner");
   });
 
   it("sends someone whose session expired to sign in before they start typing", async () => {

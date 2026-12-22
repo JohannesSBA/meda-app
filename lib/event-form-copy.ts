@@ -59,6 +59,7 @@ const event_form_copy_en = {
     needsHostTerms: "To sell tickets, accept Meda's host terms under Settings, Getting paid, then publish. Free events don't need them.",
     needsPayoutAccount: "To sell tickets, add the bank account you'll be paid into, under Settings, then publish. Free events don't need one.",
     payoutNameMismatch: "The name on your payout account doesn't match your name on Meda. Use your full name as your bank has it, in your profile or on the account.",
+    needsOwner: "The owner has to accept the host terms and set up the bank account under Settings before you can charge. Free events work now.",
     overTicketCap: (left: number, cap: number) =>
       left > 0 ? `New hosts can sell up to ${cap} spots at a time. You have ${left} left, so lower the spots.` : `New hosts can sell up to ${cap} spots at a time, and yours are all on sale. The limit grows after each paid event that's paid out.`,
     overSalesCap: (left: string, cap: string) =>
@@ -127,6 +128,7 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
     needsHostTerms: "ትኬት ለመሸጥ በቅንብሮች ውስጥ «ክፍያ መቀበል» ስር የMedaን የአዘጋጅ ውሎች ይቀበሉ፣ ከዚያ ያትሙ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",
     needsPayoutAccount: "ትኬት ለመሸጥ ገንዘቡ የሚገባበትን የባንክ ሂሳብ በቅንብሮች ውስጥ ያክሉ፣ ከዚያ ያትሙ። ነጻ ዝግጅቶች አያስፈልጋቸውም።",
     payoutNameMismatch: "በክፍያ ሂሳብዎ ላይ ያለው ስም በMeda ላይ ካለው ስምዎ ጋር አይዛመድም። ባንክዎ የያዘውን ሙሉ ስምዎን በመገለጫዎ ወይም በሂሳቡ ላይ ይጠቀሙ።",
+    needsOwner: "ክፍያ ከመጠየቅዎ በፊት ባለቤቱ የአዘጋጅ ውሎቹን መቀበልና የባንክ ሂሳቡን በቅንብሮች ውስጥ ማዘጋጀት አለባቸው። ነጻ ዝግጅቶች አሁንም ይሠራሉ።",
     overTicketCap: (left: number, cap: number) =>
       left > 0 ? `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} ቦታዎች መሸጥ ይችላሉ። የቀረዎት ${left} ነው፤ ስለዚህ የቦታዎችን ብዛት ይቀንሱ።` : `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} ቦታዎች መሸጥ ይችላሉ፤ የእርስዎ ሁሉም በሽያጭ ላይ ናቸው። ክፍያው በተፈጸመ እያንዳንዱ የሚከፈልበት ዝግጅት በኋላ ገደቡ ያድጋል።`,
     overSalesCap: (left: string, cap: string) =>

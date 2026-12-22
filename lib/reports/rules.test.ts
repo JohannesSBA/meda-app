@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decideReport, parseReportInput, readReportPolicy, REPORT_NOTE_MAX, shouldPauseSales } from "@/lib/reports/rules";
 
 const policy = { pauseThreshold: 3, perDay: 5 };
-const event = { organizerId: "host", cancelledAt: null };
+const event = { organizerId: "host", organizationId: null, cancelledAt: null };
 
 describe("readReportPolicy", () => {
   it("defaults to 3 reports to pause and 5 reports a day", () => {
