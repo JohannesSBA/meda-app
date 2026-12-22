@@ -14,8 +14,9 @@ describe("onRequestError", () => {
 
   beforeEach(() => {
     vi.resetModules();
-    // Deployed (Vercel) unless a test says otherwise, so email goes to Resend.
-    vi.stubEnv("VERCEL", "1");
+    // Production unless a test says otherwise, so email goes to Resend.
+    vi.stubEnv("APP_ENV", "production");
+    vi.stubEnv("APP_URL", "https://meda.example");
     vi.stubEnv("EMAIL_PROVIDER", "");
     vi.stubEnv("MAILPIT_URL", "");
     vi.stubEnv("RESEND_API_KEY", "re_test");
@@ -47,8 +48,7 @@ describe("onRequestError", () => {
   });
 
   it("emails the local Mailpit when the app starts on a developer's machine", async () => {
-    vi.stubEnv("VERCEL", "");
-    vi.stubEnv("GITHUB_ACTIONS", "");
+    vi.stubEnv("APP_ENV", "local");
     vi.spyOn(console, "info").mockImplementation(() => {});
     fetchMock.mockImplementation(async () => Response.json({ ID: "mailpit_1" }));
     const { register } = await import("@/instrumentation");
@@ -61,7 +61,32 @@ describe("onRequestError", () => {
     expect(JSON.parse(String(init?.body)).Subject).toMatch(/App started/);
   });
 
-  it("does not email on Vercel, where every cold start runs register", async () => {
+  it("emails the owner through Resend when a release starts in production", async () => {
+    vi.stubEnv("APP_COMMIT", "c37fdfc23c0a");
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const { register } = await import("@/instrumentation");
+
+    register();
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(JSON.parse(String(init?.body)).subject).toBe("[Meda production] App started (c37fdfc)");
+  });
+
+  it("refuses to start with an unknown APP_ENV, or in production without an address", async () => {
+    const { register } = await import("@/instrumentation");
+
+    vi.stubEnv("APP_ENV", "staging");
+    expect(() => register()).toThrow(/APP_ENV must be/);
+
+    vi.stubEnv("APP_ENV", "production");
+    vi.stubEnv("APP_URL", "");
+    expect(() => register()).toThrow(/APP_URL must be set/);
+  });
+
+  it("does not email when the app starts for tests", async () => {
+    vi.stubEnv("APP_ENV", "test");
     vi.spyOn(console, "info").mockImplementation(() => {});
     const { register } = await import("@/instrumentation");
 
@@ -90,7 +115,7 @@ describe("onRequestError", () => {
   });
 
   it("sends alerts to the local Mailpit, not Resend, when running on a developer's machine", async () => {
-    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("APP_ENV", "local");
     fetchMock.mockImplementation(async () => Response.json({ ID: "mailpit_1" }));
     const { onRequestError } = await import("@/instrumentation");
 

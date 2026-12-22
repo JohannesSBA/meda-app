@@ -32,9 +32,10 @@ describe("pictureStorageConfig", () => {
     );
   });
 
-  it("keeps files in Postgres only when asked, and never on Vercel production", () => {
+  it("keeps files in Postgres only when asked, and never in production", () => {
     expect(pictureStorageConfig({ PICTURE_STORAGE: "database" })).toEqual({ driver: "database" });
-    expect(() => pictureStorageConfig({ PICTURE_STORAGE: "database", VERCEL_ENV: "production" })).toThrow(/local work only/);
+    expect(pictureStorageConfig({ PICTURE_STORAGE: "database", APP_ENV: "test" })).toEqual({ driver: "database" });
+    expect(() => pictureStorageConfig({ PICTURE_STORAGE: "database", APP_ENV: "production" })).toThrow(/local work only/);
   });
 
   it("ignores AWS keys set for something else", () => {

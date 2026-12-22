@@ -18,7 +18,7 @@ function setup({ sendEmail }: { sendEmail?: EmailSender | null } = {}) {
         }));
   let nextId = 0;
   const report = createErrorReporter({
-    config: readAlertConfig({ RESEND_API_KEY: "k", NODE_ENV: "production" }),
+    config: readAlertConfig({ RESEND_API_KEY: "k", APP_ENV: "production" }),
     logger: createLogger((entry) => logs.push(entry), () => new Date(clock)),
     sendEmail: sender,
     now: () => new Date(clock),

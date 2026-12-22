@@ -1,4 +1,5 @@
 import "server-only";
+import { readAppEnv } from "@/lib/app-env";
 import { readEmailProvider } from "@/lib/email/email-provider";
 import type { Logger } from "@/lib/errors/logger";
 import { notifyOwner, type NotifyResult } from "@/lib/notify-owner";
@@ -18,11 +19,12 @@ function describeEmail(env: Env): string {
 }
 
 function describeStart(env: Env) {
+  const commit = env.APP_COMMIT?.trim().slice(0, 7);
   return {
-    environment: env.VERCEL_ENV || env.NODE_ENV || "development",
+    environment: readAppEnv(env),
     runtime: env.NEXT_RUNTIME || "nodejs",
     email: describeEmail(env),
-    ...(env.VERCEL_GIT_COMMIT_SHA ? { commit: env.VERCEL_GIT_COMMIT_SHA.slice(0, 7) } : {}),
+    ...(commit ? { commit } : {}),
   };
 }
 
@@ -34,15 +36,15 @@ export function logAppStarted(logger: Logger, env: Env = process.env): void {
   logger.info("app.started", describeStart(env));
 }
 
-/**
- * Whether a start is worth an email. On Vercel every cold start of a function starts the app
- * again, so there the build email stands for the deploy instead. CI has no inbox to send to.
- */
+/** Whether a start is worth an email: once per server, and never from tests. */
 export function shouldEmailAppStart(env: Env = process.env): boolean {
-  return !env.VERCEL && !env.GITHUB_ACTIONS && (env.NEXT_RUNTIME || "nodejs") === "nodejs";
+  return readAppEnv(env) !== "test" && (env.NEXT_RUNTIME || "nodejs") === "nodejs";
 }
 
-/** Emails the owner that the app started, with the same details as the log line. */
+/**
+ * Emails the owner that the app started, with the same details as the log line. In production this
+ * is the sign that a release is live: it names the commit that is running.
+ */
 export function emailAppStarted(
   { env = process.env, logger, now = () => new Date(), fetchImpl }: {
     env?: Env;
@@ -52,14 +54,12 @@ export function emailAppStarted(
   },
 ): Promise<NotifyResult> {
   const details = describeStart(env);
-  const mode = env.NODE_ENV === "production" ? "next start" : "next dev";
   return notifyOwner(
     {
-      subject: `App started (${mode})`,
+      subject: `App started${details.commit ? ` (${details.commit})` : ""}`,
       text: [
         `Meda started at ${now().toISOString()}.`,
         "",
-        `Command: ${mode}`,
         `Environment: ${details.environment}`,
         `Runtime: ${details.runtime}`,
         `Email: ${details.email}`,

@@ -1,3 +1,5 @@
+import { readAppEnv } from "@/lib/app-env";
+
 /**
  * Where error alerts go and how often. Configuration is data (AGENTS.md §3.2), so every value
  * comes from the environment, with defaults that work out of the box.
@@ -47,6 +49,6 @@ export function readAlertConfig(env: Env = process.env): AlertConfig {
     to,
     from: env.ERROR_ALERT_EMAIL_FROM?.trim() || DEFAULT_ALERT_EMAIL_FROM,
     throttleMs: minutes * 60_000,
-    environment: env.VERCEL_ENV || env.NODE_ENV || "development",
+    environment: readAppEnv(env),
   };
 }

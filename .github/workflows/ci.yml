@@ -55,7 +55,7 @@ jobs:
           DATABASE_URL: postgresql://meda:meda@localhost:5432/meda_app
 
       - name: Build the image
-        run: docker build --tag meda-app .
+        run: docker build --build-arg APP_COMMIT=${{ github.sha }} --tag meda-app .
 
       - name: Check the image starts and migrates safely
         run: npm run docker:check

@@ -13,7 +13,7 @@ export type LogEntry = {
 export type LogWriter = (entry: LogEntry) => void;
 
 /**
- * Writes one JSON object per line, which hosting log viewers (Vercel, Docker, etc.) can search
+ * Writes one JSON object per line, which log viewers can search
  * and filter by field. Fields are redacted before they are written.
  */
 export const consoleLogWriter: LogWriter = (entry) => {

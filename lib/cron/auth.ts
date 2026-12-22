@@ -4,9 +4,9 @@ import { timingSafeEqual } from "node:crypto";
 export const MIN_CRON_SECRET_LENGTH = 32;
 
 /**
- * Whether a request may run a scheduled job. Schedulers (Vercel Cron, a GitHub Actions workflow)
- * send `Authorization: Bearer <CRON_SECRET>`. With no secret configured nobody may, so a job is
- * never left open by a missing setting.
+ * Whether a request may run a scheduled job. The scheduler (a GitHub Actions workflow) sends
+ * `Authorization: Bearer <CRON_SECRET>`. With no secret configured nobody may, so a job is never
+ * left open by a missing setting.
  */
 export function isCronRequest(request: Request, secret: string | undefined): boolean {
   const expected = secret?.trim() ?? "";

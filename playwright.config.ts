@@ -23,7 +23,8 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
  * redirect work offline; no test signs in for real (e2e/session.ts shares the cookie secret). The
  * app uses the e2e database (e2e/database.ts), never the one in your .env.
  */
-const APP_ENV = {
+const APP_SETTINGS = {
+  APP_ENV: "test",
   DATABASE_URL: E2E_DATABASE_URL,
   NEON_AUTH_BASE_URL: "https://auth.example.invalid/neondb/auth",
   NEON_AUTH_COOKIE_SECRET:
@@ -53,7 +54,7 @@ const APP_ENV = {
 };
 
 /** Creates the e2e database first, because the image migrates it on start. Passes each setting by name, so Docker reads its value from the environment Playwright gives the command. */
-const runImage = `npx tsx e2e/create-database.ts && docker run --rm --network host ${[...Object.keys(APP_ENV), "PORT"].map((name) => `--env ${name}`).join(" ")} ${IMAGE}`;
+const runImage = `npx tsx e2e/create-database.ts && docker run --rm --network host ${[...Object.keys(APP_SETTINGS), "PORT"].map((name) => `--env ${name}`).join(" ")} ${IMAGE}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -82,6 +83,6 @@ export default defineConfig({
     timeout: 60_000,
     // Docker forwards the signal to the container; killing the command at once would leave it running.
     gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
-    env: { ...APP_ENV, PORT: String(PORT) },
+    env: { ...APP_SETTINGS, PORT: String(PORT) },
   },
 });

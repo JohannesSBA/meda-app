@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks a built image (default: meda-app) against the local Postgres: it must start on an empty
-# database, survive two copies starting at once, refuse to start on a broken migration, run without
+# database, survive two copies starting at once, refuse to start on a broken migration or unusable settings, run without
 # root and hold no .env file. Uses throwaway databases and containers, and removes them.
 set -euo pipefail
 
@@ -33,7 +33,7 @@ fail() {
 }
 
 start() {
-  docker run --detach --name "$1" --network host --env PORT="$2" --env DATABASE_URL="$NETWORK_DB/$DATABASE" --env EMAIL_PROVIDER=none \
+  docker run --detach --name "$1" --network host --env PORT="$2" --env DATABASE_URL="$NETWORK_DB/$DATABASE" --env APP_ENV=test \
     --env MEDA_CONTACT_EMAIL=image-check@example.com \
     --env NEON_AUTH_BASE_URL=https://auth.example.invalid/neondb/auth --env NEON_AUTH_COOKIE_SECRET=image-check-placeholder-0123456789 "$IMAGE" >/dev/null
 }
@@ -65,6 +65,17 @@ expected="$(find drizzle -maxdepth 1 -name '*.sql' | wc -l | tr -d ' ')"
 applied="$(sql "$DATABASE" 'select count(*)::int as value from drizzle.__drizzle_migrations')"
 [ "$applied" = "$expected" ] || fail "expected $expected migrations, found $applied"
 echo "ok: each of the $expected migrations was applied once"
+
+# Without APP_ENV the image counts as production, so it needs its public address.
+refuses() {
+  if timeout 30 docker run --rm --network host --env PORT=3394 --env DATABASE_URL="$NETWORK_DB/$DATABASE" "${@:2}" "$IMAGE" >"$WORK/log" 2>&1; then
+    fail "the server ran although it should have refused: $1"
+  fi
+  grep --quiet "$1" "$WORK/log" || fail "the server didn't say '$1': $(tail -5 "$WORK/log")"
+}
+refuses "APP_URL must be set"
+refuses "APP_ENV must be" --env APP_ENV=staging
+echo "ok: the server refuses to start without its address or on an unknown APP_ENV"
 
 # A copy of drizzle/ with one more migration, which can't work.
 cp -R drizzle "$WORK/drizzle"

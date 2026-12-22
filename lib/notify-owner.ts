@@ -15,7 +15,7 @@ type NotifyOptions = {
 
 /**
  * Emails an ops notice (app started, build finished) to the same people and through the same
- * provider as error alerts: Mailpit locally, Resend on Vercel. Never throws: a notice that can't
+ * provider as error alerts: Mailpit locally, Resend in production. Never throws: a notice that can't
  * be sent is logged and the caller carries on.
  */
 export async function notifyOwner(

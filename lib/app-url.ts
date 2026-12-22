@@ -1,11 +1,13 @@
+import { readAppEnv } from "@/lib/app-env";
+
 type Env = Record<string, string | undefined>;
 
-export const DEFAULT_APP_URL = "http://localhost:3000";
+const DEFAULT_APP_URL = "http://localhost:3000";
 
 /**
  * The app's public origin, for links that leave the app: emails, and Chapa's return and callback
- * URLs. APP_URL wins; on Vercel without it, the production domain Vercel provides; locally,
- * http://localhost:3000. Throws on a malformed APP_URL instead of sending broken links.
+ * URLs. Without APP_URL it is http://localhost:3000, except in production, which has no default.
+ * Throws on a missing or malformed address instead of sending broken links.
  */
 export function readAppUrl(env: Env = process.env): string {
   const configured = env.APP_URL?.trim();
@@ -15,8 +17,7 @@ export function readAppUrl(env: Env = process.env): string {
     }
     return new URL(configured).origin;
   }
-  const vercel = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (vercel) return `https://${vercel}`;
+  if (readAppEnv(env) === "production") throw new Error("APP_URL must be set to the public address in production");
   return DEFAULT_APP_URL;
 }
 

@@ -1,3 +1,5 @@
+import { readAppEnv } from "@/lib/app-env";
+
 /**
  * Where event and group pictures are kept (issue #78), chosen from the environment:
  *
@@ -35,7 +37,7 @@ type StorageVariable =
   | "PICTURE_BUCKET"
   | "PICTURE_PUBLIC_URL"
   | "PICTURE_STORAGE"
-  | "VERCEL_ENV";
+  | "APP_ENV";
 
 type StorageEnv = Readonly<Partial<Record<StorageVariable, string>>> | NodeJS.ProcessEnv;
 
@@ -63,8 +65,7 @@ export function pictureStorageConfig(env: StorageEnv): PictureStorageConfig {
     throw new Error(`Picture storage is half set up: ${missing.join(", ")} missing (see docs/local-setup.md).`);
   }
   if (value("PICTURE_STORAGE") === "database") {
-    // Vercel's production deploys only: `next start` runs locally and in e2e with NODE_ENV=production too.
-    if (value("VERCEL_ENV") === "production") throw new Error("PICTURE_STORAGE=database is for local work only; set up Neon object storage.");
+    if (readAppEnv(env) === "production") throw new Error("PICTURE_STORAGE=database is for local work only; set up Neon object storage.");
     return { driver: "database" };
   }
   return { driver: "off" };
