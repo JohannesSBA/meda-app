@@ -2,7 +2,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, hostMessages, payments, userProfiles, type BookingStatus, type EventRow, type HostMessageRow } from "@/lib/db/schema";
-import { loadEventActor } from "@/lib/events/access";
+import { lockEventActor } from "@/lib/events/access";
 import { runsEvent } from "@/lib/events/rules";
 import { decideEventCancel, decideEventEdit, type EditDecision, type EditRefusal } from "@/lib/events/manage-rules";
 import type { NewEventInput } from "@/lib/events/new-event";
@@ -23,8 +23,9 @@ import type { Locale } from "@/lib/i18n/locales";
 /** The event, locked, when `hostId` runs it: as its host, or as someone in the partner it belongs to. */
 async function lockHostedEvent(tx: Database, { eventId, hostId }: { eventId: string; hostId: string }): Promise<EventRow | null> {
   if (!isUuid(eventId)) return null;
+  const actor = await lockEventActor(tx, hostId);
   const [row] = await tx.select().from(events).where(eq(events.id, eventId)).for("update");
-  return row && runsEvent(row, await loadEventActor(tx, hostId)) ? row : null;
+  return row && runsEvent(row, actor) ? row : null;
 }
 
 /** People holding spots at the event at `now`. */

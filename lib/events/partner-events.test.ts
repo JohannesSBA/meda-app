@@ -13,6 +13,7 @@ import { canEditGallery } from "@/lib/pictures/queries";
 
 let db: Database;
 let close: () => Promise<void>;
+const queries: string[] = [];
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/notify-owner", () => ({ notifyOwner: vi.fn() }));
@@ -52,7 +53,7 @@ async function staffEvent(visibility: EventVisibility = "public"): Promise<strin
 }
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb({ enableChapa: true }));
+  ({ db, close } = await createTestDb({ enableChapa: true, onQuery: (query) => queries.push(query) }));
 });
 beforeEach(async () => {
   await db.delete(notifications);
@@ -138,6 +139,25 @@ describe("running a partner's event", () => {
     await db.delete(organizationMembers).where(eq(organizationMembers.userId, "staff"));
     expect(await loadManageView({ eventId, hostId: "staff", now: NOW })).toBeNull();
     expect(await cancelEvent({ eventId, hostId: "staff", now: NOW })).toEqual({ ok: false, reason: "not-host" });
+  });
+
+  it("holds the partner's row, then the event's, so nobody is removed halfway through a change", async () => {
+    const changes = [
+      (eventId: string) => saveEventEdit({ eventId, hostId: "staff", input, now: NOW }),
+      (eventId: string) => messageGuests({ eventId, hostId: "staff", note: "Hi", now: NOW }),
+      (eventId: string) => cancelEvent({ eventId, hostId: "staff", now: NOW }),
+    ];
+    const eventId = await staffEvent();
+    for (const change of changes) {
+      queries.length = 0;
+      expect(await change(eventId)).toMatchObject({ ok: true });
+      const held = queries.findIndex((query) => /from "organizations".*for share/s.test(query));
+      const membership = queries.findIndex((query, index) => index > held && query.includes('from "organization_members"'));
+      const event = queries.findIndex((query) => /from "events".*for update/s.test(query));
+      expect(held).toBeGreaterThanOrEqual(0);
+      expect(membership).toBeGreaterThan(held);
+      expect(event).toBeGreaterThan(membership);
+    }
   });
 
   it("can't be booked or reported by the partner's own people", async () => {
