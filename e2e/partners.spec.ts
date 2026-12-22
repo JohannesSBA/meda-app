@@ -134,7 +134,7 @@ test.describe("partners", () => {
     const visitorContext = await browser.newContext();
     const visitor = await visitorContext.newPage();
     const inSearch = visitor.getByRole("link", { name: `${title} moved` });
-    const mapHasIt = async () => (await (await visitor.request.get("/api/events/in-area?bbox=38,8,39,10")).text()).includes(eventId);
+    const mapHasIt = async () => (await (await visitor.request.get("/api/events/in-area?bbox=8,38,10,39")).text()).includes(eventId);
     const showTo = async (choice: string, stored: string) => {
       await staff.page.getByRole("radio", { name: choice }).check();
       await staff.page.getByRole("button", { name: "Save changes" }).click();
