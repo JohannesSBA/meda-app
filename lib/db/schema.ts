@@ -122,7 +122,10 @@ export type NewEventRow = typeof events.$inferInsert;
 export const BOOKING_STATUSES = ["pending", "confirmed", "cancelled"] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
-/** A person's spots at an event: one row per person per event. */
+/**
+ * Someone's spots at an event: one row per person per event. They booked with their Meda account
+ * (`userId`), or a partner added them by hand (`contactId`, MED-34), never both.
+ */
 export const bookings = pgTable(
   "bookings",
   {
@@ -130,8 +133,10 @@ export const bookings = pgTable(
     eventId: uuid("event_id")
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
-    /** Neon Auth user id of the person who booked (see events.organizerId). */
-    userId: text("user_id").notNull(),
+    /** The account that booked (see events.organizerId), or null when a partner added the booking by hand. */
+    userId: text("user_id"),
+    /** The partner's own guest, who may have no Meda account. */
+    contactId: uuid("contact_id").references((): AnyPgColumn => organizationContacts.id, { onDelete: "restrict" }),
     spots: integer("spots").notNull(),
     status: text("status", { enum: BOOKING_STATUSES }).notNull().default("pending"),
     /**
@@ -152,6 +157,9 @@ export const bookings = pgTable(
   (table) => [
     uniqueIndex("bookings_event_user_idx").on(table.eventId, table.userId),
     index("bookings_user_idx").on(table.userId),
+    uniqueIndex("bookings_event_contact_idx").on(table.eventId, table.contactId),
+    index("bookings_contact_idx").on(table.contactId),
+    check("bookings_one_guest", sql`num_nonnulls(${table.userId}, ${table.contactId}) = 1`),
     check("bookings_spots_positive", sql`${table.spots} > 0`),
     check(
       "bookings_status_known",
@@ -757,3 +765,32 @@ export const organizationInvites = pgTable(
 );
 
 export type OrganizationInviteRow = typeof organizationInvites.$inferSelect;
+
+/**
+ * A partner's own guests (MED-34): people its team books by hand, who may have no Meda account. They
+ * belong to the partner, not to whoever typed them in, and nobody outside it sees them.
+ */
+export const organizationContacts = pgTable(
+  "organization_contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** With the country code and no spaces (lib/people/phone.ts), so one number is one guest. */
+    phone: text("phone"),
+    email: text("email"),
+    /** What the partner's team wants to remember about them. */
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("organization_contacts_phone_idx").on(table.organizationId, table.phone),
+    check("organization_contacts_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("organization_contacts_phone_format", sql`${table.phone} ~ '^\\+[0-9]{8,15}$'`),
+  ],
+);
+
+export type OrganizationContactRow = typeof organizationContacts.$inferSelect;

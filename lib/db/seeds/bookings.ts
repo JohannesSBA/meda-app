@@ -2,6 +2,7 @@ import { inArray, or } from "drizzle-orm";
 import { bookings as bookingsTable, events as eventsTable, payments, type NewBookingRow } from "@/lib/db/schema";
 import { EVENTS, eventId, startOf, type EventKey } from "@/lib/db/seeds/events";
 import { emailOf, PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
+import { contactId, type ContactKey } from "@/lib/db/seeds/partners";
 import { daysFrom, isSeeded, minutesFrom, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { TX_REF_PREFIX, type PaymentStatus, type RefundMethod } from "@/lib/payments/rules";
 import { feeSantim } from "@/lib/payouts/rules";
@@ -9,12 +10,14 @@ import { feeSantim } from "@/lib/payouts/rules";
 const FEE_BASIS_POINTS = 500;
 const HOLD_MINUTES = 15;
 
+type BookingStateName = "confirmed" | "checked-in" | "holding" | "lapsed" | "cancelled";
+
 type SeedBooking = {
   event: EventKey;
   guest: PersonKey;
   spots: number;
   /** `lapsed`: the guest never paid, so the hold ended. */
-  state: "confirmed" | "checked-in" | "holding" | "lapsed" | "cancelled";
+  state: BookingStateName;
   payment?: PaymentStatus;
   refundMethod?: RefundMethod;
 };
@@ -64,6 +67,15 @@ export const BOOKINGS: readonly SeedBooking[] = [
   ...pastGuests("payoutHostBanned", 4),
 ];
 
+/** Bookings Bole Sports Arena made by hand, for guests without a Meda account. */
+export const HAND_BOOKINGS: readonly { event: EventKey; contact: ContactKey; spots: number; state: Extract<BookingStateName, "confirmed" | "checked-in" | "cancelled"> }[] = [
+  { event: "arenaLeague", contact: "kebede", spots: 5, state: "confirmed" },
+  { event: "arenaLeague", contact: "almaz", spots: 1, state: "cancelled" },
+  { event: "arenaTraining", contact: "almaz", spots: 2, state: "confirmed" },
+  { event: "arenaPast", contact: "kebede", spots: 4, state: "checked-in" },
+  { event: "arenaPast", contact: "walkIn", spots: 1, state: "checked-in" },
+];
+
 function bookingId({ event, guest }: SeedBooking): string {
   return seedId(`booking:${event}:${guest}`);
 }
@@ -82,14 +94,14 @@ export function takings(event: EventKey): { totalSantim: number; feeSantim: numb
 }
 
 /** Booked two weeks before the start, or yesterday when that is sooner: always before now and the start. */
-function bookedAt(booking: SeedBooking, now: Date): Date {
+function bookedAt(booking: Pick<SeedBooking, "event" | "state">, now: Date): Date {
   if (booking.state === "holding") return now;
   return new Date(Math.min(daysFrom(startOf(booking.event, now), -9).getTime(), daysFrom(now, -1).getTime()));
 }
 
-function bookingRow(booking: SeedBooking, now: Date): NewBookingRow {
+function bookingRow(booking: Pick<SeedBooking, "event" | "spots" | "state">, whose: Pick<NewBookingRow, "id" | "userId" | "contactId">, now: Date): NewBookingRow {
   const createdAt = bookedAt(booking, now);
-  const base = { id: bookingId(booking), eventId: eventId(booking.event), userId: PEOPLE[booking.guest].id, spots: booking.spots, createdAt, updatedAt: createdAt };
+  const base = { ...whose, eventId: eventId(booking.event), spots: booking.spots, createdAt, updatedAt: createdAt };
   switch (booking.state) {
     case "confirmed":
       return { ...base, status: "confirmed" };
@@ -141,7 +153,10 @@ export const bookings: SeedArea = {
     await db.delete(bookingsTable).where(isSeeded(bookingsTable.id));
   },
   async fill(db, now) {
-    await db.insert(bookingsTable).values(BOOKINGS.map((booking) => bookingRow(booking, now)));
+    await db.insert(bookingsTable).values([
+      ...BOOKINGS.map((booking) => bookingRow(booking, { id: bookingId(booking), userId: PEOPLE[booking.guest].id }, now)),
+      ...HAND_BOOKINGS.map((booking) => bookingRow(booking, { id: seedId(`booking:${booking.event}:contact:${booking.contact}`), contactId: contactId(booking.contact) }, now)),
+    ]);
     await db.insert(payments).values(BOOKINGS.flatMap((booking) => (booking.payment ? [paymentRow(booking, booking.payment, now)] : [])));
   },
 };

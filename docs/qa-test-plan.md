@@ -180,6 +180,9 @@ As the partner's owner and staff:
 - [ ] Remove a staff member while they have the workspace open: their next click gives "not found".
 - [ ] More than three events on a day show "more", which opens that day's list.
 - [ ] Pause the partner as an admin: a banner shows, "Add event" is gone, a guest can't book, and guests already booked can still be checked in.
+- [ ] On an event, open "Add a booking" and book a guest with a name, a phone number like 0911 23 45 67 and 2 spots. They show under "Who's coming", on Bookings, Guests and the check-in list, and the calendar count goes up.
+- [ ] Asking for more spots than are left is refused and keeps what you typed. "Change" sets the spots or cancels; a guest who is checked in can't be cancelled.
+- [ ] While paused, "Add a booking" is gone and existing ones can still be cancelled.
 
 ## 13. Everywhere
 

@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, events, hostPayouts, payments } from "@/lib/db/schema";
+import { accountBans, bookings, eventReports, events, hostPayouts, organizationContacts, organizations, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { decideHeldPayouts } from "@/lib/payouts/decide";
 import { eventsAwaitingPayoutDecision, findHostPayout, listPayoutsForReview, reviewPayout } from "@/lib/payouts/queries";
@@ -88,6 +88,15 @@ describe("decideHeldPayouts", () => {
     await db.delete(bookings).where(eq(bookings.userId, "guest-3"));
     expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 1, cancelled: 0 });
     expect(await findHostPayout(db, eventId)).toMatchObject({ status: "review", reviewReason: "few-check-ins" });
+    expect(await listPayoutsForReview(db)).toMatchObject([{ paidSpots: 4, checkedInSpots: 1 }]);
+  });
+
+  it("doesn't count guests a partner added by hand as proof the paid ones came (MED-34)", async () => {
+    const eventId = await paidEvent({ spots: 4, checkedIn: 1 });
+    const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Pitch", dealAmountSantim: 1, dealPeriod: "month" }).returning({ id: organizations.id });
+    const [{ id: contactId }] = await db.insert(organizationContacts).values({ organizationId, name: "Walk-in" }).returning({ id: organizationContacts.id });
+    await db.insert(bookings).values({ eventId, contactId, spots: 10, status: "confirmed", checkedInAt: STARTS });
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 1, cancelled: 0 });
     expect(await listPayoutsForReview(db)).toMatchObject([{ paidSpots: 4, checkedInSpots: 1 }]);
   });
 
