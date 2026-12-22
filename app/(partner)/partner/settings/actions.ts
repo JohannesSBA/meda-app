@@ -1,0 +1,66 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { withErrorReporting } from "@/lib/errors";
+import { getLocale } from "@/lib/i18n/server";
+import { parseEmailField } from "@/lib/organizations/partner-form";
+import { inviteToTeam, removeFromTeam, withdrawInvite } from "@/lib/organizations/workspace";
+import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
+
+/** What a staff form shows after a submit. `email` keeps what was typed. */
+export type TeamFormState = { notice: string } | { error: string; email?: string } | null;
+
+/** The signed-in person's id. Whether they own a partner is checked where the change is made. */
+async function requireUserId(): Promise<string> {
+  const user = await getSignedInUser();
+  if (!user) redirect(SIGN_IN_PATH);
+  return user.id;
+}
+
+export const inviteStaffAction = withErrorReporting(
+  { operation: "organizations.invite_staff_action" },
+  async (_previous: TeamFormState, formData: FormData): Promise<TeamFormState> => {
+    const ownerId = await requireUserId();
+    const typed = String(formData.get("email") ?? "");
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked, email: typed };
+    const copy = PARTNER_WORKSPACE_COPY[await getLocale()].team;
+    const parsed = parseEmailField(formData);
+    if (!parsed.ok) return { error: parsed.errors.email === "required" ? copy.errors.required : copy.errors.email, email: typed };
+    const result = await inviteToTeam({ ownerId, email: parsed.input, now: new Date() });
+    if (!result.ok) return { error: copy.errors[result.reason], email: typed };
+    refresh();
+    return { notice: result.emailed ? copy.sent(parsed.input) : copy.notSent(parsed.input) };
+  },
+);
+
+export const withdrawInviteAction = withErrorReporting(
+  { operation: "organizations.withdraw_invite_action" },
+  async (inviteId: string): Promise<TeamFormState> => {
+    const ownerId = await requireUserId();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    const copy = PARTNER_WORKSPACE_COPY[await getLocale()].team;
+    const result = await withdrawInvite({ ownerId, inviteId });
+    if (!result.ok) return { error: copy.errors[result.reason] };
+    refresh();
+    return { notice: copy.withdrawn };
+  },
+);
+
+export const removeStaffAction = withErrorReporting(
+  { operation: "organizations.remove_staff_action" },
+  async (userId: string): Promise<TeamFormState> => {
+    const ownerId = await requireUserId();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    const copy = PARTNER_WORKSPACE_COPY[await getLocale()].team;
+    const result = await removeFromTeam({ ownerId, userId });
+    if (!result.ok) return { error: copy.errors[result.reason] };
+    refresh();
+    return { notice: copy.removed };
+  },
+);

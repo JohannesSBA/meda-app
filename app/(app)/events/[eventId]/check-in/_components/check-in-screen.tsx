@@ -7,8 +7,8 @@ import { CHECK_IN_COPY } from "@/lib/ticket-copy";
 import { loadCheckInList } from "@/lib/tickets/service";
 import { getLocale } from "@/lib/i18n/server";
 
-/** Loads the guest list for the event's host; anyone else gets the not-found screen. */
-export async function CheckInScreen({ params }: { params: PageProps<"/events/[eventId]/check-in">["params"] }) {
+/** Loads the guest list for whoever runs the event; anyone else gets the not-found screen. `backPath` is the event's own page. */
+export async function CheckInScreen({ params, backPath = eventPath }: { params: Promise<{ eventId: string }>; backPath?: (eventId: string) => string }) {
   const copy = CHECK_IN_COPY[await getLocale()];
   const { eventId } = await params;
   const user = await getSignedInUser();
@@ -20,7 +20,7 @@ export async function CheckInScreen({ params }: { params: PageProps<"/events/[ev
     <>
       <div className="grid gap-1">
         <Link
-          href={eventPath(eventId)}
+          href={backPath(eventId)}
           className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {copy.back}

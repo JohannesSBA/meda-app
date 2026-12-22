@@ -2,6 +2,8 @@ import "server-only";
 import QRCode from "qrcode";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
+import { loadEventActor } from "@/lib/events/access";
+import { runsEvent } from "@/lib/events/rules";
 import { getEventDetails } from "@/lib/events/queries";
 import { readTicketCode, ticketCode } from "@/lib/tickets/codes";
 import { findForCheckIn, getTicket, listGuests, markCheckedIn, type Guest, type Ticket } from "@/lib/tickets/queries";
@@ -21,13 +23,13 @@ export const loadTicket = withErrorReporting(
 
 export type CheckInList = { eventTitle: string; startsAt: Date; guests: Guest[]; booked: number; arrived: number };
 
-/** The host's guest list for check-in, or null when the person isn't this event's host. */
+/** The host's guest list for check-in, or null when the person doesn't run this event. */
 export const loadCheckInList = withErrorReporting(
   ({ hostId, eventId }: { hostId: string; eventId: string; now: Date }) => ({ operation: "tickets.check_in_list", userId: hostId, details: { eventId } }),
   async ({ hostId, eventId, now }: { hostId: string; eventId: string; now: Date }): Promise<CheckInList | null> => {
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
-    if (!details || details.event.organizerId !== hostId) return null;
+    if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
     const guests = await listGuests(db, eventId);
     return { eventTitle: details.event.title, startsAt: details.event.startsAt, guests, ...checkInCounts(guests) };
   },
@@ -38,8 +40,8 @@ export type CheckInResult =
   | { ok: false; reason: CheckInRefusal | "not-host" | "bad-code" };
 
 /**
- * Checks a guest in, from a scanned (or typed) ticket code or from the list. Only the event's
- * host can; the booking must be confirmed and for this event.
+ * Checks a guest in, from a scanned (or typed) ticket code or from the list. Only people who
+ * run the event can (its host, or anyone in its partner); the booking must be confirmed and for this event.
  */
 export const checkInGuest = withErrorReporting(
   ({ hostId, eventId }: { hostId: string; eventId: string; ticket: { code: string } | { bookingId: string }; now: Date }) => ({
@@ -60,7 +62,7 @@ export const checkInGuest = withErrorReporting(
   }): Promise<CheckInResult> => {
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
-    if (!details || details.event.organizerId !== hostId) return { ok: false, reason: "not-host" };
+    if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return { ok: false, reason: "not-host" };
     const bookingId = "code" in ticket ? readTicketCode(ticket.code) : ticket.bookingId;
     if (!bookingId) return { ok: false, reason: "bad-code" };
 

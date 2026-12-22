@@ -2,6 +2,8 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, hostMessages, payments, userProfiles, type BookingStatus, type EventRow, type HostMessageRow } from "@/lib/db/schema";
+import { loadEventActor } from "@/lib/events/access";
+import { runsEvent } from "@/lib/events/rules";
 import { decideEventCancel, decideEventEdit, type EditDecision, type EditRefusal } from "@/lib/events/manage-rules";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { notify } from "@/lib/notifications/queries";
@@ -17,10 +19,11 @@ import type { Locale } from "@/lib/i18n/locales";
  * locked, so bookings can't slip in between the check and the write.
  */
 
+/** The event, locked, when `hostId` runs it: as its host, or as someone in the partner it belongs to. */
 async function lockHostedEvent(tx: Database, { eventId, hostId }: { eventId: string; hostId: string }): Promise<EventRow | null> {
   if (!isUuid(eventId)) return null;
   const [row] = await tx.select().from(events).where(eq(events.id, eventId)).for("update");
-  return row && row.organizerId === hostId ? row : null;
+  return row && runsEvent(row, await loadEventActor(tx, hostId)) ? row : null;
 }
 
 /** People holding spots at the event at `now`. */
@@ -48,14 +51,16 @@ export async function editHostedEvent(
     const decision = decideEventEdit({ current, input, heldSpots, hasBookings: guests.length > 0, now, locale });
     if (!decision.ok) return decision;
     // More spots or a higher price puts more on sale: the host must be allowed to sell it (issue #83).
+    // For a partner's event that is its owner, whoever edits it: they are the one paid.
+    const sellerId = current.organizerId ?? hostId;
     if (input.capacity > current.capacity || input.priceSantim > current.priceSantim) {
-      const errors = await checkHostCanSell(tx, { hostId, input, exceptEventId: eventId, now, locale });
+      const errors = await checkHostCanSell(tx, { hostId: sellerId, actorId: hostId, input, exceptEventId: eventId, now, locale });
       if (errors) return { ok: false, errors };
     }
 
     await tx.update(events).set(input).where(eq(events.id, eventId));
     // A move after guests paid, or a price raised by a host Meda doesn't know yet, waits for an admin (issue #86).
-    const inReview = await reviewEventEdit(tx, { current, input, hostId, now });
+    const inReview = await reviewEventEdit(tx, { current, input, hostId: sellerId, now });
     if (!decision.notifyGuests) return { ok: true, notifiedGuestIds: [], inReview };
     for (const userId of guests) await notify(tx, { userId, kind: "event_changed", eventId });
     return { ok: true, notifiedGuestIds: guests, inReview };

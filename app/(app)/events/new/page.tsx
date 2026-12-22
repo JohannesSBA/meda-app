@@ -9,6 +9,8 @@ import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { getGroupForMember } from "@/lib/groups/queries";
 import { getLocale } from "@/lib/i18n/server";
+import { sendPartnersToWorkspace } from "@/lib/organizations/workspace";
+import { PARTNER_ROUTES } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,6 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 async function FormWithToday({ searchParams }: { searchParams: PageProps<"/events/new">["searchParams"] }) {
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   if (!user) redirect(SIGN_IN_PATH);
+  await sendPartnersToWorkspace(PARTNER_ROUTES.newEvent);
   // From a group's "Schedule an event" (issue #34): only its organizers get the group's fields.
   const groupId = typeof params.group === "string" ? params.group : "";
   const group = groupId ? await findGroup({ groupId, userId: user.id }) : null;

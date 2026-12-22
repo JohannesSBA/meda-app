@@ -73,6 +73,36 @@ export async function emailHasAccount(db: Database, email: string): Promise<bool
   return account.exists;
 }
 
+export type Deal = Pick<OrganizationRow, "dealAmountSantim" | "dealPeriod" | "paidUntil">;
+
+/** The deal as its owner may see it: without the admins' notes. */
+export async function findDeal(db: Database, organizationId: string): Promise<Deal | null> {
+  const [row] = await db
+    .select({ dealAmountSantim: organizations.dealAmountSantim, dealPeriod: organizations.dealPeriod, paidUntil: organizations.paidUntil })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
+  return row ?? null;
+}
+
+/** What a member's change needs to know about their partner, with its row held until the transaction ends. */
+export type LockedWorkspace = { organizationId: string; role: OrganizationRole; pausedAt: Date | null; /** Null after an owner deleted their account. */ ownerId: string | null };
+
+/**
+ * The partner `userId` belongs to, or null for a regular account. A shared lock: members can work at
+ * the same time, but an admin's pause waits for them, and they see it once it's saved.
+ */
+export async function lockWorkspace(tx: Database, userId: string): Promise<LockedWorkspace | null> {
+  const membership = await findMembership(tx, userId);
+  if (!membership) return null;
+  const { organizationId } = membership;
+  const [organization] = await tx.select({ pausedAt: organizations.pausedAt }).from(organizations).where(eq(organizations.id, organizationId)).for("share");
+  // Read under the lock: the owner may have removed them meanwhile.
+  const members = await tx.select().from(organizationMembers).where(eq(organizationMembers.organizationId, organizationId));
+  const me = members.find((member) => member.userId === userId);
+  if (!me) return null;
+  return { organizationId, role: me.role, pausedAt: organization.pausedAt, ownerId: members.find((member) => member.role === "owner")?.userId ?? null };
+}
+
 export type InviteWithPartner = { invite: OrganizationInviteRow; organizationName: string };
 
 export async function findInvite(db: Database, code: string): Promise<InviteWithPartner | null> {

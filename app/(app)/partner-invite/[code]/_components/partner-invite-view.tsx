@@ -9,7 +9,7 @@ import { getSignedInUser, SIGN_IN_PATH, SIGN_UP_PATH } from "@/lib/auth/server";
 import { getLocale } from "@/lib/i18n/server";
 import { loadPartnerInvite } from "@/lib/organizations/service";
 import { PARTNER_INVITE_COPY } from "@/lib/partner-invite-copy";
-import { partnerInvitePath } from "@/lib/routes";
+import { PARTNER_ROUTES, partnerInvitePath } from "@/lib/routes";
 
 function Message({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   return (
@@ -38,16 +38,22 @@ export async function PartnerInviteView({ params }: { params: PageProps<"/partne
 
   switch (view.state) {
     case "accepted":
-      return <Message title={copy.acceptedTitle(view.organizationName)} body={copy.acceptedBody} />;
+      return (
+        <Message title={copy.acceptedTitle(view.organizationName)} body={copy.acceptedBody}>
+          <Link href={PARTNER_ROUTES.calendar} className={actionClassName("primary", "justify-self-start")}>
+            {copy.openWorkspace}
+          </Link>
+        </Message>
+      );
     case "ready":
       return (
-        <Message title={copy.title(view.organizationName)} body={copy.readyBody(view.email)}>
+        <Message title={copy.title[view.role](view.organizationName)} body={copy.readyBody[view.role](view.email)}>
           <AcceptInviteForm action={acceptPartnerInviteAction.bind(null, code)} />
         </Message>
       );
     case "sign-up":
       return (
-        <Message title={copy.title(view.organizationName)} body={copy.signUpBody(view.email)}>
+        <Message title={copy.title[view.role](view.organizationName)} body={copy.signUpBody[view.role](view.email)}>
           <Link href={signInPathFor(SIGN_UP_PATH, returnTo)} className={actionClassName("primary", "justify-self-start")}>
             {copy.createAccount}
           </Link>

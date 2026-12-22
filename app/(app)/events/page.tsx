@@ -6,6 +6,7 @@ import { EventFiltersForm } from "@/app/(app)/events/_components/event-filters-f
 import { ViewToggle } from "@/app/(app)/events/_components/view-toggle";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { getLocale } from "@/lib/i18n/server";
+import { sendPartnersToWorkspace } from "@/lib/organizations/workspace";
 import { parsePage } from "@/lib/pagination";
 import { parseEventView, EVENT_SEARCH_PARAM, EVENT_VIEW_PARAM } from "@/lib/routes";
 import { eventFilterParams, parseEventFilters } from "@/lib/events/filters";
@@ -28,6 +29,7 @@ function ResultsPlaceholder({ label }: { label: string }) {
 
 /** Picks the list or the map from the URL. */
 async function EventsView({ searchParams }: { searchParams: PageProps<"/events">["searchParams"] }) {
+  await sendPartnersToWorkspace();
   const [params, locale] = await Promise.all([searchParams, getLocale()]);
   const view = parseEventView(params[EVENT_VIEW_PARAM]);
   const query = parseSearchQuery(params[EVENT_SEARCH_PARAM]);

@@ -51,7 +51,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const [messages, pictures, host, inGroup, reported] = await Promise.all([
     role === "host" || booking ? loadHostMessages(event.id) : Promise.resolve([]),
     loadPictures({ kind: "event", id: event.id }),
-    event.organizerId ? loadHostCard(event.organizerId) : Promise.resolve(null),
+    event.organizerId ? loadHostCard(event.organizerId, event.organizationId) : Promise.resolve(null),
     // A group's page is for its members only, so the host card links only them to it.
     event.groupId && user ? loadIsGroupMember({ groupId: event.groupId, userId: user.id }) : Promise.resolve(false),
     canReport ? loadHasReported({ eventId: event.id, userId: user.id }) : Promise.resolve(false),
@@ -102,7 +102,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
           <EventAction
             state={state}
             locale={locale}
-            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} salesPaused={event.salesPausedAt !== null} inReview={event.reviewHeldAt !== null} locale={locale} />}
+            booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} salesPaused={event.salesPausedAt !== null} inReview={event.reviewHeldAt !== null} partnerPaused={details.partnerPaused} locale={locale} />}
           />
         </div>
 

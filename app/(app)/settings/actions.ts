@@ -14,6 +14,8 @@ import { acceptHostTerms } from "@/lib/hosts/service";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { rememberPerson } from "@/lib/people/queries";
+import { loadMembership } from "@/lib/organizations/workspace";
+import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { getLocale } from "@/lib/i18n/server";
 
@@ -129,7 +131,10 @@ export const addPayoutAccountAction = withErrorReporting(
     if (!user) redirect(SIGN_IN_PATH);
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
-    const copy = SETTINGS_COPY[await getLocale()].payouts;
+    const locale = await getLocale();
+    // Only a partner's owner is paid (MED-18), so its staff have no payout account to set up.
+    if ((await loadMembership(user.id))?.role === "staff") return { error: PARTNER_WORKSPACE_COPY[locale].team.errors["not-owner"] };
+    const copy = SETTINGS_COPY[locale].payouts;
     const raw = { bankCode: formData.get("bankCode"), accountName: formData.get("accountName"), accountNumber: formData.get("accountNumber") };
     const result = await addPayoutAccount({ host: { id: user.id, name: user.name }, raw, now: new Date() });
     if (result.ok) {

@@ -6,10 +6,10 @@ import { ChevronDownIcon } from "@/app/(app)/_components/icons";
 import { UserAvatar, type AvatarUser } from "@/app/(app)/_components/user-avatar";
 import { signOutAction } from "@/app/auth/actions";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
-import { ADMIN_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, PARTNER_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { useLocale } from "@/lib/i18n/locale-context";
 
-type MenuLink = { href: string; name: "hostEvent" | "myEvents" | "myGroups" | "profile" | "settings" | "admin" };
+type MenuLink = { href: string; name: "workspace" | "hostEvent" | "myEvents" | "myGroups" | "profile" | "settings" | "admin" };
 
 const MENU_LINKS: readonly MenuLink[] = [
   { href: SIGNED_IN_ROUTES.newEvent, name: "hostEvent" },
@@ -17,6 +17,12 @@ const MENU_LINKS: readonly MenuLink[] = [
   { href: SIGNED_IN_ROUTES.myGroups, name: "myGroups" },
   { href: SIGNED_IN_ROUTES.profile, name: "profile" },
   { href: SIGNED_IN_ROUTES.settings, name: "settings" },
+];
+
+/** Partner accounts work in their own screens, so the regular ones aren't offered (MED-18). */
+const PARTNER_LINKS: readonly MenuLink[] = [
+  { href: PARTNER_ROUTES.calendar, name: "workspace" },
+  { href: PARTNER_ROUTES.settings, name: "settings" },
 ];
 
 /** Only admins see it (issue #80); the admin page itself 404s for everyone else anyway. */
@@ -30,7 +36,8 @@ const ITEM =
  * account links and the log-out button. Closes on Escape (returning focus to the button),
  * on a click outside, and when a link is followed.
  */
-export function UserMenu({ user, isAdmin = false }: { user: AvatarUser; isAdmin?: boolean }) {
+export function UserMenu({ user, isAdmin = false, isPartner = false }: { user: AvatarUser; isAdmin?: boolean; isPartner?: boolean }) {
+  const links = isPartner ? PARTNER_LINKS : MENU_LINKS;
   const copy = DASHBOARD_COPY[useLocale()];
   const [isOpen, setIsOpen] = useState(false);
   const [signOutState, signOut, isSigningOut] = useActionState(signOutAction, null);
@@ -86,7 +93,7 @@ export function UserMenu({ user, isAdmin = false }: { user: AvatarUser; isAdmin?
         </div>
         <nav aria-label={copy.header.menuLabel} className="border-t border-rule pt-2">
           <ul className="grid gap-0.5">
-            {(isAdmin ? [...MENU_LINKS, ADMIN_LINK] : MENU_LINKS).map(({ href, name }) => (
+            {(isAdmin ? [...links, ADMIN_LINK] : links).map(({ href, name }) => (
               <li key={href}>
                 <Link href={href} onClick={() => setIsOpen(false)} className={ITEM}>
                   {copy.menu[name]}

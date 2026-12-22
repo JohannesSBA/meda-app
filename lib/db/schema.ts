@@ -58,6 +58,11 @@ export const events = pgTable(
      * events created before hosts were recorded.
      */
     organizerId: text("organizer_id"),
+    /**
+     * The partner running it (MED-18): everyone in the partner manages it (`runsEvent` in lib/events/rules.ts), and
+     * `organizerId` is the partner's owner, who is paid for it. Null for everyone else's events.
+     */
+    organizationId: uuid("organization_id").references((): AnyPgColumn => organizations.id, { onDelete: "restrict" }),
     /** When the host cancelled it (issue #32). Cancelled events leave search and the map; their bookings are cancelled too. */
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
     /** The group this is a game of (issue #34), if any. Deleting the group keeps the event. */
@@ -88,6 +93,7 @@ export const events = pgTable(
     index("events_group_idx").on(table.groupId, table.startsAt),
     index("events_location_idx").on(table.latitude, table.longitude),
     index("events_organizer_idx").on(table.organizerId, table.startsAt),
+    index("events_organization_idx").on(table.organizationId, table.startsAt).where(sql`${table.organizationId} is not null`),
     index("events_review_held_idx").on(table.reviewHeldAt).where(sql`${table.reviewHeldAt} is not null`),
     check("events_title_not_blank", sql`length(trim(${table.title})) > 0`),
     check("events_duration_positive", sql`${table.durationMinutes} > 0`),

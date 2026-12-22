@@ -45,6 +45,7 @@ const en = {
     language: (language: string) => `Switch language to ${language}`,
   },
   menu: {
+    workspace: "Workspace",
     hostEvent: "Host an event",
     myEvents: "Your events",
     myGroups: "Your groups",
@@ -108,6 +109,7 @@ export const DASHBOARD_COPY = defineCopies(en, {
     language: (language: string) => `ቋንቋውን ወደ ${language} ቀይር`,
   },
   menu: {
+    workspace: "የሥራ ቦታ",
     hostEvent: "ዝግጅት ያዘጋጁ",
     myEvents: "ዝግጅቶችዎ",
     myGroups: "ቡድኖችዎ",

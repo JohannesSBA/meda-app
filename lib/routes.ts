@@ -24,7 +24,29 @@ export const SIGNED_IN_ROUTES = {
   tickets: "/tickets",
   /** Group invite links, one per group (issue #34). Needs an account, so joining knows who joins. */
   join: "/join",
+  /** Where partner accounts work instead of the pages above (MED-18). */
+  partner: "/partner",
 } as const;
+
+/** The partner workspace's screens (MED-18). All need an account in a partner. */
+export const PARTNER_ROUTES = {
+  calendar: SIGNED_IN_ROUTES.partner,
+  events: `${SIGNED_IN_ROUTES.partner}/events`,
+  newEvent: `${SIGNED_IN_ROUTES.partner}/events/new`,
+  bookings: `${SIGNED_IN_ROUTES.partner}/bookings`,
+  guests: `${SIGNED_IN_ROUTES.partner}/guests`,
+  settings: `${SIGNED_IN_ROUTES.partner}/settings`,
+  notifications: `${SIGNED_IN_ROUTES.partner}/notifications`,
+} as const;
+
+/** One event in the workspace: its bookings, and everything to change it. */
+export function partnerEventPath(eventId: string): string {
+  return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;
+}
+
+export function partnerCheckInPath(eventId: string): string {
+  return `${partnerEventPath(eventId)}/check-in`;
+}
 
 /**
  * Admin-only screens. The proxy leaves them alone: anyone who isn't an admin, signed in or not,

@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { events, galleryPictures, groupMembers, groups, type GalleryPictureRow } from "@/lib/db/schema";
+import { loadEventActor } from "@/lib/events/access";
+import { runsEvent } from "@/lib/events/rules";
 import { GALLERY_MAX, type GalleryPictureType, type PictureOwner } from "@/lib/pictures/rules";
 import { isUuid } from "@/lib/uuid";
 
@@ -23,14 +25,14 @@ async function lockOwner(tx: Database, owner: PictureOwner): Promise<boolean> {
 }
 
 /**
- * Whether `userId` may change this gallery: the event's host, or one of the group's organizers.
+ * Whether `userId` may change this gallery: someone who runs the event, or one of the group's organizers.
  * The same people who may edit the event or the group.
  */
 export async function canEditGallery(db: Database, owner: PictureOwner, userId: string): Promise<boolean> {
   if (!isUuid(owner.id) || !userId) return false;
   if (owner.kind === "event") {
-    const [row] = await db.select({ hostId: events.organizerId }).from(events).where(eq(events.id, owner.id));
-    return row?.hostId === userId;
+    const [row] = await db.select({ organizerId: events.organizerId, organizationId: events.organizationId }).from(events).where(eq(events.id, owner.id));
+    return row ? runsEvent(row, await loadEventActor(db, userId)) : false;
   }
   const [row] = await db
     .select({ role: groupMembers.role })

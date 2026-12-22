@@ -19,9 +19,9 @@ type NotificationsCopy = (typeof NOTIFICATIONS_COPY)[Locale];
 const LINK =
   "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
-function hrefFor(page: number): string {
-  return page > 1 ? `${SIGNED_IN_ROUTES.notifications}?page=${page}` : SIGNED_IN_ROUTES.notifications;
-}
+/** Where the list and its events live: the partner workspace has its own (MED-18). */
+type NotificationPaths = { list: string; event: (eventId: string) => string };
+const REGULAR_PATHS: NotificationPaths = { list: SIGNED_IN_ROUTES.notifications, event: eventPath };
 
 /** The list query, with any database failure reported along with whose list and which page. */
 const findNotifications = withErrorReporting(
@@ -38,7 +38,7 @@ function when(date: Date, locale: Locale): string {
   return `${formatShortDate(iso, locale)}, ${formatTime(iso, locale)} ${ADDIS_ABABA_ZONE_LABEL}`;
 }
 
-function Notification({ item, copy, locale }: { item: NotificationItem; copy: NotificationsCopy; locale: Locale }) {
+function Notification({ item, copy, locale, href }: { item: NotificationItem; copy: NotificationsCopy; locale: Locale; href: string }) {
   const isUnread = item.readAt === null;
   const message = copy.kinds[item.kind];
   return (
@@ -51,7 +51,7 @@ function Notification({ item, copy, locale }: { item: NotificationItem; copy: No
           <span>{message}</span>
         </h3>
         <p className="text-base break-words">
-          <Link href={eventPath(item.event.id)} className={LINK}>
+          <Link href={href} className={LINK}>
             {item.event.title}
           </Link>{" "}
           · {formatShortDate(item.event.startsAt.toISOString(), locale)}, {item.event.area}
@@ -77,7 +77,8 @@ function Notification({ item, copy, locale }: { item: NotificationItem; copy: No
 }
 
 /** The signed-in person's notifications, newest first, a page at a time, with ways to mark them read. */
-export async function NotificationsList({ searchParams }: { searchParams: PageProps<"/notifications">["searchParams"] }) {
+export async function NotificationsList({ searchParams, paths = REGULAR_PATHS }: { searchParams: PageProps<"/notifications">["searchParams"]; paths?: NotificationPaths }) {
+  const hrefFor = (page: number) => (page > 1 ? `${paths.list}?page=${page}` : paths.list);
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   const copy = NOTIFICATIONS_COPY[locale];
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
@@ -113,7 +114,7 @@ export async function NotificationsList({ searchParams }: { searchParams: PagePr
       <ul className="divide-y divide-rule border-y border-rule">
         {page.items.map((item) => (
           <li key={item.id}>
-            <Notification item={item} copy={copy} locale={locale} />
+            <Notification item={item} copy={copy} locale={locale} href={paths.event(item.event.id)} />
           </li>
         ))}
       </ul>

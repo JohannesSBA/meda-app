@@ -78,6 +78,19 @@ export function hasStarted(event: Pick<EventRow, "startsAt">, now: Date): boolea
   return event.startsAt.getTime() <= now.getTime();
 }
 
+/** Someone acting on an event: their account, and the partner it belongs to, if any (MED-18). */
+export type EventActor = { userId: string; organizationId: string | null };
+
+/**
+ * The one rule for who runs an event: anyone in the partner it belongs to, or else its host.
+ * Everything a host can do (edit, cancel, message, check in, pictures) asks this. The server gets
+ * the actor from `loadEventActor` (lib/events/access.ts).
+ */
+export function runsEvent(event: Pick<EventRow, "organizerId" | "organizationId">, actor: EventActor): boolean {
+  if (event.organizationId !== null) return event.organizationId === actor.organizationId;
+  return event.organizerId === actor.userId;
+}
+
 /** The person's part in an event: they host it, or they have a booking for it. */
 export type MyEventRole = { kind: "hosting" } | { kind: "booked"; bookingId: string; spots: number; status: Exclude<BookingStatus, "cancelled"> };
 
