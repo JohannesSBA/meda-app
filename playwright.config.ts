@@ -10,6 +10,9 @@ const BASE_URL = `http://localhost:${PORT}`;
  * Set PLAYWRIGHT_CHROMIUM_EXECUTABLE to use a Chromium that is already installed
  * instead of the one `npx playwright install chromium` downloads.
  */
+/** Switches the global `chapa_payments` flag off, so it can't run beside specs that take payments. */
+const PAYMENTS_OFF_SPEC = "payments-off.spec.ts";
+
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
 
 export default defineConfig({
@@ -25,8 +28,11 @@ export default defineConfig({
     launchOptions: { executablePath },
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    { name: "desktop", testIgnore: PAYMENTS_OFF_SPEC, use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", testIgnore: PAYMENTS_OFF_SPEC, use: { ...devices["Pixel 7"] } },
+    // After everything else, one size at a time.
+    { name: "payments-off-desktop", testMatch: PAYMENTS_OFF_SPEC, dependencies: ["desktop", "phone"], use: { ...devices["Desktop Chrome"] } },
+    { name: "payments-off-phone", testMatch: PAYMENTS_OFF_SPEC, dependencies: ["payments-off-desktop"], use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
     command: `npm run start -- --port ${PORT}`,

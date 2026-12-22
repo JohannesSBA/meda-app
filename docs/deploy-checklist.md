@@ -22,6 +22,8 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
       DATABASE_URL='<main meda_app connection string>' npm run db:migrate
       ```
       It applies whatever in `drizzle/` hasn't run yet and is safe to run again.
+- [ ] After signing up on production auth, make yourself an admin with the one-time bootstrap, before deploying:
+      [feature flag rollout runbook](feature-flags.md#rollout-runbook), steps 2 and 3.
 
 ## 3. Sign-in (Neon Auth on `main`) (owner)
 
@@ -116,6 +118,8 @@ Use two accounts (two browsers) and Chapa's test key first.
       the events list. Remove one.
 - [ ] Guest: book the free event, get the confirmation email and the ticket; the host checks them in by scanning
       the QR code on a phone.
+- [ ] As admin, open `/admin/feature-flags`, run the pilot check, then turn on **Chapa payments** (it starts off:
+      [runbook](feature-flags.md#rollout-runbook), steps 5 and 6).
 - [ ] Host: create a paid event. Guest: book it, pay with a Chapa test number, get the ticket.
 - [ ] Guest: cancel the paid booking. As admin, open `/admin/refunds` and refund it through Chapa.
 - [ ] The footer's policy pages open, and `/contact` shows the contact address.
