@@ -28,6 +28,7 @@ const booking_copy_en = {
   holdEnded: "Your hold has ended. Updating…",
   pay: (santim: number) => `Pay ${formatEtb(santim)} with Chapa`,
   paying: "Opening Chapa…",
+  paymentsUnavailable: "Online payments are currently unavailable.",
   paymentsOff: "Online payment isn't switched on yet. Your spots stay held until the hold ends.",
   checkedIn: "You're checked in.",
   checkedInAt: (time: string) => `Checked in at ${time}.`,
@@ -35,6 +36,7 @@ const booking_copy_en = {
   cancelling: "Cancelling…",
   cancelled: "Your booking is cancelled and the spots are free again.",
   refusals: {
+    "payments-off": "Online payments are currently unavailable.",
     "not-found": "This event no longer exists.",
     cancelled: "This event was cancelled.",
     "members-only": "Only members of this group can book this event.",
@@ -81,6 +83,7 @@ export const BOOKING_COPY = defineCopies(booking_copy_en, {
   holdEnded: "የመያዣ ጊዜዎ አልቋል። በማዘመን ላይ…",
   pay: (santim: number) => `${formatEtb(santim, "am")} በቻፓ ይክፈሉ`,
   paying: "ቻፓን በመክፈት ላይ…",
+  paymentsUnavailable: "የመስመር ላይ ክፍያ በአሁኑ ጊዜ አይገኝም።",
   paymentsOff: "የኦንላይን ክፍያ ገና አልተከፈተም። ቦታዎችዎ የመያዣ ጊዜው እስኪያልቅ ድረስ ይቆያሉ።",
   checkedIn: "ገብተው ተመዝግበዋል።",
   checkedInAt: (time: string) => `${time} ላይ ገብተው ተመዝግበዋል።`,
@@ -88,6 +91,7 @@ export const BOOKING_COPY = defineCopies(booking_copy_en, {
   cancelling: "በመሰረዝ ላይ…",
   cancelled: "ቦታ ማስያዣዎ ተሰርዟል፤ ቦታዎቹም ተለቀዋል።",
   refusals: {
+    "payments-off": "የመስመር ላይ ክፍያ በአሁኑ ጊዜ አይገኝም።",
     "not-found": "ይህ ዝግጅት ከእንግዲህ የለም።",
     cancelled: "ይህ ዝግጅት ተሰርዟል።",
     "members-only": "ይህን ዝግጅት መያዝ የሚችሉት የዚህ ቡድን አባላት ብቻ ናቸው።",

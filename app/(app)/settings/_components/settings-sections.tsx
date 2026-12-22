@@ -1,3 +1,4 @@
+import { FeatureGate } from "@/components/feature-flags/provider";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -34,7 +35,7 @@ function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Local
   const copy = SETTINGS_COPY[locale].payouts;
   if (!settings.paymentsOn) return <p className="text-base text-muted">{copy.off}</p>;
   const form = settings.banks ? (
-    <PayoutAccountForm banks={settings.banks} action={addPayoutAccountAction} />
+    <FeatureGate feature="chapa_payments" fallback={<p className="text-base text-muted">{copy.off}</p>}><PayoutAccountForm banks={settings.banks} action={addPayoutAccountAction} /></FeatureGate>
   ) : (
     <p role="alert" className="text-base">
       {copy.banksUnavailable}

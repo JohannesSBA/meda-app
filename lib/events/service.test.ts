@@ -41,7 +41,7 @@ function payoutAccount(accountName: string) {
 }
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ enableChapa: true }));
 });
 
 afterAll(async () => {

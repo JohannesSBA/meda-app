@@ -1,3 +1,5 @@
+import { featureEnabled } from "@/lib/feature-flags/service";
+import { BOOKING_COPY } from "@/lib/booking-copy";
 import { sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import type { NewEventField } from "@/lib/events/new-event";
@@ -23,6 +25,7 @@ export async function checkHostCanSell(
   }: { hostId: string; input: { capacity: number; priceSantim: number }; exceptEventId?: string; now: Date; locale?: Locale; policy?: HostCapPolicy },
 ): Promise<Partial<Record<NewEventField, string>> | null> {
   if (input.priceSantim <= 0) return null;
+  if (!(await featureEnabled("chapa_payments", tx))) return { priceEtb: BOOKING_COPY[locale ?? "en"].paymentsUnavailable };
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"host-selling:" + hostId}))`);
   const decision = decidePaidEvent(input, await loadSellingFacts(tx, { hostId, exceptEventId, policy, now }));
   return decision.ok ? null : sellingErrors(decision, locale);

@@ -1,3 +1,4 @@
+import { FeatureGate } from "@/components/feature-flags/provider";
 import Link from "next/link";
 import { actionClassName } from "@/components/ui/action-styles";
 import { legalPath, ticketPath } from "@/lib/routes";
@@ -58,12 +59,13 @@ export function BookingPanel({
     ) : null;
   if (!booking) {
     if (pausedNote) return <p className="text-base text-muted">{pausedNote}</p>;
-    return (
+    const content = (
       <div className="grid gap-3">
         <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />
         {guarantee}
       </div>
     );
+    return priceSantim > 0 ? <FeatureGate feature="chapa_payments" fallback={<p className="text-base text-muted">{copy.paymentsUnavailable}</p>}>{content}</FeatureGate> : content;
   }
   const confirmed = booking.status === "confirmed";
   const checkedInAt = booking.checkedInAt;
@@ -95,7 +97,7 @@ export function BookingPanel({
         <p className="text-base text-muted">{pausedNote}</p>
       ) : (
         <>
-          <PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} />
+          <FeatureGate feature="chapa_payments" fallback={<p className="text-base text-muted">{copy.paymentsOff}</p>}><PayForm eventId={eventId} totalSantim={priceSantim * booking.spots} /></FeatureGate>
           {guarantee}
         </>
       )}

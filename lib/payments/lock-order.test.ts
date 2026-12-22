@@ -42,7 +42,7 @@ function lockSequence(): string[] {
 }
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb({ onQuery: (query) => queries.push(query) }));
+  ({ db, close } = await createTestDb({ enableChapa: true, onQuery: (query) => queries.push(query) }));
 });
 afterAll(async () => {
   await close();

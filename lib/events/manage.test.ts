@@ -43,7 +43,7 @@ describe("host manage", () => {
   let paidBooking: string;
 
   beforeAll(async () => {
-    ({ db, close } = await createTestDb());
+    ({ db, close } = await createTestDb({ enableChapa: true }));
   });
   beforeEach(async () => {
     await db.delete(hostMessages);

@@ -1,4 +1,5 @@
 import "server-only";
+import { featureEnabled } from "@/lib/feature-flags/service";
 import { appUrl } from "@/lib/app-url";
 import { getDb } from "@/lib/db/client";
 import { appEmailSender } from "@/lib/email/app-sender";
@@ -28,6 +29,7 @@ export const payForBooking = withErrorReporting(
     details: { eventId },
   }),
   async ({ payer, eventId, now }: { payer: Payer; eventId: string; now: Date }): Promise<StartCheckoutResult | { ok: false; reason: "payments-off" }> => {
+    if (!(await featureEnabled("chapa_payments"))) return { ok: false, reason: "payments-off" };
     const chapa = gateway();
     if (!chapa) return { ok: false, reason: "payments-off" };
     return startCheckout(getDb(), chapa, {

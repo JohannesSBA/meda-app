@@ -1,4 +1,6 @@
 "use client";
+import { FeatureGate } from "@/components/feature-flags/provider";
+import { BOOKING_COPY } from "@/lib/booking-copy";
 
 import { useActionState } from "react";
 import { LocationPicker } from "@/app/(app)/events/new/_components/location-picker";
@@ -156,11 +158,13 @@ export function NewEventForm({ action, minDate, initial, submitLabels, group }: 
 
       <section className="grid gap-5 md:grid-cols-2">
         <div className="grid content-start gap-2">
+          <FeatureGate feature="chapa_payments" fallback={<><input type="hidden" name="priceEtb" value={value("priceEtb") ?? "0"} /><p className="text-base text-muted">{BOOKING_COPY[locale].paymentsUnavailable}</p></>}>
           <label htmlFor="priceEtb" className={LABEL}>
             {fields.priceEtb.label}
           </label>
           <input id="priceEtb" name="priceEtb" type="text" inputMode="decimal" defaultValue={value("priceEtb") ?? "0"} className={`${FIELD} tabular-nums`} {...described("priceEtb", state, true)} />
           <FieldMessage field="priceEtb" state={state} hint={fields.priceEtb.hint} />
+          </FeatureGate>
         </div>
         <div className="grid content-start gap-2">
           <label htmlFor="capacity" className={LABEL}>
