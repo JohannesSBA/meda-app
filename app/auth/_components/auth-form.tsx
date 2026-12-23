@@ -4,6 +4,8 @@ import { useActionState } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ReturnPathField } from "@/app/auth/_components/return-path";
 import { ActionButton } from "@/components/ui/action-button";
+import { fieldErrorOf } from "@/lib/toasts/queue";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -36,8 +38,10 @@ export function AuthForm({ mode, action }: AuthFormProps) {
             autoComplete="name"
             required
             defaultValue={state?.values.name}
+            {...fieldErrorProps("name", fieldErrorOf(state, "name"))}
             className={FIELD}
           />
+          <FieldError of="name" message={fieldErrorOf(state, "name")} />
         </div>
       )}
 
@@ -53,8 +57,10 @@ export function AuthForm({ mode, action }: AuthFormProps) {
           autoComplete="email"
           required
           defaultValue={state?.values.email}
+          {...fieldErrorProps("email", fieldErrorOf(state, "email"))}
           className={FIELD}
         />
+        <FieldError of="email" message={fieldErrorOf(state, "email")} />
       </div>
 
       <div className="grid gap-2">
@@ -69,7 +75,7 @@ export function AuthForm({ mode, action }: AuthFormProps) {
           required
           minLength={mode === "sign-up" ? PASSWORD_MIN_LENGTH : undefined}
           maxLength={PASSWORD_MAX_LENGTH}
-          aria-describedby={mode === "sign-up" ? "password-hint" : undefined}
+          {...fieldErrorProps("password", fieldErrorOf(state, "password"), mode === "sign-up" ? "password-hint" : undefined)}
           className={FIELD}
         />
         {mode === "sign-up" && (
@@ -77,6 +83,7 @@ export function AuthForm({ mode, action }: AuthFormProps) {
             {fields.passwordHint}
           </p>
         )}
+        <FieldError of="password" message={fieldErrorOf(state, "password")} />
       </div>
 
       <ActionToast state={state} />

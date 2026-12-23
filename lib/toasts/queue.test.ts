@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addToast, removeToast, TOAST_DURATION_MS, TOAST_LIMIT, toastFromState } from "@/lib/toasts/queue";
+import { addToast, fieldErrorOf, removeToast, TOAST_DURATION_MS, TOAST_LIMIT, toastFromState } from "@/lib/toasts/queue";
 
 describe("toast queue", () => {
   it("puts the newest first and keeps at most three", () => {
@@ -24,6 +24,10 @@ describe("toast queue", () => {
 });
 
 describe("toastFromState", () => {
+  it("leaves an error about one input to that input", () => {
+    expect(toastFromState({ error: "Enter a valid email.", field: "email" })).toBeNull();
+  });
+
   it("reads { error } and { notice }", () => {
     expect(toastFromState({ error: "That name is taken." })).toEqual({ kind: "error", text: "That name is taken." });
     expect(toastFromState({ notice: "Saved." })).toEqual({ kind: "success", text: "Saved." });
@@ -39,5 +43,15 @@ describe("toastFromState", () => {
     expect(toastFromState(null)).toBeNull();
     expect(toastFromState({ tone: "idle", message: null })).toBeNull();
     expect(toastFromState(undefined)).toBeNull();
+  });
+});
+
+describe("fieldErrorOf", () => {
+  it("gives the error only to the input it names", () => {
+    const state = { error: "Enter a valid email.", field: "email", values: {} };
+    expect(fieldErrorOf(state, "email")).toBe("Enter a valid email.");
+    expect(fieldErrorOf(state, "password")).toBeNull();
+    expect(fieldErrorOf({ error: "That email and password don't match." }, "email")).toBeNull();
+    expect(fieldErrorOf(null, "email")).toBeNull();
   });
 });

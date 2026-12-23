@@ -2,9 +2,11 @@
 
 import { useActionState } from "react";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { fieldErrorOf } from "@/lib/toasts/queue";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/forms";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -30,8 +32,10 @@ export function PasswordForm({ action }: PasswordFormProps) {
           type="password"
           autoComplete="current-password"
           required
+          {...fieldErrorProps("current-password", fieldErrorOf(state, "currentPassword"))}
           className={FIELD}
         />
+        <FieldError of="current-password" message={fieldErrorOf(state, "currentPassword")} />
       </div>
       <div className="grid gap-2">
         <label htmlFor="new-password" className={LABEL}>
@@ -45,12 +49,13 @@ export function PasswordForm({ action }: PasswordFormProps) {
           required
           minLength={PASSWORD_MIN_LENGTH}
           maxLength={PASSWORD_MAX_LENGTH}
-          aria-describedby="new-password-hint"
+          {...fieldErrorProps("new-password", fieldErrorOf(state, "newPassword"), "new-password-hint")}
           className={FIELD}
         />
         <p id="new-password-hint" className="text-sm text-muted">
           {copy.hint}
         </p>
+        <FieldError of="new-password" message={fieldErrorOf(state, "newPassword")} />
       </div>
       <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">

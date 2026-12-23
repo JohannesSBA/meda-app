@@ -25,7 +25,8 @@ import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { getLocale } from "@/lib/i18n/server";
 
 /** What a settings form shows after a submit. `values` keeps what was typed (never passwords). */
-export type SettingsFormState = { notice: string } | { error: string; values?: { name?: string } } | null;
+/** `field` names the input an error is about: it shows beside that field, not in a toast. */
+export type SettingsFormState = { notice: string } | { error: string; field?: string; values?: { name?: string } } | null;
 
 async function requireUser(): Promise<SessionUser> {
   const user = await getSignedInUser();
@@ -55,7 +56,7 @@ export const updateNameAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked, values: { name: typed(formData, "name") } };
     const parsed = parseName(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values: { name: typed(formData, "name") } };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values: { name: typed(formData, "name") } };
 
     const change = await renameAccount(parsed.input.name);
     if (!change.ok) {
@@ -74,7 +75,7 @@ export const changePasswordAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
     const parsed = parseChangePassword(formData, locale);
-    if (!parsed.ok) return { error: parsed.error };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field };
 
     const change = await changeAccountPassword(user, parsed.input);
     if (!change.ok) return { error: await explainFailure(change, "change_password", user.id) };
@@ -92,7 +93,7 @@ export const deleteAccountAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
     const parsed = parseDeleteAccount(formData, locale);
-    if (!parsed.ok) return { error: parsed.error };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field };
 
     const confirmed = await confirmPassword(user, parsed.input.password);
     if (!confirmed.ok) return { error: await explainFailure(confirmed, "delete_account", user.id) };

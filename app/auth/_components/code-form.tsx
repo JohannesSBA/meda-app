@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { fieldErrorOf } from "@/lib/toasts/queue";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -36,8 +38,10 @@ export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = 
           pattern={`\\d{${CODE_LENGTH}}`}
           maxLength={CODE_LENGTH + 3}
           required
+          {...fieldErrorProps("code", fieldErrorOf(state, "code"))}
           className={`${FIELD} font-medium tracking-[0.3em] tabular-nums`}
         />
+        <FieldError of="code" message={fieldErrorOf(state, "code")} />
       </div>
 
       {withNewPassword && (
@@ -53,12 +57,13 @@ export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = 
             required
             minLength={PASSWORD_MIN_LENGTH}
             maxLength={PASSWORD_MAX_LENGTH}
-            aria-describedby="password-hint"
+            {...fieldErrorProps("password", fieldErrorOf(state, "password"), "password-hint")}
             className={FIELD}
           />
           <p id="password-hint" className="text-sm text-muted">
             {fields.passwordHint}
           </p>
+          <FieldError of="password" message={fieldErrorOf(state, "password")} />
         </div>
       )}
 

@@ -32,7 +32,8 @@ export function removeToast(queue: readonly Toast[], id: number): Toast[] {
 export function toastFromState(state: unknown): ToastInput | null {
   if (!state || typeof state !== "object") return null;
   const record = state as Record<string, unknown>;
-  if (typeof record.error === "string") return { kind: "error", text: record.error };
+  // An error about one input (`field`) stays beside it (fieldErrorOf), never in a toast.
+  if (typeof record.error === "string") return typeof record.field === "string" ? null : { kind: "error", text: record.error };
   if (typeof record.notice === "string") return { kind: "success", text: record.notice };
   if (typeof record.message === "string") {
     const tone = record.tone;
@@ -41,4 +42,11 @@ export function toastFromState(state: unknown): ToastInput | null {
     return { kind: "success", text: record.message };
   }
   return null;
+}
+
+/** The error an action's state has about one input, by the input's `name`, or null. */
+export function fieldErrorOf(state: unknown, field: string): string | null {
+  if (!state || typeof state !== "object") return null;
+  const record = state as Record<string, unknown>;
+  return record.field === field && typeof record.error === "string" ? record.error : null;
 }

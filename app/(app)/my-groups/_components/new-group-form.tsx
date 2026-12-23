@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { fieldErrorOf } from "@/lib/toasts/queue";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import { GROUP_AREA_MAX_LENGTH, GROUP_KINDS, GROUP_NAME_MAX_LENGTH } from "@/lib/groups/rules";
 import { GROUPS_COPY } from "@/lib/groups-copy";
@@ -33,11 +35,13 @@ export function NewGroupForm({ action }: NewGroupFormProps) {
           maxLength={GROUP_NAME_MAX_LENGTH}
           placeholder={copy.namePlaceholder}
           defaultValue={state?.values.name}
+          {...fieldErrorProps("group-name", fieldErrorOf(state, "name"))}
           className={FIELD}
         />
+        <FieldError of="group-name" message={fieldErrorOf(state, "name")} />
       </div>
 
-      <fieldset className="grid gap-2">
+      <fieldset className="grid gap-2" {...fieldErrorProps("group-kind", fieldErrorOf(state, "kind"))}>
         <legend className={`${LABEL} mb-2`}>{copy.kind}</legend>
         <div className="grid gap-2 md:grid-cols-3">
           {GROUP_KINDS.map((kind) => (
@@ -58,6 +62,7 @@ export function NewGroupForm({ action }: NewGroupFormProps) {
             </label>
           ))}
         </div>
+        <FieldError of="group-kind" message={fieldErrorOf(state, "kind")} />
       </fieldset>
 
       <div className="grid gap-2">
@@ -71,8 +76,10 @@ export function NewGroupForm({ action }: NewGroupFormProps) {
           maxLength={GROUP_AREA_MAX_LENGTH}
           placeholder={copy.areaPlaceholder}
           defaultValue={state?.values.area}
+          {...fieldErrorProps("group-area", fieldErrorOf(state, "area"))}
           className={FIELD}
         />
+        <FieldError of="group-area" message={fieldErrorOf(state, "area")} />
       </div>
 
       <ActionToast state={state} />

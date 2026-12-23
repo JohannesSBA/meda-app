@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { renderWithToaster, findToast } from "@/lib/test-toasts";
+import { findToast, queryToast, renderWithToaster } from "@/lib/test-toasts";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
@@ -56,5 +56,28 @@ describe("DeleteAccountForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete my account" }));
 
     expect(Object.fromEntries(action.mock.calls[0][1])).toEqual({ password: "secret", confirm: "yes" });
+  });
+});
+
+describe("errors about one field (issue #102)", () => {
+  it("shows them beside that field, not in a toast", async () => {
+    const action = vi.fn(async (): Promise<SettingsFormState> => ({ error: "Tick the box to confirm you want to delete your account.", field: "confirm" }));
+    renderWithToaster(<DeleteAccountForm action={action} />);
+    await userEvent.type(screen.getByLabelText("Your password"), "secret");
+    await userEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+
+    const box = screen.getByRole("checkbox");
+    await vi.waitFor(() => expect(box).toHaveAccessibleDescription("Tick the box to confirm you want to delete your account."));
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(queryToast("Tick the box")).toBeNull();
+  });
+
+  it("ties a too-short new password to the new password field", async () => {
+    const action = vi.fn(async (): Promise<SettingsFormState> => ({ error: "Use at least 8 characters for your password.", field: "newPassword" }));
+    renderWithToaster(<PasswordForm action={action} />);
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+    await vi.waitFor(() => expect(screen.getByLabelText("New password")).toHaveAccessibleDescription(expect.stringContaining("Use at least 8 characters")));
+    expect(screen.getByLabelText("Current password")).not.toHaveAttribute("aria-invalid");
   });
 });

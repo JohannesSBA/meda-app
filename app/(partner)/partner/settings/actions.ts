@@ -13,7 +13,7 @@ import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 
 /** What a staff form shows after a submit. `email` keeps what was typed. */
 /** `field` marks an error about the typed address itself: it stays beside the field, everything else is a toast. */
-export type TeamFormState = { notice: string } | { error: string; email?: string; field?: true } | null;
+export type TeamFormState = { notice: string } | { error: string; email?: string; field?: string } | null;
 
 /** The signed-in person's id. Whether they own a partner is checked where the change is made. */
 async function requireUserId(): Promise<string> {
@@ -31,7 +31,7 @@ export const inviteStaffAction = withErrorReporting(
     if (blocked) return { error: blocked, email: typed };
     const copy = PARTNER_WORKSPACE_COPY[await getLocale()].team;
     const parsed = parseEmailField(formData);
-    if (!parsed.ok) return { error: parsed.errors.email === "required" ? copy.errors.required : copy.errors.email, email: typed, field: true };
+    if (!parsed.ok) return { error: parsed.errors.email === "required" ? copy.errors.required : copy.errors.email, email: typed, field: "email" };
     // Asked first, so only an owner can use up the tries for that address.
     if ((await loadMembership(ownerId))?.role !== "owner") return { error: copy.errors["not-owner"], email: typed };
     const limited = await refusedByLimit("inviteStaff", { account: ownerId, email: parsed.input });

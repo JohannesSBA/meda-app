@@ -63,7 +63,7 @@ describe("updateNameAction", () => {
   });
 
   it("keeps what was typed when the name is refused", async () => {
-    expect(await updateNameAction(null, form({ name: "   " }))).toEqual({ error: "Enter your name.", values: { name: "   " } });
+    expect(await updateNameAction(null, form({ name: "   " }))).toEqual({ error: "Enter your name.", field: "name", values: { name: "   " } });
     expect(account.renameAccount).not.toHaveBeenCalled();
   });
 
@@ -128,6 +128,7 @@ describe("deleteAccountAction", () => {
   it("does nothing until the box is ticked", async () => {
     expect(await deleteAccountAction(null, form({ password: "secret" }))).toEqual({
       error: "Tick the box to confirm you want to delete your account.",
+      field: "confirm",
     });
     expect(account.confirmPassword).not.toHaveBeenCalled();
   });

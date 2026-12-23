@@ -55,8 +55,8 @@ describe("managing staff", () => {
   });
 
   it("keeps what was typed when it's refused", async () => {
-    expect(await inviteStaffAction(null, form(""))).toEqual({ error: "Enter their email address.", email: "", field: true });
-    expect(await inviteStaffAction(null, form("nope"))).toMatchObject({ error: expect.stringContaining("name@example.com"), email: "nope", field: true });
+    expect(await inviteStaffAction(null, form(""))).toEqual({ error: "Enter their email address.", email: "", field: "email" });
+    expect(await inviteStaffAction(null, form("nope"))).toMatchObject({ error: expect.stringContaining("name@example.com"), email: "nope", field: "email" });
     expect(team.inviteToTeam).not.toHaveBeenCalled();
     team.inviteToTeam.mockResolvedValue({ ok: false, reason: "not-owner" });
     expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Only the owner can do that.", email: "a@b.et" });

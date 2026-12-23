@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { renderWithToaster, findToast } from "@/lib/test-toasts";
+import { findToast, queryToast, renderWithToaster } from "@/lib/test-toasts";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { AuthForm } from "@/app/auth/_components/auth-form";
@@ -43,5 +43,22 @@ describe("AuthForm", () => {
     expect(screen.getByLabelText("Email")).toHaveValue("abebe@example.com");
     const formData = action.mock.calls[0]?.[1];
     expect(formData?.get("password")).toBe("wrong-password");
+  });
+
+  it("keeps a typo in the email beside the field, not in a toast (issue #102)", async () => {
+    const action = vi.fn<(previous: AuthFormState, formData: FormData) => Promise<AuthFormState>>(async () => ({
+      error: "Enter a valid email address, like name@example.com.",
+      field: "email",
+      values: { email: "abebe" },
+    }));
+    renderWithToaster(<AuthForm mode="sign-in" action={action} />);
+    await userEvent.type(screen.getByLabelText("Email"), "abebe");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    const email = screen.getByLabelText("Email");
+    await vi.waitFor(() => expect(email).toHaveAccessibleDescription("Enter a valid email address, like name@example.com."));
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
+    expect(queryToast("Enter a valid email")).toBeNull();
   });
 });

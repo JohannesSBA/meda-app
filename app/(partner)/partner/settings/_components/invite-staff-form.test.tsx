@@ -9,7 +9,7 @@ type Action = (previous: TeamFormState, formData: FormData) => Promise<TeamFormS
 
 describe("InviteStaffForm", () => {
   it("keeps a problem with the typed address beside the field, not in a toast", async () => {
-    const action = vi.fn<Action>(async () => ({ error: "Enter their email address.", email: "", field: true }));
+    const action = vi.fn<Action>(async () => ({ error: "Enter their email address.", email: "", field: "email" }));
     renderWithToaster(<InviteStaffForm action={action} />);
     await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
 

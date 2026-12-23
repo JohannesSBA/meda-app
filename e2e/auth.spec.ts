@@ -30,7 +30,7 @@ test.describe("accounts", () => {
     await page.getByLabel("Password").fill("marathon1960");
     await page.getByRole("button", { name: "Create account" }).click();
 
-    await expect(latestToast(page)).toHaveText("Enter a valid email address.");
+    await expect(page.getByLabel("Email")).toHaveAccessibleDescription("Enter a valid email address.");
     await expect(page.getByLabel("Your name")).toHaveValue("Abebe Bikila");
     await expect(page.getByLabel("Email")).toHaveValue("abebe.example.com");
     await expect(page.getByLabel("Password")).toHaveValue("");
@@ -43,7 +43,8 @@ test.describe("accounts", () => {
     await page.getByLabel("Password").fill("short");
     await page.keyboard.press("Enter");
 
-    await expect(latestToast(page)).toHaveText("Use at least 8 characters for your password.");
+    // A mistake in one field stays beside that field (issue #102).
+    await expect(page.getByLabel("Password")).toHaveAccessibleDescription(/Use at least 8 characters for your password\./);
   });
 });
 
@@ -71,7 +72,7 @@ test.describe("email codes and password reset", () => {
     await page.getByLabel("Email").fill("abebe.example.com");
     await page.getByRole("button", { name: "Send code" }).click();
 
-    await expect(latestToast(page)).toHaveText("Enter a valid email address.");
+    await expect(page.getByLabel("Email")).toHaveAccessibleDescription("Enter a valid email address.");
     await expect(page.getByLabel("Email")).toHaveValue("abebe.example.com");
   });
 

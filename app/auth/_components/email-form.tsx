@@ -4,6 +4,8 @@ import { useActionState } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ReturnPathField } from "@/app/auth/_components/return-path";
 import { ActionButton } from "@/components/ui/action-button";
+import { fieldErrorOf } from "@/lib/toasts/queue";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -35,8 +37,10 @@ export function EmailForm({ action, submitLabel, pendingLabel }: EmailFormProps)
           autoComplete="email"
           required
           defaultValue={state?.values.email}
+          {...fieldErrorProps("email", fieldErrorOf(state, "email"))}
           className={FIELD}
         />
+        <FieldError of="email" message={fieldErrorOf(state, "email")} />
       </div>
       <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="w-full">
