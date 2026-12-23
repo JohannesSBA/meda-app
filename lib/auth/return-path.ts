@@ -6,10 +6,6 @@
 
 /** The query parameter that carries the page to return to: /auth/sign-in?next=/my-events. */
 export const RETURN_PARAM = "next";
-/** Keeps the return path across sign-up and the emailed code, which span several requests. */
-export const RETURN_COOKIE = "meda-return-to";
-/** A return path older than this is forgotten: someone who wandered off starts fresh. */
-export const RETURN_COOKIE_MAX_AGE_SECONDS = 15 * 60;
 
 const RETURN_PATH_MAX_LENGTH = 512;
 const PLACEHOLDER_ORIGIN = "https://meda.invalid";
@@ -36,7 +32,7 @@ export function safeReturnPath(value: string | null | undefined): string | null 
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/** The sign-in page, set to come back to `returnTo` when that is a safe path on this site. */
+/** An auth screen, such as the sign-in page, set to come back to `returnTo` when that is a safe path on this site. */
 export function signInPathFor(signInPath: string, returnTo: string | null | undefined): string {
   const path = safeReturnPath(returnTo);
   return path ? `${signInPath}?${new URLSearchParams({ [RETURN_PARAM]: path })}` : signInPath;

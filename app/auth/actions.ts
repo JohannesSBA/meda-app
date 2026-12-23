@@ -8,7 +8,7 @@ import { callAuth, type AuthCall } from "@/lib/auth/call";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { isExpectedAuthError, messageForAuthError, parseCode, parseEmailOnly, parseResetPassword, parseSignIn, parseSignUp, TOO_MANY_TRIES, type AuthFormState } from "@/lib/auth/forms";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
-import { takeReturnPath } from "@/lib/auth/return-cookie";
+import { rememberReturnPath, takeReturnPath } from "@/lib/auth/return-cookie";
 import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
 import type { CodePurpose } from "@/lib/auth/codes";
 import { getDb } from "@/lib/db/client";
@@ -47,6 +47,7 @@ export const signInAction = withErrorReporting(
     if (!parsed.ok) return { error: parsed.error, values };
     const { email } = parsed.input;
     if (!(await isAttemptAllowed("signIn", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values };
+    await rememberReturnPath(formData);
 
     const signedIn = await callAuth(getAuth().api.signInEmail({ body: parsed.input, headers: await headers() }));
     if (signedIn.ok) redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
@@ -69,6 +70,7 @@ export const signUpAction = withErrorReporting(
     if (!parsed.ok) return { error: parsed.error, values };
     const { email } = parsed.input;
     if (!(await isAttemptAllowed("signUp", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values };
+    await rememberReturnPath(formData);
 
     const created = await callAuth(getAuth().api.signUpEmail({ body: parsed.input }));
     if (!created.ok) return { error: await explain("sign_up", created, locale), values };
@@ -130,6 +132,7 @@ export const requestPasswordResetAction = withErrorReporting(
     const parsed = parseEmailOnly(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values };
 
+    await rememberReturnPath(formData);
     const sent = await sendCode(parsed.input.email, "forget-password");
     if (!sent.ok) return { error: await explain("request_password_reset", sent, locale), values };
 
