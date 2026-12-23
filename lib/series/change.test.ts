@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, eventSeries, featureFlags, hostPayoutAccounts, notifications, organizationContacts, organizationMembers, organizations, payments, userProfiles, users } from "@/lib/db/schema";
@@ -89,6 +89,11 @@ beforeEach(async () => {
 });
 afterAll(() => close());
 
+const acceptSelling = async () => {
+  await db.insert(userProfiles).values({ userId: "owner", hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: NOW });
+  await db.insert(hostPayoutAccounts).values({ userId: "owner", bankCode: "656", bankName: "Awash", accountName: "Tirunesh Dibaba", accountLast4: "4321", chapaSubaccountId: "sub-1" });
+};
+
 describe("changing the details of later dates", () => {
   it("leaves earlier dates and ones changed on their own alone, and changes what new dates start from", async () => {
     const moved = await on("2026-12-31");
@@ -141,8 +146,7 @@ describe("changing the details of later dates", () => {
   });
 
   it("counts all the dates against a new host's cap, and has an admin check them together", async () => {
-    await db.insert(userProfiles).values({ userId: "owner", hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: NOW });
-    await db.insert(hostPayoutAccounts).values({ userId: "owner", bankCode: "656", bankName: "Awash", accountName: "Tirunesh Dibaba", accountLast4: "4321", chapaSubaccountId: "sub-1" });
+    await acceptSelling();
     const refused = await change("2026-12-22", { priceSantim: 10_000 });
     expect(refused).toEqual({ ok: false, errors: { capacity: expect.stringMatching(/6 dates/) } });
     const result = success(await change("2026-12-22", { priceSantim: 10_000, capacity: 5 }));
@@ -174,6 +178,20 @@ describe("changing the days", () => {
     // Moving one to another day is a change to that date alone, and cancelling it takes it off the list.
     success(await cancelEvent({ eventId: (await on("2026-12-31")).id, hostId: "staff", now: NOW }));
     expect(await listLeftOverDates(db, { organizationId, seriesId: oldId, now: NOW })).toHaveLength(1);
+  });
+
+  it("still counts booked dates that stay against a new host's cap", async () => {
+    await acceptSelling();
+    // Two dates of 25 spots are all a new host may have on sale.
+    const pair = { priceSantim: 10_000, capacity: 25 };
+    await db.delete(events).where(gt(events.seriesDate, "2026-12-24"));
+    await db.update(events).set(pair);
+    await db.update(eventSeries).set({ ...pair, maxDates: 2 });
+    const wednesdays = { repeats: { ...repeats, weekdays: [3], maxDates: 2 } };
+    await book("2026-12-24", "abebe");
+    expect(await change("2026-12-22", pair, wednesdays)).toEqual({ ok: false, errors: { capacity: expect.stringMatching(/2 dates/) } });
+    await db.update(bookings).set({ status: "cancelled", cancelledAt: NOW });
+    success(await change("2026-12-22", pair, wednesdays));
   });
 
   it("removes a series that has nothing left", async () => {
