@@ -13,7 +13,7 @@ const ACCOUNT_REASONS: ReadonlySet<string> = new Set(["needs-host-terms", "needs
  */
 export function sellingErrors(
   decision: Extract<SellingDecision, { ok: false }>,
-  { locale = DEFAULT_LOCALE, isOwnAccount }: { locale?: Locale; isOwnAccount: boolean },
+  { locale = DEFAULT_LOCALE, isOwnAccount, dates = 1 }: { locale?: Locale; isOwnAccount: boolean; dates?: number },
 ): Partial<Record<NewEventField, string>> {
   const errors = EVENT_FORM_COPY[locale].errors;
   if (!isOwnAccount && ACCOUNT_REASONS.has(decision.reason)) return { priceEtb: errors.needsOwner };
@@ -26,11 +26,12 @@ export function sellingErrors(
       return { priceEtb: errors.payoutNameMismatch };
     case "over-ticket-cap": {
       const cap = decision.caps?.tickets ?? 0;
-      return { capacity: errors.overTicketCap(Math.max(cap - decision.openSpots, 0), cap) };
+      return { capacity: dates > 1 ? errors.seriesOverCap(dates, EVENT_FORM_COPY[locale].spots(cap)) : errors.overTicketCap(Math.max(cap - decision.openSpots, 0), cap) };
     }
     case "over-sales-cap": {
       const cap = decision.caps?.salesSantim ?? 0;
-      return { priceEtb: errors.overSalesCap(formatEtb(Math.max(cap - decision.openSalesSantim, 0), locale), formatEtb(cap, locale)) };
+      const most = formatEtb(cap, locale);
+      return { priceEtb: dates > 1 ? errors.seriesOverCap(dates, most) : errors.overSalesCap(formatEtb(Math.max(cap - decision.openSalesSantim, 0), locale), most) };
     }
   }
 }

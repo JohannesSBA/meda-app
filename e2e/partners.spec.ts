@@ -287,4 +287,68 @@ test.describe("partners", () => {
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
     await db.delete(schema.users).where(eq(schema.users.id, staffId));
   });
+
+  test("a partner sets up a recurring event once and gets every date (MED-53)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, ownerId);
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const context = await browser.newContext();
+    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    await signInAs(context, { id: ownerId, name: "Sara Owner", email: `${ownerId}@example.com` });
+    const page = await context.newPage();
+
+    await withFlagToItself(database, "recurring_events", async () => {
+      await page.goto("/partner/events/new");
+      await expect(page.getByLabel("Start time (EAT)")).toBeVisible();
+      await expect(page.getByLabel("Repeats")).toHaveCount(0);
+
+      await db.update(schema.featureFlags).set({ enabled: true }).where(eq(schema.featureFlags.key, "recurring_events"));
+      await page.reload();
+      await page.getByLabel("Name", { exact: true }).fill(`Weeknight ${tag}`);
+      await page.getByLabel("Type").selectOption("5-a-side");
+      await page.getByLabel("Venue", { exact: true }).fill("Bole pitch");
+      await page.getByLabel("Area").fill("Bole");
+      await page.getByText("Enter coordinates instead").click();
+      await page.getByLabel("Latitude").fill("8.9935");
+      await page.getByLabel("Longitude").fill("38.7861");
+      // December 19, 2099 is a Saturday, so the first date is the Tuesday after it.
+      await page.getByLabel("Date", { exact: true }).fill("2099-12-19");
+      await page.getByLabel("Start time (EAT)").fill("18:00");
+      await page.getByLabel("Repeats").selectOption("weekly");
+      await page.getByLabel("Ends").selectOption("on");
+      await page.getByLabel("Last day").fill("2099-12-31");
+      await page.getByRole("button", { name: "Add event" }).click();
+      await expect(page.getByText("Pick at least one day.")).toBeVisible();
+      await expect(page.getByLabel("Repeats")).toHaveValue("weekly");
+      await expect(page.getByLabel("Last day")).toHaveValue("2099-12-31");
+      await page.getByRole("checkbox", { name: "Tuesday" }).check();
+      await page.getByRole("checkbox", { name: "Thursday" }).check();
+      await page.getByRole("button", { name: "Add event" }).click();
+      await expect(page).toHaveURL(/\/partner\/events\/[0-9a-f-]{36}$/);
+      await expect(page.getByText("Every Tuesday and Thursday, until Dec 31, 2099")).toBeVisible();
+      // Starting far ahead, only its first date exists so far.
+      const dates = await db.select({ startsAt: schema.events.startsAt }).from(schema.events).where(eq(schema.events.organizationId, organizationId));
+      expect(dates.map(({ startsAt }) => startsAt.toISOString())).toEqual(["2099-12-22T15:00:00.000Z"]);
+
+      await page.getByRole("link", { name: "See all its dates" }).click();
+      await expect(page.getByRole("heading", { name: `Weeknight ${tag}` })).toBeVisible();
+      await expect(page.getByRole("link", { name: `Weeknight ${tag}` })).toHaveCount(1);
+      await page.getByRole("link", { name: "Past", exact: true }).click();
+      await expect(page).toHaveURL(/view=past&series=/);
+      await expect(page.getByRole("heading", { name: "No past events yet" })).toBeVisible();
+    });
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.eventSeries).where(eq(schema.eventSeries.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+  });
 });

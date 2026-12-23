@@ -13,6 +13,7 @@ import { emailInvite } from "@/lib/organizations/service";
 import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
 import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, type WorkspaceView } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
+import { findSeries } from "@/lib/series/queries";
 import { isUuid } from "@/lib/uuid";
 
 /** The partner workspace for its screens and actions (MED-18). */
@@ -68,14 +69,22 @@ export const loadCalendar = withErrorReporting(
 
 type ListRequest = { organizationId: string; page: number; now: Date };
 
+type DayOrView = { view: WorkspaceView; seriesId?: string } | { day: string };
+
 export const loadWorkspaceEvents = withErrorReporting(
-  ({ organizationId, page }: ListRequest & { when: { view: WorkspaceView } | { day: string } }) => ({ operation: "organizations.events", details: { organizationId, page } }),
-  async ({ when, ...request }: ListRequest & { when: { view: WorkspaceView } | { day: string } }) => {
+  ({ organizationId, page }: ListRequest & { when: DayOrView }) => ({ operation: "organizations.events", details: { organizationId, page } }),
+  async ({ when, ...request }: ListRequest & { when: DayOrView }) => {
     if ("view" in when) return listWorkspaceEvents(getDb(), { ...request, when });
     const from = dayStart(when.day);
     if (!from) throw new RangeError(`Expected a day like 2026-12-22, got ${when.day}`);
     return listWorkspaceEvents(getDb(), { ...request, when: { from, to: new Date(from.getTime() + 24 * 60 * 60 * 1000) } });
   },
+);
+
+/** One of the partner's recurring events (MED-53), or null when it isn't theirs. */
+export const loadWorkspaceSeries = withErrorReporting(
+  ({ organizationId, seriesId }: { organizationId: string; seriesId: string }) => ({ operation: "organizations.series", details: { organizationId, seriesId } }),
+  async (request: { organizationId: string; seriesId: string }) => (isUuid(request.seriesId) ? findSeries(getDb(), request) : null),
 );
 
 export const loadWorkspaceBookings = withErrorReporting(

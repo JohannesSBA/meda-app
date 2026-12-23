@@ -253,6 +253,13 @@
       "when": 1797985506610,
       "tag": "0035_erased_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797989389276,
+      "tag": "0036_recurring_events",
+      "breakpoints": true
     }
   ]
 }

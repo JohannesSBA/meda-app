@@ -4,6 +4,7 @@ import { BOOKING_COPY } from "@/lib/booking-copy";
 
 import { useActionState, useState } from "react";
 import { LocationPicker } from "@/app/(app)/events/new/_components/location-picker";
+import { RepeatChoice } from "@/app/(partner)/partner/events/new/_components/repeat-choice";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
@@ -30,6 +31,8 @@ type NewEventFormProps = {
   group?: { id: string; name: string };
   /** Who the event is shown to, for a partner's events only (MED-19): without it, neither this nor how guests pay (MED-35) is offered. */
   visibility?: EventVisibility;
+  /** Whether it can repeat (MED-53): a partner's new event, while recurring events are on. */
+  canRepeat?: boolean;
 };
 
 /** Props an input needs to show its label, hint and error together. */
@@ -127,7 +130,7 @@ function PaymentChoice({ chosen, onChoose, state }: { chosen: EventPayment; onCh
  * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
  * server. Also the host's edit form, started from `initial`.
  */
-export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility }: NewEventFormProps) {
+export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility, canRepeat = false }: NewEventFormProps) {
   const locale = useLocale();
   const copy = EVENT_FORM_COPY[locale];
   const [state, formAction, isPending] = useActionState(action, null);
@@ -244,6 +247,8 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
           <FieldMessage field="durationMinutes" state={state} />
         </div>
       </section>
+
+      {canRepeat ? <RepeatChoice key={JSON.stringify(state?.repeat?.values)} state={state?.repeat} /> : null}
 
       <section className="grid gap-5 md:grid-cols-2">
         <div className="grid content-start gap-2">
