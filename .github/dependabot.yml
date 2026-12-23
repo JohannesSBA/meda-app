@@ -1,0 +1,15 @@
+# Security fixes only. A limit of 0 turns off pull requests for ordinary new versions, and GitHub
+# doesn't count security fixes against it. "Dependabot security updates" must also be on in the
+# repository's settings.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

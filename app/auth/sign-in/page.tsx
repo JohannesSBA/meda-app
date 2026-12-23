@@ -6,7 +6,7 @@ import { AuthShell } from "@/app/auth/_components/auth-shell";
 import { PasswordChangedNotice } from "@/app/auth/_components/password-changed-notice";
 import { RedirectIfSignedIn } from "@/app/auth/_components/redirect-if-signed-in";
 import { SwitchLink } from "@/app/auth/_components/switch-link";
-import { TextLink } from "@/app/auth/_components/text-link";
+import { ReturnPathLink } from "@/app/auth/_components/return-path";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { getLocale } from "@/lib/i18n/server";
 import { FORGOT_PASSWORD_PATH, SIGN_UP_PATH } from "@/lib/auth/server";
@@ -31,7 +31,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/auth/sign
       </Suspense>
       <AuthForm mode="sign-in" action={signInAction} />
       <p className="-mt-3">
-        <TextLink href={FORGOT_PASSWORD_PATH}>{copy.forgotLink}</TextLink>
+        <ReturnPathLink href={FORGOT_PASSWORD_PATH}>{copy.forgotLink}</ReturnPathLink>
       </p>
     </AuthShell>
   );

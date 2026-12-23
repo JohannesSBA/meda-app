@@ -10,6 +10,7 @@ import { isExpectedAuthError, messageForAuthError, PASSWORD_MIN_LENGTH, parseCod
 import { countSignedOutTry, rememberBrowser } from "@/lib/auth/known-browser";
 import { findPasswordOwner, passwordProblem } from "@/lib/auth/password-rules";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
+import { rememberReturnPath } from "@/lib/auth/return-cookie";
 import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, getSignedInUser, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SECOND_STEP_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
 import { passSecondStep } from "@/lib/auth/second-step";
 import { readSecondStepCode } from "@/lib/auth/second-step-codes";
@@ -56,6 +57,7 @@ export const signInAction = withErrorReporting(
     const { email } = parsed.input;
     const limit = await countSignedOutTry("signIn", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
+    await rememberReturnPath(formData);
 
     const signedIn = await callAuth(getAuth().api.signInEmail({ body: parsed.input, headers: await headers() }));
     if (signedIn.ok) {
@@ -103,6 +105,7 @@ export const signUpAction = withErrorReporting(
     if (problem) return { error: problem, values };
     const limit = await checkLimit("signUp", { email });
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
+    await rememberReturnPath(formData);
 
     const created = await callAuth(getAuth().api.signUpEmail({ body: parsed.input }));
     if (!created.ok) return { error: await explain("sign_up", created, locale), values };
@@ -166,6 +169,7 @@ export const requestPasswordResetAction = withErrorReporting(
     const parsed = parseEmailOnly(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values };
 
+    await rememberReturnPath(formData);
     const sent = await sendCode(parsed.input.email, "forget-password");
     if (!sent.ok) return { error: await explain("request_password_reset", sent, locale), values };
 

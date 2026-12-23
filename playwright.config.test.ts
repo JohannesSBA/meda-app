@@ -4,9 +4,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { FAKE_MAILBOX_URL } from "./e2e/fake-mailbox";
 
 const developerServices = {
   EMAIL_PROVIDER: "resend",
+  MAILPIT_URL: "https://mail.example.invalid",
   RESEND_API_KEY: "synthetic-resend-key",
   PICTURE_BUCKET: "developer-pictures",
   PICTURE_S3_ENDPOINT: "https://storage.example.invalid",
@@ -34,12 +36,11 @@ describe("the Playwright app's external services", () => {
           Object.assign(process.env, config.webServer.env);
           require("@next/env").loadEnvConfig(${JSON.stringify(directory)}, false, { info() {}, error() {} }, true);
           const { pictureStorageConfig } = require("./lib/pictures/store-config.ts");
-          const { readEmailProvider, createEmailSender } = require("./lib/email/email-provider.ts");
+          const { readEmailProvider } = require("./lib/email/email-provider.ts");
           const { readAuthConfig } = require("./lib/auth/config.ts");
-          const provider = readEmailProvider(process.env);
           process.stdout.write(JSON.stringify({
             pictures: pictureStorageConfig(process.env),
-            emailSenderEnabled: Boolean(createEmailSender(provider, { from: "setup@example.invalid" })),
+            email: readEmailProvider(process.env),
             developerSecret: readAuthConfig(process.env).secret === ${JSON.stringify(developerServices.BETTER_AUTH_SECRET)},
           }));
         `], {
@@ -53,7 +54,7 @@ describe("the Playwright app's external services", () => {
         });
         expect(JSON.parse(output)).toEqual({
           pictures: { driver: "database" },
-          emailSenderEnabled: false,
+          email: { kind: "mailpit", url: FAKE_MAILBOX_URL },
           developerSecret: false,
         });
       } finally {

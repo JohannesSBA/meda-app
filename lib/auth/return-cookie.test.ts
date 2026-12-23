@@ -5,16 +5,36 @@ const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
+    set: (name: string, value: string) => void jar.set(name, value),
     has: (name: string) => jar.has(name),
     delete: (name: string) => void jar.delete(name),
   }),
 }));
 
-const { takeReturnPath } = await import("@/lib/auth/return-cookie");
+const { rememberReturnPath, takeReturnPath } = await import("@/lib/auth/return-cookie");
+
+beforeEach(() => jar.clear());
+
+describe("rememberReturnPath", () => {
+  const sentWith = (next: string) => {
+    const form = new FormData();
+    form.set("next", next);
+    return form;
+  };
+
+  it("keeps the page the form was sent with, and the earlier one when it has none", async () => {
+    await rememberReturnPath(sentWith("/my-events?page=2"));
+    await rememberReturnPath(new FormData());
+    expect(await takeReturnPath("/dashboard")).toBe("/my-events?page=2");
+  });
+
+  it.each(["https://evil.example/", "//evil.example", "/auth/sign-in"])("never keeps %s", async (next) => {
+    await rememberReturnPath(sentWith(next));
+    expect(jar.size).toBe(0);
+  });
+});
 
 describe("takeReturnPath", () => {
-  beforeEach(() => jar.clear());
-
   it("uses the remembered page once", async () => {
     jar.set("meda-return-to", "/my-events?page=2");
     expect(await takeReturnPath("/dashboard")).toBe("/my-events?page=2");

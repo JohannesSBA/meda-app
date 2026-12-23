@@ -33,6 +33,16 @@ jobs:
       - uses: ./.github/actions/setup
       - run: npm test
 
+  packages:
+    name: Packages have no serious known holes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # Reads only the lockfile, so nothing is installed. Development tools never reach users, so only
+      # the packages the live app uses can fail this. Dependabot reports the rest.
+      - run: npm audit --package-lock-only --omit=dev --audit-level=high
+
   database:
     name: Migrations and seeds
     runs-on: ubuntu-latest

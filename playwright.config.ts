@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_CRON_SECRET, E2E_DATABASE_URL } from "./e2e/database";
 import { FAKE_CHAPA_URL } from "./e2e/fake-chapa";
+import { FAKE_MAILBOX_URL } from "./e2e/fake-mailbox";
 import { E2E_AUTH_SECRET } from "./e2e/session";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
@@ -27,8 +28,9 @@ const APP_SETTINGS = {
   APP_ENV: "test",
   DATABASE_URL: E2E_DATABASE_URL,
   BETTER_AUTH_SECRET: E2E_AUTH_SECRET,
-  // Booking, host-message and alert emails must stay off even with local Resend settings.
-  EMAIL_PROVIDER: "none",
+  // Emails go to the fake mailbox started in e2e/global-setup.ts, even with local Resend settings.
+  EMAIL_PROVIDER: "mailpit",
+  MAILPIT_URL: FAKE_MAILBOX_URL,
   // Payments go to the fake Chapa started in e2e/global-setup.ts, never the real one.
   CHAPA_API_URL: FAKE_CHAPA_URL,
   // The admin refunds spec signs in as this id (e2e/admin-refunds.spec.ts).
