@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CodeForm } from "@/app/auth/_components/code-form";
 import { EmailForm } from "@/app/auth/_components/email-form";
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { tooManyTriesMessage } from "@/lib/limits/answer";
 import type { AuthFormState } from "@/lib/auth/forms";
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
@@ -43,7 +44,7 @@ describe("CodeForm", () => {
 describe("EmailForm", () => {
   it("shows the action's error and keeps the typed email", async () => {
     const action = vi.fn<Action>(async () => ({
-      error: AUTH_COPY.en.errors.tooManyTries,
+      error: tooManyTriesMessage(15),
       values: { email: "abebe@example.com" },
     }));
     render(<EmailForm action={action} submitLabel="Send code" pendingLabel="Sending…" />);
@@ -51,7 +52,7 @@ describe("EmailForm", () => {
     await userEvent.type(screen.getByLabelText(AUTH_COPY.en.fields.email), "abebe@example.com");
     await userEvent.click(screen.getByRole("button", { name: "Send code" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(AUTH_COPY.en.errors.tooManyTries);
+    expect(await screen.findByRole("alert")).toHaveTextContent(tooManyTriesMessage(15));
     expect(screen.getByLabelText(AUTH_COPY.en.fields.email)).toHaveValue("abebe@example.com");
   });
 });

@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const signedInUser = vi.fn();
 const hostEvent = vi.fn();
 const blocked = vi.fn();
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadMembership: async () => ({ role: "staff" }) }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -31,6 +35,13 @@ beforeEach(() => {
 });
 
 describe("adding an event from the workspace", () => {
+  it("adds nothing after too many events in a day, with a partner's higher number", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait");
+    expect(await addPartnerEventAction(null, form())).toMatchObject({ formError: "Wait", values: { title: "Friday 5-a-side" } });
+    expect(refusedByLimit).toHaveBeenCalledWith("newEvent", { account: "staff" }, { isPartner: true });
+    expect(hostEvent).not.toHaveBeenCalled();
+  });
+
   it("adds it as the partner's and opens it there", async () => {
     hostEvent.mockResolvedValue({ ok: true, eventId: "e1" });
     await expect(addPartnerEventAction(null, form({ visibility: "link" }))).rejects.toThrow("redirected to /partner/events/e1");

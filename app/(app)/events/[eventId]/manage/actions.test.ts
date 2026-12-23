@@ -9,6 +9,10 @@ const saveLaterDatesEdit = vi.fn();
 const cancelLaterEvents = vi.fn();
 const refresh = vi.fn();
 const blockedWhileViewingAs = vi.fn(async (): Promise<string | null> => null);
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadMembership: async () => null }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/events/service", () => ({ saveEventEdit, messageGuests, cancelEvent, saveLaterDatesEdit, cancelLaterEvents }));
@@ -49,6 +53,13 @@ beforeEach(() => {
 });
 
 describe("editEventAction", () => {
+  it("messages nobody after too many messages about one event", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait");
+    expect(await messageGuestsAction("e1", idle, form({ note: "Bring water" }))).toEqual({ tone: "error", message: "Wait" });
+    expect(refusedByLimit).toHaveBeenCalledWith("messageGuests", { accountEvent: "host:e1" }, { isPartner: false });
+    expect(messageGuests).not.toHaveBeenCalled();
+  });
+
   it("saves a valid edit for the signed-in host and refreshes the page", async () => {
     saveEventEdit.mockResolvedValue({ ok: true, notifiedGuestIds: [] });
     expect(await editEventAction("e1", null, form({ ...event, visibility: "link" }))).toBeNull();

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
 import { accountBans, featureFlags, bookings, events, hostPayoutAccounts, notifications, payments, users, type NewEventRow } from "@/lib/db/schema";
+import { countHold } from "@/lib/limits/test-limits";
 import { savePayoutAccount } from "@/lib/payouts/queries";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
@@ -68,7 +69,7 @@ describe("startCheckout and confirmPayment", () => {
 
   async function heldBooking(spots = 2): Promise<string> {
     const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
-    const result = await reserveSpots(db, { eventId: id, user: payer, spots, now });
+    const result = await reserveSpots(db, { countHold, eventId: id, user: payer, spots, now });
     expect(result).toMatchObject({ ok: true, status: "pending" });
     return id;
   }
@@ -235,7 +236,7 @@ describe("startCheckout and confirmPayment", () => {
     const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     const afterHold = new Date(now.getTime() + 20 * 60_000);
-    await reserveSpots(db, { eventId, user: { id: "other" }, spots: 2, now: afterHold });
+    await reserveSpots(db, { countHold, eventId, user: { id: "other" }, spots: 2, now: afterHold });
 
     const result = await confirmPayment(db, gateway, { txRef: started.txRef, now: afterHold });
 
@@ -264,7 +265,7 @@ describe("startCheckout and confirmPayment", () => {
     const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     const afterHold = new Date(now.getTime() + 20 * 60_000);
-    expect(await reserveSpots(db, { eventId, user: { id: "other" }, spots: 2, now: afterHold })).toMatchObject({ ok: true });
+    expect(await reserveSpots(db, { countHold, eventId, user: { id: "other" }, spots: 2, now: afterHold })).toMatchObject({ ok: true });
 
     // Settlement read its clock before the hold ran out, so the hold still looks live to it.
     const result = await confirmPayment(db, gateway, { txRef: started.txRef, now });
@@ -306,7 +307,7 @@ describe("startCheckout and confirmPayment", () => {
     const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     const afterHold = new Date(now.getTime() + 20 * 60_000);
-    expect(await reserveSpots(db, { eventId, user: payer, spots: 3, now: afterHold })).toMatchObject({ ok: true });
+    expect(await reserveSpots(db, { countHold, eventId, user: payer, spots: 3, now: afterHold })).toMatchObject({ ok: true });
 
     const result = await confirmPayment(db, gateway, { txRef: started.txRef, now: afterHold });
 

@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const signedInUser = vi.fn();
 const blocked = vi.fn();
 const refresh = vi.fn();
-const team = { inviteToTeam: vi.fn(), withdrawInvite: vi.fn(), removeFromTeam: vi.fn() };
+const team = { inviteToTeam: vi.fn(), withdrawInvite: vi.fn(), removeFromTeam: vi.fn(), loadMembership: vi.fn() };
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -29,9 +32,20 @@ beforeEach(() => {
   vi.resetAllMocks();
   signedInUser.mockResolvedValue({ id: "owner" });
   blocked.mockResolvedValue(null);
+  team.loadMembership.mockResolvedValue({ role: "owner" });
 });
 
 describe("managing staff", () => {
+  it("invites nobody after too many invites, and counts only an owner's", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait");
+    expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Wait", email: "a@b.et" });
+    expect(refusedByLimit).toHaveBeenCalledWith("inviteStaff", { account: "owner", email: "a@b.et" });
+    team.loadMembership.mockResolvedValue({ role: "staff" });
+    expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Only the owner can do that.", email: "a@b.et" });
+    expect(refusedByLimit).toHaveBeenCalledOnce();
+    expect(team.inviteToTeam).not.toHaveBeenCalled();
+  });
+
   it("invites as the signed-in person and says whether the email went out", async () => {
     team.inviteToTeam.mockResolvedValueOnce({ ok: true, emailed: true }).mockResolvedValueOnce({ ok: true, emailed: false });
     expect(await inviteStaffAction(null, form(" Staff@Pitch.et "))).toEqual({ notice: "Invite sent to staff@pitch.et." });

@@ -7,6 +7,9 @@ const cancelMyBooking = vi.fn();
 const refresh = vi.fn();
 const payForBooking = vi.fn();
 const reportEvent = vi.fn();
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
 vi.mock("@/lib/payments/service", () => ({ payForBooking }));
 vi.mock("@/lib/reports/service", () => ({ reportEvent }));
 /** Set to an admin's id to act as if that admin were viewing Meda as the person (issue #80). */
@@ -44,6 +47,20 @@ beforeEach(() => {
 });
 
 describe("bookSpotsAction", () => {
+  it("books nothing and opens no checkout after too many tries", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait").mockResolvedValueOnce("Wait");
+    expect(await bookSpotsAction({ error: null }, form({ eventId, spots: "2" }))).toEqual({ error: "Wait" });
+    expect(await payBookingAction({ error: null }, form({ eventId }))).toEqual({ error: "Wait" });
+    expect(refusedByLimit.mock.calls).toEqual([["book", { account: "guest" }], ["startPayment", { account: "guest" }]]);
+    expect(bookSpots).not.toHaveBeenCalled();
+    expect(payForBooking).not.toHaveBeenCalled();
+  });
+
+  it("says how long to wait after holding one event's spots too often", async () => {
+    bookSpots.mockResolvedValue({ ok: false, reason: "too-many-tries", waitMinutes: 1400 });
+    expect(await bookSpotsAction({ error: null }, form({ eventId, spots: "2" }))).toEqual({ error: "Too many tries. Wait 24 hours, then try again." });
+  });
+
   it("books as the signed-in guest and refreshes the page", async () => {
     bookSpots.mockResolvedValue({ ok: true, status: "confirmed" });
     expect(await bookSpotsAction({ error: null }, form({ eventId, spots: "2" }))).toEqual({ error: null });

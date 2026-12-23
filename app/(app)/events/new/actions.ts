@@ -8,6 +8,8 @@ import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { parseNewEvent, type NewEventFormState } from "@/lib/events/new-event";
 import { hostEvent } from "@/lib/events/service";
+import { refusedByLimit } from "@/lib/limits/service";
+import { loadMembership } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { eventPath, partnerEventPath } from "@/lib/routes";
 import { isUuid } from "@/lib/uuid";
@@ -34,6 +36,9 @@ export const createEventAction = withErrorReporting(
     // Keep the members-only box as it was, or fixing a typo would quietly publish the game to everyone.
     if (!parsed.ok) return { ...parsed.state, membersOnly: formData.get("membersOnly") === "yes" };
 
+    const isPartner = (await loadMembership(user.id)) !== null;
+    const limited = await refusedByLimit("newEvent", { account: user.id }, { isPartner });
+    if (limited) return { errors: {}, values: Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"], formError: limited, membersOnly: formData.get("membersOnly") === "yes" };
     const result = await hostEvent({ host: { id: user.id }, input: parsed.input, now, group: groupFrom(formData), locale });
     if (!result.ok) {
       const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];

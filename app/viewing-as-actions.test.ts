@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { readActions } from "@/lib/test-actions";
 
 /** Actions an admin may run while viewing Meda as someone, and why each is safe. */
 const ALLOWED: Record<string, string> = {
@@ -12,17 +12,8 @@ const ALLOWED: Record<string, string> = {
 /** Screens nobody reaches with a viewed session: signing in, and the admin pages, which refuse anyone but an admin. */
 const OUT_OF_REACH = ["app/auth/", "app/(app)/admin/"];
 
-/** Each exported action with its own source, so one guarded action can't cover for the next. */
-function actionsIn(file: string): { name: string; source: string }[] {
-  const source = readFileSync(file, "utf8");
-  if (!/^"use server";/m.test(source)) return [];
-  const starts = [...source.matchAll(/^export (?:const|async function) (\w+)/gm)];
-  return starts.map((match, index) => ({ name: match[1], source: source.slice(match.index, starts[index + 1]?.index) }));
-}
-
 describe("actions while an admin views Meda as someone (MED-50)", () => {
-  const files = globSync(["app/**/*.ts", "lib/**/*.ts"]).filter((file) => !file.endsWith(".test.ts"));
-  const actions = files.filter((file) => !OUT_OF_REACH.some((folder) => file.startsWith(folder))).flatMap(actionsIn);
+  const actions = readActions("actions").filter(({ file }) => !OUT_OF_REACH.some((folder) => file.startsWith(folder)));
 
   it("finds the actions", () => {
     expect(actions.map(({ name }) => name)).toEqual(expect.arrayContaining(["checkInAction", "updateNameAction", "bookSpotsAction", "setLocaleAction"]));

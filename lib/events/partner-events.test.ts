@@ -8,6 +8,7 @@ import type { EventVisibility } from "@/lib/events/visibility";
 import { bookings, directPayments, events, featureFlags, notifications, organizationMembers, organizations, payments, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
+import { countHold } from "@/lib/limits/test-limits";
 import { addGalleryPicture, canEditGallery, detachGalleryPicture, setGalleryCover } from "@/lib/pictures/queries";
 
 /** Events that belong to a partner (MED-18): everyone in it runs them, and nobody else does. */
@@ -45,7 +46,7 @@ let organizationId = "";
 
 const host = (id: string, extra: object = {}) => hostEvent({ host: { id }, input, now: NOW, asPartner: true, ...extra });
 const pause = (pausedAt: Date | null) => db.update(organizations).set({ pausedAt }).where(eq(organizations.id, organizationId));
-const book = (eventId: string, id: string) => reserveSpots(db, { eventId, user: { id }, spots: 1, now: NOW });
+const book = (eventId: string, id: string) => reserveSpots(db, { countHold, eventId, user: { id }, spots: 1, now: NOW });
 
 async function staffEvent(visibility: EventVisibility = "public"): Promise<string> {
   const result = await host("staff", { visibility });

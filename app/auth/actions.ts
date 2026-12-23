@@ -3,11 +3,11 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { signOut } from "@/lib/auth/account-settings";
-import { isAttemptAllowed } from "@/lib/auth/attempts";
 import { callAuth, type AuthCall } from "@/lib/auth/call";
 import { tellAboutAccountChange } from "@/lib/auth/change-emails";
 import { AUTH_COPY } from "@/lib/auth/copy";
-import { isExpectedAuthError, messageForAuthError, parseCode, parseEmailOnly, parseResetPassword, parseSignIn, parseSignUp, TOO_MANY_TRIES, type AuthFormState } from "@/lib/auth/forms";
+import { isExpectedAuthError, messageForAuthError, parseCode, parseEmailOnly, parseResetPassword, parseSignIn, parseSignUp, type AuthFormState } from "@/lib/auth/forms";
+import { countSignedOutTry, rememberBrowser } from "@/lib/auth/known-browser";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
 import { rememberReturnPath, takeReturnPath } from "@/lib/auth/return-cookie";
 import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
@@ -16,6 +16,8 @@ import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
+import { tooManyTriesMessage } from "@/lib/limits/answer";
+import { checkLimit } from "@/lib/limits/service";
 import { isPersonKnown } from "@/lib/people/queries";
 
 type Refusal = Extract<AuthCall, { ok: false }>;
@@ -26,16 +28,18 @@ function typed(formData: FormData, key: string): string | undefined {
 }
 
 /** Words for a refused call. One the person can't fix also goes to the error alerts, without emails or passwords. */
-async function explain(operation: string, { code, status }: Refusal, locale: Locale): Promise<string> {
-  if (!isExpectedAuthError(code)) {
+async function explain(operation: string, refusal: Refusal, locale: Locale): Promise<string> {
+  if (!isExpectedAuthError(refusal)) {
+    const { code, status } = refusal;
     await reportError(new Error(`Better Auth ${operation} failed: ${code ?? "no code"}`), { operation: `auth.${operation}`, details: { code, status } });
   }
-  return messageForAuthError(code, locale);
+  return messageForAuthError(refusal, locale);
 }
 
 /** Emails a new code, unless this address asked for too many. An address without an account gets none, and nobody is told. */
 async function sendCode(email: string, type: CodePurpose): Promise<AuthCall> {
-  if (!(await isAttemptAllowed("sendCode", email))) return { ok: false, code: TOO_MANY_TRIES };
+  const limit = await countSignedOutTry("sendCode", email);
+  if (!limit.ok) return { ok: false, waitMinutes: limit.waitMinutes };
   return callAuth(getAuth().api.sendVerificationOTP({ body: { email, type } }));
 }
 
@@ -47,14 +51,20 @@ export const signInAction = withErrorReporting(
     const parsed = parseSignIn(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values };
     const { email } = parsed.input;
-    if (!(await isAttemptAllowed("signIn", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values };
+    const limit = await countSignedOutTry("signIn", email);
+    if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
     await rememberReturnPath(formData);
 
     const signedIn = await callAuth(getAuth().api.signInEmail({ body: parsed.input, headers: await headers() }));
-    if (signedIn.ok) redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+    if (signedIn.ok) {
+      await limit.giveBack();
+      await rememberBrowser(email);
+      redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+    }
     if (signedIn.code !== "EMAIL_NOT_VERIFIED") return { error: await explain("sign_in", signedIn, locale), values };
 
     // The password is right, but they never typed the sign-up code, which has expired by now.
+    await limit.giveBack();
     const sent = await sendCode(email, "email-verification");
     if (!sent.ok) return { error: await explain("sign_in", sent, locale), values };
     await rememberPendingEmail("verify-email", email);
@@ -70,7 +80,8 @@ export const signUpAction = withErrorReporting(
     const parsed = parseSignUp(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values };
     const { email } = parsed.input;
-    if (!(await isAttemptAllowed("signUp", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values };
+    const limit = await checkLimit("signUp", { email });
+    if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
     await rememberReturnPath(formData);
 
     const created = await callAuth(getAuth().api.signUpEmail({ body: parsed.input }));
@@ -96,11 +107,13 @@ export const verifyEmailAction = withErrorReporting(
 
     const parsed = parseCode(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: {} };
-    if (!(await isAttemptAllowed("useCode", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values: {} };
+    const limit = await countSignedOutTry("useCode", email);
+    if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values: {} };
 
     const verified = await callAuth(getAuth().api.verifyEmailOTP({ body: { email, otp: parsed.input.otp }, headers: await headers() }));
     if (!verified.ok) return { error: await explain("verify_email", verified, locale), values: {} };
 
+    await rememberBrowser(email);
     await forgetPendingEmail("verify-email");
     redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
   },
@@ -151,7 +164,8 @@ export const resetPasswordAction = withErrorReporting(
 
     const parsed = parseResetPassword(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: {} };
-    if (!(await isAttemptAllowed("useCode", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values: {} };
+    const limit = await countSignedOutTry("useCode", email);
+    if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values: {} };
 
     const reset = await callAuth(getAuth().api.resetPasswordEmailOTP({ body: { email, ...parsed.input } }));
     if (!reset.ok) return { error: await explain("reset_password", reset, locale), values: {} };
