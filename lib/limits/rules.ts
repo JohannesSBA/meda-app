@@ -68,10 +68,13 @@ export const LIMITS = {
  * (lib/limits/public.ts). High, because in Ethiopia many phones share one address.
  */
 export const PUBLIC_LIMITS = {
-  /** The event list and its next batches, search, event pages and people's profiles. */
+  /** Opening the event list, an event or a profile, and asking for more events or a search. */
   browse: 300,
-  /** Pages the browser loads ahead for links on screen, which cost less and come many at a time. */
-  prefetch: 1500,
+  /**
+   * The same pages loaded by one already open: a link that is followed, or loaded ahead because it
+   * is on screen, many at a time. Next hides from proxy.ts which of the two it is.
+   */
+  inApp: 1500,
   /** Dragging the map asks for a new area each time it stops. */
   mapArea: 120,
   /** Chapa saying a payment finished. Unsigned, and each call can ask Chapa about the payment. */
