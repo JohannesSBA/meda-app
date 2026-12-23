@@ -352,6 +352,55 @@ test.describe("partners", () => {
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
 
+  test("a partner reads a week hour by hour, or day by day on a phone (MED-56)", async ({ browser, isMobile }) => {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, ownerId);
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const game = { kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.99, longitude: 38.78, durationMinutes: 60, priceSantim: 0, capacity: 10, organizerId: ownerId, organizationId } as const;
+    // Wednesday, December 23, 2099, from 6 and 7 PM in Addis Ababa.
+    await db.insert(schema.events).values([
+      { ...game, title: "Near pitch", startsAt: new Date("2099-12-23T15:00:00Z") },
+      { ...game, title: "Far pitch", startsAt: new Date("2099-12-23T15:00:00Z") },
+      { ...game, title: "Late game", startsAt: new Date("2099-12-23T16:00:00Z") },
+    ]);
+    const context = await browser.newContext();
+    await signInAs(context, { id: ownerId, name: "Sara Owner", email: `${ownerId}@example.com` });
+    const page = await context.newPage();
+
+    await page.goto("/partner?month=2099-12");
+    await page.getByRole("navigation", { name: "What to show" }).getByRole("link", { name: "Week" }).click();
+    await expect(page.getByRole("heading", { name: /^Nov 30/ })).toBeVisible();
+    await page.goto("/partner?week=2099-12-23");
+    await expect(page.getByRole("heading", { name: /^Dec 21/ })).toBeVisible();
+    const boxes = await Promise.all(["Near pitch", "Far pitch", "Late game"].map((name) => page.getByRole("link", { name }).boundingBox()));
+    const [near, far, late] = boxes.map((box) => box ?? { x: 0, y: 0, width: 0, height: 0 }).toSorted((a, b) => a.y - b.y || a.x - b.x);
+    if (isMobile) {
+      await expect(page.getByText("Nothing scheduled").first()).toBeVisible();
+      expect(far.y).toBeGreaterThanOrEqual(near.y + near.height);
+    } else {
+      // Two at once stand side by side, and the next hour starts below both.
+      expect(far.y).toBeCloseTo(near.y, 0);
+      expect(far.x).toBeGreaterThanOrEqual(near.x + near.width);
+      expect(late.y).toBeGreaterThanOrEqual(near.y + near.height);
+      // A tablet lists the days, so each one is written out.
+      await page.setViewportSize({ width: 800, height: 900 });
+      expect((await page.getByText("Wed, Dec 23", { exact: true }).boundingBox())?.width).toBeGreaterThan(50);
+    }
+    await page.getByRole("link", { name: "Late game" }).click();
+    await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Late game");
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+  });
+
   test("a partner changes the later dates of a series, then cancels them (MED-54)", async ({ browser }) => {
     test.slow();
     const { db, schema } = database;
