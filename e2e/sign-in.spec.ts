@@ -112,9 +112,9 @@ test("a new password signs out the person's other devices", async ({ browser, pa
 /** Signs in through the form in a browser of its own, and answers its page once that is done. */
 async function signInOn(browser: Browser, email: string, userAgent: string) {
   const page = await (await browser.newContext({ userAgent })).newPage();
-  await page.goto("/auth/sign-in?next=/settings");
+  await page.goto("/auth/sign-in?next=/partner/settings");
   await signIn(page, email);
-  await page.waitForURL(/\/auth\/device-limit|\/settings$/);
+  await page.waitForURL((url) => ["/auth/device-limit", "/partner/settings"].includes(url.pathname));
   return page;
 }
 
