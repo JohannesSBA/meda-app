@@ -7,7 +7,7 @@ export function readDatabaseUrl(env: Readonly<Record<string, string | undefined>
   const value = env.DATABASE_URL?.trim();
   if (!value) {
     throw new Error(
-      "DATABASE_URL is not set. Copy .env.example to .env.local: it points at the local Postgres from `npm run db:up`, or paste a Neon connection string.",
+      "DATABASE_URL is not set. Copy .env.example to .env.local: it points at the local Postgres from `npm run db:up`.",
     );
   }
 
@@ -26,20 +26,4 @@ export function readDatabaseUrl(env: Readonly<Record<string, string | undefined>
   }
 
   return value;
-}
-
-/**
- * Which driver reaches the database at `url`.
- * - `neon-websocket`: Neon's serverless driver over WebSockets (its `Pool`). Unlike Neon's HTTP
- *   driver it holds interactive transactions, which booking and payments need (AGENTS.md §10,
- *   Capacity; docs/adr/0001-separate-rules-from-data.md). It only exists on Neon.
- * - `node-postgres`: a normal TCP connection, for any other Postgres, such as the one
- *   `npm run db:up` starts in Docker.
- */
-export type DatabaseDriver = "neon-websocket" | "node-postgres";
-
-const NEON_HOST_SUFFIX = ".neon.tech";
-
-export function chooseDatabaseDriver(url: string): DatabaseDriver {
-  return new URL(url).hostname.endsWith(NEON_HOST_SUFFIX) ? "neon-websocket" : "node-postgres";
 }

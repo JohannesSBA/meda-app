@@ -257,36 +257,50 @@
     {
       "idx": 36,
       "version": "7",
-      "when": 1797986417791,
-      "tag": "0036_bank_change_hold",
+      "when": 1797989389276,
+      "tag": "0036_recurring_events",
       "breakpoints": true
     },
     {
       "idx": 37,
       "version": "7",
-      "when": 1797987063211,
-      "tag": "0037_banned_host_left",
+      "when": 1797999771492,
+      "tag": "0037_series_later_dates",
       "breakpoints": true
     },
     {
       "idx": 38,
       "version": "7",
-      "when": 1797987131753,
-      "tag": "0038_limit_counts",
+      "when": 1798049990446,
+      "tag": "0038_bank_change_hold",
       "breakpoints": true
     },
     {
       "idx": 39,
       "version": "7",
-      "when": 1797988499180,
-      "tag": "0039_signed_in_devices",
+      "when": 1798050514141,
+      "tag": "0039_banned_host_left",
       "breakpoints": true
     },
     {
       "idx": 40,
       "version": "7",
-      "when": 1797989119736,
-      "tag": "0040_second_step",
+      "when": 1798051278865,
+      "tag": "0040_limit_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798051410476,
+      "tag": "0041_signed_in_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798051423356,
+      "tag": "0042_second_step",
       "breakpoints": true
     }
   ]

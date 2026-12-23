@@ -29,6 +29,7 @@ import { PERSON_COPY } from "@/lib/person-copy";
 import { PROFILE_COPY } from "@/lib/profile-copy";
 import { REPORT_COPY } from "@/lib/report-copy";
 import { REVIEW_COPY } from "@/lib/review-copy";
+import { SERIES_COPY } from "@/lib/series-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
 
@@ -64,6 +65,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   PROFILE_COPY,
   REPORT_COPY,
   REVIEW_COPY,
+  SERIES_COPY,
   SETTINGS_COPY,
   TICKET_COPY,
 };

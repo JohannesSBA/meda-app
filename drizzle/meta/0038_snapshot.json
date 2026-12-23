@@ -1,6 +1,6 @@
 {
-  "id": "d422ae75-b621-4d1c-a9c6-6ba903515a39",
-  "prevId": "e0efc52c-3bb7-4385-9ad8-c4ee4625a1ea",
+  "id": "7ca9b41c-9a69-40a4-a1a3-9760f692582b",
+  "prevId": "486333e6-0154-44ca-a428-4c6ea2b59660",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -273,6 +273,58 @@
         "admin_actions_target_known": {
           "name": "admin_actions_target_known",
           "value": "\"admin_actions\".\"target_kind\" in ('account', 'event', 'group', 'organization')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.auth_attempts": {
+      "name": "auth_attempts",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resets_at": {
+          "name": "resets_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "auth_attempts_resets_idx": {
+          "name": "auth_attempts_resets_idx",
+          "columns": [
+            {
+              "expression": "resets_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "auth_attempts_positive": {
+          "name": "auth_attempts_positive",
+          "value": "\"auth_attempts\".\"attempts\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -810,6 +862,208 @@
       },
       "isRLSEnabled": false
     },
+    "public.event_series": {
+      "name": "event_series",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repeats": {
+          "name": "repeats",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interval_weeks": {
+          "name": "interval_weeks",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "weekdays": {
+          "name": "weekdays",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month_week": {
+          "name": "month_week",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_on": {
+          "name": "ends_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_dates": {
+          "name": "max_dates",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_time": {
+          "name": "start_time",
+          "type": "time(0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "venue": {
+          "name": "venue",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "area": {
+          "name": "area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "latitude": {
+          "name": "latitude",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "longitude": {
+          "name": "longitude",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "duration_minutes": {
+          "name": "duration_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_santim": {
+          "name": "price_santim",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment": {
+          "name": "payment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_series_organization_idx": {
+          "name": "event_series_organization_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_series_organization_id_organizations_id_fk": {
+          "name": "event_series_organization_id_organizations_id_fk",
+          "tableFrom": "event_series",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_series_pattern_valid": {
+          "name": "event_series_pattern_valid",
+          "value": "(case \"event_series\".\"repeats\"\n        when 'weekly' then \"event_series\".\"interval_weeks\" between 1 and 4 and \"event_series\".\"month_week\" is null\n        when 'monthly' then \"event_series\".\"month_week\" between 1 and 5 and \"event_series\".\"interval_weeks\" is null and cardinality(\"event_series\".\"weekdays\") = 1\n        else false end) is true"
+        },
+        "event_series_weekdays_valid": {
+          "name": "event_series_weekdays_valid",
+          "value": "cardinality(\"event_series\".\"weekdays\") > 0 and \"event_series\".\"weekdays\" <@ array[1, 2, 3, 4, 5, 6, 7]"
+        },
+        "event_series_one_end": {
+          "name": "event_series_one_end",
+          "value": "num_nonnulls(\"event_series\".\"ends_on\", \"event_series\".\"max_dates\") <= 1"
+        },
+        "event_series_max_dates_positive": {
+          "name": "event_series_max_dates_positive",
+          "value": "\"event_series\".\"max_dates\" > 0"
+        },
+        "event_series_visibility_valid": {
+          "name": "event_series_visibility_valid",
+          "value": "\"event_series\".\"visibility\" in ('private', 'link', 'public')"
+        },
+        "event_series_payment_valid": {
+          "name": "event_series_payment_valid",
+          "value": "\"event_series\".\"payment\" in ('online', 'direct') and (\"event_series\".\"payment\" = 'online' or \"event_series\".\"price_santim\" > 0)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.events": {
       "name": "events",
       "schema": "",
@@ -938,18 +1192,30 @@
           "primaryKey": false,
           "notNull": false
         },
-        "banned_host_left_at": {
-          "name": "banned_host_left_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "review_flags": {
           "name": "review_flags",
           "type": "text[]",
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
+        },
+        "series_id": {
+          "name": "series_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "series_date": {
+          "name": "series_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "series_edited_at": {
+          "name": "series_edited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -1075,6 +1341,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "events_series_date_idx": {
+          "name": "events_series_date_idx",
+          "columns": [
+            {
+              "expression": "series_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "series_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1103,12 +1390,37 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "events_series_id_event_series_id_fk": {
+          "name": "events_series_id_event_series_id_fk",
+          "tableFrom": "events",
+          "tableTo": "event_series",
+          "columnsFrom": [
+            "series_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "events_series_whole": {
+          "name": "events_series_whole",
+          "value": "(\"events\".\"series_id\" is null) = (\"events\".\"series_date\" is null)"
+        },
+        "events_series_edited_needs_series": {
+          "name": "events_series_edited_needs_series",
+          "value": "\"events\".\"series_edited_at\" is null or \"events\".\"series_id\" is not null"
+        },
+        "events_series_needs_partner": {
+          "name": "events_series_needs_partner",
+          "value": "\"events\".\"series_id\" is null or \"events\".\"organization_id\" is not null"
+        },
         "events_visibility_valid": {
           "name": "events_visibility_valid",
           "value": "\"events\".\"visibility\" in ('private', 'link', 'public')"
@@ -2159,58 +2471,6 @@
         "host_payouts_review_has_reason": {
           "name": "host_payouts_review_has_reason",
           "value": "\"host_payouts\".\"status\" <> 'review' or \"host_payouts\".\"review_reason\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.limit_counts": {
-      "name": "limit_counts",
-      "schema": "",
-      "columns": {
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tries": {
-          "name": "tries",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "resets_at": {
-          "name": "resets_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "limit_counts_resets_idx": {
-          "name": "limit_counts_resets_idx",
-          "columns": [
-            {
-              "expression": "resets_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "limit_counts_positive": {
-          "name": "limit_counts_positive",
-          "value": "\"limit_counts\".\"tries\" > 0"
         }
       },
       "isRLSEnabled": false

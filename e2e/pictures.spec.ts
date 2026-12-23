@@ -146,7 +146,7 @@ test.describe("event and group pictures", () => {
     await expect(row.getByTestId("cover-fallback")).toHaveText("Group run");
   });
 
-  test("the picture sweep needs the scheduler's secret", async ({ request }) => {
-    expect((await request.get("/api/cron/sweep-pictures")).status()).toBe(401);
+  test("the scheduled jobs need the scheduler's secret", async ({ request }) => {
+    for (const job of ["sweep-pictures", "extend-series"]) expect((await request.get(`/api/cron/${job}`)).status()).toBe(401);
   });
 });
