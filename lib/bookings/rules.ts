@@ -1,4 +1,5 @@
 import type { BookingStatus, EventRow } from "@/lib/db/schema";
+import { onlinePriceSantim } from "@/lib/events/payment";
 import { hasStarted, MAX_SPOTS_PER_BOOKING, runsEvent } from "@/lib/events/rules";
 
 /**
@@ -22,6 +23,11 @@ export function isLiveBooking(booking: BookingState, now: Date): boolean {
   return booking.holdExpiresAt === null || booking.holdExpiresAt.getTime() > now.getTime();
 }
 
+/** The booking's status as people see it: a lapsed hold no longer holds spots, so it reads as cancelled. */
+export function bookingStatus(booking: BookingState, now: Date): BookingStatus {
+  return isLiveBooking(booking, now) ? booking.status : "cancelled";
+}
+
 export type BookingRefusal =
   | "payments-off"
   | "not-found"
@@ -42,8 +48,8 @@ export type BookingDecision =
 
 /**
  * Whether `userId` may take `spots` at the event, and in what state. `taken` is the spots other
- * people's live bookings hold (read under the event's row lock). Free events confirm at once;
- * paid ones hold the spots for PENDING_HOLD_MINUTES while the person pays.
+ * people's live bookings hold (read under the event's row lock). Free events, and ones paid
+ * to a partner directly (MED-35), confirm at once; the others hold the spots for PENDING_HOLD_MINUTES while the person pays.
  */
 export function decideBooking({
   event,
@@ -56,7 +62,7 @@ export function decideBooking({
   spots,
   now,
 }: {
-  event: (Pick<EventRow, "organizerId" | "organizationId" | "startsAt" | "priceSantim" | "capacity" | "cancelledAt" | "membersOnly" | "visibility"> & { hostBanned?: boolean; partnerPaused?: boolean; salesPausedAt?: Date | null; reviewHeldAt?: Date | null }) | null;
+  event: (Pick<EventRow, "organizerId" | "organizationId" | "startsAt" | "priceSantim" | "payment" | "capacity" | "cancelledAt" | "membersOnly" | "visibility"> & { hostBanned?: boolean; partnerPaused?: boolean; salesPausedAt?: Date | null; reviewHeldAt?: Date | null }) | null;
   taken: number;
   existing: BookingState | null;
   userId: string;
@@ -64,7 +70,7 @@ export function decideBooking({
   organizationId?: string | null;
   /** Whether the person belongs to the event's group; only asked about for members-only games. */
   isGroupMember?: boolean;
-  /** Whether the event costs money while paying on Meda is turned off (`chapa_payments`). */
+  /** Whether the event is paid online while paying on Meda is turned off (`chapa_payments`). */
   paymentsOff?: boolean;
   spots: number;
   now: Date;
@@ -90,7 +96,7 @@ export function decideBooking({
   if (!Number.isInteger(spots) || spots < 1 || spots > MAX_SPOTS_PER_BOOKING) return { ok: false, reason: "invalid-spots" };
   const left = Math.max(0, event.capacity - taken);
   if (spots > left) return { ok: false, reason: "not-enough-spots", spotsLeft: left };
-  if (event.priceSantim === 0) return { ok: true, status: "confirmed", holdExpiresAt: null };
+  if (onlinePriceSantim(event) === 0) return { ok: true, status: "confirmed", holdExpiresAt: null };
   return { ok: true, status: "pending", holdExpiresAt: new Date(now.getTime() + PENDING_HOLD_MINUTES * 60_000) };
 }
 

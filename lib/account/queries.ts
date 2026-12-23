@@ -61,8 +61,7 @@ export async function deleteAccountData(db: Database, { userId, now }: { userId:
  * Every event this deletion will write is locked here, in one statement in id order: those
  * bookings' events, the events of the person's groups, which leaveGroups updates (group_id set
  * null) if it deletes a group left empty, and a banned host's own events, which are marked so they
- * stay hidden. Locking more events later, out of order,
- * could deadlock with another deletion.
+ * stay hidden. Locking more events later, out of order, could deadlock with another deletion.
  */
 async function cancelUpcomingBookings(tx: Database, { userId, now }: { userId: string; now: Date }): Promise<string[]> {
   const myGroups = tx.select({ groupId: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, userId));

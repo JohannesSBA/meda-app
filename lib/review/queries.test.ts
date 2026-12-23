@@ -97,6 +97,11 @@ describe("holding and clearing", () => {
       paidGuests: 1,
     });
 
+    // Guests who pay the partner directly paid nothing on Meda either (MED-35).
+    await db.update(events).set({ organizationId, payment: "direct" }).where(eq(events.id, id));
+    expect(await countPaidGuests(db, id)).toBe(0);
+    expect((await listEventsInReview(db, { limit: 10 }))[0].paidGuests).toBe(0);
+
     expect(await clearReview(db, id)).toBe(true);
     expect(await clearReview(db, id)).toBe(false);
     expect(await listEventsInReview(db, { limit: 10 })).toEqual([]);

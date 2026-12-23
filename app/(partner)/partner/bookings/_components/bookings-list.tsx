@@ -2,20 +2,14 @@ import Link from "next/link";
 import { EmptyList, listHref, parseView, ViewLinks } from "@/app/(partner)/partner/_components/lists";
 import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { Pager } from "@/components/ui/pager";
-import { isLiveBooking } from "@/lib/bookings/rules";
+import { bookingStatus } from "@/lib/bookings/rules";
 import { formatShortDate, formatTime } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import { loadWorkspaceBookings, requireWorkspace } from "@/lib/organizations/workspace";
-import type { WorkspaceBooking } from "@/lib/organizations/workspace-queries";
 import { parsePage } from "@/lib/pagination";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PARTNER_ROUTES, partnerEventPath } from "@/lib/routes";
-
-/** A lapsed hold no longer holds spots, so it reads as cancelled. */
-function statusOf(booking: WorkspaceBooking, now: Date) {
-  return isLiveBooking(booking, now) ? booking.status : "cancelled";
-}
 
 /** Bookings across all the partner's events. */
 export async function BookingsList({ searchParams }: { searchParams: PageProps<"/partner/bookings">["searchParams"] }) {
@@ -37,7 +31,7 @@ export async function BookingsList({ searchParams }: { searchParams: PageProps<"
           <ul className="divide-y divide-rule border-y border-rule">
             {bookings.items.map((booking) => {
               const iso = booking.event.startsAt.toISOString();
-              const status = statusOf(booking, now);
+              const status = bookingStatus(booking, now);
               return (
                 <li key={booking.id} className={`grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] md:px-2 ${status === "cancelled" ? "text-muted" : ""}`}>
                   <p className="text-lg font-semibold break-words">

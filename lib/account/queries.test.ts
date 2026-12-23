@@ -5,7 +5,7 @@ import { deleteAccountData } from "@/lib/account/queries";
 import { hostNotBannedSql } from "@/lib/admin/ban-sql";
 import { CODE_PURPOSES, codeIdentifier } from "@/lib/auth/codes";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
+import { accountBans, bookings, directPayments, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
 import { addPeople } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { getEventDetails } from "@/lib/events/queries";
@@ -44,6 +44,26 @@ describe("deleteAccountData", () => {
     expect(await getEventDetails(db, ids[0], NOW)).toMatchObject({ hostBanned: true });
     expect(await getEventDetails(db, ids[1], NOW)).toMatchObject({ hostBanned: false });
     await db.delete(events).where(inArray(events.id, ids));
+  });
+
+  it("keeps what a partner was paid, without the guest's booking or who recorded it (MED-35)", async () => {
+    await addPeople(db, "partner-owner-35", "guest-35", "staff-35");
+    const [partner] = await db.insert(organizations).values({ name: "Direct pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
+    const place = { venue: "Pitch", area: "Bole", latitude: 8.99, longitude: 38.78, durationMinutes: 90, capacity: 10 };
+    const [event] = await db
+      .insert(events)
+      .values({ ...place, title: "Paid at the pitch", kind: "5-a-side", startsAt: new Date("2026-12-18T13:00:00Z"), priceSantim: 15000, payment: "direct", organizationId: partner.id, organizerId: "partner-owner-35" })
+      .returning({ id: events.id });
+    const [booking] = await db.insert(bookings).values({ eventId: event.id, userId: "guest-35", spots: 1, status: "confirmed" }).returning({ id: bookings.id });
+    const paid = { eventId: event.id, bookingId: booking.id, amountSantim: 15000, method: "cash" } as const;
+    await db.insert(directPayments).values([{ ...paid, recordedBy: "staff-35", undoneAt: NOW, undoneBy: "staff-35" }, { ...paid, recordedBy: "staff-35" }]);
+    await deleteAccountData(db, { userId: "guest-35", now: NOW });
+    await deleteAccountData(db, { userId: "staff-35", now: NOW });
+    const kept = expect.objectContaining({ bookingId: null, recordedBy: null, undoneBy: null, amountSantim: 15000 });
+    expect(await db.select().from(directPayments)).toEqual([kept, kept]);
+    await db.delete(directPayments);
+    await db.delete(events).where(eq(events.id, event.id));
+    await db.delete(organizations).where(eq(organizations.id, partner.id));
   });
 
   it("removes how the person signs in, every session and unused codes, and nobody else's", async () => {

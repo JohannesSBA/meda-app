@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { ADMIN_ACTIONS, ADMIN_REASON_MAX, ADMIN_TARGETS } from "@/lib/admin/rules";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
+import { EVENT_PAYMENTS } from "@/lib/events/payment";
 import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
@@ -25,6 +26,7 @@ import { DEAL_PERIODS, ORGANIZATION_ROLES } from "@/lib/organizations/rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
 import { REVIEW_FLAGS } from "@/lib/review/rules";
 import { PAYOUT_REVIEW_REASONS, PAYOUT_STATUSES } from "@/lib/payouts/release";
+import { DIRECT_PAYMENT_METHODS } from "@/lib/payments/direct-rules";
 import { PAYMENT_STATUSES, REFUND_METHODS } from "@/lib/payments/rules";
 import { GALLERY_PICTURE_MAX_BYTES, GALLERY_PICTURE_TYPES } from "@/lib/pictures/rules";
 import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile/picture-rules";
@@ -68,6 +70,11 @@ export const events = pgTable(
      * link, or everyone. Only a partner's event can be anything but public.
      */
     visibility: text("visibility", { enum: EVENT_VISIBILITIES }).notNull().default("public"),
+    /**
+     * How guests pay (MED-35): through Meda and Chapa, or the partner directly. Only a partner's event
+     * with a price can be paid directly.
+     */
+    payment: text("payment", { enum: EVENT_PAYMENTS }).notNull().default("online"),
     /** When the host cancelled it (issue #32). Cancelled events leave search and the map; their bookings are cancelled too. */
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
     /** The group this is a game of (issue #34), if any. Deleting the group keeps the event. */
@@ -107,6 +114,8 @@ export const events = pgTable(
     index("events_review_held_idx").on(table.reviewHeldAt).where(sql`${table.reviewHeldAt} is not null`),
     check("events_visibility_valid", sql`${table.visibility} in ('private', 'link', 'public')`),
     check("events_hidden_needs_partner", sql`${table.visibility} = 'public' or ${table.organizationId} is not null`),
+    check("events_payment_valid", sql`${table.payment} in ('online', 'direct')`),
+    check("events_direct_needs_partner_and_price", sql`${table.payment} = 'online' or (${table.organizationId} is not null and ${table.priceSantim} > 0)`),
     check("events_title_not_blank", sql`length(trim(${table.title})) > 0`),
     check("events_duration_positive", sql`${table.durationMinutes} > 0`),
     check("events_price_not_negative", sql`${table.priceSantim} >= 0`),
@@ -240,6 +249,41 @@ export const payments = pgTable(
 );
 
 export type PaymentRow = typeof payments.$inferSelect;
+
+/**
+ * What guests paid a partner directly (MED-35): cash, a bank transfer or mobile money, as the
+ * partner's team recorded it. Meda never holds this money, so payouts and refunds don't read it.
+ */
+export const directPayments = pgTable(
+  "direct_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "restrict" }),
+    /** Null once the guest's account and its bookings are deleted: the amount stays as the partner's money record. */
+    bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    /** One booking by hand can hold a whole large event, whose price passes integer's 2^31 santim. */
+    amountSantim: bigint("amount_santim", { mode: "number" }).notNull(),
+    method: text("method", { enum: DIRECT_PAYMENT_METHODS }).notNull(),
+    /** User id of who recorded it; null once their account is deleted. */
+    recordedBy: text("recorded_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    /** When someone took it back: a mistake, or money given back. */
+    undoneAt: timestamp("undone_at", { withTimezone: true, mode: "date" }),
+    undoneBy: text("undone_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    uniqueIndex("direct_payments_standing_idx").on(table.bookingId).where(sql`${table.undoneAt} is null`),
+    index("direct_payments_event_idx").on(table.eventId),
+    check("direct_payments_amount_positive", sql`${table.amountSantim} > 0`),
+    check("direct_payments_method_known", sql`${table.method} in (${sql.raw(DIRECT_PAYMENT_METHODS.map((method) => `'${method}'`).join(", "))})`),
+  ],
+);
+
+export type DirectPaymentRow = typeof directPayments.$inferSelect;
 
 /**
  * Where a host's share of their paid events goes (issue #59): their bank account, registered with
@@ -819,6 +863,9 @@ export const organizationInvites = pgTable(
 
 export type OrganizationInviteRow = typeof organizationInvites.$inferSelect;
 
+/** Named so a duplicate phone number can be told apart from other errors (lib/organizations/contacts.ts). */
+export const CONTACT_PHONE_UNIQUE_INDEX = "organization_contacts_phone_idx";
+
 /**
  * A partner's own guests (MED-34): people its team books by hand, who may have no Meda account. They
  * belong to the partner, not to whoever typed them in, and nobody outside it sees them.
@@ -830,7 +877,8 @@ export const organizationContacts = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
+    /** Null once the partner erased who this was (MED-36): every other detail is then null too, and only their bookings are left. */
+    name: text("name"),
     /** With the country code and no spaces (lib/people/phone.ts), so one number is one guest. */
     phone: text("phone"),
     email: text("email"),
@@ -840,8 +888,9 @@ export const organizationContacts = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("organization_contacts_phone_idx").on(table.organizationId, table.phone),
+    uniqueIndex(CONTACT_PHONE_UNIQUE_INDEX).on(table.organizationId, table.phone),
     check("organization_contacts_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("organization_contacts_erased_whole", sql`${table.name} is not null or (${table.phone} is null and ${table.email} is null and ${table.notes} is null)`),
     check("organization_contacts_phone_format", sql`${table.phone} ~ '^\\+[0-9]{8,15}$'`),
   ],
 );

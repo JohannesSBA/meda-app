@@ -1,6 +1,7 @@
 import type { Database } from "@/lib/db/client";
 import type { EventRow } from "@/lib/db/schema";
 import type { NewEventInput } from "@/lib/events/new-event";
+import { onlinePriceSantim } from "@/lib/events/payment";
 import { notify } from "@/lib/notifications/queries";
 import { countPaidGuests, holdForReview, loadListingFacts } from "@/lib/review/queries";
 import { editFlags, listingFlags, readReviewPolicy, type ReviewFlag, type ReviewPolicy } from "@/lib/review/rules";
@@ -18,7 +19,7 @@ async function hold(tx: Database, { eventId, hostId, flags, now }: { eventId: st
   return flags;
 }
 
-/** For a new event. Free events are never held. */
+/** For a new event. `priceSantim` is what it sells for on Meda: events that sell nothing there are never held. */
 export async function reviewNewEvent(
   tx: Database,
   { eventId, hostId, priceSantim, now, policy = readReviewPolicy() }: { eventId: string; hostId: string; priceSantim: number; now: Date; policy?: ReviewPolicy },
@@ -28,15 +29,17 @@ export async function reviewNewEvent(
   return hold(tx, { eventId, hostId, flags: listingFlags({ priceSantim, facts, now, policy }), now });
 }
 
-/** For a host's edit of `current` (the row before it) into `input`. Call under the event lock. */
+/** For a host's edit of `current` (the row before it) into `input`. Call under the event lock, with `input.payment` filled in. */
 export async function reviewEventEdit(
   tx: Database,
   { current, input, hostId, now, policy = readReviewPolicy() }: { current: EventRow; input: NewEventInput; hostId: string; now: Date; policy?: ReviewPolicy },
 ): Promise<ReviewFlag[]> {
-  const raised = input.priceSantim > current.priceSantim;
+  // Money paid straight to a partner never reaches Meda, so only what is sold online is checked (MED-35).
+  const priceSantim = onlinePriceSantim(input);
+  const raised = priceSantim > onlinePriceSantim(current);
   const listing = raised
-    ? listingFlags({ priceSantim: input.priceSantim, facts: await loadListingFacts(tx, { hostId, exceptEventId: current.id, now, policy }), now, policy })
+    ? listingFlags({ priceSantim, facts: await loadListingFacts(tx, { hostId, exceptEventId: current.id, now, policy }), now, policy })
     : [];
-  const flags = editFlags({ current, next: input, paidGuests: await countPaidGuests(tx, current.id), listing });
+  const flags = editFlags({ current: { ...current, priceSantim: onlinePriceSantim(current) }, next: { ...input, priceSantim }, paidGuests: await countPaidGuests(tx, current.id), listing });
   return hold(tx, { eventId: current.id, hostId, flags, now });
 }

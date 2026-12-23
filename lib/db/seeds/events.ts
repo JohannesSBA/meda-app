@@ -4,6 +4,7 @@ import { partnerId, type PartnerKey } from "@/lib/db/seeds/partners";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, minutesFrom, onDay, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { EVENT_KINDS, type EventKindName } from "@/lib/events/categories";
+import type { EventPayment } from "@/lib/events/payment";
 import type { EventVisibility } from "@/lib/events/visibility";
 import type { ReviewFlag } from "@/lib/review/rules";
 
@@ -26,6 +27,8 @@ type SeedEvent = {
   partner?: PartnerKey;
   /** Public unless a partner hides it. */
   visibility?: EventVisibility;
+  /** Paid online unless a partner takes the money itself. */
+  payment?: EventPayment;
   /** Days from today (past when negative) and the hour in UTC; or "now" for one that has just begun. */
   when: readonly [days: number, hour: number] | "now";
   minutes: number;
@@ -57,6 +60,7 @@ export const EVENTS = {
   // Run by partners (partners.ts), in their calendars
   arenaLeague: { title: "Office league night", kind: "5-a-side", place: "bole", host: "tigist", partner: "arena", visibility: "private", when: [1, 16], minutes: 90, priceSantim: 0, capacity: 14 },
   arenaTraining: { title: "Under-15 training", kind: "Training", place: "bole", host: "tigist", partner: "arena", visibility: "link", when: [2, 13], minutes: 90, priceSantim: 0, capacity: 24 },
+  arenaPickup: { title: "Friday pickup night", kind: "Pickup game", place: "bole", host: "tigist", partner: "arena", visibility: "link", payment: "direct", when: [4, 17], minutes: 90, priceSantim: 15_000, capacity: 20 },
   arenaPast: { title: "Weekend futsal cup", kind: "Tournament", place: "bole", host: "tigist", partner: "arena", when: [-3, 8], minutes: 240, priceSantim: 0, capacity: 40 },
   pausedFutsal: { title: "Evening futsal", kind: "5-a-side", place: "sarbet", host: "bereket", partner: "paused", when: [3, 17], minutes: 60, priceSantim: 0, capacity: 12 },
   // On right now, for checking guests in
@@ -99,6 +103,7 @@ function storyRow(key: EventKey, now: Date) {
     organizerId: event.bannedHostLeft ? "seed-deleted-host" : PEOPLE[event.host].id,
     organizationId: event.partner ? partnerId(event.partner) : null,
     visibility: event.visibility ?? "public",
+    payment: event.payment ?? "online",
     createdAt: daysFrom(startsAt, -20),
     groupId: event.group ? GROUPS[event.group].id : null,
     membersOnly: event.membersOnly ?? false,
