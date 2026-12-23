@@ -293,6 +293,16 @@ describe("paying the partner directly (MED-35)", () => {
     expect(await edit({ priceSantim: 0, payment: "online" })).toMatchObject({ ok: true });
   });
 
+  it("moves without waiting for an admin, even with guests booked", async () => {
+    const result = await host("staff", { input: paid, visibility: "link" });
+    if (!result.ok) throw new Error(result.reason);
+    expect(await book(result.eventId, "guest")).toMatchObject({ ok: true, status: "confirmed" });
+    const startsAt = new Date(paid.startsAt.getTime() + 60 * 60 * 1000);
+    expect(await saveEventEdit({ eventId: result.eventId, hostId: "staff", input: { ...paid, startsAt, venue: "Another pitch" }, now: NOW })).toMatchObject({ ok: true, inReview: [] });
+    const [row] = await db.select({ heldAt: events.reviewHeldAt }).from(events).where(eq(events.id, result.eventId));
+    expect(row.heldAt).toBeNull();
+  });
+
   it("can't start on an event where someone went to pay on Meda, even after their hold ran out", async () => {
     const result = await host("staff", { input: paid, visibility: "link" });
     if (!result.ok) throw new Error(result.reason);
