@@ -302,6 +302,20 @@
       "when": 1798065272965,
       "tag": "0042_organization_spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798067087664,
+      "tag": "0043_signed_in_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798070060021,
+      "tag": "0044_add_public_marketplace_flag",
+      "breakpoints": true
     }
   ]
 }

@@ -10,13 +10,15 @@ import { tellAboutAccountChange } from "@/lib/auth/change-emails";
 import type { AuthCall } from "@/lib/auth/call";
 import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDeleteAccount, parseName } from "@/lib/auth/forms";
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
-import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { getSignedInSession, getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import type { SessionUser } from "@/lib/auth/session";
 import { tooManyTriesMessage } from "@/lib/limits/answer";
 import { BANK_CHANGE_HOLD_HOURS } from "@/lib/payouts/release";
 import { addPayoutAccount } from "@/lib/payouts/service";
 import { acceptHostTerms } from "@/lib/hosts/service";
 import { getDb } from "@/lib/db/client";
+import { DEVICES_COPY } from "@/lib/devices/copy";
+import { endDevices } from "@/lib/devices/service";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { rememberBrowser } from "@/lib/auth/known-browser";
 import { findPasswordOwner, passwordProblem } from "@/lib/auth/password-rules";
@@ -114,6 +116,22 @@ export const deleteAccountAction = withErrorReporting(
     if (refundDue.length > 0) await reportRefundsOwed(user.id, refundDue);
     await signOut();
     redirect("/");
+  },
+);
+
+/** Signs the person out on the device whose id is in `device`, or without one on all but this one (MED-43). */
+export const signOutDevicesAction = withErrorReporting(
+  { operation: "settings.sign_out_devices" },
+  async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
+    const session = await getSignedInSession();
+    if (!session) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    const deviceId = typed(formData, "device") || undefined;
+    await endDevices({ userId: session.user.id, currentId: session.id, deviceId });
+    refresh();
+    const copy = DEVICES_COPY[await getLocale()];
+    return { notice: deviceId ? copy.signedOut : copy.othersSignedOut };
   },
 );
 

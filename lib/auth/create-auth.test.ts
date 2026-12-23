@@ -205,6 +205,18 @@ describe("sessions", () => {
     expect(await whoIs(browser)).toBeNull();
   });
 
+  it("keeps a rough name for the device, and nothing else about it (MED-43)", async () => {
+    await join();
+    const phone = new Headers({ "user-agent": "Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile Safari/537.36", "x-forwarded-for": "196.188.0.1" });
+    const { token } = await auth.api.signInEmail({ body: { email: person.email, password: person.password }, headers: phone });
+    const [stored] = await test.db.select().from(sessions).where(eq(sessions.token, token));
+    expect(stored.device).toBe("phone-chrome");
+    expect(stored.lastSeenAt).toBeInstanceOf(Date);
+    expect(JSON.stringify(stored)).not.toMatch(/196\.188|Android/);
+    const browser = cookieFrom((await auth.api.signInEmail({ body: person, returnHeaders: true })).headers);
+    expect((await auth.api.getSession({ headers: browser }))?.session.lastSeenAt).toBeInstanceOf(Date);
+  });
+
   it("ends on every device the moment the account is deleted (issue #119)", async () => {
     const { id, browser: laptop } = await join();
     const phone = cookieFrom((await auth.api.signInEmail({ body: { email: person.email, password: person.password }, returnHeaders: true })).headers);

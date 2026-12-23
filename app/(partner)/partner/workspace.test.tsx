@@ -10,7 +10,7 @@ const isPublicSideOpen = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("@/lib/public-side", () => ({ isPublicSideOpen }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("next/navigation", () => ({ usePathname: pathname }));
-vi.mock("@/app/(partner)/partner/settings/actions", () => ({ inviteStaffAction: vi.fn(), removeStaffAction: vi.fn(), withdrawInviteAction: vi.fn() }));
+vi.mock("@/app/(partner)/partner/settings/actions", () => ({ inviteStaffAction: vi.fn(), removeStaffAction: vi.fn(), signOutStaffAction: vi.fn(), withdrawInviteAction: vi.fn() }));
 vi.mock("@/app/(partner)/partner/settings/space-actions", () => ({ addSpaceAction: vi.fn(), renameSpaceAction: vi.fn(), retireSpaceAction: vi.fn(), restoreSpaceAction: vi.fn() }));
 vi.mock("@/app/(app)/settings/_components/settings-sections", () => ({
   Section: ({ title, children }: { title: string; children: React.ReactNode }) => <section aria-label={title}>{children}</section>,
@@ -261,6 +261,7 @@ it("shows the owner the deal and a way to remove staff, but not themselves", () 
   const staff = screen.getByRole("region", { name: "Staff" });
   // Behind the closed "Remove" summary until it's opened.
   expect(within(staff).getByText("Remove Sara")).toBeInTheDocument();
+  expect(within(staff).getAllByRole("button", { name: /everywhere$/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Sign Sara out everywhere"]);
   expect(within(staff).queryByText("Remove Owner")).not.toBeInTheDocument();
   expect(within(staff).getByRole("button", { name: /new@pitch\.et/ })).toBeInTheDocument();
 });
