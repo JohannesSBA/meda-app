@@ -9,6 +9,7 @@ import { createTestDb } from "@/lib/db/test-db";
 import { addPeople, person } from "@/lib/db/test-people";
 import { cancelHostedEvent, editHostedEvent, listAttendees, postHostMessage } from "@/lib/events/manage";
 import { listWorkspaceGuests } from "@/lib/organizations/guest-queries";
+import { parseEventsFilter } from "@/lib/organizations/event-filter";
 import { listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { listGuests } from "@/lib/tickets/queries";
 
@@ -174,7 +175,7 @@ describe("the rest of the workspace", () => {
     expect((await listAttendees(db, eventId)).map(({ name, userId, contact }) => [name, userId, contact?.phone])).toEqual([["Kebede", null, KEBEDE.phone], ["Zeritu", "guest", undefined]]);
     expect((await listGuests(db, eventId)).map((guest) => guest.name)).toEqual(["Kebede", "Zeritu"]);
     expect((await listWorkspaceBookings(db, { ...page, view: "upcoming" })).items.map((row) => row.guestName).sort()).toEqual(["Kebede", "Zeritu"]);
-    expect((await listWorkspaceEvents(db, { ...page, when: { view: "upcoming" } })).items[0].spotsTaken).toBe(3);
+    expect((await listWorkspaceEvents(db, { ...page, filter: parseEventsFilter({}) })).items[0].spotsTaken).toBe(3);
     await add({ eventId: await addEvent() });
     expect((await listWorkspaceGuests(db, { ...page, query: "" })).items.map(({ name, events: count, spots }) => [name, count, spots])).toEqual([["Kebede", 2, 4], ["Zeritu", 1, 1]]);
   });

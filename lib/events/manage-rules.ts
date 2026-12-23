@@ -33,6 +33,11 @@ export function eventFormValues(event: Editable): Record<NewEventField, string> 
   };
 }
 
+/** A new event's starting values, copied from one that exists (MED-57). It needs a day of its own. */
+export function copiedFormValues(event: Editable): Record<NewEventField, string> {
+  return { ...eventFormValues(event), date: "" };
+}
+
 export type EditRefusal = "started" | "cancelled";
 
 export type EditDecision =

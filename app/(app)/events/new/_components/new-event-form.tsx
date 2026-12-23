@@ -27,7 +27,7 @@ type NewEventFormProps = {
   tiles: MapTiles;
   /** Today's date in Addis Ababa, the earliest the date picker offers. */
   minDate: string;
-  /** Starting values, when editing an event that exists (issue #32). */
+  /** Starting values, when editing an event that exists (issue #32) or copying one (MED-57). */
   initial?: Record<NewEventField, string>;
   /** Button words; "Publish event" by default. */
   submitLabels?: { idle: string; pending: string };

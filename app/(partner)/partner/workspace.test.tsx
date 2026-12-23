@@ -1,9 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceEvent } from "@/lib/organizations/workspace-queries";
+import type { ListedEvent } from "@/lib/organizations/workspace-queries";
 
 const requireWorkspace = vi.fn();
-const load = { loadCalendar: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceSeries: vi.fn(), loadWorkspaceBookings: vi.fn() };
+const load = { loadCalendar: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceSeries: vi.fn(), loadFilterChoices: vi.fn(), loadWorkspaceBookings: vi.fn() };
 const pathname = vi.fn(() => "/partner");
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, ...load }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -18,11 +18,12 @@ const { WorkspaceNav } = await import("@/app/(partner)/partner/_components/works
 const { EventsList } = await import("@/app/(partner)/partner/events/_components/events-list");
 const { BookingsList } = await import("@/app/(partner)/partner/bookings/_components/bookings-list");
 const { OwnerSections } = await import("@/app/(partner)/partner/settings/_components/owner-sections");
+const { parseEventsFilter } = await import("@/lib/organizations/event-filter");
 const { monthWeeks, weekDays } = await import("@/lib/organizations/calendar");
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const PARTNER = { organizationId: "o1", organizationName: "Bole pitch", role: "owner", pausedAt: null };
-const EVENT: WorkspaceEvent = {
+const EVENT: ListedEvent = {
   id: "e1",
   title: "Friday 5-a-side",
   venue: "Bole pitch",
@@ -36,13 +37,20 @@ const EVENT: WorkspaceEvent = {
   visibility: "private",
   seriesId: null,
   spotsTaken: 4,
+  kind: "5-a-side",
+  area: "Bole",
+  arrived: 0,
+  collectedSantim: 0,
+  note: null,
 };
+const SERIES_ID = "00000000-0000-4000-8000-000000000001";
 const params = (values: Record<string, string> = {}) => ({ searchParams: Promise.resolve(values) });
 const page = (items: object[], number = 1, hasNextPage = false) => ({ items, page: number, hasNextPage });
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   requireWorkspace.mockResolvedValue(PARTNER);
+  load.loadFilterChoices.mockResolvedValue({ kinds: ["5-a-side"], series: [] });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -57,7 +65,7 @@ describe("the calendar", () => {
     expect(screen.getByRole("link", { name: /Friday 5-a-side/ })).toHaveAttribute("href", "/partner/events/e1");
     expect(screen.getByText("4 of 10 booked")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /See every event on/ })).toHaveTextContent("5 more");
-    expect(screen.getByRole("link", { name: /See every event on/ })).toHaveAttribute("href", "/partner/events?day=2026-12-25");
+    expect(screen.getByRole("link", { name: /See every event on/ })).toHaveAttribute("href", "/partner/events?from=2026-12-25&to=2026-12-25");
     expect(screen.getByRole("link", { name: "Next month" })).toHaveAttribute("href", "/partner?month=2027-01");
     expect(screen.getByRole("link", { name: "Add event" })).toHaveAttribute("href", "/partner/events/new");
     expect(screen.queryByRole("link", { name: "This month" })).not.toBeInTheDocument();
@@ -109,8 +117,8 @@ describe("the lists", () => {
   it("shows events with their state, and keeps the view while paging", async () => {
     load.loadWorkspaceEvents.mockResolvedValue(page([EVENT, { ...EVENT, id: "e2", title: "Off", visibility: "link", cancelledAt: NOW }], 1, true));
     render(await EventsList(params({ view: "past" })));
-    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith({ organizationId: "o1", when: { view: "past" }, page: 1, now: NOW });
-    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith({ organizationId: "o1", filter: parseEventsFilter({ view: "past" }), page: 1, now: NOW });
+    expect(within(screen.getAllByRole("listitem")[1]).getByText("Cancelled")).toBeInTheDocument();
     expect(screen.getByText(/· Private$/)).toBeInTheDocument();
     expect(screen.getByText(/· Link only$/)).toBeInTheDocument();
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toContain("/partner/events?view=past&page=2");
@@ -118,42 +126,65 @@ describe("the lists", () => {
 
   it("shows one day picked in the calendar", async () => {
     load.loadWorkspaceEvents.mockResolvedValue(page([]));
-    render(await EventsList(params({ day: "2026-12-25" })));
-    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ when: { day: "2026-12-25" } }));
-    expect(screen.getByText("Nothing on this day")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "All events" })).toHaveAttribute("href", "/partner/events");
+    render(await EventsList(params({ from: "2026-12-25", to: "2026-12-25" })));
+    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ filter: parseEventsFilter({ from: "2026-12-25", to: "2026-12-25" }) }));
+    expect(screen.getByRole("heading", { name: "Events on Dec 25, 2026" })).toBeInTheDocument();
+    expect(screen.getByText("No events match")).toBeInTheDocument();
+    // The day can be past or still to come, so there is nothing to switch.
+    expect(screen.queryByRole("navigation", { name: "Which events" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Clear search and filters" })).toHaveAttribute("href", "/partner/events");
   });
 
   it("shows one series' dates with its pattern, and keeps to it while switching and paging (MED-53)", async () => {
-    load.loadWorkspaceSeries.mockResolvedValue({ id: "s1", title: "Weeknight 5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2, 4], monthWeek: null, startsOn: "2026-12-22", endsOn: null, maxDates: 30, leftOver: [] });
-    load.loadWorkspaceEvents.mockResolvedValue(page([{ ...EVENT, seriesId: "s1" }], 1, true));
-    render(await EventsList(params({ series: "s1" })));
-    expect(load.loadWorkspaceSeries).toHaveBeenCalledWith({ organizationId: "o1", seriesId: "s1", now: NOW });
+    load.loadWorkspaceSeries.mockResolvedValue({ id: SERIES_ID, title: "Weeknight 5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2, 4], monthWeek: null, startsOn: "2026-12-22", endsOn: null, maxDates: 30, leftOver: [] });
+    load.loadWorkspaceEvents.mockResolvedValue(page([{ ...EVENT, seriesId: SERIES_ID }], 1, true));
+    render(await EventsList(params({ series: SERIES_ID })));
+    expect(load.loadWorkspaceSeries).toHaveBeenCalledWith({ organizationId: "o1", seriesId: SERIES_ID, now: NOW });
     expect(screen.queryByText("Dates to move or cancel")).not.toBeInTheDocument();
-    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ when: { view: "upcoming", seriesId: "s1" } }));
+    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ filter: parseEventsFilter({ series: SERIES_ID }) }));
     expect(screen.getByRole("heading", { name: "Weeknight 5-a-side" })).toBeInTheDocument();
     expect(screen.getByText("Every Tuesday and Thursday, 30 dates")).toBeInTheDocument();
     expect(screen.getByText(/· Repeats$/)).toBeInTheDocument();
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(links).toEqual(expect.arrayContaining(["/partner/events?view=past&series=s1", "/partner/events?series=s1&page=2", "/partner/events"]));
+    expect(links).toEqual(expect.arrayContaining([`/partner/events?view=past&series=${SERIES_ID}`, `/partner/events?series=${SERIES_ID}&page=2`, `/partner/events/export?series=${SERIES_ID}`, "/partner/events"]));
   });
 
   it("lists the dates left over from a series, to move or cancel each (MED-54)", async () => {
     const leftOver = [{ id: "e7", startsAt: EVENT.startsAt, capacity: 10, spotsTaken: 3 }];
-    load.loadWorkspaceSeries.mockResolvedValue({ id: "s1", title: "Weeknight 5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2], monthWeek: null, startsOn: "2026-12-01", endsOn: "2026-12-21", maxDates: null, leftOver });
+    load.loadWorkspaceSeries.mockResolvedValue({ id: SERIES_ID, title: "Weeknight 5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2], monthWeek: null, startsOn: "2026-12-01", endsOn: "2026-12-21", maxDates: null, leftOver });
     load.loadWorkspaceEvents.mockResolvedValue(page([]));
-    render(await EventsList(params({ series: "s1" })));
+    render(await EventsList(params({ series: SERIES_ID })));
     const region = within(screen.getByRole("region", { name: "Dates to move or cancel" }));
     expect(region.getByRole("link", { name: /Dec 25, 4:00 PM/ })).toHaveAttribute("href", "/partner/events/e7");
     expect(region.getByText("3 of 10 booked")).toBeInTheDocument();
   });
 
-  it("shows every event when the series isn't the partner's", async () => {
-    load.loadWorkspaceSeries.mockResolvedValue(null);
-    load.loadWorkspaceEvents.mockResolvedValue(page([EVENT]));
-    render(await EventsList(params({ series: "someone-elses" })));
-    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ when: { view: "upcoming", seriesId: undefined } }));
-    expect(screen.queryByText(/Repeats/)).not.toBeInTheDocument();
+  it("keeps the search and filters in the form, the pages and the export (MED-57)", async () => {
+    load.loadFilterChoices.mockResolvedValue({ kinds: ["5-a-side", "Training"], series: [{ id: SERIES_ID, title: "Weeknight 5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2], monthWeek: null, startsOn: "2026-12-01", endsOn: null, maxDates: null }] });
+    load.loadWorkspaceEvents.mockResolvedValue(page([EVENT], 1, true));
+    render(await EventsList(params({ view: "past", q: " friday  bole ", kind: "Training", status: "cancelled" })));
+    const form = within(screen.getByRole("search"));
+    expect(form.getByRole("searchbox", { name: "Search by name or place" })).toHaveValue("friday bole");
+    expect(form.getByRole("combobox", { name: "Type" })).toHaveValue("Training");
+    expect(form.getByRole("combobox", { name: "Status" })).toHaveValue("cancelled");
+    expect(form.getByRole("option", { name: "Weeknight 5-a-side · Every Tuesday" })).toHaveValue(SERIES_ID);
+    const narrowed = "view=past&q=friday+bole&kind=Training&status=cancelled";
+    expect(screen.getByRole("link", { name: "Upcoming" })).toHaveAttribute("href", "/partner/events?q=friday+bole&kind=Training&status=cancelled");
+    expect(screen.getByRole("link", { name: "Next page" })).toHaveAttribute("href", `/partner/events?${narrowed}&page=2`);
+    expect(screen.getByRole("link", { name: "Download as a spreadsheet" })).toHaveAttribute("href", `/partner/events/export?${narrowed}`);
+  });
+
+  it("shows who came and the note to everyone, and what was collected only to the owner (MED-57)", async () => {
+    load.loadWorkspaceEvents.mockResolvedValue(page([{ ...EVENT, arrived: 3, collectedSantim: 45_000, note: "Lights failed" }]));
+    const { unmount } = render(await EventsList(params()));
+    expect(screen.getByText("3 arrived")).toBeInTheDocument();
+    expect(screen.getByText("450 ETB collected")).toBeInTheDocument();
+    unmount();
+    requireWorkspace.mockResolvedValue({ ...PARTNER, role: "staff" });
+    render(await EventsList(params()));
+    expect(screen.getByText("3 arrived")).toBeInTheDocument();
+    expect(screen.getByText("Lights failed")).toBeInTheDocument();
+    expect(screen.queryByText(/collected/)).not.toBeInTheDocument();
   });
 
   it("shows who booked, and counts a lapsed hold as cancelled", async () => {

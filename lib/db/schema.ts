@@ -972,3 +972,23 @@ export const organizationContacts = pgTable(
 );
 
 export type OrganizationContactRow = typeof organizationContacts.$inferSelect;
+
+/**
+ * What a partner's team wants to remember about an event (MED-57). A table of its own, so a query that
+ * reads `events` for guests can never carry it along. An emptied note loses its row.
+ */
+export const eventNotes = pgTable(
+  "event_notes",
+  {
+    eventId: uuid("event_id")
+      .primaryKey()
+      .references(() => events.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    /** Who last saved it; null once their account is deleted. */
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [check("event_notes_body_not_blank", sql`length(trim(${table.body})) > 0`)],
+);
+
+export type EventNoteRow = typeof eventNotes.$inferSelect;

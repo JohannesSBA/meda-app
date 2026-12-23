@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { dayName } from "@/app/(partner)/partner/_components/day-label";
-import { listHref } from "@/app/(partner)/partner/_components/lists";
 import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import type { Locale } from "@/lib/i18n/locales";
+import { eventsHref } from "@/lib/organizations/event-filter";
 import type { CalendarDay } from "@/lib/organizations/workspace-queries";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PARTNER_ROUTES } from "@/lib/routes";
@@ -14,7 +14,7 @@ export function MoreEvents({ day, entry, locale }: { day: string; entry: Calenda
   if (hiddenCount <= 0) return null;
   return (
     <Link
-      href={listHref(PARTNER_ROUTES.events, { day })}
+      href={eventsHref(PARTNER_ROUTES.events, { from: day, to: day })}
       aria-label={copy.allOn(dayName(day, locale))}
       className={`${TEXT_LINK} inline-flex min-h-11 items-center justify-self-start text-base md:min-h-8 md:px-2 md:text-sm`}
     >

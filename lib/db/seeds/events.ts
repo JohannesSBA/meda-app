@@ -1,4 +1,4 @@
-import { events as eventsTable } from "@/lib/db/schema";
+import { eventNotes, events as eventsTable } from "@/lib/db/schema";
 import { GROUPS, type GroupKey } from "@/lib/db/seeds/groups";
 import { partnerId, type PartnerKey } from "@/lib/db/seeds/partners";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
@@ -115,6 +115,12 @@ function storyRow(key: EventKey, now: Date) {
   };
 }
 
+/** What Bole Sports Arena's team wrote down about its events (MED-57). */
+const NOTES: { event: EventKey; by: PersonKey; body: string }[] = [
+  { event: "arenaLeague", by: "samuel", body: "Kebede's office pays at the end of the month.\nThey want the far pitch." },
+  { event: "arenaPast", by: "tigist", body: "The floodlights on the near pitch went out at half time. Ask the electrician before the next cup." },
+];
+
 /** One plain upcoming event of every type, so each filter finds something and lists fill several pages. */
 function plainRows(now: Date) {
   const places = Object.values(PLACES);
@@ -141,11 +147,12 @@ function plainRows(now: Date) {
 export const events: SeedArea = {
   name: "events",
   async clear(db) {
-    // Bookings, reports, messages and notifications about them go with them.
+    // Bookings, notes, reports, messages and notifications about them go with them.
     await db.delete(eventsTable).where(isSeeded(eventsTable.id));
   },
   async fill(db, now) {
     await db.insert(eventsTable).values((Object.keys(EVENTS) as EventKey[]).map((key) => storyRow(key, now)));
     await db.insert(eventsTable).values(plainRows(now));
+    await db.insert(eventNotes).values(NOTES.map(({ event, by, body }) => ({ eventId: eventId(event), body, updatedBy: PEOPLE[by].id, updatedAt: daysFrom(now, -1) })));
   },
 };

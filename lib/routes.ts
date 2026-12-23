@@ -33,6 +33,8 @@ export const PARTNER_ROUTES = {
   calendar: SIGNED_IN_ROUTES.partner,
   events: `${SIGNED_IN_ROUTES.partner}/events`,
   newEvent: `${SIGNED_IN_ROUTES.partner}/events/new`,
+  /** Downloads the events the list shows. Takes the same params as the list (MED-57). */
+  exportEvents: `${SIGNED_IN_ROUTES.partner}/events/export`,
   bookings: `${SIGNED_IN_ROUTES.partner}/bookings`,
   guests: `${SIGNED_IN_ROUTES.partner}/guests`,
   settings: `${SIGNED_IN_ROUTES.partner}/settings`,
@@ -42,6 +44,11 @@ export const PARTNER_ROUTES = {
 /** One event in the workspace: its bookings, and everything to change it. */
 export function partnerEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;
+}
+
+/** The form for a new event, filled in from one the partner already has (MED-57). */
+export function copyEventPath(eventId: string): string {
+  return `${PARTNER_ROUTES.newEvent}?copy=${encodeURIComponent(eventId)}`;
 }
 
 /** Every date of one of the partner's recurring events (MED-53). */

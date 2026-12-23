@@ -189,6 +189,11 @@ As the partner's owner and staff:
 - [ ] Staff can change, cancel, message about and check in for an event the owner added. They don't see the deal, "Getting paid" or earnings.
 - [ ] Remove a staff member while they have the workspace open: their next click gives "not found".
 - [ ] More than three events on a day show "more", which opens that day's list.
+- [ ] On Events, search by part of a name and by a venue, then add filters: dates, type, recurring event, status. Pages, "Past" and the download keep them, and "Clear search and filters" drops them. With a date, past and upcoming events show together.
+- [ ] Past events say how many guests arrived, and to the owner how much was collected: online payments plus what the team recorded, without refunded or undone ones. Staff don't see amounts, in the list or the download.
+- [ ] "Download as a spreadsheet" opens in Excel or Google Sheets with Amharic readable and every matching event, not only the page. An event named `=1+1` shows as that text, not 2. It still works while the partner is paused.
+- [ ] Write notes on an event. The other person in the partner sees them with your name, and they show in the event list. Open the event in two tabs and save in both: the second is refused, shows the first one's words and keeps yours. Guests never see notes.
+- [ ] "Duplicate" on an event opens the form filled in without a date. The new event has no bookings, pictures or notes, and the old one is unchanged. While paused the button is gone.
 - [ ] Pause the partner as an admin: a banner shows, "Add event" is gone, a guest can't book, and guests already booked can still be checked in.
 - [ ] On an event, open "Add a booking" and book a guest with a name, a phone number like 0911 23 45 67 and 2 spots. They show under "Who's coming", on Bookings, Guests and the check-in list, and the calendar count goes up.
 - [ ] Asking for more spots than are left is refused and keeps what you typed. "Change" sets the spots or cancels; a guest who is checked in can't be cancelled.
