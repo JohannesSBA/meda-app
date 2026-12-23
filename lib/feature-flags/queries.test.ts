@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "@/lib/db/test-db";
-import { featureFlagChanges, featureFlags, userProfiles } from "@/lib/db/schema";
+import { featureFlagChanges, featureFlags, users } from "@/lib/db/schema";
 import { listFeatureFlags, listFlagChanges, lockAdminRole, lockFeatureFlag, readFeatureFlag, registerFeatureFlags, saveFlagChange } from "@/lib/feature-flags/queries";
 import { FEATURE_KEYS } from "@/lib/feature-flags/rules";
 let database: Awaited<ReturnType<typeof createTestDb>>;
@@ -21,7 +21,7 @@ it("starts disabled, keeps unique keys, and preserves operator choices when regi
 
 it("knows only current admins, including people it has never seen", async () => {
   const { db } = database;
-  await db.insert(userProfiles).values([{ userId: "flag-admin", name: "Admin", isAdmin: true }, { userId: "flag-regular", name: "Regular" }]);
+  await db.insert(users).values([{ id: "flag-admin", name: "Admin", email: "admin@example.com", role: "admin" }, { id: "flag-regular", name: "Regular", email: "regular@example.com" }]);
   expect(await lockAdminRole(db, "flag-admin")).toBe(true);
   expect(await lockAdminRole(db, "flag-regular")).toBe(false);
   expect(await lockAdminRole(db, "nobody")).toBe(false);

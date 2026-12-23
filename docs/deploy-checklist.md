@@ -22,8 +22,8 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
       DATABASE_URL='<main meda_app connection string>' npm run db:migrate
       ```
       It applies whatever in `drizzle/` hasn't run yet and is safe to run again.
-- [ ] After signing up on the production app, make yourself an admin with the one-time bootstrap:
-      [feature flag rollout runbook](feature-flags.md#rollout-runbook), steps 2 and 3.
+- [ ] After signing up on the production app and entering the emailed code, make yourself an admin:
+      `DATABASE_URL='<connection string>' npm run admin -- grant <your email>`.
 
 ## 3. Sign-in (owner)
 
@@ -87,7 +87,6 @@ itself, and the app doesn't start without `APP_URL`.
 | `MEDA_REPORT_PAUSE_THRESHOLD`, `MEDA_REPORTS_PER_DAY` | step 5 (optional, defaults 3 and 5) |
 | `MEDA_REVIEW_NEW_ACCOUNT_DAYS`, `MEDA_REVIEW_HIGH_PRICE_ETB`, `MEDA_REVIEW_BURST_EVENTS`, `MEDA_REVIEW_BURST_HOURS` | step 5 (optional, defaults 7, 1000, 3 and 24) |
 | `TICKET_SIGNING_SECRET` | new: `openssl rand -base64 32`. Never change it after launch: old tickets stop scanning |
-| `ADMIN_USER_IDS` | not read by the running app. Set it only in the shell that runs the one-time admin bootstrap (docs/feature-flags.md, MED-6 operating procedure): your id in the `users` table (sign up first) |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
 | `GEOAPIFY_API_KEY` | step 6 (once #62 is merged) |
 | `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY` | step 6b (main branch's bucket and keys) |
@@ -115,7 +114,7 @@ Use two accounts (two browsers) and Chapa's test key first.
 - [ ] Guest: book the free event, get the confirmation email and the ticket; the host checks them in by scanning
       the QR code on a phone.
 - [ ] As admin, open `/admin/feature-flags`, run the pilot check, then turn on **Chapa payments** (it starts off:
-      [runbook](feature-flags.md#rollout-runbook), steps 5 and 6).
+      [runbook](feature-flags.md#rollout-runbook), steps 4 and 5).
 - [ ] Host: create a paid event. Guest: book it, pay with a Chapa test number, get the ticket.
 - [ ] Guest: cancel the paid booking. As admin, open `/admin/refunds` and refund it through Chapa.
 - [ ] The footer's policy pages open, and `/contact` shows the contact address.

@@ -1,0 +1,75 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { handBookingValues, parseHandBooking, parseSpots, type HandBookingErrors, type HandBookingValues } from "@/lib/bookings/hand-form";
+import { bookByHand, cancelByHand, changeByHand } from "@/lib/bookings/service";
+import { withErrorReporting } from "@/lib/errors";
+import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
+import { getLocale } from "@/lib/i18n/server";
+
+/** What the form that adds a booking shows after a submit: what was typed stays when it was refused. */
+export type AddBookingState = { notice: string } | { error: string; errors: HandBookingErrors; values: HandBookingValues } | null;
+export type ChangeBookingState = { notice: string } | { error: string } | null;
+
+/** The signed-in person's id. Whether they run the event is checked where the change is made. */
+async function requireUserId(): Promise<string> {
+  const user = await getSignedInUser();
+  if (!user) redirect(SIGN_IN_PATH);
+  return user.id;
+}
+
+type Refused = Extract<Awaited<ReturnType<typeof bookByHand | typeof changeByHand | typeof cancelByHand>>, { ok: false }>;
+
+function refusalMessage(refused: Refused, copy: (typeof HAND_BOOKING_COPY)["en"]): string {
+  return refused.reason === "not-enough-spots" ? copy.notEnough(refused.spotsLeft ?? 0) : copy.refusals[refused.reason];
+}
+
+export const addBookingAction = withErrorReporting(
+  (...[eventId]: [string, AddBookingState, FormData]) => ({ operation: "bookings.add_by_hand_action", details: { eventId } }),
+  async (eventId: string, _previous: AddBookingState, formData: FormData): Promise<AddBookingState> => {
+    const actorId = await requireUserId();
+    const values = handBookingValues(formData);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked, errors: {}, values };
+    const copy = HAND_BOOKING_COPY[await getLocale()];
+    const parsed = parseHandBooking(formData);
+    if (!parsed.ok) return { error: copy.checkFields, errors: parsed.errors, values };
+    const result = await bookByHand({ eventId, actorId, contact: parsed.contact, spots: parsed.spots, now: new Date() });
+    if (!result.ok) return { error: refusalMessage(result, copy), errors: {}, values };
+    refresh();
+    return { notice: copy.added(result.name, parsed.spots) };
+  },
+);
+
+export const changeSpotsAction = withErrorReporting(
+  (...[eventId, bookingId]: [string, string, ChangeBookingState, FormData]) => ({ operation: "bookings.change_by_hand_action", details: { eventId, bookingId } }),
+  async (eventId: string, bookingId: string, _previous: ChangeBookingState, formData: FormData): Promise<ChangeBookingState> => {
+    const actorId = await requireUserId();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    const copy = HAND_BOOKING_COPY[await getLocale()];
+    const spots = parseSpots(formData.get("spots"));
+    if (spots === null) return { error: copy.fieldErrors.spots };
+    const result = await changeByHand({ eventId, bookingId, actorId, spots, now: new Date() });
+    if (!result.ok) return { error: refusalMessage(result, copy) };
+    refresh();
+    return { notice: copy.saved };
+  },
+);
+
+export const cancelBookingAction = withErrorReporting(
+  (...[eventId, bookingId]: [string, string]) => ({ operation: "bookings.cancel_by_hand_action", details: { eventId, bookingId } }),
+  async (eventId: string, bookingId: string): Promise<ChangeBookingState> => {
+    const actorId = await requireUserId();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    const result = await cancelByHand({ eventId, bookingId, actorId, now: new Date() });
+    if (!result.ok) return { error: refusalMessage(result, HAND_BOOKING_COPY[await getLocale()]) };
+    // The row now reads "Cancelled" and loses these buttons, which says it better than a notice.
+    refresh();
+    return null;
+  },
+);

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, notifications, payments, userProfiles } from "@/lib/db/schema";
+import { bookings, events, notifications, payments, users } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import type { EmailMessage } from "@/lib/email/send-email";
 
@@ -50,22 +51,22 @@ describe("host manage service", () => {
     await db.delete(notifications);
     await db.delete(bookings);
     await db.delete(events);
-    await db.delete(userProfiles);
+    await db.delete(users);
+    await addPeople(db, "paid", "free", "haile", "host");
     [{ id: eventId }] = await db.insert(events).values({ ...input, organizerId: "host" }).returning({ id: events.id });
     const [paid] = await db
       .insert(bookings)
       .values([
         { eventId, userId: "paid", spots: 2, status: "confirmed" },
         { eventId, userId: "free", spots: 1, status: "confirmed" },
-        { eventId, userId: "no-email", spots: 1, status: "confirmed" },
+        { eventId, userId: "haile", spots: 1, status: "confirmed" },
       ])
       .returning({ id: bookings.id });
     await db.insert(payments).values({ txRef: "meda-p", bookingId: paid.id, eventId, userId: "paid", amountSantim: 30000, spots: 2, status: "paid" });
-    await db.insert(userProfiles).values([
-      { userId: "paid", name: "Abebe", email: "abebe@example.com" },
-      { userId: "free", name: "Tirunesh", email: "tirunesh@example.com" },
-      { userId: "no-email", name: "Haile" },
-    ]);
+    await addPeople(db,
+      person("paid", "Abebe", "abebe@example.com"),
+      person("free", "Tirunesh", "tirunesh@example.com"),
+      person("haile", "Haile"));
   });
   afterAll(async () => {
     await close();
@@ -76,10 +77,11 @@ describe("host manage service", () => {
     expect(await loadManageView({ eventId, hostId: "paid", now })).toBeNull();
   });
 
-  it("emails guests Meda has an address for when the time moves", async () => {
+  it("emails guests when the time moves", async () => {
     await saveEventEdit({ eventId, hostId: "host", input: { ...input, startsAt: new Date("2099-12-19T15:00:00Z") }, now });
     expect(sent.map((message) => [message.to, message.subject]).sort()).toEqual([
       ["abebe@example.com", "Changed: Friday night 5-a-side"],
+      ["haile@example.com", "Changed: Friday night 5-a-side"],
       ["tirunesh@example.com", "Changed: Friday night 5-a-side"],
     ]);
   });
@@ -94,13 +96,12 @@ describe("host manage service", () => {
 
   it("messages everyone holding spots, and refuses an empty note", async () => {
     expect(await messageGuests({ eventId, hostId: "host", note: "  Bring a dark shirt ", now })).toEqual({ ok: true, sent: 3 });
-    // "no-email" has no address, so two emails go out; all three get it in the app.
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(3);
     expect(sent[0].text).toContain("\nBring a dark shirt\n");
-    // Everyone holding spots also gets it in the app, email or not.
+    // Everyone holding spots also gets it in the app.
     expect((await db.select({ userId: notifications.userId, kind: notifications.kind }).from(notifications)).map((row) => `${row.userId}:${row.kind}`).sort()).toEqual([
       "free:host_message",
-      "no-email:host_message",
+      "haile:host_message",
       "paid:host_message",
     ]);
     expect(await messageGuests({ eventId, hostId: "host", note: "   ", now })).toEqual({ ok: false, reason: "empty" });

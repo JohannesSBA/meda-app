@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
+import { person } from "@/lib/db/test-people";
 import { signInAs } from "./session";
 
 /** Guests report an event; enough reports pause it, and an admin dismisses them (issue #85). */
@@ -13,7 +14,7 @@ test.describe("reporting an event", () => {
   let eventId = "";
 
   test.beforeAll(async () => {
-    const { events, bookings, eventReports, userProfiles } = database.schema;
+    const { events, bookings, eventReports, users } = database.schema;
     const [row] = await database.db
       .insert(events)
       .values({
@@ -31,17 +32,17 @@ test.describe("reporting an event", () => {
       })
       .returning({ id: events.id });
     eventId = row.id;
-    await database.db.insert(userProfiles).values({ userId: `host-${tag}`, name: `Host ${tag}` });
+    await database.db.insert(users).values([person(`host-${tag}`, `Host ${tag}`), ...guests.map((id) => person(id))]);
     await database.db.insert(bookings).values(guests.map((userId) => ({ eventId, userId, spots: 1, status: "confirmed" as const })));
     // Two guests who booked already reported it; the third does it in the browser.
     await database.db.insert(eventReports).values(guests.slice(0, 2).map((reporterId) => ({ eventId, reporterId, reason: "fake" as const, reporterBooked: true })));
   });
 
   test.afterAll(async () => {
-    const { events, adminActions, userProfiles } = database.schema;
+    const { events, adminActions, users } = database.schema;
     await database.db.delete(adminActions).where(eq(adminActions.targetId, eventId));
     await database.db.delete(events).where(eq(events.id, eventId));
-    await database.db.delete(userProfiles).where(eq(userProfiles.userId, `host-${tag}`));
+    await database.db.delete(users).where(inArray(users.id, [`host-${tag}`, ...guests]));
     await database.close();
   });
 

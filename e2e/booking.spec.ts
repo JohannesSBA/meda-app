@@ -6,6 +6,7 @@ import { Pool } from "pg";
 import type { Database } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { reserveSpots } from "@/lib/bookings/reserve";
+import { addPeople } from "@/lib/db/test-people";
 import { assertTestDatabase, E2E_DATABASE_URL, openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -25,6 +26,7 @@ test.describe("booking spots", () => {
   const eventIds: string[] = [];
 
   async function addEvent(values: { title: string; priceSantim: number; capacity: number }): Promise<string> {
+    await addPeople(database.db, baseEvent.organizerId);
     const [row] = await database.db
       .insert(database.schema.events)
       .values({ ...baseEvent, ...values })
@@ -59,12 +61,13 @@ test.describe("booking spots", () => {
     await expect(page.getByText("5 of 5 left")).toBeVisible();
 
     await database.db.delete(database.schema.notifications).where(eq(database.schema.notifications.userId, guest));
-    await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, guest));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, guest));
   });
 
   test("shows a checked-in guest when they arrived, with no Cancel button", async ({ context, page }) => {
     const guest = `guest-${randomUUID()}`;
     const eventId = await addEvent({ title: `Checked-in ${randomUUID().slice(0, 8)} run`, priceSantim: 0, capacity: 5 });
+    await addPeople(database.db, guest);
     await database.db
       .insert(database.schema.bookings)
       .values({ eventId, userId: guest, spots: 1, status: "confirmed", checkedInAt: new Date(Date.UTC(2099, 0, 9, 14, 45)) });
@@ -104,7 +107,7 @@ test.describe("booking spots", () => {
 
     await database.db.delete(database.schema.payments).where(eq(database.schema.payments.eventId, eventId));
     await database.db.delete(database.schema.notifications).where(eq(database.schema.notifications.eventId, eventId));
-    await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, guest));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, guest));
   });
 
   test("never lets two people take the last spot", async () => {
@@ -113,7 +116,8 @@ test.describe("booking spots", () => {
     // Separate connections, so the bookings really race in Postgres.
     const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 8 });
     const db = drizzle({ client: pool, schema }) as unknown as Database;
-    const guests = Array.from({ length: 8 }, (_, i) => ({ id: `racer-${i}-${randomUUID()}`, name: `Racer ${i}` }));
+    const guests = Array.from({ length: 8 }, (_, i) => ({ id: `racer-${i}-${randomUUID()}` }));
+    await addPeople(database.db, ...guests.map((guest) => guest.id));
     try {
       const now = new Date();
       const results = await Promise.all(guests.map((user) => reserveSpots(db, { eventId, user, spots: 1, now })));
@@ -127,7 +131,7 @@ test.describe("booking spots", () => {
     } finally {
       const ids = guests.map((guest) => guest.id);
       await database.db.delete(database.schema.notifications).where(inArray(database.schema.notifications.userId, ids));
-      await database.db.delete(database.schema.userProfiles).where(inArray(database.schema.userProfiles.userId, ids));
+      await database.db.delete(database.schema.users).where(inArray(database.schema.users.id, ids));
       await pool.end();
     }
   });

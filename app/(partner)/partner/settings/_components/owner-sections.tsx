@@ -29,27 +29,23 @@ function Team({ members, invites, now, locale }: { members: TeamMember[]; invite
     <>
       <p className="text-base text-muted">{copy.intro}</p>
       <ul className="divide-y divide-rule border-y border-rule">
-        {members.map((member) => {
-          const name = member.name ?? member.email ?? copy.unnamed;
-          return (
-            <li key={member.userId} className="grid gap-1 py-3">
-              <p className="text-lg font-medium break-words">{name}</p>
-              <p className="text-base break-words text-muted">
-                {copy.roles[member.role]}
-                {member.name && member.email ? ` · ${member.email}` : null}
-              </p>
-              {member.role === "staff" ? (
-                <details>
-                  <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.remove}</summary>
-                  <div className="grid gap-3 py-2">
-                    <p className="text-base">{copy.removeWarning(name)}</p>
-                    <TeamButton action={removeStaffAction.bind(null, member.userId)} label={copy.removeConfirm(name)} />
-                  </div>
-                </details>
-              ) : null}
-            </li>
-          );
-        })}
+        {members.map((member) => (
+          <li key={member.userId} className="grid gap-1 py-3">
+            <p className="text-lg font-medium break-words">{member.name}</p>
+            <p className="text-base break-words text-muted">
+              {copy.roles[member.role]} · {member.email}
+            </p>
+            {member.role === "staff" ? (
+              <details>
+                <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.remove}</summary>
+                <div className="grid gap-3 py-2">
+                  <p className="text-base">{copy.removeWarning(member.name)}</p>
+                  <TeamButton action={removeStaffAction.bind(null, member.userId)} label={copy.removeConfirm(member.name)} />
+                </div>
+              </details>
+            ) : null}
+          </li>
+        ))}
         {invites.map((invite) => (
           <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0">

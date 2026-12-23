@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { organizationInvites, organizationMembers, userProfiles, type OrganizationRow } from "@/lib/db/schema";
+import { organizationInvites, organizationMembers, users, type OrganizationRow } from "@/lib/db/schema";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { insertInvite, refusingTakenEmail, type Refused, type SentInvite } from "@/lib/organizations/changes";
 import { emailHasAccount, findMembership, lockOrganization } from "@/lib/organizations/queries";
@@ -8,7 +8,7 @@ import { TEAM_MAX, type OrganizationRole } from "@/lib/organizations/rules";
 
 /** A partner's staff (MED-18): only its owner invites and removes them. Each change locks the organization row first. */
 
-export type TeamMember = { userId: string; role: OrganizationRole; name: string | null; email: string | null; joinedAt: Date };
+export type TeamMember = { userId: string; role: OrganizationRole; name: string; email: string; joinedAt: Date };
 export type StaffInvite = { id: string; email: string; expiresAt: Date };
 
 /** Everyone in the partner, the owner first, and the staff invites still waiting. At most TEAM_MAX in all. */
@@ -17,12 +17,12 @@ export async function listTeam(db: Database, organizationId: string): Promise<{ 
     .select({
       userId: organizationMembers.userId,
       role: organizationMembers.role,
-      name: userProfiles.name,
-      email: userProfiles.email,
+      name: users.name,
+      email: users.email,
       joinedAt: organizationMembers.joinedAt,
     })
     .from(organizationMembers)
-    .leftJoin(userProfiles, eq(userProfiles.userId, organizationMembers.userId))
+    .innerJoin(users, eq(users.id, organizationMembers.userId))
     .where(eq(organizationMembers.organizationId, organizationId))
     .orderBy(sql`${organizationMembers.role} <> 'owner'`, asc(organizationMembers.joinedAt), asc(organizationMembers.userId));
   const invites = await db

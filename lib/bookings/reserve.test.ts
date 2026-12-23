@@ -2,9 +2,10 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, groupMembers, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, groupMembers, notifications, payments, users, type NewEventRow } from "@/lib/db/schema";
 import { createGroup } from "@/lib/groups/queries";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { isLiveBooking, PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
 import { liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
 import { cancelSpots, reserveSpots } from "@/lib/bookings/reserve";
@@ -37,7 +38,8 @@ describe("reserveSpots and cancelSpots", () => {
     await db.delete(notifications);
     await db.delete(bookings);
     await db.delete(events);
-    await db.delete(userProfiles);
+    await db.delete(users);
+    await addPeople(db, "a", "confirmed", "guest", "host", "b", "cancelled", "c", "pending-open", "pending-expired", "pending-exact", "pending-legacy");
   });
   afterAll(async () => {
     await close();
@@ -48,7 +50,7 @@ describe("reserveSpots and cancelSpots", () => {
     return id;
   }
 
-  it("confirms a free booking, remembers the guest and notifies them", async () => {
+  it("confirms a free booking and notifies the guest", async () => {
     const eventId = await addEvent();
 
     const result = await reserveSpots(db, { eventId, user: guest, spots: 2, now });
@@ -56,7 +58,6 @@ describe("reserveSpots and cancelSpots", () => {
     expect(result).toMatchObject({ ok: true, status: "confirmed", holdExpiresAt: null, totalSantim: 0 });
     const [row] = await db.select().from(bookings).where(eq(bookings.eventId, eventId));
     expect(row).toMatchObject({ userId: "guest", spots: 2, status: "confirmed" });
-    expect(await db.select({ name: userProfiles.name }).from(userProfiles)).toEqual([{ name: "Tirunesh Dibaba" }]);
     expect(await db.select({ kind: notifications.kind, userId: notifications.userId }).from(notifications)).toEqual([
       { kind: "booking_confirmed", userId: "guest" },
     ]);
@@ -97,7 +98,7 @@ describe("reserveSpots and cancelSpots", () => {
     await reserveSpots(db, { eventId, user: guest, spots: 1, now });
 
     expect(await reserveSpots(db, { eventId, user: guest, spots: 1, now })).toEqual({ ok: false, reason: "already-booked" });
-    expect(await reserveSpots(db, { eventId, user: { id: "host", name: "Host" }, spots: 1, now })).toEqual({
+    expect(await reserveSpots(db, { eventId, user: { id: "host" }, spots: 1, now })).toEqual({
       ok: false,
       reason: "host",
     });
@@ -128,7 +129,7 @@ describe("reserveSpots and cancelSpots", () => {
     expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: true, refundDue: [] });
     const [row] = await db.select().from(bookings).where(and(eq(bookings.eventId, eventId), eq(bookings.userId, "guest")));
     expect(row).toMatchObject({ status: "cancelled", cancelledAt: now });
-    expect(await liveSpotsTaken(db, { eventId, exceptUserId: "nobody", now })).toBe(0);
+    expect(await liveSpotsTaken(db, { eventId, now })).toBe(0);
 
     expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: false, reason: "no-booking" });
     expect(await reserveSpots(db, { eventId, user: guest, spots: 1, now })).toMatchObject({ ok: true, status: "confirmed" });
@@ -181,7 +182,7 @@ describe("reserveSpots and cancelSpots", () => {
     expect(await cancelSpots(db, { eventId, userId: "guest", now })).toEqual({ ok: false, reason: "checked-in" });
     const [row] = await db.select().from(bookings);
     expect(row).toMatchObject({ status: "confirmed", checkedInAt: now });
-    expect(await liveSpotsTaken(db, { eventId, exceptUserId: "nobody", now })).toBe(2);
+    expect(await liveSpotsTaken(db, { eventId, now })).toBe(2);
   });
 
   it("liveBookingSql agrees with isLiveBooking", async () => {

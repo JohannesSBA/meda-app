@@ -1,10 +1,10 @@
-import Link from "next/link";
+import { ViewLinks } from "@/components/ui/view-links";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { eventFilterParams, NO_FILTERS, type EventFilters } from "@/lib/events/filters";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { EVENT_SEARCH_PATH, EVENT_VIEW_PARAM, type EventView } from "@/lib/routes";
 
-/** List / Map switch. Plain links, so it works before JavaScript loads and keeps the URL shareable. Filters carry over to both views. */
+/** Cards / map switch. Filters carry over to both views. */
 export function ViewToggle({
   current,
   query,
@@ -25,18 +25,5 @@ export function ViewToggle({
     const search = params.toString();
     return search ? `${EVENT_SEARCH_PATH}?${search}` : EVENT_SEARCH_PATH;
   };
-  return (
-    <nav aria-label={copy.label} className="flex gap-1 justify-self-start rounded-full bg-ink/6 p-1">
-      {(["list", "map"] as const).map((view) => (
-        <Link
-          key={view}
-          href={href(view)}
-          aria-current={view === current ? "page" : undefined}
-          className="min-h-10 rounded-full px-5 py-2 text-base font-semibold text-muted aria-[current=page]:bg-paper aria-[current=page]:text-ink aria-[current=page]:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-        >
-          {copy[view]}
-        </Link>
-      ))}
-    </nav>
-  );
+  return <ViewLinks label={copy.label} links={(["list", "map"] as const).map((view) => ({ href: href(view), text: copy[view], isCurrent: view === current }))} />;
 }

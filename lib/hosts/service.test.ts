@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, adminActions, hostLimits, hostPayoutAccounts, userProfiles } from "@/lib/db/schema";
+import { accountBans, adminActions, hostLimits, hostPayoutAccounts, users } from "@/lib/db/schema";
+import { person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 
 let db: Database;
@@ -29,8 +30,8 @@ beforeEach(async () => {
   await db.delete(hostLimits);
   await db.delete(hostPayoutAccounts);
   await db.delete(accountBans);
-  await db.delete(userProfiles);
-  await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+  await db.delete(users);
+  await db.insert(users).values(person("host", "Abebe Bikila"));
 });
 
 async function logged() {

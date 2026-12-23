@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_REASON_MAX, confirmsName, decideAccountAction, parseAdminReason, readAdminIds } from "@/lib/admin/rules";
-
-describe("admins", () => {
-  it("reads ADMIN_USER_IDS split by commas or spaces", () => {
-    expect([...readAdminIds({ ADMIN_USER_IDS: " a, b  c,," })]).toEqual(["a", "b", "c"]);
-    expect(readAdminIds({}).size).toBe(0);
-  });
-
-
-});
+import { ADMIN_REASON_MAX, confirmsName, decideAccountAction, parseAdminReason } from "@/lib/admin/rules";
 
 describe("admin action rules (issue #80)", () => {
   it("takes a trimmed reason of 1 to ADMIN_REASON_MAX characters", () => {

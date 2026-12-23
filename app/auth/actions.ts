@@ -16,7 +16,6 @@ import { reportError, withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { isPersonKnown } from "@/lib/people/queries";
-import { synchronizeAuthProfile } from "@/lib/people/service";
 
 type Refusal = Extract<AuthCall, { ok: false }>;
 
@@ -76,7 +75,6 @@ export const signUpAction = withErrorReporting(
     // For an email that has an account, Better Auth answers with a made-up person. Meda says so instead,
     // because someone who forgot they had signed up would wait for a code that never comes.
     if (!(await isPersonKnown(getDb(), created.data.user.id))) return { error: AUTH_COPY[locale].errors.emailTaken, values };
-    await synchronizeAuthProfile(created.data.user);
 
     const sent = await sendCode(email, "email-verification");
     if (!sent.ok) return { error: await explain("sign_up", sent, locale), values };

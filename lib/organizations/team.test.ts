@@ -2,8 +2,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, featureFlags, organizationInvites, organizationMembers, organizations, userProfiles, users } from "@/lib/db/schema";
+import { events, featureFlags, organizationInvites, organizationMembers, organizations, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { acceptInvite, replaceOwnerInvite } from "@/lib/organizations/changes";
 import { findMembership } from "@/lib/organizations/queries";
 import { TEAM_MAX } from "@/lib/organizations/rules";
@@ -33,8 +34,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.delete(events);
   await db.delete(organizations);
-  await db.delete(userProfiles);
   await db.delete(users);
+  await addPeople(db, "owner", "staff", "other-owner", "other-staff", "new", "new-staff", "new-owner");
   await setFlag(true);
   [{ id: bole }, { id: other }] = await db.insert(organizations).values([{ ...DEAL, name: "Bole pitch" }, { ...DEAL, name: "Other pitch" }]).returning({ id: organizations.id });
   await db.insert(organizationMembers).values([
@@ -92,14 +93,16 @@ describe("a partner's staff", () => {
   });
 
   it("can't be invited with an address in use, past the limit, or while the feature is off", async () => {
-    await db.insert(users).values({ id: "sara", name: "Sara", email: "sara@example.com" });
+    await addPeople(db, { id: "sara", name: "Sara", email: "sara@example.com" });
     expect(await invite("sara@example.com")).toEqual({ ok: false, reason: "email-used" });
     await inviteStaff(db, { ownerId: "other-owner", email: "taken@pitch.et", now: NOW });
     expect(await invite("taken@pitch.et")).toEqual({ ok: false, reason: "email-invited" });
 
     await invitedCode();
     const already = 3;
-    await db.insert(organizationMembers).values(Array.from({ length: TEAM_MAX - already }, (_, index) => ({ userId: `more-${index}`, organizationId: bole, role: "staff" as const })));
+    const more = Array.from({ length: TEAM_MAX - already }, (_, index) => `more-${index}`);
+    await addPeople(db, ...more);
+    await db.insert(organizationMembers).values(more.map((userId) => ({ userId, organizationId: bole, role: "staff" as const })));
     expect(await invite("late@pitch.et")).toEqual({ ok: false, reason: "team-full" });
     // Sending a waiting invite again takes no extra place.
     expect(await invite()).toMatchObject({ ok: true });

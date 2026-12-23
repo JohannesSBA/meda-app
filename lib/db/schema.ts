@@ -121,7 +121,10 @@ export type NewEventRow = typeof events.$inferInsert;
 export const BOOKING_STATUSES = ["pending", "confirmed", "cancelled"] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
-/** A person's spots at an event: one row per person per event. */
+/**
+ * Someone's spots at an event: one row per person per event. They booked with their Meda account
+ * (`userId`), or a partner added them by hand (`contactId`, MED-34), never both.
+ */
 export const bookings = pgTable(
   "bookings",
   {
@@ -129,8 +132,10 @@ export const bookings = pgTable(
     eventId: uuid("event_id")
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
-    /** Id of the person who booked (see events.organizerId). */
-    userId: text("user_id").notNull(),
+    /** The account that booked (see events.organizerId), or null when a partner added the booking by hand. */
+    userId: text("user_id").references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
+    /** The partner's own guest, who may have no Meda account. */
+    contactId: uuid("contact_id").references((): AnyPgColumn => organizationContacts.id, { onDelete: "restrict" }),
     spots: integer("spots").notNull(),
     status: text("status", { enum: BOOKING_STATUSES }).notNull().default("pending"),
     /**
@@ -151,6 +156,9 @@ export const bookings = pgTable(
   (table) => [
     uniqueIndex("bookings_event_user_idx").on(table.eventId, table.userId),
     index("bookings_user_idx").on(table.userId),
+    uniqueIndex("bookings_event_contact_idx").on(table.eventId, table.contactId),
+    index("bookings_contact_idx").on(table.contactId),
+    check("bookings_one_guest", sql`num_nonnulls(${table.userId}, ${table.contactId}) = 1`),
     check("bookings_spots_positive", sql`${table.spots} > 0`),
     check(
       "bookings_status_known",
@@ -176,7 +184,7 @@ export const payments = pgTable(
     bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
     eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
     /** Id of the payer; null once their account is deleted. */
-    userId: text("user_id"),
+    userId: text("user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
     /** Where the receipt goes, since Chapa's webhook can settle a payment with no one signed in. Cleared with the account. */
     payerEmail: text("payer_email"),
     amountSantim: integer("amount_santim").notNull(),
@@ -235,7 +243,7 @@ export type PaymentRow = typeof payments.$inferSelect;
  */
 export const hostPayoutAccounts = pgTable("host_payout_accounts", {
   /** Id of the host. One account per host; adding another replaces it. */
-  userId: text("user_id").primaryKey(),
+  userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
   chapaSubaccountId: text("chapa_subaccount_id").notNull(),
   bankCode: text("bank_code").notNull(),
   bankName: text("bank_name").notNull(),
@@ -260,7 +268,7 @@ export type HostPayoutAccountRow = typeof hostPayoutAccounts.$inferSelect;
  */
 export const hostLimits = pgTable("host_limits", {
   /** Id of the host. */
-  userId: text("user_id").primaryKey(),
+  userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
   /** When an admin lifted the new-host cap, and who; null while the cap applies. */
   capsLiftedAt: timestamp("caps_lifted_at", { withTimezone: true, mode: "date" }),
   capsLiftedBy: text("caps_lifted_by"),
@@ -295,7 +303,7 @@ export const groups = pgTable(
      */
     verifiedAt: timestamp("verified_at", { withTimezone: true, mode: "date" }),
     /** Id of the admin who verified it. Cleared if that admin deletes their account. */
-    verifiedBy: text("verified_by"),
+    verifiedBy: text("verified_by").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   },
   (table) => [
     uniqueIndex("groups_invite_code_idx").on(table.inviteCode),
@@ -315,7 +323,7 @@ export const groupMembers = pgTable(
       .notNull()
       .references(() => groups.id, { onDelete: "cascade" }),
     /** Their id in `users`. */
-    userId: text("user_id").notNull(),
+    userId: text("user_id").notNull().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     role: text("role", { enum: GROUP_ROLES }).notNull().default("member"),
     joinedAt: timestamp("joined_at", { withTimezone: true, mode: "date" })
       .notNull()
@@ -351,7 +359,7 @@ export const profilePictures = pgTable(
   "profile_pictures",
   {
     /** Their id in `users`. */
-    userId: text("user_id").primaryKey(),
+    userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     contentType: text("content_type").notNull(),
     data: bytes("data").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
@@ -444,7 +452,7 @@ export const hostMessages = pgTable(
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
     /** Id of the host who sent it. */
-    hostId: text("host_id").notNull(),
+    hostId: text("host_id").notNull().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     body: text("body").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
@@ -464,7 +472,7 @@ export const notifications = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     /** Id of the person being told (see events.organizerId). */
-    userId: text("user_id").notNull(),
+    userId: text("user_id").notNull().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: NOTIFICATION_KINDS }).notNull(),
     /** The event it's about. Notifications go with their event if the event is deleted. */
     eventId: uuid("event_id")
@@ -502,14 +510,14 @@ export const eventReports = pgTable(
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
     /** Their id; null once the reporter deleted their account, so the report itself stays. */
-    reporterId: text("reporter_id"),
+    reporterId: text("reporter_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
     reason: text("reason", { enum: REPORT_REASONS }).notNull(),
     note: text("note"),
     reporterBooked: boolean("reporter_booked").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     /** When an admin looked at it and found nothing wrong; dismissed reports stop counting. */
     dismissedAt: timestamp("dismissed_at", { withTimezone: true, mode: "date" }),
-    dismissedBy: text("dismissed_by"),
+    dismissedBy: text("dismissed_by").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   },
   (table) => [
     uniqueIndex("event_reports_event_reporter_idx").on(table.eventId, table.reporterId),
@@ -523,7 +531,7 @@ export type EventReportRow = typeof eventReports.$inferSelect;
 
 /**
  * Everyone with an account: what they sign in with (docs/adr/0002). Better Auth reads and writes
- * this table and the three below it (lib/auth/create-auth.ts).
+ * this table (all but the role) and the three below it (lib/auth/create-auth.ts).
  */
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -534,9 +542,11 @@ export const users = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   /** Address of their profile picture; null shows initials. */
   image: text("image"),
+  /** Admins run Meda from /admin. Only `npm run admin` changes it; no page or action does. */
+  role: text("role", { enum: ["user", "admin"] }).notNull().default("user"),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
+}, (table) => [check("users_name_not_blank", sql`length(trim(${table.name})) > 0`), check("users_role_known", sql`${table.role} in ('user', 'admin')`)]);
 
 /** One row per signed-in browser, read on every request. Deleting the row signs that browser out. */
 export const sessions = pgTable(
@@ -600,40 +610,18 @@ export const authAttempts = pgTable(
 );
 
 /**
- * The name each person goes by, so other people can see who hosts an event or who booked.
- * Written whenever someone acts (hosts, books, joins, renames) through `rememberPerson` in
- * lib/people/queries.ts. One row per person. Deleted with their account.
+ * What Meda keeps about a person besides their account. One row per person, once there is something
+ * to keep. Names and emails are only in `users`.
  */
-export const userProfiles = pgTable(
-  "user_profiles",
-  {
-    /** Their id in `users`. */
-    userId: text("user_id").primaryKey(),
-    name: text("name").notNull(),
-    /** Meda authorization; changed only through trusted operator tooling (MED-6). */
-    isAdmin: boolean("is_admin").notNull().default(false),
-    /** Where to email them about events they booked (changes, cancellations); null until they book. */
-    email: text("email"),
-    /**
-     * When Meda first saw them, shown as "On Meda since" on the host card (issue #84).
-     */
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .notNull()
-      .defaultNow(),
-    /**
-     * Which version of the host terms they accepted, and when (issue #87, lib/hosts/terms.ts).
-     * A paid event needs the current version; null until they accept.
-     */
-    hostTermsVersion: text("host_terms_version"),
-    hostTermsAcceptedAt: timestamp("host_terms_accepted_at", { withTimezone: true, mode: "date" }),
-    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [check("user_profiles_name_not_blank", sql`length(trim(${table.name})) > 0`)],
-);
-
-export type UserProfileRow = typeof userProfiles.$inferSelect;
+export const userProfiles = pgTable("user_profiles", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  /**
+   * Which version of the host terms they accepted, and when (issue #87, lib/hosts/terms.ts).
+   * A paid event needs the current version; null until they accept.
+   */
+  hostTermsVersion: text("host_terms_version"),
+  hostTermsAcceptedAt: timestamp("host_terms_accepted_at", { withTimezone: true, mode: "date" }),
+});
 
 /**
  * Accounts a Meda admin banned (issue #80). The row stops them signing in, hides their
@@ -643,7 +631,7 @@ export const accountBans = pgTable(
   "account_bans",
   {
     /** The banned person. */
-    userId: text("user_id").primaryKey(),
+    userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     reason: text("reason").notNull(),
     /** The admin. */
     bannedBy: text("banned_by").notNull(),
@@ -694,7 +682,7 @@ export const hostPayouts = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
-    hostId: text("host_id"),
+    hostId: text("host_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
     /** What Meda pays the host, after its fee, in santim; and the fee it kept. */
     /** A whole event's takings can pass integer's 2^31 santim, so event-level totals are bigint. */
     amountSantim: bigint("amount_santim", { mode: "number" }).notNull(),
@@ -703,7 +691,7 @@ export const hostPayouts = pgTable(
     reviewReason: text("review_reason", { enum: PAYOUT_REVIEW_REASONS }),
     dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }).notNull(),
     /** Id of the admin who released or stopped a payout under review. */
-    reviewedBy: text("reviewed_by"),
+    reviewedBy: text("reviewed_by").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
     /** Meda's reference for the Chapa transfer, unique in Meda's Chapa account. */
     transferReference: text("transfer_reference"),
@@ -725,12 +713,6 @@ export const hostPayouts = pgTable(
 
 export type HostPayoutRow = typeof hostPayouts.$inferSelect;
 
-/** One-time operator cutovers; prevents a bootstrap rerun from restoring revoked admins. */
-export const adminIdentityBootstrap = pgTable("admin_identity_bootstrap", {
-  key: text("key").primaryKey(),
-  completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }).notNull(),
-});
-
 /** Global state; absent rows are disabled. Register through reviewed migrations, never through client input. */
 export const featureFlags = pgTable("feature_flags", {
   key: text("key").primaryKey(),
@@ -743,7 +725,7 @@ export const featureFlags = pgTable("feature_flags", {
 export const featureFlagChanges = pgTable("feature_flag_changes", {
   id: uuid("id").primaryKey().defaultRandom(),
   key: text("key").notNull().references(() => featureFlags.key),
-  actorId: text("actor_id").references(() => userProfiles.userId, { onDelete: "set null" }),
+  actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
   oldEnabled: boolean("old_enabled").notNull(),
   newEnabled: boolean("new_enabled").notNull(),
   version: integer("version").notNull(),
@@ -789,7 +771,7 @@ export const organizationMembers = pgTable(
   "organization_members",
   {
     /** Their id in `users`. */
-    userId: text("user_id").primaryKey(),
+    userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
@@ -831,3 +813,32 @@ export const organizationInvites = pgTable(
 );
 
 export type OrganizationInviteRow = typeof organizationInvites.$inferSelect;
+
+/**
+ * A partner's own guests (MED-34): people its team books by hand, who may have no Meda account. They
+ * belong to the partner, not to whoever typed them in, and nobody outside it sees them.
+ */
+export const organizationContacts = pgTable(
+  "organization_contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** With the country code and no spaces (lib/people/phone.ts), so one number is one guest. */
+    phone: text("phone"),
+    email: text("email"),
+    /** What the partner's team wants to remember about them. */
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("organization_contacts_phone_idx").on(table.organizationId, table.phone),
+    check("organization_contacts_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("organization_contacts_phone_format", sql`${table.phone} ~ '^\\+[0-9]{8,15}$'`),
+  ],
+);
+
+export type OrganizationContactRow = typeof organizationContacts.$inferSelect;

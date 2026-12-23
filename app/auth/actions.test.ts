@@ -4,8 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTH_COPY } from "@/lib/auth/copy";
 
 // Sign-in is faked at our thin wrapper (AGENTS.md §14); lib/auth/create-auth.test.ts runs the real one.
-const synchronizeAuthProfile = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock("@/lib/people/service", () => ({ synchronizeAuthProfile }));
 
 const api = vi.hoisted(() => ({
   signInEmail: vi.fn(),
@@ -161,7 +159,6 @@ describe("signUpAction", () => {
   it("creates the account and asks for the emailed code", async () => {
     await expect(signUpAction(null, form(valid))).rejects.toMatchObject(redirectTo("/auth/verify-email"));
     expect(api.signUpEmail).toHaveBeenCalledWith({ body: valid });
-    expect(synchronizeAuthProfile).toHaveBeenCalledWith(user);
     expect(api.sendVerificationOTP).toHaveBeenCalledWith({ body: { email: valid.email, type: "email-verification" } });
     expect(pending.get("verify-email")).toBe(valid.email);
   });
@@ -174,7 +171,6 @@ describe("signUpAction", () => {
   it("tells people when the email already has an account, and emails nobody", async () => {
     isPersonKnown.mockResolvedValue(false);
     expect(await signUpAction(null, form(valid))).toEqual({ error: errors.emailTaken, values: { name: "Abebe Bikila", email: "abebe@example.com" } });
-    expect(synchronizeAuthProfile).not.toHaveBeenCalled();
     expect(api.sendVerificationOTP).not.toHaveBeenCalled();
   });
 

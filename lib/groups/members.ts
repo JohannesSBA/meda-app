@@ -2,8 +2,7 @@ import { and, asc, count, eq, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { GROUP_NAME_UNIQUE_INDEX } from "@/lib/groups/queries";
-import { groupMembers, groups, userProfiles, type GroupRow } from "@/lib/db/schema";
-import { rememberPerson } from "@/lib/people/queries";
+import { groupMembers, groups, users, type GroupRow } from "@/lib/db/schema";
 import { decideLeave, decidePromote, decideRemove, isInviteCode, type MemberChangeRefusal } from "@/lib/groups/member-rules";
 import type { GroupRole, NewGroupInput } from "@/lib/groups/rules";
 import { isUuid } from "@/lib/uuid";
@@ -19,9 +18,9 @@ export type GroupMember = { userId: string; name: string | null; role: GroupRole
 /** The group's members, organizers first, then by when they joined. */
 export async function listMembers(db: Database, groupId: string): Promise<GroupMember[]> {
   return db
-    .select({ userId: groupMembers.userId, name: userProfiles.name, role: groupMembers.role, joinedAt: groupMembers.joinedAt })
+    .select({ userId: groupMembers.userId, name: users.name, role: groupMembers.role, joinedAt: groupMembers.joinedAt })
     .from(groupMembers)
-    .leftJoin(userProfiles, eq(userProfiles.userId, groupMembers.userId))
+    .leftJoin(users, eq(users.id, groupMembers.userId))
     .where(eq(groupMembers.groupId, groupId))
     .orderBy(sql`case when ${groupMembers.role} = 'organizer' then 0 else 1 end`, asc(groupMembers.joinedAt), asc(groupMembers.userId));
 }
@@ -58,7 +57,7 @@ async function roleOf(tx: Database, groupId: string, userId: string): Promise<Gr
 /** Joins the group whose invite code this is. Joining twice is fine: it just opens the group. */
 export async function joinByInvite(
   db: Database,
-  { code, user, now }: { code: string; user: { id: string; name: string }; now: Date },
+  { code, user, now }: { code: string; user: { id: string }; now: Date },
 ): Promise<{ ok: true; groupId: string; joined: boolean } | { ok: false }> {
   if (!user.id) throw new Error("joinByInvite needs the person's id");
   if (!isInviteCode(code)) return { ok: false };
@@ -70,7 +69,6 @@ export async function joinByInvite(
       .values({ groupId: group.id, userId: user.id, role: "member", joinedAt: now })
       .onConflictDoNothing()
       .returning({ userId: groupMembers.userId });
-    await rememberPerson(tx, { userId: user.id, name: user.name, now });
     return { ok: true, groupId: group.id, joined: inserted.length > 0 };
   });
 }

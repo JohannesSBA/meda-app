@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, payments, userProfiles } from "@/lib/db/schema";
+import { events, payments, users } from "@/lib/db/schema";
+import { person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 
 // A real (in-memory) database with every migration applied, and whoever is signed in.
@@ -41,8 +42,9 @@ beforeEach(async () => {
   document.body.innerHTML = "";
   await db.delete(payments);
   await db.delete(events);
-  await db.delete(userProfiles);
-  await db.insert(userProfiles).values({ userId: "admin-1", name: "Owner", isAdmin: true });
+  await db.delete(users);
+  await db.delete(users);
+  await db.insert(users).values({ id: "admin-1", name: "Owner", email: "o@example.com", role: "admin" });
   signedInUser.mockResolvedValue({ id: "admin-1", name: "Owner", email: "o@example.com" });
 });
 
@@ -67,7 +69,7 @@ async function seed() {
       organizerId: "host",
     })
     .returning({ id: events.id });
-  await db.insert(userProfiles).values({ userId: "guest", name: "Derartu Tulu" });
+  await db.insert(users).values(person("guest", "Derartu Tulu"));
   await db.insert(payments).values([
     {
       txRef: "meda-00000000000000000000000000000001",

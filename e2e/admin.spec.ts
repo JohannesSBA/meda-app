@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
+import { addPeople, person } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -34,11 +35,11 @@ test.describe("admin page", () => {
   }
 
   test.beforeAll(async () => {
-    await database.db.insert(database.schema.userProfiles).values({ userId: hostId, name: hostName, email: `${hostId}@example.com` });
+    await addPeople(database.db, person(hostId, hostName));
   });
 
   test.afterAll(async () => {
-    const { accountBans, adminActions, bookings, events, userProfiles } = database.schema;
+    const { accountBans, adminActions, bookings, events, users } = database.schema;
     if (eventIds.length) {
       await database.db.delete(bookings).where(inArray(bookings.eventId, eventIds));
       await database.db.delete(adminActions).where(inArray(adminActions.targetId, eventIds));
@@ -46,7 +47,7 @@ test.describe("admin page", () => {
     }
     await database.db.delete(adminActions).where(eq(adminActions.targetId, hostId));
     await database.db.delete(accountBans).where(eq(accountBans.userId, hostId));
-    await database.db.delete(userProfiles).where(eq(userProfiles.userId, hostId));
+    await database.db.delete(users).where(eq(users.id, hostId));
     await database.close();
   });
 
@@ -122,6 +123,7 @@ test.describe("admin page", () => {
 
     // Someone who already holds spots keeps the page, so they can still cancel before it starts.
     const holderId = `admin-holder-${tag}`;
+    await addPeople(database.db, holderId);
     await database.db.insert(database.schema.bookings).values({ eventId, userId: holderId, spots: 1, status: "confirmed" });
     const holderContext = await browser.newContext();
     await signInAs(holderContext, { id: holderId, name: "Hana" });
@@ -145,10 +147,6 @@ test.describe("admin page", () => {
   });
 
   test("won't let admins ban or delete themselves", async ({ context, page }) => {
-    await database.db
-      .insert(database.schema.userProfiles)
-      .values({ userId: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" })
-      .onConflictDoNothing();
     await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto(`/admin?q=${E2E_ADMIN_ID}`);
     const me = page.getByRole("article", { name: "Meda Owner" });

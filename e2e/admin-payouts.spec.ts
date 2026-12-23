@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -13,6 +14,7 @@ test.describe("admin payouts", () => {
 
   async function heldPayout(title: string): Promise<string> {
     const { events, hostPayouts } = database.schema;
+    await addPeople(database.db, host);
     const [event] = await database.db
       .insert(events)
       .values({ title, kind: "running", venue: "Meskel Square", area: "Kirkos", latitude: 9.01, longitude: 38.76, startsAt: new Date(Date.UTC(2026, 0, 4, 4)), durationMinutes: 90, priceSantim: 10000, capacity: 20, organizerId: host })
@@ -23,12 +25,13 @@ test.describe("admin payouts", () => {
   }
 
   test.afterAll(async () => {
-    const { adminActions, events, hostPayouts } = database.schema;
+    const { adminActions, events, hostPayouts, users } = database.schema;
     if (eventIds.length) {
       await database.db.delete(adminActions).where(inArray(adminActions.targetId, eventIds));
       await database.db.delete(hostPayouts).where(inArray(hostPayouts.eventId, eventIds));
       await database.db.delete(events).where(inArray(events.id, eventIds));
     }
+    await database.db.delete(users).where(eq(users.id, host));
     await database.close();
   });
 

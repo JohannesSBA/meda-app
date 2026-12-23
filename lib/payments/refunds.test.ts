@@ -2,7 +2,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, payments, userProfiles } from "@/lib/db/schema";
+import { events, payments, users } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { ChapaError, type RefundGateway } from "@/lib/payments/chapa";
 import { checkChapaRefund, listOpenRefunds, markRefundedByHand, refundReference, refundWithChapa, retryChapaRefund } from "@/lib/payments/refunds";
@@ -26,7 +27,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.delete(payments);
   await db.delete(events);
-  await db.delete(userProfiles);
+  await db.delete(users);
+  await addPeople(db, "guest");
   [{ id: eventId }] = await db
     .insert(events)
     .values({
@@ -67,7 +69,7 @@ function fakeGateway(overrides: Partial<RefundGateway> = {}): RefundGateway {
 
 describe("listOpenRefunds", () => {
   it("lists payments owed back or waiting on Chapa, oldest first, with guest and event", async () => {
-    await db.insert(userProfiles).values({ userId: "guest", name: "Derartu Tulu" });
+    await addPeople(db, person("guest", "Derartu Tulu"));
     const older = await addPayment({ createdAt: new Date("2026-12-10T08:00:00Z"), verifiedAt: new Date("2026-12-10T08:05:00Z"), chapaReference: "APabc" });
     const waiting = await addPayment({ status: "refund_pending", createdAt: new Date("2026-12-11T08:00:00Z"), refundRequestedAt: NOW });
     await addPayment({ status: "paid" });

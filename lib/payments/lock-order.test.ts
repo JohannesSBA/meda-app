@@ -5,6 +5,7 @@ import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, groupMembers, groups, hostPayouts, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { PaymentGateway } from "@/lib/payments/chapa";
 import { confirmPayment } from "@/lib/payments/checkout";
 import { reviewPayout } from "@/lib/payouts/queries";
@@ -67,6 +68,7 @@ describe("event before payment", () => {
     await db.delete(bookings);
     await db.delete(events);
     await db.delete(groups);
+    await addPeople(db, GUEST, "user-host", "admin");
     queries.length = 0;
   });
 

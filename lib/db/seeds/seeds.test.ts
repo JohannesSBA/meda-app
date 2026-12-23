@@ -3,20 +3,19 @@ import { getTableColumns, getTableName, inArray, is, SQL } from "drizzle-orm";
 import { PgTable, type PgColumn } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
+import { person } from "@/lib/db/test-people";
 import { assertLocalDatabase, seedDatabase } from "@/lib/db/seeds";
 import { eventId } from "@/lib/db/seeds/events";
 import { partnerId } from "@/lib/db/seeds/partners";
 import { createTestDb } from "@/lib/db/test-db";
 import { isLiveBooking } from "@/lib/bookings/rules";
+import type { EventRow } from "@/lib/db/schema";
+import type { EventBatch, EventCursor } from "@/lib/events/cursor";
 import { searchEvents } from "@/lib/events/queries";
 import { detectPictureType } from "@/lib/profile/picture-rules";
 
 const NOW = new Date("2027-01-15T09:00:00Z");
 
-/** Tables that stay empty, and why. */
-const UNSEEDED_TABLES = new Map([
-  ["admin_identity_bootstrap", "a row here would stop a developer making themselves an admin"],
-]);
 /** Columns that can only hold their default, and why. */
 const DEFAULT_ONLY_COLUMNS = new Map([["payments.currency", "Meda only takes birr"]]);
 
@@ -45,8 +44,6 @@ describe("test data covers the schema", () => {
   // AGENTS.md §14: a feature that adds a table or a column adds test data for it.
   it.each(tables.map((table) => [getTableName(table), table] as const))("%s", async (name, table) => {
     const rows = (await test.db.select().from(table)) as Record<string, unknown>[];
-    if (UNSEEDED_TABLES.has(name)) return expect(rows).toEqual([]);
-
     const gaps = Object.entries(getTableColumns(table)).flatMap(([key, column]) => {
       const gap = DEFAULT_ONLY_COLUMNS.has(`${name}.${column.name}`) ? null : gapIn(column as PgColumn, rows.map((row) => row[key]));
       return gap ? [`${column.name} ${gap}`] : [];
@@ -85,11 +82,12 @@ describe("test data makes sense", () => {
 
   it("shows open events in search, and hides private, link-only, held, members-only, banned and cancelled ones", async () => {
     const found = new Set<string>();
-    for (let page = 1, more = true; more; page += 1) {
-      const result = await searchEvents(test.db, { query: "", page, now: NOW });
-      result.items.forEach((event) => found.add(event.id));
-      more = result.hasNextPage;
-    }
+    let after: EventCursor | null = null;
+    do {
+      const batch: EventBatch<EventRow> = await searchEvents(test.db, { query: "", after, now: NOW });
+      batch.items.forEach((event) => found.add(event.id));
+      after = batch.next;
+    } while (after);
     expect(found).toContain(eventId("parkYoga"));
     for (const hidden of ["arenaLeague", "arenaTraining", "heldConference", "membersGame", "bannedRace", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
   });
@@ -100,7 +98,7 @@ describe("seedDatabase, run again", () => {
     const own = await createTestDb();
     try {
       await seedDatabase(own.db, NOW);
-      await own.db.insert(schema.userProfiles).values({ userId: "dev", name: "A developer" });
+      await own.db.insert(schema.users).values(person("dev", "A developer"));
       const [mine] = await own.db
         .insert(schema.events)
         .values({ title: "My own event", kind: "Meetup", venue: "Home", area: "Bole", latitude: 9, longitude: 38.7, startsAt: NOW, durationMinutes: 60, priceSantim: 0, capacity: 5, organizerId: "dev" })

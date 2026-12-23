@@ -6,7 +6,6 @@ const account = { renameAccount: vi.fn(), changeAccountPassword: vi.fn(), confir
 const reportError = vi.fn();
 const refresh = vi.fn();
 const deleteAccountData = vi.fn();
-const rememberPerson = vi.fn();
 const addPayoutAccount = vi.fn();
 const acceptHostTerms = vi.fn();
 vi.mock("@/lib/hosts/service", () => ({ acceptHostTerms }));
@@ -15,7 +14,6 @@ vi.mock("server-only", () => ({}));
 const loadMembership = vi.fn();
 vi.mock("@/lib/organizations/workspace", () => ({ loadMembership }));
 vi.mock("@/lib/payouts/service", () => ({ addPayoutAccount }));
-vi.mock("@/lib/people/queries", () => ({ rememberPerson }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 /** Set to an admin's id to act as if that admin were viewing Meda as the person (issue #80). */
 const viewing = vi.hoisted(() => ({ by: null as string | null }));
@@ -57,7 +55,6 @@ describe("updateNameAction", () => {
   it("renames and refreshes the page", async () => {
     expect(await updateNameAction(null, form({ name: " Abebe  Bikila " }))).toEqual({ notice: "Name saved." });
     expect(account.renameAccount).toHaveBeenCalledWith("Abebe Bikila");
-    expect(rememberPerson).toHaveBeenCalledWith("db", { userId: "user-me", name: "Abebe Bikila", now: expect.any(Date) });
     expect(refresh).toHaveBeenCalledOnce();
   });
 
@@ -199,7 +196,7 @@ describe("while a Meda admin views Meda as the person (issue #80)", () => {
 describe("acceptHostTermsAction (issue #87)", () => {
   it("records the person's acceptance and refreshes", async () => {
     expect(await acceptHostTermsAction()).toEqual({ notice: "Thanks. You can host paid events now." });
-    expect(acceptHostTerms).toHaveBeenCalledWith({ userId: "user-me", name: "Abebe", now: expect.any(Date) });
+    expect(acceptHostTerms).toHaveBeenCalledWith({ userId: "user-me", now: expect.any(Date) });
     expect(refresh).toHaveBeenCalled();
   });
 
