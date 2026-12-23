@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteAccountData } from "@/lib/account/queries";
 import { callAuth } from "@/lib/auth/call";
 import { codeIdentifier, type CodePurpose } from "@/lib/auth/codes";
 import { createAuth } from "@/lib/auth/create-auth";
@@ -199,6 +200,14 @@ describe("sessions", () => {
     const confirmedAt = new Date("2026-12-23T09:00:00Z");
     await test.db.update(sessions).set({ passwordConfirmedAt: confirmedAt });
     expect((await auth.api.getSession({ headers: browser }))?.session.passwordConfirmedAt).toEqual(confirmedAt);
+  });
+
+  it("ends on every device the moment the account is deleted (issue #119)", async () => {
+    const { id, browser: laptop } = await join();
+    const phone = cookieFrom((await auth.api.signInEmail({ body: { email: person.email, password: person.password }, returnHeaders: true })).headers);
+    expect([await whoIs(laptop), await whoIs(phone)]).toEqual([person.email, person.email]);
+    await deleteAccountData(test.db, { userId: id, now: new Date() });
+    expect([await whoIs(laptop), await whoIs(phone)]).toEqual([null, null]);
   });
 
   it("doesn't let a banned person sign in", async () => {

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
@@ -18,6 +19,8 @@ export const checkInAction = withErrorReporting(
   async (_previous: CheckInState, formData: FormData): Promise<CheckInState> => {
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { tone: "error", message: blocked };
 
     const eventId = String(formData.get("eventId") ?? "");
     const code = formData.get("code");

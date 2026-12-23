@@ -260,6 +260,13 @@
       "when": 1797986417791,
       "tag": "0036_bank_change_hold",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797987063211,
+      "tag": "0037_banned_host_left",
+      "breakpoints": true
     }
   ]
 }

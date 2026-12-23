@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
@@ -24,6 +25,8 @@ export const createEventAction = withErrorReporting(
   async (_previous: NewEventFormState, formData: FormData): Promise<NewEventFormState> => {
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { errors: {}, values: Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"], formError: blocked, membersOnly: formData.get("membersOnly") === "yes" };
 
     const now = new Date();
     const locale = await getLocale();

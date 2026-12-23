@@ -95,6 +95,11 @@ export const events = pgTable(
      * removes it. `reviewFlags` says why; it is kept after an admin clears the hold, for the record.
      */
     reviewHeldAt: timestamp("review_held_at", { withTimezone: true, mode: "date" }),
+    /**
+     * Set when a banned host deleted their account. The ban goes with the account, so this keeps
+     * their events hidden and closed for good (hostBannedSql in lib/admin/ban-sql.ts).
+     */
+    bannedHostLeftAt: timestamp("banned_host_left_at", { withTimezone: true, mode: "date" }),
     reviewFlags: text("review_flags", { enum: REVIEW_FLAGS }).array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()

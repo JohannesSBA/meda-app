@@ -10,6 +10,9 @@ let db: Database;
 let close: () => Promise<void>;
 const signedInUser = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+/** Set to act as an admin viewing Meda as this person (issue #80). */
+const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 const redirect = vi.fn((url: string) => {
@@ -41,6 +44,12 @@ afterAll(async () => {
 });
 
 describe("createGroupAction", () => {
+  it("starts no group while an admin views Meda as the person (MED-50)", async () => {
+    blockedWhileViewingAs.mockResolvedValueOnce("Viewing");
+    expect(await createGroupAction(null, form({ name: "Bole Lions", kind: "team", area: "Bole" }))).toEqual({ error: "Viewing", values: { name: "Bole Lions", kind: "team", area: "Bole" } });
+    expect(await db.select().from(groups)).toEqual([]);
+  });
+
   it("starts the group and opens it", async () => {
     await expect(createGroupAction(null, form({ name: "Bole Lions", kind: "team", area: "Bole" }))).rejects.toThrow(
       /^redirect:\/my-groups\//,
