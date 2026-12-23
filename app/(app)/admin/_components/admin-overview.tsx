@@ -95,7 +95,7 @@ function AccountRow({ account, adminId, query, copy, locale }: { account: AdminA
             {account.isAdmin ? <span className={`${TAG} bg-ink/8`}>{c.adminTag}</span> : null}
             {account.ban ? <span className={`${TAG} bg-clay/15 text-clay`}>{c.bannedTag}</span> : null}
           </p>
-          <p className="text-base text-muted break-all">{account.email ?? c.noEmail}</p>
+          <p className="text-base text-muted break-all">{account.email}</p>
           <p className="font-mono text-sm text-muted break-all">{account.userId}</p>
           {account.ban ? <p className="text-base">{c.bannedOn(formatShortDate(account.ban.bannedAt.toISOString(), locale), account.ban.reason)}</p> : null}
           <p className="text-base text-muted break-words">

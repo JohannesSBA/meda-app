@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, directPayments, eventReports, events, groupMembers, groups, hostMessages, organizations, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, bookings, directPayments, eventReports, events, groupMembers, groups, hostMessages, organizations, users, type NewEventRow } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 
 // A real (in-memory) database with every migration applied, and whoever is signed in.
@@ -52,7 +53,8 @@ beforeEach(async () => {
   await db.delete(events);
   await db.delete(organizations);
   await db.delete(groups);
-  await db.delete(userProfiles);
+  await db.delete(users);
+  await addPeople(db, "a", "booked", "early", "guest", "host", "left", "member");
   await db.delete(accountBans);
   signedInUser.mockResolvedValue(null);
 });
@@ -64,7 +66,7 @@ afterAll(async () => {
 describe("EventDetails", () => {
   it("shows what, when, where, price, spots left and the host", async () => {
     const [{ id }] = await db.insert(events).values(game).returning({ id: events.id });
-    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    await addPeople(db, person("host", "Abebe Bikila"));
     await db.insert(bookings).values({ eventId: id, userId: "a", spots: 3, status: "confirmed" });
 
     await show(id);
@@ -85,7 +87,7 @@ describe("EventDetails", () => {
       .insert(events)
       .values({ ...game, startsAt: new Date("2026-01-10T13:00:00Z") })
       .returning({ id: events.id });
-    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila", createdAt: new Date("2025-11-20T09:00:00Z") });
+    await addPeople(db, { ...person("host", "Abebe Bikila"), createdAt: new Date("2025-11-20T09:00:00Z") });
     await db.insert(bookings).values({ eventId: past, userId: "a", spots: 3, status: "confirmed", checkedInAt: new Date("2026-01-10T13:05:00Z") });
 
     await show(id);
@@ -98,7 +100,7 @@ describe("EventDetails", () => {
   });
 
   it("opens the host's public profile from the card, unless they have none", async () => {
-    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    await addPeople(db, person("host", "Abebe Bikila"));
     const [members] = await db.insert(events).values({ ...game, membersOnly: true }).returning({ id: events.id });
     await show(members.id);
     expect(screen.queryByRole("link", { name: "Abebe Bikila" })).toBeNull();
@@ -115,7 +117,7 @@ describe("EventDetails", () => {
       .values({ name: "Bole Lions", kind: "team", createdBy: "host", verifiedAt: new Date("2026-12-01T00:00:00Z") })
       .returning({ id: groups.id });
     const [{ id }] = await db.insert(events).values({ ...game, groupId: group.id }).returning({ id: events.id });
-    await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+    await addPeople(db, person("host", "Abebe Bikila"));
     // Guests checked in at an event that hasn't finished yet don't make the host any less new.
     await db.insert(bookings).values({ eventId: id, userId: "early", spots: 2, status: "confirmed", checkedInAt: new Date("2026-12-19T09:00:00Z") });
 
@@ -347,7 +349,7 @@ describe("EventDetails", () => {
   it("hides a private event from everyone but guests who booked and admins, in its metadata too (MED-19)", async () => {
     const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
     const [{ id }] = await db.insert(events).values({ ...game, organizationId, visibility: "private" }).returning({ id: events.id });
-    await db.insert(userProfiles).values({ userId: "admin", name: "Admin", isAdmin: true });
+    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
     await db.insert(bookings).values({ eventId: id, userId: "guest", spots: 1, status: "confirmed" });
     const metadata = () => generateMetadata({ params: Promise.resolve({ eventId: id }), searchParams: Promise.resolve({}) });
 

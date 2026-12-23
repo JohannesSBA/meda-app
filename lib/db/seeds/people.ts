@@ -1,5 +1,9 @@
-import { accountBans, hostLimits, hostPayoutAccounts, userProfiles } from "@/lib/db/schema";
-import { daysFrom, isSeededPerson, personId, type SeedArea } from "@/lib/db/seeds/shared";
+import { randomUUID } from "node:crypto";
+import { eq, like } from "drizzle-orm";
+import { hashPassword } from "better-auth/crypto";
+import { codeIdentifier } from "@/lib/auth/codes";
+import { accountBans, accounts, authAttempts, hostLimits, hostPayoutAccounts, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
+import { daysFrom, isSeededPerson, minutesFrom, personId, type SeedArea } from "@/lib/db/seeds/shared";
 import { HOST_TERMS_VERSION } from "@/lib/hosts/terms";
 
 /** Everyone in the test data. None of them is real; example.com never delivers mail. */
@@ -27,6 +31,11 @@ export function emailOf(person: PersonKey): string {
   return `${person}@example.com`;
 }
 
+/** Signs in as anyone in the test data, for example selam@example.com or admin@example.com. */
+export const TEST_PASSWORD = "meda-test-password";
+
+const SEEDED_ATTEMPT = "seed-attempt";
+
 const HOSTS: readonly PersonKey[] = ["selam", "hanna", "robel"];
 
 export const people: SeedArea = {
@@ -35,16 +44,34 @@ export const people: SeedArea = {
     await db.delete(accountBans).where(isSeededPerson(accountBans.userId));
     await db.delete(hostLimits).where(isSeededPerson(hostLimits.userId));
     await db.delete(hostPayoutAccounts).where(isSeededPerson(hostPayoutAccounts.userId));
+    await db.delete(authAttempts).where(eq(authAttempts.key, SEEDED_ATTEMPT));
+    await db.delete(verifications).where(like(verifications.identifier, "%@example.com"));
+    // Takes their passwords and sessions with it.
+    await db.delete(users).where(isSeededPerson(users.id));
     await db.delete(userProfiles).where(isSeededPerson(userProfiles.userId));
   },
   async fill(db, now) {
-    await db.insert(userProfiles).values(
-      (Object.keys(PEOPLE) as PersonKey[]).map((key) => {
+    const everyone = Object.keys(PEOPLE) as PersonKey[];
+    await db.insert(users).values(
+      everyone.map((key) => {
         const joined = daysFrom(now, -PEOPLE[key].daysOnMeda);
-        const terms = HOSTS.includes(key) ? { hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: joined } : {};
-        return { userId: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), isAdmin: key === "admin", createdAt: joined, updatedAt: joined, ...terms };
+        return { id: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), emailVerified: true, role: key === "admin" ? ("admin" as const) : ("user" as const), createdAt: joined, updatedAt: joined };
       }),
     );
+    const password = await hashPassword(TEST_PASSWORD);
+    await db.insert(accounts).values(everyone.map((key) => ({ id: PEOPLE[key].id, userId: PEOPLE[key].id, providerId: "credential", accountId: PEOPLE[key].id, password })));
+    // Someone signed in on a phone, and the admin viewing Meda as someone. Nobody has these tokens' cookies.
+    await db.insert(sessions).values([
+      { id: "seed-session-selam", token: randomUUID(), userId: PEOPLE.selam.id, expiresAt: daysFrom(now, 6) },
+      { id: "seed-session-viewing", token: randomUUID(), userId: PEOPLE.yonas.id, impersonatedBy: PEOPLE.admin.id, expiresAt: minutesFrom(now, 60) },
+    ]);
+    // A password reset nobody finished. No code matches this value.
+    await db.insert(verifications).values({ id: "seed-verification", identifier: codeIdentifier("forget-password", emailOf("liya")), value: "no-code:1", expiresAt: minutesFrom(now, 5) });
+
+    // Someone tried a few times. Real keys are hashes, so this one never limits anybody.
+    await db.insert(authAttempts).values({ key: SEEDED_ATTEMPT, attempts: 3, resetsAt: minutesFrom(now, 15) });
+
+    await db.insert(userProfiles).values(HOSTS.map((key) => ({ userId: PEOPLE[key].id, hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: daysFrom(now, -PEOPLE[key].daysOnMeda) })));
 
     await db.insert(hostPayoutAccounts).values(
       HOSTS.map((key, index) => ({

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bookings, events, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { Database } from "@/lib/db/client";
 import { listHappeningSoon } from "@/lib/events/queries";
 
@@ -31,6 +32,7 @@ describe("listHappeningSoon", () => {
 
   beforeAll(async () => {
     ({ db, close } = await createTestDb());
+    await addPeople(db, "a", "someone", "b", "me");
   });
 
   beforeEach(async () => {

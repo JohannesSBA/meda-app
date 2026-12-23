@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import QRCode from "qrcode";
 import { eq, inArray } from "drizzle-orm";
+import { addPeople, person } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -31,19 +32,19 @@ test.describe("tickets and check-in", () => {
       })
       .returning({ id: database.schema.events.id });
     eventId = row.id;
+    await addPeople(database.db, person(walkIn, "Haile Gebrselassie"));
     await database.db.insert(database.schema.bookings).values({ eventId, userId: walkIn, spots: 3, status: "confirmed" });
-    await database.db.insert(database.schema.userProfiles).values({ userId: walkIn, name: "Haile Gebrselassie" });
   });
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.events).where(eq(database.schema.events.id, eventId));
     await database.db.delete(database.schema.notifications).where(inArray(database.schema.notifications.userId, [guest, walkIn, scanned]));
-    await database.db.delete(database.schema.userProfiles).where(inArray(database.schema.userProfiles.userId, [guest, walkIn, scanned]));
+    await database.db.delete(database.schema.users).where(inArray(database.schema.users.id, [guest, walkIn, scanned]));
     await database.close();
   });
 
   test("a guest shows their ticket and the host checks them in by code and from the list", async ({ browser, context, page }) => {
-    await signInAs(context, { id: guest, name: "Derartu Tulu", email: "derartu@example.com" });
+    await signInAs(context, { id: guest, name: "Derartu Tulu" });
     await page.goto(`/events/${eventId}`);
     await page.getByRole("button", { name: "Book 1 spot" }).click();
     await page.getByRole("link", { name: "Show ticket" }).click();
@@ -55,7 +56,7 @@ test.describe("tickets and check-in", () => {
 
     // Someone else can't open this ticket.
     const stranger = await browser.newContext();
-    await signInAs(stranger, { id: `stranger-${randomUUID()}`, name: "Stranger", email: "s@example.com" });
+    await signInAs(stranger, { id: `stranger-${randomUUID()}`, name: "Stranger" });
     const strangerPage = await stranger.newPage();
     await strangerPage.goto(page.url());
     await expect(strangerPage.getByRole("heading", { level: 1 })).toHaveText("We couldn't find that ticket");
@@ -65,7 +66,7 @@ test.describe("tickets and check-in", () => {
     await stranger.close();
 
     const desk = await browser.newContext();
-    await signInAs(desk, { id: host, name: "Host", email: "host@example.com" });
+    await signInAs(desk, { id: host, name: "Host" });
     const hostPage = await desk.newPage();
     await hostPage.goto(`/events/${eventId}`);
     await hostPage.getByRole("link", { name: "Check people in" }).click();
@@ -90,7 +91,7 @@ test.describe("tickets and check-in", () => {
   });
 
   test("the host scans a ticket with the camera on a browser without a built-in QR reader, like Safari on iPhone", async ({ browser, context, page }) => {
-    await signInAs(context, { id: scanned, name: "Kenenisa Bekele", email: "kenenisa@example.com" });
+    await signInAs(context, { id: scanned, name: "Kenenisa Bekele" });
     await page.goto(`/events/${eventId}`);
     await page.getByRole("button", { name: "Book 1 spot" }).click();
     await page.getByRole("link", { name: "Show ticket" }).click();
@@ -98,7 +99,7 @@ test.describe("tickets and check-in", () => {
     const qr = await QRCode.toDataURL(code, { margin: 4, scale: 8 });
 
     const desk = await browser.newContext();
-    await signInAs(desk, { id: host, name: "Host", email: "host@example.com" });
+    await signInAs(desk, { id: host, name: "Host" });
     // No BarcodeDetector (as on iPhone), and a camera that films the guest's QR code.
     await desk.addInitScript((image: string) => {
       delete (window as { BarcodeDetector?: unknown }).BarcodeDetector;

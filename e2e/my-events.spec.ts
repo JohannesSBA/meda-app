@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -39,6 +40,7 @@ test.describe("signed-in", () => {
       .insert(events)
       .values({ ...event(0, "someone-else"), title: "Booked futsal" })
       .returning({ id: events.id });
+    await addPeople(database.db, userId);
     await database.db.insert(bookings).values({ eventId: booked.id, userId, spots: 2, status: "confirmed" });
     ids = [booked.id, ...hosted.map((row) => row.id)];
   });
@@ -46,11 +48,12 @@ test.describe("signed-in", () => {
   test.afterAll(async () => {
     // Bookings go with their events (on delete cascade).
     await database.db.delete(database.schema.events).where(inArray(database.schema.events.id, ids));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, userId));
     await database.close();
   });
 
   test("lists hosted and booked events and pages through them", async ({ context, page }) => {
-    await signInAs(context, { id: userId, name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { id: userId, name: "Abebe Bikila" });
     await page.goto("/my-events");
 
     const upcoming = page.getByRole("region", { name: "Coming up" }).getByRole("listitem");

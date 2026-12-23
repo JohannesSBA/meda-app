@@ -189,7 +189,7 @@ As the partner's owner and staff:
 - [ ] With "Chapa payments" off, add an event with a price of 150. "They pay you directly" is picked and "Online on Meda" can't be. It publishes without a bank account.
 - [ ] As a guest, book it from its link. The booking is confirmed at once and the page says "Pay the organizer 150 ETB" and that the buyer guarantee doesn't cover it. The email says the same.
 - [ ] As staff, "Mark as paid" with an amount and a method. The row says so, and the guest's page says "You've paid". More than the price is refused; less shows what is still to pay. "Undo payment" brings it back to unpaid.
-- [ ] Once someone has booked, changing how guests pay is refused.
+- [ ] Once someone has booked, changing how guests pay is refused. It stays refused after they cancel, until their recorded payment is undone.
 - [ ] Only the owner sees "Paid to you directly" with the totals. Cancelling an event with money recorded tells the team to give it back.
 - [ ] A regular account's form never asks how guests pay.
 
@@ -203,14 +203,13 @@ As the partner's owner and staff:
 | 12.4 | Stop the database (`npm run db:down`) and click around | Friendly error pages with "Try again". An alert email for each error (throttled). |
 | 12.5 | Double-click every submit button | One action, not two. |
 | 12.6 | Two tabs, act in one, then the other (cancel then book, leave then edit) | The second tab gets a clear refusal, not a crash or stale success. |
-| 12.7 | View page source | No secret keys (`CHASECK`, `NEON_API_KEY`, cookie secret) anywhere. |
+| 12.7 | View page source | No secret keys (`CHASECK`, `BETTER_AUTH_SECRET`) anywhere. |
 
 ## Not tested for real yet
 
 These were only tested against fakes overnight, so they need the most attention:
 
 - Chapa end to end (test keys, real checkout page, real webhook once deployed).
-- Neon Auth sign-up, codes and password reset against the real dev branch with the new return-path cookie.
-- Account deletion through the Neon API.
+- Sign-up and reset codes through Resend to a real inbox (Mailpit stands in locally).
 - Camera scanning on a real phone.
 - Map tiles (blocked in the cloud sandbox, so screenshots show blank maps).

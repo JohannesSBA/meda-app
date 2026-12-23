@@ -1,12 +1,11 @@
 // @vitest-environment node
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
-// Neon Auth's middleware is faked: it either lets the request through or redirects to sign in.
-const neonMiddleware = vi.hoisted(() => vi.fn());
+const getSession = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/server", () => ({
-  getAuth: () => ({ middleware: () => neonMiddleware }),
+  getAuth: () => ({ api: { getSession } }),
   SIGN_IN_PATH: "/auth/sign-in",
   SIGN_UP_PATH: "/auth/sign-up",
 }));
@@ -49,12 +48,8 @@ describe("proxy return path", () => {
   const request = (path: string, cookie?: string) =>
     new NextRequest(`${origin}${path}`, cookie ? { headers: { cookie } } : undefined);
 
-  it("sends a signed-out visitor to sign in with the page they asked for", async () => {
-    neonMiddleware.mockImplementation(async () => {
-      const redirect = NextResponse.redirect(`${origin}/auth/sign-in?page=2`);
-      redirect.cookies.set("old-session", "", { maxAge: 0 });
-      return redirect;
-    });
+  it("sends a signed-out visitor to sign in with the page they asked for, and clears the ended session's cookie", async () => {
+    getSession.mockResolvedValue({ response: null, headers: new Headers({ "set-cookie": "meda.session_token=; Max-Age=0" }) });
 
     const response = await proxy(request("/my-events?page=2"));
 
@@ -63,17 +58,20 @@ describe("proxy return path", () => {
     expect([...location.searchParams]).toEqual([["next", "/my-events?page=2"]]);
     const cookies = response.headers.getSetCookie().join("\n");
     expect(cookies).toContain("meda-return-to=%2Fmy-events%3Fpage%3D2");
-    expect(cookies).toContain("old-session=");
+    expect(cookies).toContain("meda.session_token=;");
   });
 
-  it("passes signed-in visitors through untouched", async () => {
-    const through = NextResponse.next();
-    neonMiddleware.mockResolvedValue(through);
-    expect(await proxy(request("/my-events"))).toBe(through);
+  it("lets signed-in visitors through, with their renewed cookie", async () => {
+    getSession.mockResolvedValue({ response: { user: {} }, headers: new Headers({ "set-cookie": "meda.session_token=abc; Max-Age=604800" }) });
+    const incoming = request("/my-events", "meda.session_token=abc");
+    const response = await proxy(incoming);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.getSetCookie()).toEqual(["meda.session_token=abc; Max-Age=604800"]);
+    expect(getSession).toHaveBeenCalledWith({ headers: incoming.headers, returnHeaders: true });
   });
 
   it("remembers a safe ?next= on the sign-in page, and leaves the cookie alone otherwise", async () => {
-    neonMiddleware.mockClear();
+    getSession.mockClear();
     const remembered = await proxy(request("/auth/sign-in?next=%2Fevents%2Fabc"));
     expect(remembered.headers.getSetCookie().join()).toContain("meda-return-to=%2Fevents%2Fabc");
 
@@ -82,6 +80,6 @@ describe("proxy return path", () => {
     const unsafe = await proxy(request("/auth/sign-up?next=https%3A%2F%2Fevil.example", "meda-return-to=%2Fevents%2Fabc"));
     expect(plain.headers.getSetCookie()).toEqual([]);
     expect(unsafe.headers.getSetCookie()).toEqual([]);
-    expect(neonMiddleware).not.toHaveBeenCalled();
+    expect(getSession).not.toHaveBeenCalled();
   });
 });

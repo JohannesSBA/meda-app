@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { accountIds, liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, hostMessages, organizationContacts, payments, userProfiles, type BookingStatus, type EventRow, type HostMessageRow, type OrganizationContactRow } from "@/lib/db/schema";
+import { bookings, directPayments, events, hostMessages, organizationContacts, payments, users, type BookingStatus, type EventRow, type HostMessageRow, type OrganizationContactRow } from "@/lib/db/schema";
 import { lockEventActor } from "@/lib/events/access";
 import { onlinePriceSantim } from "@/lib/events/payment";
 import { runsEvent } from "@/lib/events/rules";
@@ -41,6 +41,14 @@ async function liveGuestIds(tx: Database, { eventId, now }: { eventId: string; n
   return accountIds(rows);
 }
 
+/** Whether anyone went to pay on Meda, or paid the partner directly and hasn't been given it back. Cancelled bookings count too. */
+async function anyPayments(tx: Database, eventId: string): Promise<boolean> {
+  const [online] = await tx.select({ id: payments.id }).from(payments).where(eq(payments.eventId, eventId)).limit(1);
+  if (online) return true;
+  const [direct] = await tx.select({ id: directPayments.id }).from(directPayments).where(and(eq(directPayments.eventId, eventId), isNull(directPayments.undoneAt))).limit(1);
+  return Boolean(direct);
+}
+
 export type EditResult = (EditDecision & { ok: false }) | { ok: false; reason: "not-host" } | { ok: true; notifiedGuestIds: string[]; inReview: ReviewFlag[] };
 
 /** Saves the host's edit, and notifies everyone booked when the time or the place changed. */
@@ -54,8 +62,8 @@ export async function editHostedEvent(
     if (!current) return { ok: false, reason: "not-host" };
     const heldSpots = await liveSpotsTaken(tx, { eventId, now });
     const guests = await liveGuestIds(tx, { eventId, now });
-    const checkouts = await tx.select({ id: payments.id }).from(payments).where(eq(payments.eventId, eventId)).limit(1);
-    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: heldSpots > 0, hasCheckouts: checkouts.length > 0, now, locale });
+    const hasPayments = await anyPayments(tx, eventId);
+    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: heldSpots > 0, hasPayments, now, locale });
     if (!decision.ok) return decision;
     const payment = input.payment ?? current.payment;
     if (payment === "direct" && !current.organizationId) return { ok: false, errors: { payment: EVENT_FORM_COPY[locale ?? DEFAULT_LOCALE].errors.directPartnersOnly } };
@@ -153,7 +161,7 @@ export async function listAttendees(db: Database, eventId: string): Promise<Atte
       checkedInAt: bookings.checkedInAt,
     })
     .from(bookings)
-    .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
+    .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
     .leftJoin(directPayments, standingPayment)
     .where(eq(bookings.eventId, eventId))

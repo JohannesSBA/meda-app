@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, hostPayouts, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 
 let db: Database;
 let close: () => Promise<void>;
@@ -16,6 +17,7 @@ const call = (authorization?: string) => GET(new Request("http://localhost/api/c
 beforeAll(async () => {
   vi.stubEnv("CRON_SECRET", SECRET);
   ({ db, close } = await createTestDb());
+  await addPeople(db, "guest", "host");
   const [{ id: eventId }] = await db
     .insert(events)
     .values({ title: "Sunday run club", kind: "Run club", venue: "Meskel Square", area: "Kirkos", latitude: 9.01, longitude: 38.76, startsAt: new Date("2026-01-04T04:00:00Z"), durationMinutes: 90, priceSantim: 10000, capacity: 10, organizerId: "host" })

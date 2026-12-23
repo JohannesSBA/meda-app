@@ -8,7 +8,7 @@ import { cookies } from "next/headers";
  *
  * The cookie isn't signed: it only says which address the next code is for, and the code
  * itself is the proof. Someone who edits it can only try codes for an address they choose,
- * which Neon Auth rate-limits anyway.
+ * and those are limited (lib/auth/attempts.ts).
  */
 export type PendingPurpose = "verify-email" | "reset-password";
 

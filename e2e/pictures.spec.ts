@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { data as png } from "./fixtures/tiny-png";
 import { signInAs } from "./session";
@@ -53,6 +54,7 @@ test.describe("event and group pictures", () => {
       .values({ name: groupName, kind: "club", area: "Kirkos", createdBy: organizer })
       .returning({ id: database.schema.groups.id });
     groupId = group.id;
+    await addPeople(database.db, organizer, member);
     await database.db.insert(database.schema.groupMembers).values([
       { groupId, userId: organizer, role: "organizer" },
       { groupId, userId: member, role: "member" },
@@ -68,13 +70,14 @@ test.describe("event and group pictures", () => {
     await database.db.delete(pictures).where(inArray(pictures.storageKey, keys.length > 0 ? keys : ["none"]));
     await database.db.delete(database.schema.events).where(eq(database.schema.events.organizerId, host));
     await database.db.delete(database.schema.groups).where(eq(database.schema.groups.id, groupId));
+    await database.db.delete(database.schema.users).where(inArray(database.schema.users.id, [organizer, member]));
     await database.close();
   });
 
   const file = (name: string) => ({ name, mimeType: "image/png", buffer: Buffer.from(png) });
 
   test("a host adds pictures, picks the cover, and guests see it on the page and in lists", async ({ context, page, request }) => {
-    await signInAs(context, { id: host, name: "Host", email: "host@example.com" });
+    await signInAs(context, { id: host, name: "Host" });
     await context.route(/tile\.openstreetmap\.org|maps\.geoapify\.com/, (route) => route.fulfill({ status: 204 }));
     await page.goto(`/events/${eventId}/manage`);
     const section = page.getByRole("region", { name: "Pictures", exact: true });
@@ -118,7 +121,7 @@ test.describe("event and group pictures", () => {
   });
 
   test("a group's organizers change its pictures; other members only see them", async ({ browser, context, page }) => {
-    await signInAs(context, { id: organizer, name: "Organizer", email: "org@example.com" });
+    await signInAs(context, { id: organizer, name: "Organizer" });
     await page.goto(`/my-groups/${groupId}`);
     const section = page.getByRole("region", { name: "Pictures", exact: true });
     await section.getByLabel("Add a picture").setInputFiles(file("club.png"));
@@ -129,7 +132,7 @@ test.describe("event and group pictures", () => {
     await expect(page.getByRole("link", { name: new RegExp(groupName) }).locator("img")).toBeVisible();
 
     const memberContext = await browser.newContext();
-    await signInAs(memberContext, { id: member, name: "Member", email: "member@example.com" });
+    await signInAs(memberContext, { id: member, name: "Member" });
     const memberPage = await memberContext.newPage();
     await memberPage.goto(`/my-groups/${groupId}`);
     await expect(memberPage.getByRole("img", { name: `Cover picture of ${groupName}` })).toBeVisible();

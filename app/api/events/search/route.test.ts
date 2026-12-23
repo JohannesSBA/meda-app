@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, organizations, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { events, organizations, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople, person } from "@/lib/db/test-people";
 import type { EventCardBatch } from "@/lib/events/cards";
 import { formatEventCursor } from "@/lib/events/cursor";
 
@@ -34,7 +35,7 @@ const titles = async (response: Response) => ((await response.json()) as EventCa
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
-  await db.insert(userProfiles).values({ userId: "host", name: "Abebe Bikila" });
+  await addPeople(db, person("host", "Abebe Bikila"));
   const [partner] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 100_000, dealPeriod: "month" }).returning();
   await db.insert(events).values([
     game({ title: "Before the cursor", startsAt: new Date("2098-12-01T00:00:00Z") }),

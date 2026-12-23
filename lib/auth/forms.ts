@@ -1,7 +1,7 @@
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
-/** Password rules match Better Auth's defaults, so we reject bad input before the network call. */
+/** Password rules, checked here for a clear message and again by Better Auth. */
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
@@ -22,7 +22,7 @@ function text(formData: FormData, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
-// Deliberately loose: the auth service does the real check. This catches typos like a missing @.
+// Deliberately loose: Better Auth does the real check. This catches typos like a missing @.
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function parseEmail(formData: FormData, locale: Locale = DEFAULT_LOCALE): Parsed<string> {
@@ -40,7 +40,7 @@ export function parseSignIn(formData: FormData, locale: Locale = DEFAULT_LOCALE)
   return { ok: true, input: { email: email.input, password } };
 }
 
-/** Length of the one-time codes Neon Auth emails for verification and password resets. */
+/** Length of the one-time codes we email for verification and password resets. */
 export const CODE_LENGTH = 6;
 
 export type CodeInput = { otp: string };
@@ -131,69 +131,30 @@ export function parseSignUp(formData: FormData, locale: Locale = DEFAULT_LOCALE)
   return { ok: true, input: { name, email: email.input, password } };
 }
 
-/**
- * Turns a Neon Auth error code into words a person can act on. The server SDK
- * normalizes Better Auth's codes (INVALID_EMAIL_OR_PASSWORD, USER_ALREADY_EXISTS, ...)
- * to these snake_case ones; network failures keep their NETWORK_* codes.
- */
-export function messageForAuthError(code: string | undefined, locale: Locale = DEFAULT_LOCALE): string {
-  const errors = AUTH_COPY[locale].errors;
-  switch (code) {
-    case "invalid_credentials":
-      return errors.wrongCredentials;
-    case "email_address_invalid":
-      return errors.emailInvalid;
-    case "user_already_exists":
-    case "email_exists":
-      return errors.emailTaken;
-    case "weak_password":
-      return errors.weakPassword;
-    case "over_request_rate_limit":
-      return errors.tooManyTries;
-    default:
-      return code?.startsWith("NETWORK_") ? errors.unreachable : errors.unknown;
-  }
-}
+/** Meda's own code for refusing another try for now (lib/auth/attempts.ts). */
+export const TOO_MANY_TRIES = "TOO_MANY_TRIES";
 
-/**
- * True when Neon Auth refused a sign-in because an admin banned the account (issue #80). Better
- * Auth answers 403 with code BANNED_USER, which Neon's normalizer turns into a generic 403 code
- * but keeps the message ("You have been banned from this application"), so both are checked.
- */
-export function isBannedError(error: { code?: string; status?: number; message?: string } | null | undefined): boolean {
-  if (!error) return false;
-  if (error.code?.toUpperCase() === "BANNED_USER") return true;
-  return error.status === 403 && /\bbanned\b/i.test(error.message ?? "");
-}
+type AuthErrorWord = keyof (typeof AUTH_COPY)[Locale]["errors"];
 
-/** Codes a person causes and can fix themselves. Anything else is our problem and gets reported. */
-const EXPECTED_AUTH_ERRORS: ReadonlySet<string> = new Set([
-  "invalid_credentials",
-  "email_address_invalid",
-  "user_already_exists",
-  "email_exists",
-  "weak_password",
-  "over_request_rate_limit",
-  "email_not_confirmed",
+/** Better Auth's codes for what a person caused and can fix. Any other code is our problem and gets reported. */
+const EXPECTED_ERRORS: ReadonlyMap<string, AuthErrorWord> = new Map([
+  ["INVALID_EMAIL_OR_PASSWORD", "wrongCredentials"],
+  ["INVALID_EMAIL", "emailInvalid"],
+  ["PASSWORD_TOO_SHORT", "passwordTooShort"],
+  ["PASSWORD_TOO_LONG", "passwordTooLong"],
+  ["INVALID_PASSWORD", "wrongCurrentPassword"],
+  ["BANNED_USER", "banned"],
+  ["INVALID_OTP", "codeWrong"],
+  ["OTP_EXPIRED", "codeWrong"],
+  ["TOO_MANY_ATTEMPTS", "codeWrong"],
+  [TOO_MANY_TRIES, "tooManyTries"],
 ]);
 
+/** Words a person can act on for a refused sign-in or account call. */
+export function messageForAuthError(code: string | undefined, locale: Locale = DEFAULT_LOCALE): string {
+  return AUTH_COPY[locale].errors[EXPECTED_ERRORS.get(code ?? "") ?? "unknown"];
+}
+
 export function isExpectedAuthError(code: string | undefined): boolean {
-  return code !== undefined && EXPECTED_AUTH_ERRORS.has(code);
-}
-
-/*
- * Better Auth reports a wrong or expired code as a bare 400 ("Invalid OTP", "OTP expired") and
- * too many attempts as a 403. Neon's normalizer has no code for those, so they arrive as
- * validation_failed and feature_not_supported. Only while checking a code do they mean "wrong code".
- */
-const WRONG_CODE_ERRORS: ReadonlySet<string> = new Set(["validation_failed", "feature_not_supported"]);
-
-/** Like messageForAuthError, for calls that check an emailed code. */
-export function messageForCodeError(code: string | undefined, locale: Locale = DEFAULT_LOCALE): string {
-  const errors = AUTH_COPY[locale].errors;
-  return code !== undefined && WRONG_CODE_ERRORS.has(code) ? errors.codeWrong : messageForAuthError(code, locale);
-}
-
-export function isExpectedCodeError(code: string | undefined): boolean {
-  return (code !== undefined && WRONG_CODE_ERRORS.has(code)) || isExpectedAuthError(code);
+  return EXPECTED_ERRORS.has(code ?? "");
 }

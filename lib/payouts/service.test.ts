@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Database } from "@/lib/db/client";
 import { adminActions, hostPayoutAccounts, hostPayouts } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { ChapaError, type PayoutGateway } from "@/lib/payments/chapa";
 
 let db: Database;
@@ -26,6 +27,7 @@ const raw = { bankCode: "128", accountName: "Abebe Bikila", accountNumber: "1000
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb({ enableChapa: true }));
+  await addPeople(db, "host-1", "admin-1");
 });
 
 afterAll(async () => {

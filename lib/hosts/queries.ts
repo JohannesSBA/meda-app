@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { events, hostLimits, hostPayoutAccounts, hostPayouts, payments, userProfiles } from "@/lib/db/schema";
+import { events, hostLimits, hostPayoutAccounts, hostPayouts, payments, userProfiles, users } from "@/lib/db/schema";
 import { hostCaps, type HostCapPolicy, type SellingFacts } from "@/lib/hosts/selling";
 import { HOST_TERMS_VERSION, hasAcceptedHostTerms } from "@/lib/hosts/terms";
 
@@ -17,9 +17,10 @@ export async function loadSellingFacts(
   { hostId, exceptEventId, policy, now }: { hostId: string; exceptEventId?: string; policy: HostCapPolicy; now: Date },
 ): Promise<SellingFacts> {
   const [profile] = await db
-    .select({ name: userProfiles.name, hostTermsVersion: userProfiles.hostTermsVersion })
-    .from(userProfiles)
-    .where(eq(userProfiles.userId, hostId));
+    .select({ name: users.name, hostTermsVersion: userProfiles.hostTermsVersion })
+    .from(users)
+    .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
+    .where(eq(users.id, hostId));
   const [account] = await db
     .select({ accountName: hostPayoutAccounts.accountName, splitApprovedAt: hostPayoutAccounts.splitApprovedAt })
     .from(hostPayoutAccounts)
@@ -103,15 +104,19 @@ export async function setSplitApproved(
 }
 
 /**
- * Records that the host accepted the current host terms (issue #87). Their profile row must exist
- * (call rememberPerson first in the same transaction). Returns false when they had already
- * accepted this version, so the first acceptance date is kept.
+ * Records that the host accepted the current host terms (issue #87). Returns false when they had
+ * already accepted this version, so the first acceptance date is kept.
  */
 export async function acceptHostTerms(db: Database, { userId, now }: { userId: string; now: Date }): Promise<boolean> {
+  const accepted = { hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: now };
   const rows = await db
-    .update(userProfiles)
-    .set({ hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: now, updatedAt: now })
-    .where(and(eq(userProfiles.userId, userId), sql`${userProfiles.hostTermsVersion} is distinct from ${HOST_TERMS_VERSION}`))
+    .insert(userProfiles)
+    .values({ userId, ...accepted })
+    .onConflictDoUpdate({
+      target: userProfiles.userId,
+      set: accepted,
+      setWhere: sql`${userProfiles.hostTermsVersion} is distinct from ${HOST_TERMS_VERSION}`,
+    })
     .returning({ userId: userProfiles.userId });
   return rows.length > 0;
 }

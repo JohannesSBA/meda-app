@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { adminActions, featureFlags, organizationInvites, organizationMembers, organizations, userProfiles } from "@/lib/db/schema";
+import { adminActions, featureFlags, organizationInvites, organizationMembers, organizations, users } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { acceptInvite, createPartner, editDeal, recordDealPayment, replaceOwnerInvite, setPartnerPaused } from "@/lib/organizations/changes";
 import { emailHasAccount, findInvite, findMembership, getPartner, listPartners } from "@/lib/organizations/queries";
@@ -32,7 +33,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.delete(organizations);
   await db.delete(adminActions);
-  await db.delete(userProfiles);
+  await db.delete(users);
+  await addPeople(db, "owner-1");
   await setFlag(true);
 });
 afterAll(() => close());
@@ -48,7 +50,7 @@ describe("adding a partner", () => {
   });
 
   it("refuses an address with a Meda account, whatever its case, and saves nothing", async () => {
-    await db.insert(userProfiles).values({ userId: "sara", name: "Sara", email: "Owner@Pitch.et" });
+    await addPeople(db, { id: "sara", name: "Sara", email: OWNER.email });
     expect(await createPartner(db, { adminId: ADMIN, input: { ...DEAL, email: OWNER.email }, now: NOW })).toEqual({ ok: false, reason: "email-used" });
     expect(await db.select().from(organizations)).toEqual([]);
     expect(await log()).toEqual([]);
@@ -68,17 +70,10 @@ describe("adding a partner", () => {
   });
 });
 
-it("also finds accounts only Neon Auth knows", async () => {
-  expect(await emailHasAccount(db, "auth@only.et")).toBe(false);
-  await db.execute(sql`create schema neon_auth`);
-  try {
-    await db.execute(sql`create table neon_auth."user" (id text, email text)`);
-    await db.execute(sql`insert into neon_auth."user" values ('u', 'Auth@only.et')`);
-    expect(await emailHasAccount(db, "auth@only.et")).toBe(true);
-    expect(await emailHasAccount(db, "nobody@only.et")).toBe(false);
-  } finally {
-    await db.execute(sql`drop schema neon_auth cascade`);
-  }
+it("finds the account with an address", async () => {
+  await addPeople(db, { id: "sara", name: "Sara", email: "sara@only.et" });
+  expect(await emailHasAccount(db, "sara@only.et")).toBe(true);
+  expect(await emailHasAccount(db, "nobody@only.et")).toBe(false);
 });
 
 describe("accepting an invite", () => {
@@ -107,7 +102,7 @@ describe("accepting an invite", () => {
 describe("sending the invite again", () => {
   it("replaces the link, and still accepts someone who signed up from the first one", async () => {
     const { organizationId, code } = await add();
-    await db.insert(userProfiles).values({ userId: OWNER.id, name: "Owner", email: OWNER.email });
+    await addPeople(db, person(OWNER.id, "Owner", OWNER.email));
     const now = new Date("2027-01-20T00:00:00Z");
     const again = await replaceOwnerInvite(db, { adminId: ADMIN, organizationId, seen: NOW.toISOString(), email: OWNER.email, now });
     if (!again.ok) throw new Error(again.reason);
@@ -119,7 +114,7 @@ describe("sending the invite again", () => {
   it("can move to a new address, but not one in use, and keeps the old invite when refused", async () => {
     const { organizationId, code } = await add();
     await add("second@pitch.et", { name: "Second pitch" });
-    await db.insert(userProfiles).values({ userId: "sara", name: "Sara", email: "sara@example.com" });
+    await addPeople(db, { id: "sara", name: "Sara", email: "sara@example.com" });
     const invite = (email: string) => replaceOwnerInvite(db, { adminId: ADMIN, organizationId, seen: NOW.toISOString(), email, now: NOW });
     expect(await invite("sara@example.com")).toEqual({ ok: false, reason: "email-used" });
     expect(await invite("second@pitch.et")).toEqual({ ok: false, reason: "email-invited" });

@@ -2,11 +2,8 @@ import { describe, expect, it } from "vitest";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import {
   isExpectedAuthError,
-  isExpectedCodeError,
   maskEmail,
-  isBannedError,
   messageForAuthError,
-  messageForCodeError,
   parseChangePassword,
   parseCode,
   parseDeleteAccount,
@@ -15,6 +12,7 @@ import {
   parseResetPassword,
   parseSignIn,
   parseSignUp,
+  TOO_MANY_TRIES,
 } from "@/lib/auth/forms";
 
 const errors = AUTH_COPY.en.errors;
@@ -82,18 +80,24 @@ describe("parseSignUp", () => {
 
 describe("messageForAuthError", () => {
   it.each([
-    ["invalid_credentials", errors.wrongCredentials],
-    ["email_address_invalid", errors.emailInvalid],
-    ["user_already_exists", errors.emailTaken],
-    ["email_exists", errors.emailTaken],
-    ["weak_password", errors.weakPassword],
-    ["over_request_rate_limit", errors.tooManyTries],
-    ["NETWORK_TIMEOUT", errors.unreachable],
-    ["NETWORK_DNS", errors.unreachable],
-    ["INTERNAL_ERROR", errors.unknown],
-    [undefined, errors.unknown],
-  ])("maps %s to a message a person can act on", (code, message) => {
+    ["INVALID_EMAIL_OR_PASSWORD", errors.wrongCredentials],
+    ["INVALID_EMAIL", errors.emailInvalid],
+    ["PASSWORD_TOO_SHORT", errors.passwordTooShort],
+    ["PASSWORD_TOO_LONG", errors.passwordTooLong],
+    ["INVALID_PASSWORD", errors.wrongCurrentPassword],
+    ["BANNED_USER", errors.banned],
+    ["INVALID_OTP", errors.codeWrong],
+    ["OTP_EXPIRED", errors.codeWrong],
+    ["TOO_MANY_ATTEMPTS", errors.codeWrong],
+    [TOO_MANY_TRIES, errors.tooManyTries],
+  ])("maps %s to a message a person can act on, and doesn't report it", (code, message) => {
     expect(messageForAuthError(code)).toBe(message);
+    expect(isExpectedAuthError(code)).toBe(true);
+  });
+
+  it.each([undefined, "FAILED_TO_CREATE_USER"])("reports %s, which nobody can fix by retyping", (code) => {
+    expect(messageForAuthError(code)).toBe(errors.unknown);
+    expect(isExpectedAuthError(code)).toBe(false);
   });
 });
 
@@ -156,31 +160,6 @@ describe("maskEmail", () => {
   });
 });
 
-describe("code errors", () => {
-  it("treats a wrong code and too many tries as the person's to fix", () => {
-    expect(messageForCodeError("validation_failed")).toBe(errors.codeWrong);
-    expect(messageForCodeError("feature_not_supported")).toBe(errors.codeWrong);
-    expect(isExpectedCodeError("validation_failed")).toBe(true);
-  });
-
-  it("falls back to the general messages", () => {
-    expect(messageForCodeError("over_request_rate_limit")).toBe(errors.tooManyTries);
-    expect(messageForCodeError("NETWORK_TIMEOUT")).toBe(errors.unreachable);
-  });
-});
-
-describe("isExpectedAuthError", () => {
-  it("knows the mistakes people make", () => {
-    expect(isExpectedAuthError("invalid_credentials")).toBe(true);
-    expect(isExpectedAuthError("over_request_rate_limit")).toBe(true);
-  });
-
-  it("flags what nobody can fix by retyping", () => {
-    expect(isExpectedAuthError(undefined)).toBe(false);
-    expect(isExpectedAuthError("something_new")).toBe(false);
-  });
-});
-
 describe("account settings forms", () => {
   it("tidies a name and refuses an empty or very long one", () => {
     expect(parseName(form({ name: "  Abebe   Bikila " }))).toEqual({ ok: true, input: { name: "Abebe Bikila" } });
@@ -224,19 +203,9 @@ describe("in Amharic", () => {
     expect(parseName(form({ name: " " }), "am")).toEqual({ ok: false, error: am.errors.nameRequired });
   });
 
-  it("explains auth service errors in Amharic", () => {
-    expect(messageForAuthError("invalid_credentials", "am")).toBe(am.errors.wrongCredentials);
-    expect(messageForCodeError("validation_failed", "am")).toBe(am.errors.codeWrong);
+  it("explains refusals in Amharic", () => {
+    expect(messageForAuthError("INVALID_EMAIL_OR_PASSWORD", "am")).toBe(am.errors.wrongCredentials);
+    expect(messageForAuthError("INVALID_OTP", "am")).toBe(am.errors.codeWrong);
     expect(maskEmail("nobody", "am")).toBe(am.fields.emailFallback);
-  });
-});
-
-describe("isBannedError (issue #80)", () => {
-  it("spots Better Auth's banned refusal, by code or by Neon's normalized 403 and message", () => {
-    expect(isBannedError({ code: "BANNED_USER", status: 403 })).toBe(true);
-    expect(isBannedError({ code: "feature_not_supported", status: 403, message: "You have been banned from this application" })).toBe(true);
-    expect(isBannedError({ code: "invalid_credentials", status: 401, message: "Invalid email or password" })).toBe(false);
-    expect(isBannedError({ status: 403, message: "Forbidden" })).toBe(false);
-    expect(isBannedError(null)).toBe(false);
   });
 });

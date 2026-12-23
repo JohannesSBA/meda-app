@@ -4,7 +4,6 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "dev:auth-emails": "tsx --conditions=react-server scripts/auth-emails-tunnel.ts",
     "build": "tsx --conditions=react-server scripts/build.ts",
     "start": "next start",
     "lint": "eslint",
@@ -13,6 +12,7 @@
     "test:e2e": "playwright test",
     "docker:up": "docker compose up --build --detach --wait",
     "docker:check": "bash scripts/check-image.sh",
+    "admin": "tsx scripts/admin.ts",
     "db:up": "docker compose up --detach --wait postgres",
     "db:down": "docker compose down",
     "db:reset": "docker compose down --volumes && docker compose up --detach --wait postgres",
@@ -24,8 +24,8 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1194.0",
-    "@neon/auth": "0.9.0",
     "@neondatabase/serverless": "1.2.2",
+    "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "jsqr": "1.4.0",
     "leaflet": "1.9.4",

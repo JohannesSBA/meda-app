@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, organizationContacts, userProfiles, type EventRow } from "@/lib/db/schema";
+import { bookings, events, organizationContacts, users, type EventRow } from "@/lib/db/schema";
 import { guestNameSql } from "@/lib/people/queries";
 import { isUuid } from "@/lib/uuid";
 
@@ -43,7 +43,7 @@ export async function listGuests(db: Database, eventId: string): Promise<Guest[]
   return db
     .select({ bookingId: bookings.id, name: guestNameSql, spots: bookings.spots, checkedInAt: bookings.checkedInAt })
     .from(bookings)
-    .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
+    .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
     .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "confirmed")))
     .orderBy(asc(guestNameSql), asc(bookings.createdAt));
@@ -55,7 +55,7 @@ export async function findForCheckIn(db: Database, bookingId: string) {
   const [row] = await db
     .select({ id: bookings.id, eventId: bookings.eventId, status: bookings.status, checkedInAt: bookings.checkedInAt, spots: bookings.spots, name: guestNameSql })
     .from(bookings)
-    .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
+    .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
     .where(eq(bookings.id, bookingId));
   return row ?? null;

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
+import { person } from "@/lib/db/test-people";
 import { signInAs } from "./session";
 
 /** Admins change how a host sells (issue #83): pay at checkout, and the new-host limit. */
@@ -12,8 +13,8 @@ test.describe("host selling on the admin page", () => {
   const hostName = `Kenenisa ${tag}`;
 
   test.beforeAll(async () => {
-    const { hostPayoutAccounts, userProfiles } = database.schema;
-    await database.db.insert(userProfiles).values({ userId: hostId, name: hostName, email: `${hostId}@example.com` });
+    const { hostPayoutAccounts, users } = database.schema;
+    await database.db.insert(users).values(person(hostId, hostName));
     await database.db.insert(hostPayoutAccounts).values({
       userId: hostId,
       chapaSubaccountId: `sub-${tag}`,
@@ -25,16 +26,16 @@ test.describe("host selling on the admin page", () => {
   });
 
   test.afterAll(async () => {
-    const { adminActions, hostLimits, hostPayoutAccounts, userProfiles } = database.schema;
+    const { adminActions, hostLimits, hostPayoutAccounts, users } = database.schema;
     await database.db.delete(adminActions).where(eq(adminActions.targetId, hostId));
     await database.db.delete(hostLimits).where(eq(hostLimits.userId, hostId));
     await database.db.delete(hostPayoutAccounts).where(eq(hostPayoutAccounts.userId, hostId));
-    await database.db.delete(userProfiles).where(eq(userProfiles.userId, hostId));
+    await database.db.delete(users).where(eq(users.id, hostId));
     await database.close();
   });
 
   test("an admin approves paying a host at checkout and lifts their limit, and both are logged", async ({ context, page }) => {
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto(`/admin?q=${encodeURIComponent(tag)}`);
     const row = () => page.getByRole("article", { name: hostName });
     await expect(row()).toContainText("Paid after each event");

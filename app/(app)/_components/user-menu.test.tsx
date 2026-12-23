@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { LocaleProvider } from "@/lib/i18n/locale-context";
 
-// The Server Action is faked at its module; nothing here reaches Neon Auth.
+// The Server Action is faked at its module; nothing here signs anyone out.
 const signOutAction = vi.hoisted(() => vi.fn());
 vi.mock("@/app/auth/actions", () => ({ signOutAction }));
 

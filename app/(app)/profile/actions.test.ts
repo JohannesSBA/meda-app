@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { Database } from "@/lib/db/client";
 import { findProfilePicture, saveProfilePicture } from "@/lib/profile/picture-queries";
 
@@ -12,7 +13,7 @@ const reportError = vi.fn();
 const refresh = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
-vi.mock("@/lib/auth/account", () => ({ setAccountImage }));
+vi.mock("@/lib/auth/account-settings", () => ({ setAccountImage }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError }));
 vi.mock("next/cache", () => ({ refresh }));
 vi.mock("next/navigation", () => ({
@@ -33,6 +34,7 @@ function withPicture(bytes: Uint8Array<ArrayBuffer>): FormData {
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "user-me");
 });
 
 beforeEach(() => {
@@ -63,7 +65,7 @@ describe("uploadProfilePictureAction", () => {
     expect(setAccountImage).not.toHaveBeenCalled();
   });
 
-  it("reports a Neon failure and says it didn't work", async () => {
+  it("reports a failure and says it didn't work", async () => {
     setAccountImage.mockResolvedValue({ ok: false, code: "INTERNAL", status: 500 });
     expect(await uploadProfilePictureAction(null, withPicture(WEBP))).toEqual({
       error: "We couldn't save your picture. Try again in a moment.",
@@ -86,7 +88,7 @@ describe("removeProfilePictureAction", () => {
     expect(await findProfilePicture(db, "user-me")).toBeNull();
   });
 
-  it("keeps the stored picture when Neon fails", async () => {
+  it("keeps the stored picture when the account can't be changed", async () => {
     await saveProfilePicture(db, { userId: "user-me", contentType: "image/webp", data: WEBP, now: new Date() });
     setAccountImage.mockResolvedValue({ ok: false, status: 500 });
     expect(await removeProfilePictureAction()).toEqual({ error: "We couldn't save your picture. Try again in a moment." });

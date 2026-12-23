@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { isUuid } from "@/lib/uuid";
-import { events, notifications, type EventRow } from "@/lib/db/schema";
+import { events, notifications, users, type EventRow } from "@/lib/db/schema";
 import { canOpenEventSql } from "@/lib/events/queries";
 import type { NotificationKind } from "@/lib/notifications/kinds";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
@@ -21,14 +21,17 @@ function requireUser(userId: string, operation: string): void {
 }
 
 /**
- * Tells `userId` that something happened to an event. Booking, payment and event-editing
- * flows call this; none exist yet, so nothing calls it in the app today.
+ * Tells `userId` that something happened to an event. Returns null when they have no account any
+ * more: an event outlives its host's account, and guests must still be able to pay for it.
  */
 export async function notify(
   db: Database,
   { userId, kind, eventId }: { userId: string; kind: NotificationKind; eventId: string },
-): Promise<string> {
+): Promise<string | null> {
   requireUser(userId, "notify");
+  // The lock keeps the account from being deleted between finding it and writing the notification.
+  const [account] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("key share");
+  if (!account) return null;
   const [row] = await db.insert(notifications).values({ userId, kind, eventId }).returning({ id: notifications.id });
   return row.id;
 }

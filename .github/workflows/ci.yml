@@ -37,7 +37,7 @@ jobs:
     name: Migrations and seeds
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Same major version as Neon. Each job that needs a database gets its own.
+    # Same major version as compose.yaml. Each job that needs a database gets its own.
     services: &postgres
       postgres:
         image: postgres:17-alpine
