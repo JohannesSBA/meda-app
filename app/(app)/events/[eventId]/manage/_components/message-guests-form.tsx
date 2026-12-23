@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import type { ManageNotice } from "@/app/(app)/events/[eventId]/manage/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 
@@ -25,11 +26,7 @@ export function MessageGuestsForm({ action, max }: { action: (previous: ManageNo
       <ActionButton type="submit" variant="quiet" disabled={pending} className="justify-self-start">
         {pending ? copy.sending : copy.send}
       </ActionButton>
-      {state.message ? (
-        <p role="status" className={state.tone === "error" ? "text-base font-medium text-clay" : "text-base font-medium"}>
-          {state.message}
-        </p>
-      ) : null}
+      <ActionToast state={state} />
     </form>
   );
 }

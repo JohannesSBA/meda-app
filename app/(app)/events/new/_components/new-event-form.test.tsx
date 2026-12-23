@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithToaster, findToast } from "@/lib/test-toasts";
 import { mapTiles } from "@/lib/maps/tiles";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -21,7 +22,7 @@ const { NewEventForm } = await import("@/app/(app)/events/new/_components/new-ev
 
 describe("NewEventForm", () => {
   it("labels every field and offers types grouped by category", () => {
-    render(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" />);
+    renderWithToaster(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" />);
     for (const label of ["Name", "Type", "Venue", "Area", "Date", "Start time (EAT)", "Length", "Price per spot (ETB)", "Spots"]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
@@ -51,11 +52,11 @@ describe("NewEventForm", () => {
       },
     };
     const action = vi.fn(async () => failed);
-    render(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" />);
+    renderWithToaster(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Fix the highlighted fields");
+    expect(await findToast("Fix the highlighted fields")).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Name")).toHaveAccessibleDescription(/Give the event a name/);
     expect(screen.getByText("Drop a pin on the map so people can find the venue.")).toBeInTheDocument();
@@ -71,7 +72,7 @@ describe("NewEventForm", () => {
       success({ coords: { latitude: 9.01, longitude: 38.76 } } as GeolocationPosition),
     );
     Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition }, configurable: true });
-    render(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" />);
+    renderWithToaster(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" />);
 
     await userEvent.click(screen.getByRole("button", { name: "Use my location" }));
 
@@ -97,7 +98,7 @@ describe("NewEventForm", () => {
       },
       membersOnly: true,
     };
-    render(<NewEventForm action={vi.fn(async () => failed)} tiles={mapTiles({})} minDate="2026-12-18" group={{ id: "g", name: "Thursday 7s" }} />);
+    renderWithToaster(<NewEventForm action={vi.fn(async () => failed)} tiles={mapTiles({})} minDate="2026-12-18" group={{ id: "g", name: "Thursday 7s" }} />);
     await userEvent.click(screen.getByLabelText(/Only group members can book/));
     await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
 
@@ -108,7 +109,7 @@ describe("NewEventForm", () => {
   it("offers who can see it only for a partner's event, and keeps the choice after a refused submit (MED-19)", async () => {
     const values = { title: "", kind: "5-a-side", venue: "Bole", area: "Bole", latitude: "9", longitude: "38", date: "2026-12-20", time: "18:00", durationMinutes: "90", payment: "online", priceEtb: "0", capacity: "10" };
     const action = vi.fn(async (_previous: NewEventFormState, data: FormData): Promise<NewEventFormState> => ({ errors: { title: "Give the event a name." }, values, visibility: data.get("visibility") as "link" }));
-    const { rerender } = render(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" />);
+    const { rerender } = renderWithToaster(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" />);
     expect(screen.queryByRole("group", { name: "Who can see it" })).not.toBeInTheDocument();
 
     rerender(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" />);
@@ -131,7 +132,7 @@ describe("NewEventForm", () => {
       return { errors: {}, values: Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"] };
     });
     let finish = () => {};
-    render(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" />);
+    renderWithToaster(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" />);
     expect(screen.queryByRole("group", { name: "How guests pay" })).toBeNull();
     const price = screen.getByLabelText("Price per spot (ETB)");
     await userEvent.clear(price);
@@ -156,7 +157,7 @@ describe("NewEventForm", () => {
 
   it("offers a partner only direct payment while online payments are off, and regular hosts no choice", async () => {
     canSellOnline = false;
-    const { rerender } = render(<NewEventForm key="partner" action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" />);
+    const { rerender } = renderWithToaster(<NewEventForm key="partner" action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" />);
     await userEvent.type(screen.getByLabelText("Price per spot (ETB)"), "5");
     expect(screen.getByRole("radio", { name: /^Online on Meda/ })).toBeDisabled();
     expect(screen.getByRole("radio", { name: /^Online on Meda/ })).toHaveAccessibleDescription("Online payments are currently unavailable.");
@@ -174,7 +175,7 @@ describe("NewEventForm", () => {
       sent.push({ scope: data.get("scope"), date: data.get("date"), weekdays: data.getAll("weekdays") });
       return { errors: {}, values: { ...initial, title: "Typed" }, formError: "No", repeat: { values: { ...repeat, weekdays: [1] }, errors: {} } };
     };
-    render(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" initial={initial} visibility="private" series={{ repeat }} />);
+    renderWithToaster(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" initial={initial} visibility="private" series={{ repeat }} />);
     expect(screen.getByRole("radio", { name: /^This date only/ })).toBeChecked();
     expect(screen.queryByLabelText("Repeats")).not.toBeInTheDocument();
 
@@ -182,14 +183,14 @@ describe("NewEventForm", () => {
     expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Tuesday" })).toBeChecked();
     await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("No");
+    expect(await findToast("No")).toBeInTheDocument();
     expect(sent).toEqual([{ scope: "later", date: "2026-12-29", weekdays: ["2", "4"] }]);
     expect(screen.getByRole("radio", { name: /^This and later dates/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Monday" })).toBeChecked();
   });
 
   it("offers later dates without their days while recurring events are off", async () => {
-    render(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" series={{}} />);
+    renderWithToaster(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" series={{}} />);
     await userEvent.click(screen.getByRole("radio", { name: /^This and later dates/ }));
     expect(screen.queryByLabelText("Repeats")).not.toBeInTheDocument();
   });

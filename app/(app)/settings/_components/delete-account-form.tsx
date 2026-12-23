@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { ActionToast } from "@/components/ui/toaster";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
@@ -29,7 +29,7 @@ export function DeleteAccountForm({ action }: DeleteAccountFormProps) {
         <input type="checkbox" name="confirm" value="yes" required className="mt-1 size-5 shrink-0 accent-clay" />
         {copy.confirm}
       </label>
-      <FormStatus state={state} errorId="delete-error" />
+      <ActionToast state={state} />
       <ActionButton type="submit" variant="quiet" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.submit}
       </ActionButton>

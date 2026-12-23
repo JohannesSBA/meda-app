@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { ActionToast } from "@/components/ui/toaster";
 import type { ChangeBookingState } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
@@ -37,7 +37,7 @@ export function PaidDirectly({ name, dueSantim, paid, undoAction }: PaidDirectly
         <ActionButton type="submit" variant="quiet" disabled={isUndoing} aria-label={copy.undoFor(name)} className="justify-self-start">
           {isUndoing ? copy.undoing : copy.undo}
         </ActionButton>
-        <FormStatus state={undone} />
+        <ActionToast state={undone} />
       </form>
     </div>
   );
@@ -94,7 +94,7 @@ function MarkPaid({ bookingId, name, dueSantim, markAction }: Pick<DirectPayment
             <ActionButton type="submit" variant="quiet" disabled={isSaving} className="justify-self-start">
               {isSaving ? copy.saving : copy.save}
             </ActionButton>
-            <FormStatus state={marked} />
+            <ActionToast state={marked} />
           </form>
         </details>
     </div>

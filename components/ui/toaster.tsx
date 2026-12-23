@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { TOAST_COPY } from "@/lib/toast-copy";
 import { addToast, removeToast, TOAST_DURATION_MS, toastFromState, type Toast, type ToastInput } from "@/lib/toasts/queue";
@@ -137,14 +137,23 @@ export function useToast(): Show {
 export function useActionToast<S>(state: S, read: (state: S) => ToastInput | null = toastFromState): void {
   const show = useToast();
   const seen = useRef(state);
-  const reader = useRef(read);
-  reader.current = read;
+  // `read` is often an inline arrow: reading it through an effect event keeps a new one each
+  // render from counting as a new result.
+  const announce = useEffectEvent((next: S) => {
+    const toast = read(next);
+    if (toast) show(toast);
+  });
   useEffect(() => {
     if (seen.current === state) return;
     seen.current = state;
-    const toast = reader.current(state);
-    if (toast) show(toast);
-  }, [state, show]);
+    announce(state);
+  }, [state]);
+}
+
+/** `useActionToast` as an element, for a form that already renders its parts: `<ActionToast state={state} />`. */
+export function ActionToast<S>({ state, read }: { state: S; read?: (state: S) => ToastInput | null }) {
+  useActionToast(state, read);
+  return null;
 }
 
 /**
@@ -153,14 +162,14 @@ export function useActionToast<S>(state: S, read: (state: S) => ToastInput | nul
  */
 export function UrlToast({ kind, text, param }: ToastInput & { param: string }) {
   const show = useToast();
-  const shown = useRef(false);
+  // No dependency list on purpose: the same action twice lands on the same props, so the URL
+  // itself says whether this message is new. Taking the param away makes it show only once.
   useEffect(() => {
-    if (shown.current) return;
-    shown.current = true;
-    show({ kind, text });
     const url = new URL(window.location.href);
+    if (!url.searchParams.has(param)) return;
     url.searchParams.delete(param);
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [kind, text, param, show]);
+    show({ kind, text });
+  });
   return null;
 }

@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithToaster, findToast } from "@/lib/test-toasts";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
@@ -11,7 +12,7 @@ type Action = (previous: SettingsFormState, formData: FormData) => Promise<Setti
 describe("NameForm", () => {
   it("starts with the current name and shows the saved notice", async () => {
     const action = vi.fn<Action>(async () => ({ notice: "Name saved." }));
-    render(<NameForm name="Abebe" action={action} />);
+    renderWithToaster(<NameForm name="Abebe" action={action} />);
 
     const field = screen.getByRole("textbox", { name: "Your name" });
     expect(field).toHaveValue("Abebe");
@@ -20,13 +21,13 @@ describe("NameForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save name" }));
 
     expect(Object.fromEntries(action.mock.calls[0][1])).toEqual({ name: "Abebe Bikila" });
-    expect(await screen.findByText("Name saved.")).toBeInTheDocument();
+    expect(await findToast("Name saved.")).toBeInTheDocument();
   });
 
   it("shows the error and keeps what was typed", async () => {
-    render(<NameForm name="Abebe" action={async () => ({ error: "Enter your name.", values: { name: " " } })} />);
+    renderWithToaster(<NameForm name="Abebe" action={async () => ({ error: "Enter your name.", values: { name: " " } })} />);
     await userEvent.click(screen.getByRole("button", { name: "Save name" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Enter your name.");
+    expect(await findToast("Enter your name.")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue(" ");
   });
 });
@@ -34,21 +35,21 @@ describe("NameForm", () => {
 describe("PasswordForm", () => {
   it("sends both passwords and shows the result", async () => {
     const action = vi.fn<Action>(async () => ({ error: "That's not your current password." }));
-    render(<PasswordForm action={action} />);
+    renderWithToaster(<PasswordForm action={action} />);
 
     await userEvent.type(screen.getByLabelText("Current password"), "old-secret");
     await userEvent.type(screen.getByLabelText("New password"), "new-secret");
     await userEvent.click(screen.getByRole("button", { name: "Change password" }));
 
     expect(Object.fromEntries(action.mock.calls[0][1])).toEqual({ currentPassword: "old-secret", newPassword: "new-secret" });
-    expect(await screen.findByRole("alert")).toHaveTextContent("That's not your current password.");
+    expect(await findToast("That's not your current password.")).toBeInTheDocument();
   });
 });
 
 describe("DeleteAccountForm", () => {
   it("sends the password and the ticked box", async () => {
     const action = vi.fn<Action>(async () => null);
-    render(<DeleteAccountForm action={action} />);
+    renderWithToaster(<DeleteAccountForm action={action} />);
 
     await userEvent.type(screen.getByLabelText("Your password"), "secret");
     await userEvent.click(screen.getByRole("checkbox", { name: /deleted for good/ }));

@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { GROUP_AREA_MAX_LENGTH, GROUP_KINDS, GROUP_NAME_MAX_LENGTH } from "@/lib/groups/rules";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import type { NewGroupFormState } from "@/lib/groups/rules";
@@ -19,7 +20,7 @@ export function NewGroupForm({ action }: NewGroupFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
 
   return (
-    <form action={formAction} className="grid gap-5" aria-describedby={state ? "new-group-error" : undefined} noValidate>
+    <form action={formAction} className="grid gap-5" noValidate>
       <div className="grid gap-2">
         <label htmlFor="group-name" className={LABEL}>
           {copy.name}
@@ -74,11 +75,7 @@ export function NewGroupForm({ action }: NewGroupFormProps) {
         />
       </div>
 
-      {state && (
-        <p id="new-group-error" role="alert" className={ERROR_BOX}>
-          {state.error}
-        </p>
-      )}
+      <ActionToast state={state} />
 
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? copy.submitting : copy.submit}

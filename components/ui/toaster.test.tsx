@@ -136,4 +136,31 @@ describe("UrlToast", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Refunded.");
     expect(window.location.pathname + window.location.search).toBe("/admin/refunds?page=2");
   });
+
+  it("shows the message again when the same action lands on the same screen", () => {
+    window.history.replaceState(null, "", "/admin/payouts?notice=released");
+    const page = (
+      <Toaster>
+        <UrlToast kind="success" text="Released." param="notice" />
+      </Toaster>
+    );
+    const { rerender } = render(page);
+    window.history.replaceState(null, "", "/admin/payouts?notice=released");
+    rerender(
+      <Toaster>
+        <UrlToast kind="success" text="Released." param="notice" />
+      </Toaster>,
+    );
+    expect(screen.getAllByText("Released.", { selector: "li *" })).toHaveLength(2);
+  });
+
+  it("stays quiet when its parameter is already gone", () => {
+    window.history.replaceState(null, "", "/admin/payouts");
+    render(
+      <Toaster>
+        <UrlToast kind="success" text="Released." param="notice" />
+      </Toaster>,
+    );
+    expect(screen.queryByText("Released.", { selector: "li *" })).toBeNull();
+  });
 });

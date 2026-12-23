@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { reportEventAction, type ReportFormState } from "@/app/(app)/events/[eventId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { REPORT_COPY } from "@/lib/report-copy";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
@@ -55,11 +56,7 @@ export function ReportEventForm({ eventId, alreadyReported }: { eventId: string;
         <ActionButton type="submit" variant="quiet" disabled={pending} className="justify-self-start">
           {pending ? copy.sending : copy.send}
         </ActionButton>
-        {state.error ? (
-          <p role="alert" className="text-base font-medium text-clay">
-            {state.error}
-          </p>
-        ) : null}
+        <ActionToast state={state} />
       </form>
     </details>
   );

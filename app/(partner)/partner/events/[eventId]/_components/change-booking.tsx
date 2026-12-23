@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { ActionToast } from "@/components/ui/toaster";
 import type { ChangeBookingState } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
@@ -43,14 +43,14 @@ export function ChangeBooking({ bookingId, name, spots, canCancel, changeAction,
               {isChanging ? copy.saving : copy.saveSpots}
             </ActionButton>
           </div>
-          <FormStatus state={changed} />
+          <ActionToast state={changed} />
         </form>
         {canCancel ? (
           <form action={submitCancel} className="grid gap-2">
             <ActionButton type="submit" variant="quiet" disabled={isCancelling} aria-label={copy.cancelFor(name)} className="justify-self-start">
               {isCancelling ? copy.cancelling : copy.cancel}
             </ActionButton>
-            <FormStatus state={cancelled} />
+            <ActionToast state={cancelled} />
           </form>
         ) : null}
       </div>

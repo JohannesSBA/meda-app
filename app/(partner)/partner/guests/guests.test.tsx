@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { renderWithToaster, findToast } from "@/lib/test-toasts";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GuestBooking, GuestDetails } from "@/lib/organizations/guest-queries";
@@ -51,7 +52,7 @@ afterEach(() => {
 describe("the guest list", () => {
   it("shows each guest's visits, no-shows and payments, and opens them", async () => {
     load.loadWorkspaceGuests.mockResolvedValue(page([GUEST, { ...GUEST, id: "c2", contactId: "c2", name: null, phone: null, noShows: 0, paidSantim: 0 }]));
-    render(await list());
+    renderWithToaster(await list());
     const [first, second] = screen.getAllByRole("listitem");
     expect(first).toHaveTextContent(/Kebede Worku.*0911 234 567.*Dec 20, 2026.*3 bookings.*4 spots.*Paid.*300.*Checked in once.*2 no-shows/);
     expect(within(first).getByRole("link")).toHaveAttribute("href", "/partner/guests/c1");
@@ -61,7 +62,7 @@ describe("the guest list", () => {
 
   it("searches, and keeps the search while paging", async () => {
     load.loadWorkspaceGuests.mockResolvedValue(page([GUEST], 1, true));
-    render(await list({ q: "  kebede " }));
+    renderWithToaster(await list({ q: "  kebede " }));
     expect(load.loadWorkspaceGuests).toHaveBeenCalledWith({ organizationId: "o1", query: "kebede", page: 1, now: NOW });
     expect(screen.getByRole("searchbox", { name: "Find a guest by name or phone" })).toHaveValue("kebede");
     expect(screen.getByRole("link", { name: "Next page" })).toHaveAttribute("href", "/partner/guests?q=kebede&page=2");
@@ -70,21 +71,21 @@ describe("the guest list", () => {
 
   it("tells no guests from no matches and from a page past the end", async () => {
     load.loadWorkspaceGuests.mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([], 9));
-    const { unmount } = render(await list());
+    const { unmount } = renderWithToaster(await list());
     expect(screen.getByRole("heading", { name: "No guests yet" })).toBeInTheDocument();
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
     unmount();
-    const second = render(await list({ q: "zz" }));
+    const second = renderWithToaster(await list({ q: "zz" }));
     expect(screen.getByRole("heading", { name: "No guest matches “zz”" })).toBeInTheDocument();
     second.unmount();
-    render(await list({ page: "9" }));
+    renderWithToaster(await list({ page: "9" }));
     expect(screen.getByRole("link", { name: "Go to the first page" })).toHaveAttribute("href", "/partner/guests");
   });
 });
 
 describe("a guest's page", () => {
   it("shows every event they booked and what they paid", async () => {
-    render(
+    renderWithToaster(
       await open(GUEST, [
         BOOKING,
         { ...BOOKING, id: "b2", paidSantim: 30_000, method: "cash", checkedInAt: NOW },
@@ -105,18 +106,18 @@ describe("a guest's page", () => {
 
   it("edits the details from what is saved, and keeps what was typed when refused", async () => {
     editGuestAction.mockResolvedValue({ error: "Another of your guests has this phone number.", errors: {}, values: { name: "Kebede", phone: "0922", email: "", notes: "", spots: "" } });
-    render(await open(GUEST));
+    renderWithToaster(await open(GUEST));
     await userEvent.click(screen.getByText("Change details"));
     expect(screen.getByLabelText("Phone (optional)")).toHaveValue("0911 234 567");
     await userEvent.click(screen.getByRole("button", { name: "Save details" }));
     expect(editGuestAction).toHaveBeenCalledWith("c1", null, expect.any(FormData));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Another of your guests");
+    expect(await findToast("Another of your guests")).toBeInTheDocument();
     expect(screen.getByLabelText("Phone (optional)")).toHaveValue("0922");
   });
 
   it("erases only after a second, named step", async () => {
     eraseGuestAction.mockResolvedValue(null);
-    render(await open(GUEST));
+    renderWithToaster(await open(GUEST));
     await userEvent.click(screen.getByText("Erase their details"));
     expect(screen.getByText(/erased for good/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Erase Kebede Worku's details" }));
@@ -124,18 +125,18 @@ describe("a guest's page", () => {
   });
 
   it("offers no changes for a guest with an account, or one already erased", async () => {
-    const { unmount } = render(await open({ ...GUEST, id: "u1", contactId: null, name: null, contact: null }));
+    const { unmount } = renderWithToaster(await open({ ...GUEST, id: "u1", contactId: null, name: null, contact: null }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Guest without a name");
     expect(screen.getByText(/their own Meda account/)).toBeInTheDocument();
     expect(screen.queryByText("Change details")).not.toBeInTheDocument();
     unmount();
-    render(await open({ ...GUEST, name: null, phone: null, contact: { id: "c1", name: null, phone: null, email: null, notes: null } }));
+    renderWithToaster(await open({ ...GUEST, name: null, phone: null, contact: { id: "c1", name: null, phone: null, email: null, notes: null } }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Details erased");
     expect(screen.queryByText("Erase their details")).not.toBeInTheDocument();
   });
 
   it("is not found for someone who never booked, and leads back from past the last page", async () => {
-    render(await open(GUEST, [], { page: "4" }));
+    renderWithToaster(await open(GUEST, [], { page: "4" }));
     expect(screen.getByRole("link", { name: "Go to the first page" })).toHaveAttribute("href", "/partner/guests/c1");
     load.loadWorkspaceGuest.mockResolvedValue(null);
     await expect(GuestScreen({ params: Promise.resolve({ guestId: "x" }), searchParams: Promise.resolve({}) })).rejects.toThrow("not found");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { ActionToast } from "@/components/ui/toaster";
 import type { TeamFormState } from "@/app/(partner)/partner/settings/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
@@ -37,7 +37,7 @@ export function InviteStaffForm({ action }: InviteStaffFormProps) {
           {copy.emailHint}
         </p>
       </div>
-      <FormStatus state={state} errorId="staff-email-error" />
+      <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? copy.inviting : copy.invite}
       </ActionButton>

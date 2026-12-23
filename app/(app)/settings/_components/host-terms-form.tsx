@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { ActionToast } from "@/components/ui/toaster";
 import { ActionButton } from "@/components/ui/action-button";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
@@ -13,10 +13,10 @@ export function HostTermsForm({ action }: { action: (previous: SettingsFormState
   const [state, formAction, isPending] = useActionState(action, null);
   return (
     <form action={formAction} className="grid gap-3">
-      <ActionButton type="submit" disabled={isPending} className="justify-self-start" aria-describedby={state && "error" in state ? "host-terms-error" : undefined}>
+      <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.accept}
       </ActionButton>
-      <FormStatus state={state} errorId="host-terms-error" />
+      <ActionToast state={state} />
     </form>
   );
 }

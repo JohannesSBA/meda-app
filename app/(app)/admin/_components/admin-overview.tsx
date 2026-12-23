@@ -19,6 +19,7 @@ import { formatShortDate, formatTime } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { ADMIN_ROUTES, eventPath } from "@/lib/routes";
+import { UrlToast } from "@/components/ui/toaster";
 
 type Copy = (typeof ADMIN_COPY)[Locale];
 
@@ -265,14 +266,7 @@ export async function AdminOverview({ searchParams }: { searchParams: Promise<Re
         </ActionButton>
       </form>
 
-      {notice ? (
-        <p
-          role={ADMIN_DONE_NOTICES.has(notice) ? "status" : "alert"}
-          className={`rounded-md border px-4 py-3 text-base ${ADMIN_DONE_NOTICES.has(notice) ? "border-rule bg-paper" : "border-clay/40 bg-clay/8 text-clay"}`}
-        >
-          {copy.notices[notice]}
-        </p>
-      ) : null}
+      {notice ? <UrlToast kind={ADMIN_DONE_NOTICES.has(notice) ? "success" : "error"} text={copy.notices[notice]} param="notice" /> : null}
 
       {accounts.length > 0 || passwordAsked ? <ConfirmPasswordForm needed={passwordNeeded} asked={passwordAsked} minutes={RECENT_PASSWORD_MINUTES} hasNotice={notice !== null} /> : null}
 

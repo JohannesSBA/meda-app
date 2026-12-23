@@ -10,6 +10,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { parseReportNotice, REPORT_COPY } from "@/lib/report-copy";
 import { loadReportedEvents } from "@/lib/reports/service";
 import { ADMIN_ROUTES, eventPath } from "@/lib/routes";
+import { UrlToast } from "@/components/ui/toaster";
 
 const LINK =
   "rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -28,11 +29,7 @@ export async function ReportsList({ searchParams }: { searchParams: Promise<Reco
 
   return (
     <section aria-label={admin.title} className="grid gap-5">
-      {notice ? (
-        <p role="status" className="rounded-md border border-rule bg-paper px-4 py-3 text-base">
-          {admin.notices[notice]}
-        </p>
-      ) : null}
+      {notice ? <UrlToast kind="success" text={admin.notices[notice]} param="notice" /> : null}
 
       {reported.length === 0 ? (
         <p className="max-w-prose border-t border-rule pt-6 text-base text-muted">{admin.empty}</p>

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import type { ManageNotice } from "@/app/(app)/events/[eventId]/manage/actions";
 import { ScopeChoice } from "@/app/(partner)/partner/events/_components/scope-choice";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import { SERIES_COPY } from "@/lib/series-copy";
@@ -28,11 +29,7 @@ export function CancelEventForm({ action, inSeries }: { action: (previous: Manag
       <ActionButton type="submit" disabled={pending} className="justify-self-start">
         {pending ? copy.cancelling : copy.cancelButton}
       </ActionButton>
-      {state.tone === "error" && state.message ? (
-        <p role="alert" className="text-base font-medium text-clay">
-          {state.message}
-        </p>
-      ) : null}
+      <ActionToast state={state} />
     </form>
   );
 }

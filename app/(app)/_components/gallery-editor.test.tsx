@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithToaster, findToast } from "@/lib/test-toasts";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { GalleryFormState } from "@/app/(app)/_actions/pictures";
@@ -16,7 +17,7 @@ const pictures = [
 
 function renderEditor(overrides: Partial<Parameters<typeof GalleryEditor>[0]> = {}) {
   const actions = { uploadAction: vi.fn<Action>(), removeAction: vi.fn<Action>(), coverAction: vi.fn<Action>() };
-  render(<GalleryEditor pictures={pictures} enabled hint="Up to 6 pictures." resize={async () => small} {...actions} {...overrides} />);
+  renderWithToaster(<GalleryEditor pictures={pictures} enabled hint="Up to 6 pictures." resize={async () => small} {...actions} {...overrides} />);
   return actions;
 }
 
@@ -31,7 +32,7 @@ describe("GalleryEditor", () => {
     await waitFor(() => expect(uploadAction).toHaveBeenCalledOnce());
     expect(resize).toHaveBeenCalledWith(photo);
     expect(await (uploadAction.mock.calls[0][1].get("picture") as Blob).text()).toBe("small");
-    expect(await screen.findByText("Picture added.")).toBeInTheDocument();
+    expect(await findToast("Picture added.")).toBeInTheDocument();
   });
 
   it("marks the cover and offers to make any other picture the cover", async () => {
@@ -43,7 +44,7 @@ describe("GalleryEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Make picture 2 the cover" }));
 
     expect(coverAction.mock.calls[0][1].get("pictureId")).toBe("p2");
-    expect(await screen.findByText("Cover changed.")).toBeInTheDocument();
+    expect(await findToast("Cover changed.")).toBeInTheDocument();
   });
 
   it("removes the picture asked for and shows the server's refusal", async () => {
@@ -53,7 +54,7 @@ describe("GalleryEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remove picture 1" }));
 
     expect(removeAction.mock.calls[0][1].get("pictureId")).toBe("p1");
-    expect(await screen.findByRole("alert")).toHaveTextContent("already gone");
+    expect(await findToast("already gone")).toBeInTheDocument();
   });
 
   it("explains a file the browser can't read, without uploading", async () => {
@@ -67,20 +68,20 @@ describe("GalleryEditor", () => {
 
     await userEvent.upload(screen.getByLabelText("Add a picture"), photo);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't read that picture");
+    expect(await findToast("We couldn't read that picture")).toBeInTheDocument();
     expect(uploadAction).not.toHaveBeenCalled();
   });
 
   it(`stops offering uploads at ${GALLERY_MAX} pictures, and says when uploads are off`, () => {
     const full = Array.from({ length: GALLERY_MAX }, (_, index) => ({ id: `p${index}`, url: `https://pictures.example/${index}.webp`, isCover: index === 0 }));
-    const { unmount } = render(
+    const { unmount } = renderWithToaster(
       <GalleryEditor pictures={full} enabled hint="" uploadAction={vi.fn<Action>()} removeAction={vi.fn<Action>()} coverAction={vi.fn<Action>()} />,
     );
     expect(screen.queryByLabelText("Add a picture")).not.toBeInTheDocument();
     expect(screen.getByText(/gallery is full/)).toBeInTheDocument();
     unmount();
 
-    render(<GalleryEditor pictures={[]} enabled={false} hint="" uploadAction={vi.fn<Action>()} removeAction={vi.fn<Action>()} coverAction={vi.fn<Action>()} />);
+    renderWithToaster(<GalleryEditor pictures={[]} enabled={false} hint="" uploadAction={vi.fn<Action>()} removeAction={vi.fn<Action>()} coverAction={vi.fn<Action>()} />);
     expect(screen.queryByLabelText("Add a picture")).not.toBeInTheDocument();
     expect(screen.getByText(/aren't set up/)).toBeInTheDocument();
   });

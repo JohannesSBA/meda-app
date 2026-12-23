@@ -8,6 +8,7 @@ import { ScopeChoice } from "@/app/(partner)/partner/events/_components/scope-ch
 import { RepeatChoice } from "@/app/(partner)/partner/events/new/_components/repeat-choice";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { categoryName, EVENT_CATEGORIES, kindName } from "@/lib/events/categories";
 import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibility";
@@ -162,11 +163,8 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
 
   return (
     <form action={formAction} className="grid gap-8" noValidate>
-      {state ? (
-        <p role="alert" className="rounded-lg border border-clay px-4 py-3 text-base text-clay">
-          {state.formError ?? copy.errors.summary}
-        </p>
-      ) : null}
+      {/* What went wrong overall is a toast; each field's own error stays beside it (issue #102). */}
+      <ActionToast state={state} read={(result) => result && { kind: "error", text: result.formError ?? copy.errors.summary }} />
 
       {series ? <ScopeChoice id="edit" legend={SERIES_COPY[locale].change.editLegend} hints={SERIES_COPY[locale].change.editHints} chosen={scope} onChoose={setScope} /> : null}
 

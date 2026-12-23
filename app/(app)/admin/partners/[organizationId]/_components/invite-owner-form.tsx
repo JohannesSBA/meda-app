@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { ADMIN_PARTNERS_COPY } from "@/lib/admin-partners-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { PARTNER_LIMITS, type PartnerFormState } from "@/lib/organizations/partner-form";
@@ -17,7 +18,8 @@ type InviteOwnerFormProps = {
 export function InviteOwnerForm({ action, invitedEmail }: InviteOwnerFormProps) {
   const copy = ADMIN_PARTNERS_COPY[useLocale()];
   const [state, formAction, isPending] = useActionState(action, null);
-  const error = state ? (state.errors.email ? copy.fieldErrors[state.errors.email] : copy.formErrors[state.formError]) : null;
+  // A problem with the address stays beside the field; anything else is a toast (issue #102).
+  const error = state?.errors.email ? copy.fieldErrors[state.errors.email] : null;
   const hasHint = invitedEmail !== undefined;
   return (
     <form action={formAction} className="grid max-w-2xl gap-2" noValidate>
@@ -45,6 +47,7 @@ export function InviteOwnerForm({ action, invitedEmail }: InviteOwnerFormProps) 
           {error}
         </p>
       ) : null}
+      <ActionToast state={state} read={(result) => (result && !result.errors.email ? { kind: "error", text: copy.formErrors[result.formError] } : null)} />
       {hasHint ? (
         <p id="owner-email-hint" className="text-sm text-muted">
           {copy.owner.resendHint}

@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { ActionToast } from "@/components/ui/toaster";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { NAME_MAX_LENGTH } from "@/lib/auth/forms";
@@ -40,7 +40,7 @@ export function NameForm({ name, action }: NameFormProps) {
           {copy.hint}
         </p>
       </div>
-      <FormStatus state={state} errorId="settings-name-error" />
+      <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.submit}
       </ActionButton>

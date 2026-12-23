@@ -2,8 +2,9 @@
 
 import { startTransition, useActionState, useState } from "react";
 import type { PayoutFormState } from "@/app/(app)/settings/actions";
-import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { ChapaBank } from "@/lib/payments/chapa";
 import { ACCOUNT_NAME_MAX } from "@/lib/payouts/rules";
@@ -90,15 +91,7 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
           {copy.passwordHint}
         </p>
       </div>
-      {state && "error" in state ? (
-        <p role="alert" className={ERROR_BOX}>
-          {state.error}
-        </p>
-      ) : (
-        <p aria-live="polite" className="text-base empty:hidden">
-          {state?.notice}
-        </p>
-      )}
+      <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.submit}
       </ActionButton>

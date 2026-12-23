@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { changePartnerAction, editPartnerAction, inviteOwnerAction } from "@/app/(app)/admin/partners/actions";
 import { DealStatus } from "@/app/(app)/admin/partners/_components/deal-status";
 import { PartnerForm } from "@/app/(app)/admin/partners/_components/partner-form";
-import { LINK, NOTICE } from "@/app/(app)/admin/partners/_components/styles";
+import { LINK } from "@/app/(app)/admin/partners/_components/styles";
 import { InviteOwnerForm } from "@/app/(app)/admin/partners/[organizationId]/_components/invite-owner-form";
 import { ActionButton } from "@/components/ui/action-button";
 import { isAdmin } from "@/lib/admin/access";
@@ -18,6 +18,7 @@ import { nextPaidUntil } from "@/lib/organizations/rules";
 import { loadPartner } from "@/lib/organizations/service";
 import { ADMIN_ROUTES } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
+import { UrlToast } from "@/components/ui/toaster";
 
 type Copy = (typeof ADMIN_PARTNERS_COPY)[Locale];
 type SectionProps = { partner: Partner; copy: Copy; locale: Locale; now: Date };
@@ -124,11 +125,7 @@ export async function PartnerDetails({ params, searchParams }: PageProps<"/admin
           {copy.back}
         </Link>
         <h1 className="font-title text-4xl break-words md:text-5xl">{partner.name}</h1>
-        {notice ? (
-          <p role="status" className={NOTICE}>
-            {copy.notices[notice]}
-          </p>
-        ) : null}
+        {notice ? <UrlToast kind="success" text={copy.notices[notice]} param="notice" /> : null}
       </div>
       <DealSection partner={partner} copy={copy} locale={locale} now={now} />
       <OwnerSection partner={partner} copy={copy} locale={locale} now={now} />

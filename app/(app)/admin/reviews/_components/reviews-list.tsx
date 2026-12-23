@@ -10,6 +10,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { parseReviewNotice, REVIEW_COPY } from "@/lib/review-copy";
 import { loadEventsInReview } from "@/lib/review/service";
 import { ADMIN_ROUTES, eventPath } from "@/lib/routes";
+import { UrlToast } from "@/components/ui/toaster";
 
 const LINK =
   "rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -27,11 +28,7 @@ export async function ReviewsList({ searchParams }: { searchParams: Promise<Reco
 
   return (
     <section aria-label={copy.title} className="grid gap-5">
-      {notice ? (
-        <p role="status" className="rounded-md border border-rule bg-paper px-4 py-3 text-base">
-          {copy.notices[notice]}
-        </p>
-      ) : null}
+      {notice ? <UrlToast kind="success" text={copy.notices[notice]} param="notice" /> : null}
 
       {held.length === 0 ? (
         <p className="max-w-prose border-t border-rule pt-6 text-base text-muted">{copy.empty}</p>

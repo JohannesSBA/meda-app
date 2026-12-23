@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { renderWithToaster, findToast } from "@/lib/test-toasts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { events, payments, users } from "@/lib/db/schema";
@@ -34,7 +35,7 @@ vi.mock("@/app/(app)/admin/refunds/actions", () => ({
 const { RefundsList } = await import("@/app/(app)/admin/refunds/_components/refunds-list");
 
 async function show(params: Record<string, string> = {}) {
-  render(await RefundsList({ searchParams: Promise.resolve(params) }));
+  renderWithToaster(await RefundsList({ searchParams: Promise.resolve(params) }));
 }
 
 beforeAll(async () => {
@@ -147,11 +148,14 @@ describe("RefundsList", () => {
   });
 
   it("says what the last action did, ignoring notices it doesn't know", async () => {
+    window.history.replaceState(null, "", "/admin/refunds?notice=chapa-refused");
     await show({ notice: "chapa-refused" });
-    expect(screen.getByRole("status")).toHaveTextContent("Chapa refused that refund.");
+    expect(await findToast("Chapa refused that refund.")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
     document.body.innerHTML = "";
+    window.history.replaceState(null, "", "/admin/refunds?notice=%3Cb%3Ehi%3C%2Fb%3E");
     await show({ notice: "<b>hi</b>" });
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 
   it("says nothing is owed when the list is empty", async () => {
@@ -174,9 +178,9 @@ describe("RefundsList", () => {
     hasRecentPassword.mockResolvedValue(false);
     await show();
     expect(screen.getByLabelText("Your password")).toHaveAttribute("autocomplete", "current-password");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/^Nothing was done yet\./)).toBeNull();
     document.body.innerHTML = "";
     await show({ notice: "password" });
-    expect(screen.getByRole("alert")).toHaveTextContent("Nothing was done yet.");
+    expect(screen.getByText(/^Nothing was done yet\./)).toBeInTheDocument();
   });
 });

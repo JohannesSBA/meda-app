@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { CODE_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type AuthFormState } from "@/lib/auth/forms";
@@ -21,7 +22,7 @@ export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = 
   const fields = AUTH_COPY[useLocale()].fields;
 
   return (
-    <form action={formAction} className="grid gap-5" aria-describedby={state ? "code-error" : undefined} noValidate>
+    <form action={formAction} className="grid gap-5" noValidate>
       <div className="grid gap-2">
         <label htmlFor="code" className={LABEL}>
           {fields.code}
@@ -61,11 +62,7 @@ export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = 
         </div>
       )}
 
-      {state && (
-        <p id="code-error" role="alert" className={ERROR_BOX}>
-          {state.error}
-        </p>
-      )}
+      <ActionToast state={state} />
 
       <ActionButton type="submit" disabled={isPending} className="w-full">
         {isPending ? pendingLabel : submitLabel}
