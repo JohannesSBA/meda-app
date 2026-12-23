@@ -2,8 +2,10 @@
 
 import { notFound, redirect } from "next/navigation";
 import type { AdminNotice } from "@/lib/admin-copy";
+import { PASSWORD_NEEDED } from "@/lib/admin-password-copy";
 import { isAdmin } from "@/lib/admin/access";
 import { banAccount, deleteAccountAsAdmin, deleteEventAsAdmin, startViewingAs, unbanAccount } from "@/lib/admin/service";
+import { hasRecentPassword } from "@/lib/auth/recent-password";
 import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { changeHostSelling, parseHostSellingChange, type HostSellingChange } from "@/lib/hosts/service";
@@ -22,11 +24,16 @@ function field(formData: FormData, name: string): string {
 }
 
 /** Back to the search the admin was on, with what happened. */
-function showNotice(formData: FormData, notice: AdminNotice): never {
+function showNotice(formData: FormData, notice: AdminNotice | typeof PASSWORD_NEEDED): never {
   const params = new URLSearchParams({ notice });
   const query = field(formData, "q").trim().slice(0, 100);
   if (query) params.set("q", query);
   redirect(`${ADMIN_ROUTES.home}?${params}`);
+}
+
+/** Stops here, with nothing done, unless the admin typed their password recently (MED-45). */
+async function requireRecentPassword(formData: FormData): Promise<void> {
+  if (!(await hasRecentPassword(new Date()))) showNotice(formData, PASSWORD_NEEDED);
 }
 
 /** Bans an account (issue #80). Admins only. */
@@ -54,6 +61,7 @@ export const deleteAccountAction = withErrorReporting(
   (formData: FormData) => ({ operation: "admin.delete_account_action", details: { target: formData.get("userId") } }),
   async (formData: FormData): Promise<void> => {
     const adminId = await requireAdminId();
+    await requireRecentPassword(formData);
     const result = await deleteAccountAsAdmin({
       adminId,
       userId: field(formData, "userId"),
@@ -89,6 +97,7 @@ export const viewAsAction = withErrorReporting(
   (formData: FormData) => ({ operation: "admin.view_as_action", details: { target: formData.get("userId") } }),
   async (formData: FormData): Promise<void> => {
     const adminId = await requireAdminId();
+    await requireRecentPassword(formData);
     const result = await startViewingAs({ adminId, userId: field(formData, "userId"), now: new Date() });
     if (!result.ok) showNotice(formData, result.reason);
     redirect(SIGNED_IN_ROUTES.dashboard);
@@ -109,6 +118,8 @@ export const changeHostSellingAction = withErrorReporting(
     const adminId = await requireAdminId();
     const change = parseHostSellingChange(formData.get("change"));
     if (!change) showNotice(formData, "unchanged");
+    // From then on the money leaves Meda at each sale, so it needs the password like a payout does.
+    if (change === "approve-split") await requireRecentPassword(formData);
     if (field(formData, "userId") === adminId) showNotice(formData, "self");
     if (await isAdmin(field(formData, "userId"))) showNotice(formData, "admin");
     const result = await changeHostSelling({ adminId, userId: field(formData, "userId"), change, subaccountId: field(formData, "subaccountId") || null, now: new Date() });

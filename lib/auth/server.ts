@@ -46,7 +46,8 @@ export async function getSignedInSession(): Promise<SignedInSession | null> {
   if (!found) return null;
   // Banning ends a person's sessions. This also stops one that began in the same moment.
   if (await isBanned(getDb(), found.user.id)) return null;
-  return { user: found.user, impersonatedBy: found.session.impersonatedBy ?? null };
+  const { id, impersonatedBy, passwordConfirmedAt, createdAt } = found.session;
+  return { id, user: found.user, impersonatedBy: impersonatedBy ?? null, passwordTypedAt: passwordConfirmedAt ?? createdAt };
 }
 
 /**

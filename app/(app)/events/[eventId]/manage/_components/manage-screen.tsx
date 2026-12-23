@@ -74,7 +74,7 @@ export async function ManageScreen({
 
   const { event, attendees, spotsTaken, paymentsWithoutBooking, series } = view;
   const owner: PictureOwner = { kind: "event", id: event.id };
-  const [locale, money, pictures, canRepeat] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id }), loadPictures(owner), featureEnabled("recurring_events")]);
+  const [locale, money, pictures, canRepeat] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner), featureEnabled("recurring_events")]);
   /** How the series goes on from this date, when the later ones can change with it (MED-54). */
   const followed = series && event.seriesDate && !isLeftOver(series, event.seriesDate) ? patternFrom(series, event.seriesDate) : null;
   const copy = MANAGE_COPY[locale];

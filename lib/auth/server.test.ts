@@ -70,10 +70,18 @@ describe("getSignedInUser", () => {
 
 describe("getSignedInSession", () => {
   it("says which admin is viewing Meda as the person (issue #80)", async () => {
-    getSession.mockResolvedValue({ session: { impersonatedBy: "admin-1" }, user });
-    await expect(getSignedInSession()).resolves.toEqual({ user, impersonatedBy: "admin-1" });
-    getSession.mockResolvedValue({ session: {}, user });
-    await expect(getSignedInSession()).resolves.toEqual({ user, impersonatedBy: null });
+    const signedInAt = new Date("2026-12-23T08:00:00Z");
+    getSession.mockResolvedValue({ session: { id: "s-1", createdAt: signedInAt, impersonatedBy: "admin-1" }, user });
+    await expect(getSignedInSession()).resolves.toEqual({ id: "s-1", user, impersonatedBy: "admin-1", passwordTypedAt: signedInAt });
+    getSession.mockResolvedValue({ session: { id: "s-1", createdAt: signedInAt }, user });
+    await expect(getSignedInSession()).resolves.toMatchObject({ user, impersonatedBy: null });
+  });
+
+  it("says when the password was last typed: at sign-in, or confirmed since (MED-45)", async () => {
+    const signedInAt = new Date("2026-12-23T08:00:00Z");
+    const confirmedAt = new Date("2026-12-23T09:00:00Z");
+    getSession.mockResolvedValue({ session: { id: "s-1", createdAt: signedInAt, passwordConfirmedAt: confirmedAt }, user });
+    await expect(getSignedInSession()).resolves.toMatchObject({ passwordTypedAt: confirmedAt });
   });
 });
 

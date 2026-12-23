@@ -14,6 +14,10 @@ function sendToSignIn({ nextUrl }: NextRequest): NextResponse {
 export default async function proxy(request: NextRequest) {
   const { response: session, headers } = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
   const response = session ? NextResponse.next() : sendToSignIn(request);
+  // A link loaded in the background may still carry the session an admin's "View as" or a new password
+  // just ended. Clearing the cookie in that late answer would sign out the session that replaced it.
+  const isBackground = request.headers.get("sec-fetch-dest") === "empty";
+  if (!session && isBackground) return response;
   for (const cookie of headers.getSetCookie()) response.headers.append("set-cookie", cookie);
   return response;
 }

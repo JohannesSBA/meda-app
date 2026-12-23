@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { signOut } from "@/lib/auth/account-settings";
 import { isAttemptAllowed } from "@/lib/auth/attempts";
 import { callAuth, type AuthCall } from "@/lib/auth/call";
+import { tellAboutAccountChange } from "@/lib/auth/change-emails";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { isExpectedAuthError, messageForAuthError, parseCode, parseEmailOnly, parseResetPassword, parseSignIn, parseSignUp, TOO_MANY_TRIES, type AuthFormState } from "@/lib/auth/forms";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
@@ -155,6 +156,7 @@ export const resetPasswordAction = withErrorReporting(
     const reset = await callAuth(getAuth().api.resetPasswordEmailOTP({ body: { email, ...parsed.input } }));
     if (!reset.ok) return { error: await explain("reset_password", reset, locale), values: {} };
 
+    await tellAboutAccountChange({ email }, "password");
     await forgetPendingEmail("reset-password");
     redirect(PASSWORD_CHANGED_PATH);
   },

@@ -6,10 +6,11 @@ import { acceptHostTermsAction, addPayoutAccountAction, changePasswordAction, de
 import { HostTermsForm } from "@/app/(app)/settings/_components/host-terms-form";
 import { loadHostTermsAcceptedAt } from "@/lib/hosts/service";
 import { HOST_TERMS_ANCHOR } from "@/lib/hosts/terms";
-import { formatShortDate } from "@/lib/format";
+import { formatShortDate, formatTime } from "@/lib/format";
 import { legalPath } from "@/lib/routes";
 import { PayoutAccountForm } from "@/app/(app)/settings/_components/payout-account-form";
 import { loadPayoutSettings, type PayoutSettings } from "@/lib/payouts/service";
+import { bankHoldUntil } from "@/lib/payouts/release";
 import { formatFeePercent } from "@/lib/payouts/rules";
 import type { Locale } from "@/lib/i18n/locales";
 import { DeleteAccountForm } from "@/app/(app)/settings/_components/delete-account-form";
@@ -34,6 +35,8 @@ export function Section({ id, title, children }: { id: string; title: string; ch
 function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Locale }) {
   const copy = SETTINGS_COPY[locale].payouts;
   if (!settings.paymentsOn) return <p className="text-base text-muted">{copy.off}</p>;
+  const holdUntil = bankHoldUntil(settings.account?.replacedAt ?? null);
+  const now = new Date();
   const form = settings.banks ? (
     <FeatureGate feature="chapa_payments" fallback={<p className="text-base text-muted">{copy.off}</p>}><PayoutAccountForm banks={settings.banks} action={addPayoutAccountAction} /></FeatureGate>
   ) : (
@@ -50,6 +53,7 @@ function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Local
             <p className="text-lg font-medium">{copy.current(settings.account.bankName, settings.account.accountLast4)}</p>
             <p className="text-base text-muted">{copy.currentName(settings.account.accountName)}</p>
           </div>
+          {holdUntil && now < holdUntil ? <p className="text-base">{copy.onHold(`${formatShortDate(holdUntil.toISOString(), locale)}, ${formatTime(holdUntil.toISOString(), locale)}`)}</p> : null}
           <p className="text-base">{settings.account.splitApprovedAt ? copy.approved : copy.held}</p>
           <details className="group grid gap-4">
             <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.change}</summary>

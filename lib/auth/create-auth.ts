@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
@@ -53,7 +53,10 @@ export function createAuth({ db, config, sendCode, runAfterResponse }: AuthDeps)
       expiresIn: SESSION_SECONDS,
       // Someone who keeps using Meda stays signed in: proxy.ts renews the session once a day.
       updateAge: DAY_SECONDS,
-      additionalFields: { impersonatedBy: { type: "string", required: false, input: false } },
+      additionalFields: {
+        impersonatedBy: { type: "string", required: false, input: false },
+        passwordConfirmedAt: { type: "date", required: false, input: false },
+      },
     },
     advanced: {
       cookiePrefix: COOKIE_PREFIX,
@@ -93,9 +96,19 @@ export function createAuth({ db, config, sendCode, runAfterResponse }: AuthDeps)
       }),
       viewAs(),
       // Last: writes the cookies the calls above set, in Server Actions.
-      nextCookies(),
+      cookiesExceptWhenReading(),
     ],
   });
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/**
+ * `nextCookies`, except for reading a session: that renews or clears its cookie, and only proxy.ts can
+ * tell when that is safe. It takes those cookies from the answer.
+ */
+function cookiesExceptWhenReading() {
+  const plugin = nextCookies();
+  const after = plugin.hooks.after.map((hook) => ({ ...hook, matcher: ({ path }: { path?: string }) => path !== "/get-session" }));
+  return { ...plugin, hooks: { ...plugin.hooks, after } } satisfies BetterAuthPlugin;
+}
