@@ -106,8 +106,7 @@ test("stops guessing at one account, except for a browser its owner signed in fr
 
   await ownPage.goto("/auth/sign-in");
   await signIn(ownPage, person.email);
-  // Which page doesn't matter here: links loaded ahead before the cookie went can have set one to return to.
-  await expect(ownPage).toHaveURL((url) => !url.pathname.startsWith("/auth"));
+  await expect(ownPage).toHaveURL(/\/dashboard$/);
   await ownPhone.close();
 });
 
