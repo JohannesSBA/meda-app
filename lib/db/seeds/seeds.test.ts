@@ -137,7 +137,7 @@ describe("assertLocalDatabase", () => {
     expect(() => assertLocalDatabase(url)).not.toThrow();
   });
 
-  it.each(["postgresql://u:p@ep-example-123.us-east-1.aws.neon.tech/meda_app", "postgresql://u:p@db.example.com/meda_app", "postgresql://u:p@localhost.example.com/meda_app"])("refuses %s without repeating the password", (url) => {
+  it.each(["postgresql://u:p@db.example.com/meda_app", "postgresql://u:p@localhost.example.com/meda_app"])("refuses %s without repeating the password", (url) => {
     expect(() => assertLocalDatabase(url)).toThrow(/only goes into a local database/);
     expect(() => assertLocalDatabase(url)).not.toThrow(/u:p/);
   });

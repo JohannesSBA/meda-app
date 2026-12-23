@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceEvent } from "@/lib/organizations/workspace-queries";
 
 const requireWorkspace = vi.fn();
-const load = { loadCalendar: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceBookings: vi.fn() };
+const load = { loadCalendar: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceSeries: vi.fn(), loadWorkspaceBookings: vi.fn() };
 const pathname = vi.fn(() => "/partner");
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, ...load }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -34,6 +34,7 @@ const EVENT: WorkspaceEvent = {
   salesPausedAt: null,
   reviewHeldAt: null,
   visibility: "private",
+  seriesId: null,
   spotsTaken: 4,
 };
 const params = (values: Record<string, string> = {}) => ({ searchParams: Promise.resolve(values) });
@@ -89,6 +90,27 @@ describe("the lists", () => {
     expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ when: { day: "2026-12-25" } }));
     expect(screen.getByText("Nothing on this day")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All events" })).toHaveAttribute("href", "/partner/events");
+  });
+
+  it("shows one series' dates with its pattern, and keeps to it while switching and paging (MED-53)", async () => {
+    load.loadWorkspaceSeries.mockResolvedValue({ id: "s1", title: "Weeknight 5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2, 4], monthWeek: null, startsOn: "2026-12-22", endsOn: null, maxDates: 30 });
+    load.loadWorkspaceEvents.mockResolvedValue(page([{ ...EVENT, seriesId: "s1" }], 1, true));
+    render(await EventsList(params({ series: "s1" })));
+    expect(load.loadWorkspaceSeries).toHaveBeenCalledWith({ organizationId: "o1", seriesId: "s1" });
+    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ when: { view: "upcoming", seriesId: "s1" } }));
+    expect(screen.getByRole("heading", { name: "Weeknight 5-a-side" })).toBeInTheDocument();
+    expect(screen.getByText("Every Tuesday and Thursday, 30 dates")).toBeInTheDocument();
+    expect(screen.getByText(/· Repeats$/)).toBeInTheDocument();
+    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(links).toEqual(expect.arrayContaining(["/partner/events?view=past&series=s1", "/partner/events?series=s1&page=2", "/partner/events"]));
+  });
+
+  it("shows every event when the series isn't the partner's", async () => {
+    load.loadWorkspaceSeries.mockResolvedValue(null);
+    load.loadWorkspaceEvents.mockResolvedValue(page([EVENT]));
+    render(await EventsList(params({ series: "someone-elses" })));
+    expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ when: { view: "upcoming", seriesId: undefined } }));
+    expect(screen.queryByText(/Repeats/)).not.toBeInTheDocument();
   });
 
   it("shows who booked, and counts a lapsed hold as cancelled", async () => {

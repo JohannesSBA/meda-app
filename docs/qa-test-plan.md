@@ -204,6 +204,15 @@ As the partner's owner and staff:
 - [ ] Change a hand-added guest's details. Another guest's phone number is refused. A guest with a Meda account has no "Change details".
 - [ ] "Erase their details" asks first. After it the guest reads "Details erased" on Guests and "Guest without a name" on the event, their bookings and payments still count, and booking the same phone number again makes a new guest.
 
+Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
+
+- [ ] Add an event with "Repeats" set to "On days of the week", Tuesday and Thursday. It opens the first date, which says "Every Tuesday and Thursday", and the calendar shows both days for 12 weeks.
+- [ ] "See all its dates" lists only that series. Each date can be booked, changed and cancelled without touching the others.
+- [ ] "Once a month", last Saturday, ending on a day: no date falls after that day. "After a number of dates" makes exactly that many, or as many as fit in 12 weeks.
+- [ ] No day picked, or a last day before the first date, is refused and keeps every choice.
+- [ ] Sold online by a partner Meda hasn't approved for split payouts, a long series is refused because its dates count together. Paid directly, it goes through.
+- [ ] With the flag off, "Repeats" is gone and dates already made still work. A regular account never sees it.
+
 ## 13. Everywhere
 
 | # | Try | Expect |

@@ -20,7 +20,7 @@ export const PICTURE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 /** The send() of an S3 client: swappable in tests. */
 type S3Send = Pick<S3Client, "send">;
 
-/** Neon object storage (S3-compatible), the store deployed apps use. */
+/** An S3-compatible bucket, the store deployed apps use. */
 export function s3PictureStore(config: Extract<PictureStorageConfig, { driver: "s3" }>, client?: S3Send): PictureStore {
   const s3: S3Send =
     client ??
@@ -28,7 +28,7 @@ export function s3PictureStore(config: Extract<PictureStorageConfig, { driver: "
       endpoint: config.endpoint,
       region: config.region,
       credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
-      // Neon's storage wants bucket names in the path and no checksums it doesn't ask for.
+      // S3-compatible storage often wants bucket names in the path and no checksums it doesn't ask for.
       forcePathStyle: true,
       requestChecksumCalculation: "WHEN_REQUIRED",
       responseChecksumValidation: "WHEN_REQUIRED",

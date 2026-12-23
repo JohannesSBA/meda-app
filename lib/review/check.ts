@@ -12,21 +12,28 @@ import { editFlags, listingFlags, readReviewPolicy, type ReviewFlag, type Review
  * that tripped now, so the caller can alert the owner after the commit.
  */
 
-async function hold(tx: Database, { eventId, hostId, flags, now }: { eventId: string; hostId: string; flags: ReviewFlag[]; now: Date }): Promise<ReviewFlag[]> {
+async function hold(tx: Database, { eventIds, hostId, flags, now }: { eventIds: string[]; hostId: string; flags: ReviewFlag[]; now: Date }): Promise<ReviewFlag[]> {
   if (flags.length === 0) return [];
-  const started = await holdForReview(tx, { eventId, flags, now });
-  if (started) await notify(tx, { userId: hostId, kind: "event_in_review", eventId });
+  const started: string[] = [];
+  for (const eventId of eventIds) {
+    if (await holdForReview(tx, { eventId, flags, now })) started.push(eventId);
+  }
+  if (started.length > 0) await notify(tx, { userId: hostId, kind: "event_in_review", eventId: started[0] });
   return flags;
 }
 
-/** For a new event. `priceSantim` is what it sells for on Meda: events that sell nothing there are never held. */
-export async function reviewNewEvent(
+/**
+ * For a new event, or every date of a new series (MED-53): they share their price and host, so one
+ * check covers them all, and the host hears about it once. `priceSantim` is what it sells for on Meda:
+ * events that sell nothing there are never held.
+ */
+export async function reviewNewEvents(
   tx: Database,
-  { eventId, hostId, priceSantim, now, policy = readReviewPolicy() }: { eventId: string; hostId: string; priceSantim: number; now: Date; policy?: ReviewPolicy },
+  { eventIds, hostId, priceSantim, now, policy = readReviewPolicy() }: { eventIds: string[]; hostId: string; priceSantim: number; now: Date; policy?: ReviewPolicy },
 ): Promise<ReviewFlag[]> {
   if (priceSantim <= 0) return [];
-  const facts = await loadListingFacts(tx, { hostId, exceptEventId: eventId, now, policy });
-  return hold(tx, { eventId, hostId, flags: listingFlags({ priceSantim, facts, now, policy }), now });
+  const facts = await loadListingFacts(tx, { hostId, exceptEventId: eventIds[0], now, policy });
+  return hold(tx, { eventIds, hostId, flags: listingFlags({ priceSantim, facts, now, policy }), now });
 }
 
 /** For a host's edit of `current` (the row before it) into `input`. Call under the event lock, with `input.payment` filled in. */
@@ -41,5 +48,5 @@ export async function reviewEventEdit(
     ? listingFlags({ priceSantim, facts: await loadListingFacts(tx, { hostId, exceptEventId: current.id, now, policy }), now, policy })
     : [];
   const flags = editFlags({ current: { ...current, priceSantim: onlinePriceSantim(current) }, next: { ...input, priceSantim }, paidGuests: await countPaidGuests(tx, current.id), listing });
-  return hold(tx, { eventId: current.id, hostId, flags, now });
+  return hold(tx, { eventIds: [current.id], hostId, flags, now });
 }

@@ -11,7 +11,7 @@ import { onlinePriceSantim } from "@/lib/events/payment";
 import type { EventVisibility } from "@/lib/events/visibility";
 import { logger, reportError, withErrorReporting } from "@/lib/errors";
 import { notifyOwner } from "@/lib/notify-owner";
-import { reviewNewEvent } from "@/lib/review/check";
+import { reviewNewEvents } from "@/lib/review/check";
 import type { ReviewFlag } from "@/lib/review/rules";
 import type { NewEventField, NewEventInput } from "@/lib/events/new-event";
 import { checkHostCanSell } from "@/lib/hosts/check";
@@ -30,6 +30,10 @@ import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
 import { contactsFor } from "@/lib/people/queries";
 import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
+import { readFeatureFlag } from "@/lib/feature-flags/queries";
+import { findSeries, insertSeries } from "@/lib/series/queries";
+import { seriesDates, type SeriesPattern } from "@/lib/series/rules";
+import { addisAbabaDate } from "@/lib/time";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
@@ -80,12 +84,14 @@ export const loadHostCard = cache(
 /** What publishing an event did: the new event's id, or why it was refused. */
 export type HostEventResult =
   /** `inReview` lists the red flags that sent it to an admin before it goes live (issue #86). */
-  | { ok: true; eventId: string; /** The partner it belongs to, if any. */ organizationId: string | null; inReview: ReviewFlag[] }
+  | { ok: true; /** Of a series, its first date. */ eventId: string; /** The partner it belongs to, if any. */ organizationId: string | null; inReview: ReviewFlag[] }
   | { ok: false; reason: "not-organizer" }
   /** The host's partner is paused by an admin, or has no owner to host it (MED-18). */
   | { ok: false; reason: "paused" | "no-owner" }
   /** A partner's form was sent by someone who isn't in the partner any more. */
   | { ok: false; reason: "not-partner" }
+  /** Recurring events are switched off (MED-53). */
+  | { ok: false; reason: "feature-disabled" }
   /** The host can't sell this paid event yet (issue #83): errors per form field. */
   | { ok: false; reason: "cannot-sell"; errors: Partial<Record<NewEventField, string>> };
 
@@ -94,10 +100,11 @@ export type HostEventResult =
  * organizers may schedule one, and every other member is notified (issue #34).
  *
  * When `host` belongs to a partner (MED-18), the event is the partner's: everyone in it manages it,
- * and its owner is the organizer, because they are paid and hold the payout account.
+ * and its owner is the organizer, because they are paid and hold the payout account. With `repeats`, `input`
+ * is the first date of a series, and every date of the next 12 weeks is published with it (MED-53).
  */
 export const hostEvent = withErrorReporting(
-  ({ host, group }: { host: { id: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; asPartner?: boolean; visibility?: EventVisibility; locale?: Locale }) => ({
+  ({ host, group }: { host: { id: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; asPartner?: boolean; visibility?: EventVisibility; repeats?: SeriesPattern; locale?: Locale }) => ({
     operation: "events.create",
     userId: host.id,
     details: group ? { groupId: group.id } : undefined,
@@ -109,6 +116,7 @@ export const hostEvent = withErrorReporting(
     group,
     asPartner = false,
     visibility = "private",
+    repeats,
     locale,
   }: {
     host: { id: string };
@@ -119,13 +127,16 @@ export const hostEvent = withErrorReporting(
     asPartner?: boolean;
     /** Who a partner's event is shown to (MED-19). Everyone else's events are public. */
     visibility?: EventVisibility;
+    /** Partners only. */
+    repeats?: SeriesPattern;
     locale?: Locale;
   }): Promise<HostEventResult> => {
     const result = await getDb().transaction(async (tx): Promise<HostEventResult> => {
       const workspace = await lockWorkspace(tx, host.id);
-      if (asPartner && !workspace) return { ok: false, reason: "not-partner" };
+      if ((asPartner || repeats) && !workspace) return { ok: false, reason: "not-partner" };
       if (workspace?.pausedAt) return { ok: false, reason: "paused" };
       if (workspace && !workspace.ownerId) return { ok: false, reason: "no-owner" };
+      if (repeats && !(await readFeatureFlag(tx, "recurring_events"))) return { ok: false, reason: "feature-disabled" };
       // Groups are for regular accounts, so a partner's event never belongs to one.
       if (workspace && group) return { ok: false, reason: "not-organizer" };
       const members = group ? await listMembers(tx, group.id) : [];
@@ -136,10 +147,15 @@ export const hostEvent = withErrorReporting(
       if (input.payment === "direct" && !workspace) return { ok: false, reason: "cannot-sell", errors: { payment: EVENT_FORM_COPY[locale ?? DEFAULT_LOCALE].errors.directPartnersOnly } };
       // Paid straight to the partner (MED-35), nothing is sold on Meda: no terms, bank account, cap or red flags.
       const priceSantim = onlinePriceSantim(input);
-      const errors = await checkHostCanSell(tx, { hostId: organizerId, actorId: host.id, input: { capacity: input.capacity, priceSantim }, now, locale });
+      const dates = repeats ? seriesDates(repeats, addisAbabaDate(now)) : [];
+      const errors = await checkHostCanSell(tx, { hostId: organizerId, actorId: host.id, input: { capacity: input.capacity, priceSantim }, dates: Math.max(dates.length, 1), now, locale });
       if (errors) return { ok: false, reason: "cannot-sell", errors };
-      const eventId = await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, visibility: workspace ? visibility : "public", input, group });
-      const inReview = await reviewNewEvent(tx, { eventId, hostId: organizerId, priceSantim, now });
+      const eventIds =
+        repeats && workspace
+          ? await insertSeries(tx, { organizationId: workspace.organizationId, organizerId, visibility, input, pattern: repeats, dates })
+          : [await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, visibility: workspace ? visibility : "public", input, group })];
+      const [eventId] = eventIds;
+      const inReview = await reviewNewEvents(tx, { eventIds, hostId: organizerId, priceSantim, now });
       for (const member of members) {
         if (member.userId !== host.id) await notify(tx, { userId: member.userId, kind: "group_game", eventId });
       }
@@ -168,8 +184,13 @@ export const loadManageView = withErrorReporting(
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
     if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
-    const [attendees, paymentsWithoutBooking] = await Promise.all([listAttendees(db, eventId), listPaymentsWithoutBooking(db, eventId)]);
-    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking };
+    const { organizationId, seriesId } = details.event;
+    const [attendees, paymentsWithoutBooking, series] = await Promise.all([
+      listAttendees(db, eventId),
+      listPaymentsWithoutBooking(db, eventId),
+      organizationId && seriesId ? findSeries(db, { organizationId, seriesId }) : null,
+    ]);
+    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking, series };
   },
 );
 

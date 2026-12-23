@@ -257,8 +257,15 @@
     {
       "idx": 36,
       "version": "7",
-      "when": 1797986417791,
-      "tag": "0036_bank_change_hold",
+      "when": 1797989389276,
+      "tag": "0036_recurring_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798049411425,
+      "tag": "0037_bank_change_hold",
       "breakpoints": true
     }
   ]

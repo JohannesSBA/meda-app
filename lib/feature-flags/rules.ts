@@ -1,11 +1,13 @@
 /** Registration is code-reviewed; operators only change persisted state. Every new flag starts off. */
-export const FEATURE_KEYS = ["feature_flags_demo", "chapa_payments", "partner_workspace"] as const;
+export const FEATURE_KEYS = ["feature_flags_demo", "chapa_payments", "partner_workspace", "recurring_events"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export const FEATURE_REGISTRY = {
   feature_flags_demo: { clientVisible: true },
   chapa_payments: { clientVisible: true },
   /** Only server components and actions ask about it, so browsers aren't told. */
   partner_workspace: { clientVisible: false },
+  /** Only the workspace's server components and actions ask about it. */
+  recurring_events: { clientVisible: false },
 } satisfies Record<FeatureKey, { clientVisible: boolean }>;
 export type ClientFlags = Partial<Record<FeatureKey, boolean>>;
 

@@ -55,6 +55,7 @@ const event_form_copy_en = {
       online: { label: "Online on Meda", hint: "Guests pay with Chapa when they book. Meda takes its fee and handles refunds." },
     } satisfies Record<EventPayment, { label: string; hint: string }>,
   },
+  spots: (count: number) => `${count} spots`,
   submit: "Publish event",
   submitting: "Publishing…",
   errors: {
@@ -84,6 +85,8 @@ const event_form_copy_en = {
       left > 0 ? `New hosts can sell up to ${cap} spots at a time. You have ${left} left, so lower the spots.` : `New hosts can sell up to ${cap} spots at a time, and yours are all on sale. The limit grows after each paid event that's paid out.`,
     overSalesCap: (left: string, cap: string) =>
       `New hosts can sell up to ${cap} at a time; ${left} is left. Lower the price or the spots. The limit grows after each paid event that's paid out.`,
+    seriesOverCap: (dates: number, cap: string) =>
+      `This puts ${dates} dates on sale at once, and they count together. New hosts can sell up to ${cap} at a time, with everything already on sale. Let guests pay you directly, end the series sooner, or ask Meda to approve your account.`,
     summary: "Fix the highlighted fields and try again.",
   },
 } as const;
@@ -141,6 +144,7 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
       online: { label: "በMeda ላይ በመስመር", hint: "እንግዶች ቦታ ሲይዙ በቻፓ ይከፍላሉ። Meda የአገልግሎት ክፍያውን ይወስዳል፤ ገንዘብ መመለስንም ያስተናግዳል።" },
     },
   },
+  spots: (count: number) => `${count} ቦታዎች`,
   submit: "ዝግጅቱን አትም",
   submitting: "በማተም ላይ…",
   errors: {
@@ -170,6 +174,8 @@ export const EVENT_FORM_COPY = defineCopies(event_form_copy_en, {
       left > 0 ? `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} ቦታዎች መሸጥ ይችላሉ። የቀረዎት ${left} ነው፤ ስለዚህ የቦታዎችን ብዛት ይቀንሱ።` : `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} ቦታዎች መሸጥ ይችላሉ፤ የእርስዎ ሁሉም በሽያጭ ላይ ናቸው። ክፍያው በተፈጸመ እያንዳንዱ የሚከፈልበት ዝግጅት በኋላ ገደቡ ያድጋል።`,
     overSalesCap: (left: string, cap: string) =>
       `አዲስ አዘጋጆች በአንድ ጊዜ እስከ ${cap} መሸጥ ይችላሉ፤ የቀረው ${left} ነው። ዋጋውን ወይም የቦታዎችን ብዛት ይቀንሱ። ክፍያው በተፈጸመ እያንዳንዱ የሚከፈልበት ዝግጅት በኋላ ገደቡ ያድጋል።`,
+    seriesOverCap: (dates: number, cap: string) =>
+      `ይህ ${dates} ቀኖችን በአንድ ጊዜ ለሽያጭ ያወጣል፤ አብረውም ይቆጠራሉ። አዲስ አዘጋጆች አስቀድሞ በሽያጭ ላይ ካለው ጋር በአንድ ጊዜ እስከ ${cap} መሸጥ ይችላሉ። እንግዶች በቀጥታ ለእርስዎ እንዲከፍሉ ያድርጉ፣ ተከታታዩን ቀድመው ያብቁ፣ ወይም Meda መለያዎን እንዲያጸድቅ ይጠይቁ።`,
     summary: "ምልክት የተደረገባቸውን መስኮች አስተካክለው እንደገና ይሞክሩ።",
   },
 });
