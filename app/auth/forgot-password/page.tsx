@@ -4,7 +4,7 @@ import { requestPasswordResetAction } from "@/app/auth/actions";
 import { AuthShell } from "@/app/auth/_components/auth-shell";
 import { EmailForm } from "@/app/auth/_components/email-form";
 import { RedirectIfSignedIn } from "@/app/auth/_components/redirect-if-signed-in";
-import { TextLink } from "@/app/auth/_components/text-link";
+import { ReturnPathLink } from "@/app/auth/_components/return-path";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { getLocale } from "@/lib/i18n/server";
 import { SIGN_IN_PATH } from "@/lib/auth/server";
@@ -21,7 +21,7 @@ export default async function ForgotPasswordPage() {
       locale={locale}
       title={copy.title}
       intro={copy.intro}
-      footer={<TextLink href={SIGN_IN_PATH}>{copy.backToSignIn}</TextLink>}
+      footer={<ReturnPathLink href={SIGN_IN_PATH}>{copy.backToSignIn}</ReturnPathLink>}
     >
       <Suspense fallback={null}>
         <RedirectIfSignedIn />
