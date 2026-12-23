@@ -7,7 +7,8 @@ import type { OrganizationRole } from "@/lib/organizations/rules";
 import { addisAbabaDate } from "@/lib/time";
 
 /** Guests a partner added by hand. `null` where they gave no number. */
-type SeedContact = { name: string; phone: string | null; email?: string; notes?: string };
+/** `name: null` is a guest whose details the partner erased. */
+type SeedContact = { name: string | null; phone: string | null; email?: string; notes?: string };
 
 type SeedPartner = {
   name: string;
@@ -35,6 +36,7 @@ export const PARTNERS = {
     contacts: {
       kebede: { name: "Kebede Worku", phone: "+251911000101", notes: "Books for his office team. Prefers the far pitch." },
       almaz: { name: "Almaz Girma", phone: "+251911000102", email: "almaz@example.com" },
+      erased: { name: null, phone: null },
       walkIn: { name: "Dereje (walk-in)", phone: null },
     },
   },

@@ -122,4 +122,76 @@ test.describe("with new payments switched off", () => {
     const [saved] = await database.db.select().from(payments).where(eq(payments.id, owed.id));
     expect(saved.status).toBe("refund_pending");
   });
+
+  test("a partner publishes an event paid directly with Chapa off, and marks a guest paid (MED-35)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const [ownerId, guestId] = [`owner-${tag}`, `guest-${tag}`];
+    const title = `Pickup ${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    const as = async (id: string) => {
+      const context = await browser.newContext();
+      await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+      await signInAs(context, { id, name: `Name ${id}`, email: `${id}@example.com` });
+      return { context, page: await context.newPage() };
+    };
+    const owner = await as(ownerId);
+    const guest = await as(guestId);
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+
+    const { page } = owner;
+    await page.goto("/partner/events/new");
+    await page.getByLabel("Name", { exact: true }).fill(title);
+    await page.getByLabel("Type", { exact: true }).selectOption("Pickup game");
+    await page.getByLabel("Venue", { exact: true }).fill("Bole pitch");
+    await page.getByLabel("Area", { exact: true }).fill("Bole");
+    await page.getByText("Enter coordinates instead").click();
+    await page.getByLabel("Latitude").fill("8.9935");
+    await page.getByLabel("Longitude").fill("38.7861");
+    await page.getByLabel("Date", { exact: true }).fill(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    await page.getByLabel("Start time (EAT)").fill("18:00");
+    await expect(page.getByRole("group", { name: "How guests pay" })).toHaveCount(0);
+    await page.getByLabel("Price per spot (ETB)").fill("150");
+    await expect(page.getByRole("radio", { name: "They pay you directly" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Online on Meda" })).toBeDisabled();
+    await page.getByRole("radio", { name: "Link only" }).check();
+    await page.getByRole("button", { name: "Add event" }).click();
+    await expect(page).toHaveURL(/\/partner\/events\/[0-9a-f-]{36}$/);
+    const eventId = page.url().split("/").at(-1) as string;
+
+    await guest.page.goto(`/events/${eventId}`);
+    await guest.page.getByRole("button", { name: "One spot more" }).click();
+    await guest.page.getByRole("button", { name: "Book 2 spots" }).click();
+    await expect(guest.page.getByText("Pay the organizer 300 ETB.")).toBeVisible();
+    await expect(guest.page.getByRole("link", { name: "Show ticket" })).toBeVisible();
+
+    await page.reload();
+    const row = page.getByRole("listitem").filter({ hasText: `Name ${guestId}` });
+    await expect(row.getByText("300 ETB to pay")).toBeVisible();
+    await row.getByText("Mark as paid").click();
+    await row.getByLabel("Amount (ETB)").fill("3000");
+    await row.getByRole("button", { name: "Save payment" }).click();
+    await expect(row.getByRole("alert")).toHaveText("That's more than this booking costs.");
+    await row.getByLabel("Amount (ETB)").fill("300");
+    await row.getByLabel("Paid by").selectOption("Mobile money");
+    await row.getByRole("button", { name: "Save payment" }).click();
+    await expect(row.getByText("Paid 300 ETB by mobile money.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Paid to you directly" })).toContainText("Received300 ETB");
+    await guest.page.reload();
+    await expect(guest.page.getByText("You've paid the organizer 300 ETB.")).toBeVisible();
+
+    await row.getByRole("button", { name: /^Undo/ }).click();
+    await expect(row.getByText("300 ETB to pay")).toBeVisible();
+
+    for (const { context } of [owner, guest]) await context.close();
+    const mine = db.select({ id: schema.events.id }).from(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.directPayments).where(inArray(schema.directPayments.eventId, mine));
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(inArray(schema.users.id, [ownerId, guestId]));
+  });
 });

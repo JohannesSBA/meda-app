@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const signedInUser = vi.fn();
 const blocked = vi.fn();
 const refresh = vi.fn();
-const service = { bookByHand: vi.fn(), changeByHand: vi.fn(), cancelByHand: vi.fn() };
+const service = { bookByHand: vi.fn(), changeByHand: vi.fn(), cancelByHand: vi.fn(), markPaid: vi.fn(), undoPaid: vi.fn() };
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { addBookingAction, cancelBookingAction, changeSpotsAction } = await import("@/app/(partner)/partner/events/[eventId]/actions");
+const { addBookingAction, cancelBookingAction, changeSpotsAction, markPaidAction, undoPaidAction } = await import("@/app/(partner)/partner/events/[eventId]/actions");
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -72,4 +72,24 @@ it("does nothing for an admin viewing as the partner, or a visitor", async () =>
   signedInUser.mockResolvedValue(null);
   await expect(cancelBookingAction("e1", "b1")).rejects.toThrow("redirected to /auth/sign-in");
   for (const change of Object.values(service)) expect(change).not.toHaveBeenCalled();
+});
+
+it("records a payment made directly and takes it back, or says why not (MED-35)", async () => {
+  const typed = form({ amountEtb: " 150.50 ", method: "mobile_money" });
+  service.markPaid.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "too-much" });
+  expect(await markPaidAction("e1", "b1", null, typed)).toBeNull();
+  expect(service.markPaid).toHaveBeenCalledWith({ eventId: "e1", bookingId: "b1", actorId: "staff", payment: { method: "mobile_money", amountSantim: 15_050 }, now: expect.any(Date) });
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(await markPaidAction("e1", "b1", null, typed)).toEqual({ error: "That's more than this booking costs." });
+  for (const wrong of [{ amountEtb: "0", method: "cash" }, { amountEtb: "lots", method: "cash" }, { amountEtb: "150", method: "card" }]) {
+    expect(await markPaidAction("e1", "b1", null, form(wrong))).toEqual({ error: expect.stringContaining("Enter an amount in ETB") });
+  }
+  service.undoPaid.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "already-undone" });
+  expect(await undoPaidAction("e1", "p1")).toBeNull();
+  expect(await undoPaidAction("e1", "p1")).toEqual({ error: "This payment was already undone." });
+  blocked.mockResolvedValue("Viewing as someone");
+  expect(await markPaidAction("e1", "b1", null, typed)).toEqual({ error: "Viewing as someone" });
+  expect(await undoPaidAction("e1", "p1")).toEqual({ error: "Viewing as someone" });
+  expect(service.markPaid).toHaveBeenCalledTimes(2);
+  expect(service.undoPaid).toHaveBeenCalledTimes(2);
 });

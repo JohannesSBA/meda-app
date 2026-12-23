@@ -74,8 +74,9 @@ export const TERMS: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Prices are in Ethiopian birr. You pay through Chapa, and Chapa's own terms also apply to the payment.",
-            "A booking is confirmed only after Meda has checked the payment with Chapa.",
+            "Prices are in Ethiopian birr. Unless the event says you pay the organizer directly, you pay through Chapa, and Chapa's own terms also apply to the payment.",
+            "A booking paid through Chapa is confirmed only after Meda has checked the payment with Chapa.",
+            "Some partners take payment themselves. That payment is between you and the partner: Meda doesn't collect, hold or refund it, and the buyer guarantee doesn't cover it.",
             "Your ticket is for you and the people you booked for. Hosts may refuse entry to a ticket that has already been checked in.",
           ],
         },

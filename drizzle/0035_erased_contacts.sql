@@ -1,0 +1,2 @@
+ALTER TABLE "organization_contacts" ALTER COLUMN "name" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "organization_contacts" ADD CONSTRAINT "organization_contacts_erased_whole" CHECK ("organization_contacts"."name" is not null or ("organization_contacts"."phone" is null and "organization_contacts"."email" is null and "organization_contacts"."notes" is null));

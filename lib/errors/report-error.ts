@@ -1,5 +1,6 @@
 import "server-only";
 import type { AlertConfig } from "@/lib/errors/alert-config";
+import { hideQueryValues } from "@/lib/errors/hide-query-values";
 import type { Logger } from "@/lib/errors/logger";
 import { redact, redactUrl } from "@/lib/errors/redact";
 import type { EmailSender } from "@/lib/email/send-email";
@@ -112,6 +113,7 @@ export function createErrorReporter({
 
   return async (error, context) => {
     try {
+      hideQueryValues(error);
       return await report(error, context);
     } catch (reportingError) {
       // Last resort: something in the reporting path itself broke (e.g. a value the logger

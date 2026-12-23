@@ -8,6 +8,7 @@ import { cancelSpots, reserveSpots, type ReserveResult } from "@/lib/bookings/re
 import { getDb } from "@/lib/db/client";
 import { appEmailSender } from "@/lib/email/app-sender";
 import { reportError, withErrorReporting } from "@/lib/errors";
+import { markPaidDirectly, undoPaidDirectly } from "@/lib/payments/direct";
 import { ticketPath } from "@/lib/routes";
 
 type Guest = { id: string; name: string; email: string };
@@ -58,22 +59,33 @@ export const cancelMyBooking = withErrorReporting(
   },
 );
 
-type HandRequest<Change extends (...args: never[]) => unknown> = Parameters<Change>[1];
+type TeamRequest<Change extends (...args: never[]) => unknown> = Parameters<Change>[1];
 
 /** Adds, changes and cancels bookings a partner's team makes by hand (MED-34). Nobody is emailed: these guests may have no account. */
 export const bookByHand = withErrorReporting(
-  ({ actorId, eventId }: HandRequest<typeof addHandBooking>) => ({ operation: "bookings.add_by_hand", userId: actorId, details: { eventId } }),
-  (request: HandRequest<typeof addHandBooking>) => addHandBooking(getDb(), request),
+  ({ actorId, eventId }: TeamRequest<typeof addHandBooking>) => ({ operation: "bookings.add_by_hand", userId: actorId, details: { eventId } }),
+  (request: TeamRequest<typeof addHandBooking>) => addHandBooking(getDb(), request),
 );
 
 export const changeByHand = withErrorReporting(
-  ({ actorId, eventId, bookingId }: HandRequest<typeof changeHandBooking>) => ({ operation: "bookings.change_by_hand", userId: actorId, details: { eventId, bookingId } }),
-  (request: HandRequest<typeof changeHandBooking>) => changeHandBooking(getDb(), request),
+  ({ actorId, eventId, bookingId }: TeamRequest<typeof changeHandBooking>) => ({ operation: "bookings.change_by_hand", userId: actorId, details: { eventId, bookingId } }),
+  (request: TeamRequest<typeof changeHandBooking>) => changeHandBooking(getDb(), request),
 );
 
 export const cancelByHand = withErrorReporting(
-  ({ actorId, eventId, bookingId }: HandRequest<typeof cancelHandBooking>) => ({ operation: "bookings.cancel_by_hand", userId: actorId, details: { eventId, bookingId } }),
-  (request: HandRequest<typeof cancelHandBooking>) => cancelHandBooking(getDb(), request),
+  ({ actorId, eventId, bookingId }: TeamRequest<typeof cancelHandBooking>) => ({ operation: "bookings.cancel_by_hand", userId: actorId, details: { eventId, bookingId } }),
+  (request: TeamRequest<typeof cancelHandBooking>) => cancelHandBooking(getDb(), request),
+);
+
+/** Records what a guest paid a partner directly, and takes it back (MED-35). Meda moves no money here. */
+export const markPaid = withErrorReporting(
+  ({ actorId, eventId, bookingId }: TeamRequest<typeof markPaidDirectly>) => ({ operation: "payments.mark_paid_directly", userId: actorId, details: { eventId, bookingId } }),
+  (request: TeamRequest<typeof markPaidDirectly>) => markPaidDirectly(getDb(), request),
+);
+
+export const undoPaid = withErrorReporting(
+  ({ actorId, eventId, paymentId }: TeamRequest<typeof undoPaidDirectly>) => ({ operation: "payments.undo_paid_directly", userId: actorId, details: { eventId, paymentId } }),
+  (request: TeamRequest<typeof undoPaidDirectly>) => undoPaidDirectly(getDb(), request),
 );
 
 async function emailConfirmation(guest: Guest, result: Extract<ReserveResult, { ok: true }>, spots: number): Promise<void> {
@@ -87,6 +99,7 @@ async function emailConfirmation(guest: Guest, result: Extract<ReserveResult, { 
         event: result.event,
         spots,
         totalSantim: result.totalSantim,
+        payment: result.event.payment,
         link: appUrl(ticketPath(result.bookingId)),
       }),
     );

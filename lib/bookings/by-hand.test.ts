@@ -8,7 +8,8 @@ import { bookings, events, notifications, organizationContacts, organizationMemb
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople, person } from "@/lib/db/test-people";
 import { cancelHostedEvent, editHostedEvent, listAttendees, postHostMessage } from "@/lib/events/manage";
-import { listWorkspaceBookings, listWorkspaceEvents, listWorkspaceGuests } from "@/lib/organizations/workspace-queries";
+import { listWorkspaceGuests } from "@/lib/organizations/guest-queries";
+import { listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { listGuests } from "@/lib/tickets/queries";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
@@ -175,7 +176,7 @@ describe("the rest of the workspace", () => {
     expect((await listWorkspaceBookings(db, { ...page, view: "upcoming" })).items.map((row) => row.guestName).sort()).toEqual(["Kebede", "Zeritu"]);
     expect((await listWorkspaceEvents(db, { ...page, when: { view: "upcoming" } })).items[0].spotsTaken).toBe(3);
     await add({ eventId: await addEvent() });
-    expect((await listWorkspaceGuests(db, page)).items.map(({ name, events: count, spots }) => [name, count, spots])).toEqual([["Kebede", 2, 4], ["Zeritu", 1, 1]]);
+    expect((await listWorkspaceGuests(db, { ...page, query: "" })).items.map(({ name, events: count, spots }) => [name, count, spots])).toEqual([["Kebede", 2, 4], ["Zeritu", 1, 1]]);
   });
 
   it("only tells guests Meda can reach about changes, and still protects the hand-booked spots", async () => {

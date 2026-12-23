@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { bookings, directPayments, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import type { BookingState } from "@/lib/bookings/rules";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import { partnerPausedSql } from "@/lib/organizations/paused-sql";
@@ -22,7 +22,7 @@ export function accountIds(rows: readonly { userId: string | null }[]): string[]
 /** The fields of an event that booking decisions need. */
 export type BookableEvent = Pick<
   EventRow,
-  "id" | "organizerId" | "organizationId" | "startsAt" | "durationMinutes" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "visibility" | "salesPausedAt" | "reviewHeldAt"
+  "id" | "organizerId" | "organizationId" | "startsAt" | "durationMinutes" | "priceSantim" | "payment" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "visibility" | "salesPausedAt" | "reviewHeldAt"
 > & {
   /** An admin banned the host (issue #80): the event is hidden and can't be booked. */
   hostBanned?: boolean;
@@ -43,6 +43,7 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
       startsAt: events.startsAt,
       durationMinutes: events.durationMinutes,
       priceSantim: events.priceSantim,
+      payment: events.payment,
       capacity: events.capacity,
       title: events.title,
       venue: events.venue,
@@ -75,8 +76,11 @@ export async function liveSpotsTaken(
   return Number(row?.taken ?? 0);
 }
 
-/** `checkedInAt`: when the host checked the guest in at the door, or null. */
-export type MyBooking = BookingState & { id: string; spots: number; checkedInAt: Date | null };
+/**
+ * `checkedInAt`: when the host checked the guest in at the door, or null. `paidToPartnerSantim`: what
+ * the partner recorded as paid to it directly (MED-35).
+ */
+export type MyBooking = BookingState & { id: string; spots: number; checkedInAt: Date | null; paidToPartnerSantim: number };
 
 /** The person's booking row for the event, in whatever state, or null. */
 export async function findBooking(
@@ -91,6 +95,7 @@ export async function findBooking(
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
       checkedInAt: bookings.checkedInAt,
+      paidToPartnerSantim: sql<number>`coalesce((select d.amount_santim from ${directPayments} as d where d.booking_id = ${bookings}.id and d.undone_at is null), 0)::int`,
     })
     .from(bookings)
     .where(and(eq(bookings.eventId, eventId), eq(bookings.userId, userId)));
@@ -142,7 +147,7 @@ export async function markBookingCancelled(
   return updated.length > 0;
 }
 
-export type BookingRecord = MyBooking & { eventId: string; /** Null when a partner added it by hand. */ userId: string | null; contactId: string | null };
+export type BookingRecord = Omit<MyBooking, "paidToPartnerSantim"> & { eventId: string; /** Null when a partner added it by hand. */ userId: string | null; contactId: string | null };
 
 /** A booking by its id, or null. */
 export async function findBookingById(db: Database, bookingId: string): Promise<BookingRecord | null> {

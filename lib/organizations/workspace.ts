@@ -6,10 +6,12 @@ import type { SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { addDays, dayStart, monthWeeks } from "@/lib/organizations/calendar";
+import { editContact, eraseContact, type ContactInput } from "@/lib/organizations/contacts";
+import { findWorkspaceGuest, listGuestBookings, listWorkspaceGuests } from "@/lib/organizations/guest-queries";
 import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
 import { emailInvite } from "@/lib/organizations/service";
 import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
-import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, listWorkspaceGuests, type WorkspaceView } from "@/lib/organizations/workspace-queries";
+import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, type WorkspaceView } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { isUuid } from "@/lib/uuid";
 
@@ -82,8 +84,32 @@ export const loadWorkspaceBookings = withErrorReporting(
 );
 
 export const loadWorkspaceGuests = withErrorReporting(
-  ({ organizationId, page }: ListRequest) => ({ operation: "organizations.guests", details: { organizationId, page } }),
-  (request: ListRequest) => listWorkspaceGuests(getDb(), request),
+  // Without the query: it's a guest's name or phone number.
+  ({ organizationId, page }: ListRequest & { query: string }) => ({ operation: "organizations.guests", details: { organizationId, page } }),
+  (request: ListRequest & { query: string }) => listWorkspaceGuests(getDb(), request),
+);
+
+/** One guest and a page of what they booked, or null when they never booked with the partner. */
+export const loadWorkspaceGuest = withErrorReporting(
+  ({ organizationId, guestId }: ListRequest & { guestId: string }) => ({ operation: "organizations.guest", details: { organizationId, guestId } }),
+  async (request: ListRequest & { guestId: string }) => {
+    const db = getDb();
+    const [guest, bookings] = await Promise.all([findWorkspaceGuest(db, request), listGuestBookings(db, request)]);
+    return guest && { guest, bookings };
+  },
+);
+
+type GuestChange = { contactId: string; actorId: string; now: Date };
+
+/** `actorId` is the signed-in person; the change itself checks they're in the partner. */
+export const editGuest = withErrorReporting(
+  ({ actorId, contactId }: GuestChange & { contact: ContactInput }) => ({ operation: "organizations.edit_guest", userId: actorId, details: { contactId } }),
+  (request: GuestChange & { contact: ContactInput }) => editContact(getDb(), request),
+);
+
+export const eraseGuest = withErrorReporting(
+  ({ actorId, contactId }: GuestChange) => ({ operation: "organizations.erase_guest", userId: actorId, details: { contactId } }),
+  (request: GuestChange) => eraseContact(getDb(), request),
 );
 
 /** The deal and the staff, for the owner's settings. */

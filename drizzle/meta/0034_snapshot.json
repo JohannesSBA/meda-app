@@ -1,5 +1,5 @@
 {
-  "id": "5ef4f855-5366-455f-bca4-e40cdc0a124b",
+  "id": "d817e0af-ce21-4cd8-8500-6f662a80dfc9",
   "prevId": "22d0cdf9-c729-481a-b534-41b90cba70c5",
   "version": "7",
   "dialect": "postgresql",
@@ -538,6 +538,169 @@
       },
       "isRLSEnabled": false
     },
+    "public.direct_payments": {
+      "name": "direct_payments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_santim": {
+          "name": "amount_santim",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "undone_at": {
+          "name": "undone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "undone_by": {
+          "name": "undone_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "direct_payments_standing_idx": {
+          "name": "direct_payments_standing_idx",
+          "columns": [
+            {
+              "expression": "booking_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"direct_payments\".\"undone_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "direct_payments_event_idx": {
+          "name": "direct_payments_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "direct_payments_event_id_events_id_fk": {
+          "name": "direct_payments_event_id_events_id_fk",
+          "tableFrom": "direct_payments",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "direct_payments_booking_id_bookings_id_fk": {
+          "name": "direct_payments_booking_id_bookings_id_fk",
+          "tableFrom": "direct_payments",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "direct_payments_recorded_by_users_id_fk": {
+          "name": "direct_payments_recorded_by_users_id_fk",
+          "tableFrom": "direct_payments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "recorded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "direct_payments_undone_by_users_id_fk": {
+          "name": "direct_payments_undone_by_users_id_fk",
+          "tableFrom": "direct_payments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "undone_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "direct_payments_amount_positive": {
+          "name": "direct_payments_amount_positive",
+          "value": "\"direct_payments\".\"amount_santim\" > 0"
+        },
+        "direct_payments_method_known": {
+          "name": "direct_payments_method_known",
+          "value": "\"direct_payments\".\"method\" in ('cash', 'bank_transfer', 'mobile_money')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.event_reports": {
       "name": "event_reports",
       "schema": "",
@@ -789,6 +952,13 @@
           "notNull": true,
           "default": "'public'"
         },
+        "payment": {
+          "name": "payment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'online'"
+        },
         "cancelled_at": {
           "name": "cancelled_at",
           "type": "timestamp with time zone",
@@ -992,6 +1162,14 @@
         "events_hidden_needs_partner": {
           "name": "events_hidden_needs_partner",
           "value": "\"events\".\"visibility\" = 'public' or \"events\".\"organization_id\" is not null"
+        },
+        "events_payment_valid": {
+          "name": "events_payment_valid",
+          "value": "\"events\".\"payment\" in ('online', 'direct')"
+        },
+        "events_direct_needs_partner_and_price": {
+          "name": "events_direct_needs_partner_and_price",
+          "value": "\"events\".\"payment\" = 'online' or (\"events\".\"organization_id\" is not null and \"events\".\"price_santim\" > 0)"
         },
         "events_title_not_blank": {
           "name": "events_title_not_blank",
@@ -1767,12 +1945,6 @@
         "split_approved_by": {
           "name": "split_approved_by",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "replaced_at": {
-          "name": "replaced_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -2892,12 +3064,6 @@
         "impersonated_by": {
           "name": "impersonated_by",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "password_confirmed_at": {
-          "name": "password_confirmed_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

@@ -243,8 +243,22 @@
     {
       "idx": 34,
       "version": "7",
-      "when": 1797985261884,
-      "tag": "0034_bank_change_hold",
+      "when": 1797985005599,
+      "tag": "0034_direct_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797985506610,
+      "tag": "0035_erased_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797986417791,
+      "tag": "0036_bank_change_hold",
       "breakpoints": true
     }
   ]

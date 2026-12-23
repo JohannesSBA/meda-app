@@ -1,5 +1,6 @@
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { isEventKind, type EventKindName } from "@/lib/events/categories";
+import { EVENT_PAYMENTS, type EventPayment } from "@/lib/events/payment";
 import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibility";
 import { addisAbabaToUtc } from "@/lib/time";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
@@ -39,6 +40,8 @@ export type NewEventInput = {
   startsAt: Date;
   durationMinutes: number;
   priceSantim: number;
+  /** How guests pay (MED-35). Only a partner's form asks; missing keeps an event as it is, and a new one online. */
+  payment?: EventPayment;
   capacity: number;
 };
 
@@ -53,6 +56,7 @@ export const NEW_EVENT_FIELDS = [
   "time",
   "durationMinutes",
   "priceEtb",
+  "payment",
   "capacity",
 ] as const;
 export type NewEventField = (typeof NEW_EVENT_FIELDS)[number];
@@ -83,9 +87,14 @@ export function parseVisibility(formData: FormData): EventVisibility | undefined
 
 /** "150", "150.5" or "150.50" ETB to santim; null for anything else (negative, 3 decimals, text). */
 export function etbToSantim(value: string): number | null {
-  const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(value);
+  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value);
   if (!match) return null;
   return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+}
+
+/** The other way round, as a form shows it: "150" or "150.50". */
+export function santimToEtb(santim: number): string {
+  return santim % 100 === 0 ? String(santim / 100) : (santim / 100).toFixed(2);
 }
 
 function wholeNumber(value: string): number | null {
@@ -162,6 +171,8 @@ export function parseNewEvent(
       startsAt: startsAt as Date,
       durationMinutes: durationMinutes as number,
       priceSantim: priceSantim as number,
+      // Nothing to pay means no way to pay it: a free event goes back to the ordinary value.
+      payment: priceSantim === 0 ? "online" : EVENT_PAYMENTS.find((payment) => payment === values.payment),
       capacity: capacity as number,
     },
   };

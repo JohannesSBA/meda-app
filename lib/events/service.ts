@@ -6,6 +6,8 @@ import { findBooking } from "@/lib/bookings/queries";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { getDb, type Database } from "@/lib/db/client";
 import type { EventRow } from "@/lib/db/schema";
+import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
+import { onlinePriceSantim } from "@/lib/events/payment";
 import type { EventVisibility } from "@/lib/events/visibility";
 import { logger, reportError, withErrorReporting } from "@/lib/errors";
 import { notifyOwner } from "@/lib/notify-owner";
@@ -23,11 +25,12 @@ import { loadEventActor } from "@/lib/events/access";
 import { canOpenEvent, runsEvent } from "@/lib/events/rules";
 import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage, type CancelEventResult, type EditResult } from "@/lib/events/manage";
 import { lockWorkspace } from "@/lib/organizations/queries";
+import { listPaymentsWithoutBooking } from "@/lib/payments/direct";
 import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
 import { contactsFor } from "@/lib/people/queries";
 import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
-import type { Locale } from "@/lib/i18n/locales";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
  * One event's details for its page and its metadata. Wrapped in React's `cache` so the page and
@@ -130,10 +133,13 @@ export const hostEvent = withErrorReporting(
         return { ok: false, reason: "not-organizer" };
       }
       const organizerId = workspace?.ownerId ?? host.id;
-      const errors = await checkHostCanSell(tx, { hostId: organizerId, actorId: host.id, input, now, locale });
+      if (input.payment === "direct" && !workspace) return { ok: false, reason: "cannot-sell", errors: { payment: EVENT_FORM_COPY[locale ?? DEFAULT_LOCALE].errors.directPartnersOnly } };
+      // Paid straight to the partner (MED-35), nothing is sold on Meda: no terms, bank account, cap or red flags.
+      const priceSantim = onlinePriceSantim(input);
+      const errors = await checkHostCanSell(tx, { hostId: organizerId, actorId: host.id, input: { capacity: input.capacity, priceSantim }, now, locale });
       if (errors) return { ok: false, reason: "cannot-sell", errors };
       const eventId = await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, visibility: workspace ? visibility : "public", input, group });
-      const inReview = await reviewNewEvent(tx, { eventId, hostId: organizerId, priceSantim: input.priceSantim, now });
+      const inReview = await reviewNewEvent(tx, { eventId, hostId: organizerId, priceSantim, now });
       for (const member of members) {
         if (member.userId !== host.id) await notify(tx, { userId: member.userId, kind: "group_game", eventId });
       }
@@ -162,7 +168,8 @@ export const loadManageView = withErrorReporting(
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
     if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
-    return { event: details.event, spotsTaken: details.spotsTaken, attendees: await listAttendees(db, eventId) };
+    const [attendees, paymentsWithoutBooking] = await Promise.all([listAttendees(db, eventId), listPaymentsWithoutBooking(db, eventId)]);
+    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking };
   },
 );
 
