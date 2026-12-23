@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, notifications, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
 import { endLapsedHolds } from "@/lib/bookings/expire";
 import { reserveSpots } from "@/lib/bookings/reserve";
@@ -30,6 +31,7 @@ describe("endLapsedHolds", () => {
 
   beforeAll(async () => {
     ({ db, close } = await createTestDb({ enableChapa: true }));
+    await addPeople(db, "a", "lapsed", "b", "still-held", "paid", "old-pending");
   });
   beforeEach(async () => {
     await db.delete(notifications);
@@ -70,7 +72,7 @@ describe("endLapsedHolds", () => {
     expect(await endLapsedHolds(db, { now: minutes(1) })).toEqual({ events: 0, holds: 0 });
     expect(await db.select().from(notifications)).toHaveLength(1);
 
-    const again = await reserveSpots(db, { eventId, user: { id: "lapsed", name: "Derartu Tulu" }, spots: 1, now: minutes(2) });
+    const again = await reserveSpots(db, { eventId, user: { id: "lapsed" }, spots: 1, now: minutes(2) });
     expect(again).toMatchObject({ ok: true, status: "pending", holdExpiresAt: minutes(2 + PENDING_HOLD_MINUTES) });
   });
 

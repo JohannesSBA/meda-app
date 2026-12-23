@@ -24,7 +24,7 @@ describe("joinGroupAction", () => {
   it("joins the group as the signed-in person and opens it", async () => {
     joinGroup.mockResolvedValue({ ok: true, groupId: "g1" });
     await expect(joinGroupAction(CODE)).rejects.toThrow("redirect:/my-groups/g1");
-    expect(joinGroup).toHaveBeenCalledWith({ code: CODE, user: { id: "player", name: "Tirunesh" }, now: expect.any(Date) });
+    expect(joinGroup).toHaveBeenCalledWith({ code: CODE, user: { id: "player" }, now: expect.any(Date) });
   });
 
   it("says the link doesn't work when the code is wrong or was replaced", async () => {

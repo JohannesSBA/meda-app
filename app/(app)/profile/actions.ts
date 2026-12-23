@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { setAccountImage } from "@/lib/auth/account";
+import { setAccountImage } from "@/lib/auth/account-settings";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
@@ -38,7 +38,7 @@ export const uploadProfilePictureAction = withErrorReporting(
     const version = await saveProfilePicture(getDb(), { userId: user.id, contentType: check.contentType, data, now: new Date() });
     const result = await setAccountImage(profilePictureUrl(user.id, version));
     if (!result.ok) {
-      await reportError(new Error(`Neon Auth update_user failed: ${result.code ?? "no code"}`), {
+      await reportError(new Error(`Better Auth update_user failed: ${result.code ?? "no code"}`), {
         operation: "profile.upload_picture",
         userId: user.id,
         details: { code: result.code, status: result.status },
@@ -61,7 +61,7 @@ export const removeProfilePictureAction = withErrorReporting(
 
     const result = await setAccountImage(null);
     if (!result.ok) {
-      await reportError(new Error(`Neon Auth update_user failed: ${result.code ?? "no code"}`), {
+      await reportError(new Error(`Better Auth update_user failed: ${result.code ?? "no code"}`), {
         operation: "profile.remove_picture",
         userId: user.id,
         details: { code: result.code, status: result.status },

@@ -54,9 +54,8 @@ export const events = pgTable(
     priceSantim: integer("price_santim").notNull(),
     capacity: integer("capacity").notNull(),
     /**
-     * Neon Auth user id of the person hosting the event. Neon Auth keeps users in its own
-     * `neon_auth` schema, so this is a plain id rather than a foreign key. Null only for
-     * events created before hosts were recorded.
+     * Id of the person hosting the event. Null only for events created before hosts were
+     * recorded.
      */
     organizerId: text("organizer_id"),
     /**
@@ -134,7 +133,7 @@ export const bookings = pgTable(
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
     /** The account that booked (see events.organizerId), or null when a partner added the booking by hand. */
-    userId: text("user_id"),
+    userId: text("user_id").references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     /** The partner's own guest, who may have no Meda account. */
     contactId: uuid("contact_id").references((): AnyPgColumn => organizationContacts.id, { onDelete: "restrict" }),
     spots: integer("spots").notNull(),
@@ -184,8 +183,8 @@ export const payments = pgTable(
     txRef: text("tx_ref").notNull(),
     bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
     eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
-    /** Neon Auth user id of the payer; null once their account is deleted. */
-    userId: text("user_id"),
+    /** Id of the payer; null once their account is deleted. */
+    userId: text("user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
     /** Where the receipt goes, since Chapa's webhook can settle a payment with no one signed in. Cleared with the account. */
     payerEmail: text("payer_email"),
     amountSantim: integer("amount_santim").notNull(),
@@ -207,7 +206,7 @@ export const payments = pgTable(
     refundReference: text("refund_reference"),
     /** How the money went back: through Chapa's refund API, or by hand in Chapa's dashboard. */
     refundMethod: text("refund_method", { enum: REFUND_METHODS }),
-    /** Neon Auth user id of the admin who refunded it. */
+    /** Id of the admin who refunded it. */
     refundedBy: text("refunded_by"),
     refundRequestedAt: timestamp("refund_requested_at", { withTimezone: true, mode: "date" }),
     refundedAt: timestamp("refunded_at", { withTimezone: true, mode: "date" }),
@@ -243,8 +242,8 @@ export type PaymentRow = typeof payments.$inferSelect;
  * and the account number's last four digits; the full number goes to Chapa and nowhere else.
  */
 export const hostPayoutAccounts = pgTable("host_payout_accounts", {
-  /** Neon Auth user id of the host. One account per host; adding another replaces it. */
-  userId: text("user_id").primaryKey(),
+  /** Id of the host. One account per host; adding another replaces it. */
+  userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
   chapaSubaccountId: text("chapa_subaccount_id").notNull(),
   bankCode: text("bank_code").notNull(),
   bankName: text("bank_name").notNull(),
@@ -268,8 +267,8 @@ export type HostPayoutAccountRow = typeof hostPayoutAccounts.$inferSelect;
  * the host isn't approved for split payouts (lib/hosts/selling.ts).
  */
 export const hostLimits = pgTable("host_limits", {
-  /** Neon Auth user id of the host. */
-  userId: text("user_id").primaryKey(),
+  /** Id of the host. */
+  userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
   /** When an admin lifted the new-host cap, and who; null while the cap applies. */
   capsLiftedAt: timestamp("caps_lifted_at", { withTimezone: true, mode: "date" }),
   capsLiftedBy: text("caps_lifted_by"),
@@ -286,7 +285,7 @@ export const groups = pgTable(
     kind: text("kind", { enum: GROUP_KINDS }).notNull(),
     /** Where the group usually plays, such as "Bole". Empty when it moves around. */
     area: text("area").notNull().default(""),
-    /** Neon Auth user id of whoever started the group (users live in the `neon_auth` schema). */
+    /** Id of whoever started the group. */
     createdBy: text("created_by").notNull(),
     /**
      * The secret in the group's invite link (/join/<code>, issue #34): 32 random hex characters.
@@ -303,8 +302,8 @@ export const groups = pgTable(
      * group clears it, so a verified name can't be swapped for another.
      */
     verifiedAt: timestamp("verified_at", { withTimezone: true, mode: "date" }),
-    /** Neon Auth id of the admin who verified it. Cleared if that admin deletes their account. */
-    verifiedBy: text("verified_by"),
+    /** Id of the admin who verified it. Cleared if that admin deletes their account. */
+    verifiedBy: text("verified_by").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   },
   (table) => [
     uniqueIndex("groups_invite_code_idx").on(table.inviteCode),
@@ -323,8 +322,8 @@ export const groupMembers = pgTable(
     groupId: uuid("group_id")
       .notNull()
       .references(() => groups.id, { onDelete: "cascade" }),
-    /** Neon Auth user id. */
-    userId: text("user_id").notNull(),
+    /** Their id in `users`. */
+    userId: text("user_id").notNull().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     role: text("role", { enum: GROUP_ROLES }).notNull().default("member"),
     joinedAt: timestamp("joined_at", { withTimezone: true, mode: "date" })
       .notNull()
@@ -359,8 +358,8 @@ const bytes = customType<{ data: Uint8Array; driverData: Uint8Array | Buffer | s
 export const profilePictures = pgTable(
   "profile_pictures",
   {
-    /** Neon Auth user id (users live in the `neon_auth` schema). */
-    userId: text("user_id").primaryKey(),
+    /** Their id in `users`. */
+    userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     contentType: text("content_type").notNull(),
     data: bytes("data").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
@@ -452,8 +451,8 @@ export const hostMessages = pgTable(
     eventId: uuid("event_id")
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
-    /** Neon Auth user id of the host who sent it. */
-    hostId: text("host_id").notNull(),
+    /** Id of the host who sent it. */
+    hostId: text("host_id").notNull().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     body: text("body").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
@@ -472,8 +471,8 @@ export const notifications = pgTable(
   "notifications",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Neon Auth user id of the person being told (see events.organizerId). */
-    userId: text("user_id").notNull(),
+    /** Id of the person being told (see events.organizerId). */
+    userId: text("user_id").notNull().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: NOTIFICATION_KINDS }).notNull(),
     /** The event it's about. Notifications go with their event if the event is deleted. */
     eventId: uuid("event_id")
@@ -510,15 +509,15 @@ export const eventReports = pgTable(
     eventId: uuid("event_id")
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
-    /** Neon Auth user id; null once the reporter deleted their account, so the report itself stays. */
-    reporterId: text("reporter_id"),
+    /** Their id; null once the reporter deleted their account, so the report itself stays. */
+    reporterId: text("reporter_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
     reason: text("reason", { enum: REPORT_REASONS }).notNull(),
     note: text("note"),
     reporterBooked: boolean("reporter_booked").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     /** When an admin looked at it and found nothing wrong; dismissed reports stop counting. */
     dismissedAt: timestamp("dismissed_at", { withTimezone: true, mode: "date" }),
-    dismissedBy: text("dismissed_by"),
+    dismissedBy: text("dismissed_by").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   },
   (table) => [
     uniqueIndex("event_reports_event_reporter_idx").on(table.eventId, table.reporterId),
@@ -531,55 +530,110 @@ export const eventReports = pgTable(
 export type EventReportRow = typeof eventReports.$inferSelect;
 
 /**
- * The name each person goes by, so other people can see who hosts an event or who booked.
- * Neon Auth keeps users in its own `neon_auth` schema, which local Postgres doesn't have, so
- * Meda keeps its own copy: written whenever someone acts (hosts, books, joins, renames) through
- * `rememberPerson` in lib/people/queries.ts. One row per person. Deleted with their account.
+ * Everyone with an account: what they sign in with (docs/adr/0002). Better Auth reads and writes
+ * this table (all but the role) and the three below it (lib/auth/create-auth.ts).
  */
-export const userProfiles = pgTable(
-  "user_profiles",
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  /** Always lower case, so one address has one account. */
+  email: text("email").notNull().unique(),
+  /** True once they typed the code we emailed. Nobody can sign in before that. */
+  emailVerified: boolean("email_verified").notNull().default(false),
+  /** Address of their profile picture; null shows initials. */
+  image: text("image"),
+  /** Admins run Meda from /admin. Only `npm run admin` changes it; no page or action does. */
+  role: text("role", { enum: ["user", "admin"] }).notNull().default("user"),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+}, (table) => [check("users_name_not_blank", sql`length(trim(${table.name})) > 0`), check("users_role_known", sql`${table.role} in ('user', 'admin')`)]);
+
+/** One row per signed-in browser, read on every request. Deleting the row signs that browser out. */
+export const sessions = pgTable(
+  "sessions",
   {
-    /** Neon Auth user id. */
-    userId: text("user_id").primaryKey(),
-    name: text("name").notNull(),
-    /** Meda authorization; changed only through trusted operator tooling (MED-6). */
-    isAdmin: boolean("is_admin").notNull().default(false),
-    /** Where to email them about events they booked (changes, cancellations); null until they book. */
-    email: text("email"),
-    /**
-     * When Meda first saw them, shown as "On Meda since" on the host card (issue #84). Older rows
-     * were backfilled from Neon Auth's sign-up date where the database has it.
-     */
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .notNull()
-      .defaultNow(),
-    /**
-     * Which version of the host terms they accepted, and when (issue #87, lib/hosts/terms.ts).
-     * A paid event needs the current version; null until they accept.
-     */
-    hostTermsVersion: text("host_terms_version"),
-    hostTermsAcceptedAt: timestamp("host_terms_accepted_at", { withTimezone: true, mode: "date" }),
-    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
-      .notNull()
-      .defaultNow(),
+    id: text("id").primaryKey(),
+    token: text("token").notNull().unique(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** The admin's id while a Meda admin views Meda as this person (issue #80). */
+    impersonatedBy: text("impersonated_by").references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
-  (table) => [check("user_profiles_name_not_blank", sql`length(trim(${table.name})) > 0`)],
+  (table) => [index("sessions_user_idx").on(table.userId), index("sessions_impersonated_by_idx").on(table.impersonatedBy)],
 );
 
-export type UserProfileRow = typeof userProfiles.$inferSelect;
+/** How a person proves who they are: today always `credential`, an email and a hashed password. */
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    providerId: text("provider_id").notNull(),
+    /** The person's id at that provider; for `credential`, their Meda id. */
+    accountId: text("account_id").notNull(),
+    /** Salted scrypt hash, never the password. */
+    password: text("password"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("accounts_provider_account_idx").on(table.providerId, table.accountId), index("accounts_user_idx").on(table.userId)],
+);
+
+/** Emailed codes waiting to be typed in: keyed hashes, with how many wrong tries each has had. */
+export const verifications = pgTable(
+  "verifications",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [index("verifications_identifier_idx").on(table.identifier)],
+);
 
 /**
- * Accounts a Meda admin banned (issue #80). Neon Auth blocks their sign-in and ends their
- * sessions; this row is Meda's own record, which hides their upcoming events and says who banned
- * them, when and why. Unbanning deletes the row. Deleted with their account.
+ * How often an email or a network address tried to sign in, sign up or use a code lately
+ * (lib/auth/attempt-limits.ts). `key` is a keyed hash, so the table names nobody.
+ */
+export const authAttempts = pgTable(
+  "auth_attempts",
+  {
+    key: text("key").primaryKey(),
+    attempts: integer("attempts").notNull(),
+    resetsAt: timestamp("resets_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (table) => [check("auth_attempts_positive", sql`${table.attempts} > 0`), index("auth_attempts_resets_idx").on(table.resetsAt)],
+);
+
+/**
+ * What Meda keeps about a person besides their account. One row per person, once there is something
+ * to keep. Names and emails are only in `users`.
+ */
+export const userProfiles = pgTable("user_profiles", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  /**
+   * Which version of the host terms they accepted, and when (issue #87, lib/hosts/terms.ts).
+   * A paid event needs the current version; null until they accept.
+   */
+  hostTermsVersion: text("host_terms_version"),
+  hostTermsAcceptedAt: timestamp("host_terms_accepted_at", { withTimezone: true, mode: "date" }),
+});
+
+/**
+ * Accounts a Meda admin banned (issue #80). The row stops them signing in, hides their
+ * upcoming events and says who banned them, when and why. Unbanning deletes the row. Deleted with their account.
  */
 export const accountBans = pgTable(
   "account_bans",
   {
-    /** Neon Auth user id of the banned person. */
-    userId: text("user_id").primaryKey(),
+    /** The banned person. */
+    userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     reason: text("reason").notNull(),
-    /** Neon Auth user id of the admin. */
+    /** The admin. */
     bannedBy: text("banned_by").notNull(),
     bannedAt: timestamp("banned_at", { withTimezone: true, mode: "date" }).notNull(),
   },
@@ -628,7 +682,7 @@ export const hostPayouts = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
-    hostId: text("host_id"),
+    hostId: text("host_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
     /** What Meda pays the host, after its fee, in santim; and the fee it kept. */
     /** A whole event's takings can pass integer's 2^31 santim, so event-level totals are bigint. */
     amountSantim: bigint("amount_santim", { mode: "number" }).notNull(),
@@ -636,8 +690,8 @@ export const hostPayouts = pgTable(
     status: text("status", { enum: PAYOUT_STATUSES }).notNull(),
     reviewReason: text("review_reason", { enum: PAYOUT_REVIEW_REASONS }),
     dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }).notNull(),
-    /** Neon Auth user id of the admin who released or stopped a payout under review. */
-    reviewedBy: text("reviewed_by"),
+    /** Id of the admin who released or stopped a payout under review. */
+    reviewedBy: text("reviewed_by").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
     /** Meda's reference for the Chapa transfer, unique in Meda's Chapa account. */
     transferReference: text("transfer_reference"),
@@ -659,12 +713,6 @@ export const hostPayouts = pgTable(
 
 export type HostPayoutRow = typeof hostPayouts.$inferSelect;
 
-/** One-time operator cutovers; prevents a bootstrap rerun from restoring revoked admins. */
-export const adminIdentityBootstrap = pgTable("admin_identity_bootstrap", {
-  key: text("key").primaryKey(),
-  completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }).notNull(),
-});
-
 /** Global state; absent rows are disabled. Register through reviewed migrations, never through client input. */
 export const featureFlags = pgTable("feature_flags", {
   key: text("key").primaryKey(),
@@ -677,7 +725,7 @@ export const featureFlags = pgTable("feature_flags", {
 export const featureFlagChanges = pgTable("feature_flag_changes", {
   id: uuid("id").primaryKey().defaultRandom(),
   key: text("key").notNull().references(() => featureFlags.key),
-  actorId: text("actor_id").references(() => userProfiles.userId, { onDelete: "set null" }),
+  actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
   oldEnabled: boolean("old_enabled").notNull(),
   newEnabled: boolean("new_enabled").notNull(),
   version: integer("version").notNull(),
@@ -722,8 +770,8 @@ export type OrganizationRow = typeof organizations.$inferSelect;
 export const organizationMembers = pgTable(
   "organization_members",
   {
-    /** Neon Auth user id. */
-    userId: text("user_id").primaryKey(),
+    /** Their id in `users`. */
+    userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),

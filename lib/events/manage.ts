@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { accountIds, liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostMessages, organizationContacts, payments, userProfiles, type BookingStatus, type EventRow, type HostMessageRow, type OrganizationContactRow } from "@/lib/db/schema";
+import { bookings, events, hostMessages, organizationContacts, payments, users, type BookingStatus, type EventRow, type HostMessageRow, type OrganizationContactRow } from "@/lib/db/schema";
 import { lockEventActor } from "@/lib/events/access";
 import { runsEvent } from "@/lib/events/rules";
 import { decideEventCancel, decideEventEdit, type EditDecision, type EditRefusal } from "@/lib/events/manage-rules";
@@ -141,7 +141,7 @@ export async function listAttendees(db: Database, eventId: string): Promise<Atte
       checkedInAt: bookings.checkedInAt,
     })
     .from(bookings)
-    .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
+    .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
     .where(eq(bookings.eventId, eventId))
     .orderBy(sql`${bookings.status} = 'cancelled'`, asc(guestNameSql), asc(bookings.createdAt));

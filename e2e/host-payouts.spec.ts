@@ -46,7 +46,7 @@ test.describe("host payouts", () => {
   });
 
   test("shows a host their earnings, and takes their bank account", async ({ context, page }) => {
-    await signInAs(context, { id: host, name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { id: host, name: "Abebe Bikila" });
 
     await page.goto(`/events/${eventId}/manage`);
     const money = page.getByRole("region", { name: "Money" });

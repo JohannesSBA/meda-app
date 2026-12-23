@@ -4,8 +4,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { addHandBooking, cancelHandBooking, changeHandBooking } from "@/lib/bookings/by-hand";
 import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, notifications, organizationContacts, organizationMembers, organizations, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, notifications, organizationContacts, organizationMembers, organizations, users, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople, person } from "@/lib/db/test-people";
 import { cancelHostedEvent, editHostedEvent, listAttendees, postHostMessage } from "@/lib/events/manage";
 import { listWorkspaceBookings, listWorkspaceEvents, listWorkspaceGuests } from "@/lib/organizations/workspace-queries";
 import { listGuests } from "@/lib/tickets/queries";
@@ -44,7 +45,8 @@ beforeEach(async () => {
   await db.delete(notifications);
   await db.delete(events);
   await db.delete(organizations);
-  await db.delete(userProfiles);
+  await db.delete(users);
+  await addPeople(db, "owner", "staff", "other-owner", person("guest", "Zeritu"));
   const deal = { dealAmountSantim: 500_000, dealPeriod: "month" } as const;
   const [bole, other] = await db.insert(organizations).values([{ ...deal, name: "Bole pitch" }, { ...deal, name: "Other" }]).returning({ id: organizations.id });
   organizationId = bole.id;
@@ -70,8 +72,8 @@ describe("adding a booking by hand", () => {
     await db.update(events).set({ visibility: "public" }).where(eq(events.id, eventId));
     expect(await add({ spots: 3 })).toMatchObject({ ok: true });
     // Counting only bookings with an account would leave 5 spots here instead of 2.
-    expect(await reserveSpots(db, { eventId, user: { id: "guest", name: "Guest" }, spots: 3, now: NOW })).toEqual({ ok: false, reason: "not-enough-spots", spotsLeft: 2 });
-    expect(await reserveSpots(db, { eventId, user: { id: "guest", name: "Guest" }, spots: 1, now: NOW })).toMatchObject({ ok: true });
+    expect(await reserveSpots(db, { eventId, user: { id: "guest" }, spots: 3, now: NOW })).toEqual({ ok: false, reason: "not-enough-spots", spotsLeft: 2 });
+    expect(await reserveSpots(db, { eventId, user: { id: "guest" }, spots: 1, now: NOW })).toMatchObject({ ok: true });
     expect(await add({ contact: { ...KEBEDE, name: "Almaz", phone: null }, spots: 2 })).toEqual({ ok: false, reason: "not-enough-spots", spotsLeft: 1 });
     expect(await db.select().from(organizationContacts)).toHaveLength(1);
   });
@@ -162,7 +164,6 @@ describe("changing and cancelling one", () => {
 
 describe("the rest of the workspace", () => {
   beforeEach(async () => {
-    await db.insert(userProfiles).values({ userId: "guest", name: "Zeritu" });
     await db.insert(bookings).values({ eventId, userId: "guest", spots: 1, status: "confirmed" });
     await add();
   });

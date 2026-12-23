@@ -1,10 +1,11 @@
 import { crc32, deflateSync } from "node:zlib";
-import { inArray } from "drizzle-orm";
-import { galleryPictures, profilePictures, storedPictureFiles } from "@/lib/db/schema";
+import { eq, inArray } from "drizzle-orm";
+import { galleryPictures, profilePictures, storedPictureFiles, users } from "@/lib/db/schema";
 import { eventId, type EventKey } from "@/lib/db/seeds/events";
 import { GROUPS, type GroupKey } from "@/lib/db/seeds/groups";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { isSeeded, isSeededPerson, seedId, type SeedArea } from "@/lib/db/seeds/shared";
+import { profilePictureUrl } from "@/lib/profile/picture-rules";
 import { pictureKey, type PictureOwner } from "@/lib/pictures/rules";
 
 type Color = readonly [red: number, green: number, blue: number];
@@ -59,7 +60,7 @@ export const pictures: SeedArea = {
     await db.delete(storedPictureFiles).where(inArray(storedPictureFiles.key, PICTURES.map(({ key }) => key)));
     await db.delete(profilePictures).where(isSeededPerson(profilePictures.userId));
   },
-  async fill(db) {
+  async fill(db, now) {
     await db.insert(storedPictureFiles).values(PICTURES.map(({ key, color }) => ({ key, contentType: "image/png", data: gradientPng(960, 640, color) })));
     await db.insert(galleryPictures).values(
       PICTURES.map(({ id, owner, isCover, key }) => ({
@@ -72,5 +73,6 @@ export const pictures: SeedArea = {
       })),
     );
     await db.insert(profilePictures).values(FACES.map((person, index) => ({ userId: PEOPLE[person].id, contentType: "image/png", data: gradientPng(256, 256, COLORS[index]) })));
+    for (const person of FACES) await db.update(users).set({ image: profilePictureUrl(PEOPLE[person].id, now.getTime()) }).where(eq(users.id, PEOPLE[person].id));
   },
 };

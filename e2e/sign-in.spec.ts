@@ -1,0 +1,150 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { hashPassword } from "better-auth/crypto";
+import { eq } from "drizzle-orm";
+import { E2E_ADMIN_ID, openTestDatabase } from "./database";
+import { countSessions, signInAs } from "./session";
+
+const database = openTestDatabase();
+test.afterAll(() => database.close());
+
+const PASSWORD = "marathon-1960";
+
+/** An account with a password. Confirmed, unless the test says otherwise. */
+async function addAccount({ emailVerified = true } = {}) {
+  const { users, accounts } = database.schema;
+  const id = randomUUID();
+  const person = { id, name: `Abebe ${id.slice(0, 8)}`, email: `${id}@example.com` };
+  await database.db.insert(users).values({ ...person, emailVerified });
+  await database.db.insert(accounts).values({ id, userId: id, providerId: "credential", accountId: id, password: await hashPassword(PASSWORD) });
+  return person;
+}
+
+async function signIn(page: Page, email: string, password = PASSWORD) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+const alert = (page: Page) => page.getByRole("main").getByRole("alert");
+
+test("signs in with a password, goes back to the page asked for, and signs out for good", async ({ context, page }) => {
+  const person = await addAccount();
+  await page.goto("/my-groups");
+  await signIn(page, person.email, "not-the-password");
+  await expect(alert(page)).toHaveText("That email and password don't match. Try again.");
+  expect(await countSessions(person.id)).toBe(0);
+
+  await signIn(page, person.email.toUpperCase());
+  await expect(page).toHaveURL(/\/my-groups$/);
+  const cookie = (await context.cookies()).find(({ name }) => name === "meda.session_token");
+  expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax" });
+
+  await page.getByRole("button", { name: "Open your account menu" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await countSessions(person.id)).toBe(0);
+
+  // The old cookie, put back by hand, opens nothing.
+  if (cookie) await context.addCookies([cookie]);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/auth\/sign-in/);
+});
+
+test("sends someone who never confirmed their email to the code screen", async ({ page }) => {
+  const person = await addAccount({ emailVerified: false });
+  await page.goto("/auth/sign-in");
+  await signIn(page, person.email);
+  await expect(page).toHaveURL(/\/auth\/verify-email$/);
+  expect(await countSessions(person.id)).toBe(0);
+
+  await page.getByLabel("6-digit code").fill("000000");
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(alert(page)).toHaveText("That code is wrong or has expired. Check the latest email or send a new code.");
+});
+
+test("stops guessing at one account, even with the right password", async ({ page }) => {
+  const person = await addAccount();
+  await page.goto("/auth/sign-in");
+  for (let tries = 0; tries < 10; tries += 1) {
+    await signIn(page, person.email, `guess-number-${tries}`);
+    await expect(page.getByLabel("Password")).toHaveValue("");
+    await expect(alert(page)).toHaveText("That email and password don't match. Try again.");
+  }
+  await signIn(page, person.email);
+  await expect(alert(page)).toHaveText("Too many tries. Wait a while, then try again.");
+});
+
+test("a new password signs out the person's other devices", async ({ browser, page }) => {
+  const person = await addAccount();
+  const phone = await browser.newContext();
+  await signInAs(phone, person);
+  await page.goto("/auth/sign-in?next=%2Fsettings");
+  await signIn(page, person.email);
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await page.getByLabel("Current password").fill(PASSWORD);
+  await page.getByLabel("New password").fill("a-newer-password");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Password changed. Your other devices are signed out.")).toBeVisible();
+  expect(await countSessions(person.id)).toBe(1);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Open your account menu" })).toBeVisible();
+
+  const phonePage = await phone.newPage();
+  await phonePage.goto("/dashboard");
+  await expect(phonePage).toHaveURL(/\/auth\/sign-in/);
+  await phone.close();
+});
+
+test("deletes the account only with the right password", async ({ page }) => {
+  const person = await addAccount();
+  const { users } = database.schema;
+  await page.goto("/auth/sign-in?next=%2Fsettings");
+  await signIn(page, person.email);
+  const remove = async (password: string) => {
+    await page.getByLabel("Your password").fill(password);
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Delete my account" }).click();
+  };
+  await remove("not-the-password");
+  await expect(alert(page)).toHaveText("That's not your current password.");
+  expect(await database.db.$count(users, eq(users.id, person.id))).toBe(1);
+
+  await remove(PASSWORD);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign in" })).toBeVisible();
+  expect(await database.db.$count(users, eq(users.id, person.id))).toBe(0);
+});
+
+test("an admin views Meda as someone and gets their own account back, and a ban ends the person's session", async ({ browser, page, context }) => {
+  const person = await addAccount();
+  const theirs = await browser.newContext();
+  await signInAs(theirs, person);
+  const theirPage = await theirs.newPage();
+  await theirPage.goto("/dashboard");
+  await expect(theirPage.getByRole("button", { name: "Open your account menu" })).toBeVisible();
+
+  await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
+  const search = `/admin?q=${encodeURIComponent(person.name)}`;
+  await page.goto(search);
+  await page.getByRole("button", { name: `View Meda as ${person.name}` }).click();
+  const banner = page.getByRole("region", { name: "Viewing as someone else" });
+  await expect(banner).toContainText(`You're viewing Meda as ${person.name}.`);
+  await banner.getByRole("button", { name: "Stop viewing" }).click();
+  await expect(page).toHaveURL(/\/admin\?notice=stopped-viewing$/);
+  await expect(banner).toHaveCount(0);
+
+  await page.goto(search);
+  const card = page.getByRole("article", { name: person.name });
+  await card.getByText("Ban", { exact: true }).first().click();
+  await card.getByLabel(/reason/i).first().fill("Fake events");
+  await card.getByRole("button", { name: /^Ban/ }).click();
+  await expect(page).toHaveURL(/notice=banned/);
+  expect(await countSessions(person.id)).toBe(0);
+  await theirPage.goto("/dashboard");
+  await expect(theirPage).toHaveURL(/\/auth\/sign-in/);
+  await signIn(theirPage, person.email);
+  await expect(alert(theirPage)).toContainText("This account has been banned from Meda.");
+  await theirs.close();
+});

@@ -55,7 +55,7 @@ export function readReviewPolicy(env: Env = process.env): ReviewPolicy {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ListingFacts = {
-  /** When Meda first saw the host; null when it never has (treated as brand new). */
+  /** When the host signed up; null when their account is gone (treated as brand new). */
   hostSince: Date | null;
   /** An admin approved the host for split payouts. */
   verified: boolean;

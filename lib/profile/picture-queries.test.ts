@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { profilePictures } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { Database } from "@/lib/db/client";
 import { deleteProfilePicture, findProfilePicture, saveProfilePicture } from "@/lib/profile/picture-queries";
 
@@ -14,6 +15,7 @@ describe("profile pictures", () => {
 
   beforeAll(async () => {
     ({ db, close } = await createTestDb());
+    await addPeople(db, "user-1", "user-2");
   });
 
   afterAll(async () => {

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Database } from "@/lib/db/client";
 import { events, notifications, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { notify } from "@/lib/notifications/queries";
 
 // A real (in-memory) database with every migration applied, and a signed-in person.
@@ -53,6 +54,7 @@ async function renderList(params: Record<string, string> = {}) {
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "user-me", "someone-else");
 });
 
 beforeEach(async () => {
@@ -70,7 +72,7 @@ afterAll(async () => {
 
 describe("NotificationsList", () => {
   it("lists notifications newest first, marks new ones and offers to mark them read", async () => {
-    const read = await notify(db, { userId: ME, kind: "event_changed", eventId });
+    const read = (await notify(db, { userId: ME, kind: "event_changed", eventId })) as string;
     await db
       .update(notifications)
       .set({ createdAt: new Date("2026-12-01T09:00:00Z"), readAt: new Date("2026-12-02T09:00:00Z") })
@@ -99,7 +101,7 @@ describe("NotificationsList", () => {
   });
 
   it("hides mark all as read when everything is read", async () => {
-    const id = await notify(db, { userId: ME, kind: "payment_received", eventId });
+    const id = (await notify(db, { userId: ME, kind: "payment_received", eventId })) as string;
     await db.update(notifications).set({ readAt: new Date() }).where(eq(notifications.id, id));
     await renderList();
     expect(screen.queryByRole("button", { name: "Mark all as read" })).not.toBeInTheDocument();

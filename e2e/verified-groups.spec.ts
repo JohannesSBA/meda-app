@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -17,17 +18,19 @@ test.describe("verified groups", () => {
       .values({ name, kind: "club", area: "Kirkos", createdBy: organizer })
       .returning({ id: database.schema.groups.id });
     groupId = group.id;
+    await addPeople(database.db, organizer);
     await database.db.insert(database.schema.groupMembers).values({ groupId, userId: organizer, role: "organizer" });
   });
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.groups).where(eq(database.schema.groups.id, groupId));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, organizer));
     await database.close();
   });
 
   test("an admin verifies a group, its organizer sees the badge, and a rename removes it", async ({ browser }) => {
     const adminContext = await browser.newContext();
-    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Admin", email: "admin@example.com" });
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Admin" });
     const admin = await adminContext.newPage();
     await admin.goto(`/admin/groups?q=${encodeURIComponent(name)}`);
     await admin.getByRole("button", { name: `Verify ${name}` }).click();
@@ -36,7 +39,7 @@ test.describe("verified groups", () => {
     await adminContext.close();
 
     const context = await browser.newContext();
-    await signInAs(context, { id: organizer, name: "Organizer", email: "org@example.com" });
+    await signInAs(context, { id: organizer, name: "Organizer" });
     const page = await context.newPage();
     await page.goto(`/my-groups/${groupId}`);
     const badge = page.getByRole("heading", { level: 1 }).getByRole("button", { name: /^Verified/ });
@@ -52,7 +55,7 @@ test.describe("verified groups", () => {
   });
 
   test("organizers can't reach the admin page", async ({ context, page }) => {
-    await signInAs(context, { id: organizer, name: "Organizer", email: "org@example.com" });
+    await signInAs(context, { id: organizer, name: "Organizer" });
     await page.goto("/admin/groups");
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
     await expect(page.getByText("This page could not be found.")).toBeVisible();

@@ -29,9 +29,9 @@ npm run dev
 ```
 
 Set `DATABASE_URL=postgresql://meda:meda@localhost:5432/meda_app` in your env file (the
-default in `.env.example`). To go back to Neon, paste the Neon connection string instead.
+default in `.env.example`).
 
 - `npm run db:down` stops it; the data stays in a Docker volume.
 - `npm run db:reset` wipes the data and starts fresh (run `npm run db:migrate` again after).
 - Port 5432 taken? Run with `POSTGRES_PORT=5433` and use that port in `DATABASE_URL`.
-- Sign-in still uses Neon Auth on the Neon `dev` branch, so keep `NEON_AUTH_BASE_URL` as it is.
+- `npm run db:seed` adds test data, with people you can sign in as: [docs/local-setup.md](docs/local-setup.md), step 3.

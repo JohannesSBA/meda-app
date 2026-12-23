@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
+import { addPeople, person } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -29,9 +30,7 @@ test.describe("event page", () => {
       })
       .returning({ id: database.schema.events.id });
     eventId = row.id;
-    await database.db
-      .insert(database.schema.userProfiles)
-      .values({ userId: host, name: "Tirunesh Dibaba", createdAt: new Date(Date.UTC(2025, 10, 20)) });
+    await addPeople(database.db, { ...person(host, "Tirunesh Dibaba"), createdAt: new Date(Date.UTC(2025, 10, 20)) }, `guest-${word}`);
     // An earlier event of theirs, with 4 guests checked in, for the host card (issue #84).
     const [past] = await database.db
       .insert(database.schema.events)
@@ -57,7 +56,7 @@ test.describe("event page", () => {
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.events).where(inArray(database.schema.events.id, [eventId, pastId]));
-    await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, host));
+    await database.db.delete(database.schema.users).where(inArray(database.schema.users.id, [host, `guest-${word}`]));
     await database.close();
   });
 
@@ -108,7 +107,7 @@ test.describe("event page", () => {
   });
 
   test("tells the host they're hosting", async ({ context, page }) => {
-    await signInAs(context, { id: host, name: "Tirunesh Dibaba", email: "tirunesh@example.com" });
+    await signInAs(context, { id: host, name: "Tirunesh Dibaba" });
     await page.goto(`/events/${eventId}`);
     await expect(page.getByText("You're hosting this event.")).toBeVisible();
   });

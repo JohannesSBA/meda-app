@@ -34,7 +34,7 @@ describe("adding an event from the workspace", () => {
   it("adds it as the partner's and opens it there", async () => {
     hostEvent.mockResolvedValue({ ok: true, eventId: "e1" });
     await expect(addPartnerEventAction(null, form({ visibility: "link" }))).rejects.toThrow("redirected to /partner/events/e1");
-    expect(hostEvent).toHaveBeenCalledWith(expect.objectContaining({ host: { id: "staff", name: "Sara" }, asPartner: true, visibility: "link" }));
+    expect(hostEvent).toHaveBeenCalledWith(expect.objectContaining({ host: { id: "staff" }, asPartner: true, visibility: "link" }));
   });
 
   it.each([

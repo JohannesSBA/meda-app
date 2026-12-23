@@ -6,7 +6,6 @@ import { logger, withErrorReporting } from "@/lib/errors";
 import { loadEventActor } from "@/lib/events/access";
 import { notify } from "@/lib/notifications/queries";
 import { notifyOwner } from "@/lib/notify-owner";
-import { rememberPerson } from "@/lib/people/queries";
 import {
   dismissReports as dismissOpenReports,
   hasConfirmedBooking,
@@ -36,14 +35,13 @@ export type ReportResult = { ok: true; paused: boolean } | { ok: false; reason: 
  * pause, the host is told (not who reported) and the owner gets an email.
  */
 export const reportEvent = withErrorReporting(
-  ({ userId, eventId }: { userId: string; name: string; eventId: string; reason: unknown; note: unknown; now: Date; policy?: ReportPolicy }) => ({
+  ({ userId, eventId }: { userId: string; eventId: string; reason: unknown; note: unknown; now: Date; policy?: ReportPolicy }) => ({
     operation: "reports.report_event",
     userId,
     details: { eventId },
   }),
   async ({
     userId,
-    name,
     eventId,
     reason,
     note,
@@ -51,8 +49,6 @@ export const reportEvent = withErrorReporting(
     policy = readReportPolicy(),
   }: {
     userId: string;
-    /** Their name, remembered so admins see who reported even when this is their first action on Meda. */
-    name: string;
     eventId: string;
     reason: unknown;
     note: unknown;
@@ -79,7 +75,6 @@ export const reportEvent = withErrorReporting(
       });
       if (!decision.ok || !event) return decision.ok ? ({ ok: false, reason: "not-found" } as const) : decision;
       await insertReport(tx, { eventId, userId, input, reporterBooked, now });
-      await rememberPerson(tx, { userId, name, now });
       const paused = shouldPauseSales(await openBookedReports(tx, eventId), policy) && (await pauseSales(tx, { eventId, now }));
       if (paused) await holdPayoutForReports(tx, { eventId, now });
       if (paused && event.organizerId) await notify(tx, { userId: event.organizerId, kind: "sales_paused", eventId });

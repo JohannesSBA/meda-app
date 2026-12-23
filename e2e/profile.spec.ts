@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { data } from "./fixtures/tiny-png";
 import { signInAs } from "./session";
@@ -11,15 +12,16 @@ test("sends signed-out visitors from the profile to sign in", async ({ page }) =
 });
 
 test.describe("profile", () => {
+  let email: string;
   test.beforeEach(async ({ context }) => {
-    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+    ({ email } = await signInAs(context, { name: "Abebe Bikila" }));
   });
 
   test("shows the name, email and picture controls", async ({ page }) => {
     await page.goto("/profile");
     await expect(page).toHaveTitle("Your profile · Meda");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Abebe Bikila");
-    await expect(page.getByRole("main").getByText("abebe@example.com")).toBeVisible();
+    await expect(page.getByRole("main").getByText(email)).toBeVisible();
     await expect(page.getByText("Choose a picture")).toBeVisible();
   });
 
@@ -50,19 +52,20 @@ test.describe("with an uploaded picture", () => {
   const version = Date.UTC(2026, 11, 18);
 
   test.beforeAll(async () => {
+    await addPeople(database.db, userId);
     await database.db
       .insert(database.schema.profilePictures)
       .values({ userId, contentType: "image/png", data, updatedAt: new Date(version) });
   });
 
   test.afterAll(async () => {
-    await database.db.delete(database.schema.profilePictures).where(eq(database.schema.profilePictures.userId, userId));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, userId));
     await database.close();
   });
 
   test("shows the stored picture in the header and on the profile", async ({ context, page, request }) => {
     const image = `/api/profile-pictures/${userId}?v=${version}`;
-    await signInAs(context, { id: userId, name: "Abebe Bikila", email: "abebe@example.com", image });
+    await signInAs(context, { id: userId, name: "Abebe Bikila", image });
     await page.goto("/profile");
 
     await expect(page.getByText("Change picture")).toBeVisible();

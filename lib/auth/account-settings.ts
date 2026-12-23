@@ -1,45 +1,33 @@
 import "server-only";
+import { headers } from "next/headers";
+import { isAttemptAllowed } from "@/lib/auth/attempts";
+import { callAuth, type AuthCall } from "@/lib/auth/call";
+import { TOO_MANY_TRIES } from "@/lib/auth/forms";
 import { getAuth } from "@/lib/auth/server";
-import { deleteAuthUser, readNeonAdminConfig } from "@/lib/auth/neon-admin";
-import { forgetCachedSession, forgetSession } from "@/lib/auth/session-cache";
+import type { SessionUser } from "@/lib/auth/session";
 
-/** What a Neon Auth account change returned: done, or Neon's error code and HTTP status. */
-export type AccountChange = { ok: true } | { ok: false; code?: string; status?: number };
-
-type NeonResult = { error: { code?: string; status?: number } | null };
-
-function toChange({ error }: NeonResult): AccountChange {
-  return error ? { ok: false, code: error.code, status: error.status } : { ok: true };
+export async function renameAccount(name: string): Promise<AuthCall> {
+  return callAuth(getAuth().api.updateUser({ body: { name }, headers: await headers() }));
 }
 
-/** Renames the signed-in person and drops the cached account so the header shows the new name. */
-export async function renameAccount(name: string): Promise<AccountChange> {
-  const change = toChange(await getAuth().updateUser({ name }));
-  if (change.ok) await forgetCachedSession();
-  return change;
+/** Points the signed-in person's account at the picture at `image`; null goes back to initials. */
+export async function setAccountImage(image: string | null): Promise<AuthCall> {
+  return callAuth(getAuth().api.updateUser({ body: { image }, headers: await headers() }));
 }
 
 /** Changes the password after checking the current one, and signs out every other device. */
-export async function changeAccountPassword(currentPassword: string, newPassword: string): Promise<AccountChange> {
-  return toChange(await getAuth().changePassword({ currentPassword, newPassword, revokeOtherSessions: true }));
+export async function changeAccountPassword(user: SessionUser, passwords: { currentPassword: string; newPassword: string }): Promise<AuthCall> {
+  if (!(await isAttemptAllowed("confirmPassword", user.email))) return { ok: false, code: TOO_MANY_TRIES };
+  return callAuth(getAuth().api.changePassword({ body: { ...passwords, revokeOtherSessions: true }, headers: await headers() }));
 }
 
-/**
- * Deletes the signed-in person's Neon Auth account after checking their password, then signs
- * this browser out.
- *
- * Neon Auth doesn't let people delete their own account (its delete-user answers 404), so the
- * server deletes it through Neon's management API. Neon has no way to only check a password, so
- * the check is a password change to the same password: it fails with Neon's usual wrong-password
- * error and changes nothing that matters. Throws when the deletion itself fails.
- */
-export async function deleteAccount(userId: string, password: string): Promise<AccountChange> {
-  const admin = readNeonAdminConfig(process.env);
-  const check = toChange(
-    await getAuth().changePassword({ currentPassword: password, newPassword: password, revokeOtherSessions: false }),
-  );
-  if (!check.ok) return check;
-  await deleteAuthUser(admin, userId);
-  await forgetSession();
-  return { ok: true };
+/** Whether `password` is the signed-in person's own, for a step that can't be undone. */
+export async function confirmPassword(user: SessionUser, password: string): Promise<AuthCall> {
+  if (!(await isAttemptAllowed("confirmPassword", user.email))) return { ok: false, code: TOO_MANY_TRIES };
+  return callAuth(getAuth().api.verifyPassword({ body: { password }, headers: await headers() }));
+}
+
+/** Ends this browser's session and clears its cookies. */
+export async function signOut(): Promise<AuthCall> {
+  return callAuth(getAuth().api.signOut({ headers: await headers() }));
 }

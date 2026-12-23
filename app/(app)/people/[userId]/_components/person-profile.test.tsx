@@ -1,8 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, users, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople, person } from "@/lib/db/test-people";
 
 let db: Database;
 let close: () => Promise<void>;
@@ -42,8 +43,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await db.delete(events);
-  await db.delete(userProfiles);
-  await db.insert(userProfiles).values({ userId: "host", name: "Selam Tesfaye", email: "selam@example.com", createdAt: new Date("2025-11-20T09:00:00Z") });
+  await db.delete(users);
+  await addPeople(db, { ...person("host", "Selam Tesfaye", "selam@example.com"), createdAt: new Date("2025-11-20T09:00:00Z") }, "guest");
   signedInUser.mockResolvedValue(null);
 });
 afterAll(() => close());

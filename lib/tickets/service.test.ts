@@ -2,7 +2,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, users, type NewEventRow } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 
 let db: Database;
@@ -41,7 +42,8 @@ describe("tickets service", () => {
   beforeEach(async () => {
     await db.delete(bookings);
     await db.delete(events);
-    await db.delete(userProfiles);
+    await db.delete(users);
+    await addPeople(db, "guest", "late");
     [{ id: eventId }, { id: otherEventId }] = await db.insert(events).values([game, { ...game, title: "Other" }]).returning({ id: events.id });
     [{ id: bookingId }, { id: pendingId }] = await db
       .insert(bookings)
@@ -50,7 +52,7 @@ describe("tickets service", () => {
         { eventId, userId: "late", spots: 1, status: "pending" },
       ])
       .returning({ id: bookings.id });
-    await db.insert(userProfiles).values({ userId: "guest", name: "Tirunesh Dibaba" });
+    await addPeople(db, person("guest", "Tirunesh Dibaba"));
   });
   afterAll(async () => {
     await close();

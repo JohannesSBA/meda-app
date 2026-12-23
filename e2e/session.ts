@@ -1,48 +1,57 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import type { BrowserContext } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { openTestDatabase } from "./database";
 
-// The same secret playwright.config.ts gives the app under test.
-const COOKIE_SECRET = process.env.NEON_AUTH_COOKIE_SECRET ?? "e2e-placeholder-cookie-secret-0123456789";
+/** The secret playwright.config.ts gives the app under test. It only ever signs test sessions. */
+export const E2E_AUTH_SECRET = "e2e-placeholder-auth-secret-0123456789";
 
-function base64url(value: string | Buffer): string {
-  return Buffer.from(value).toString("base64url");
+const HOUR = 60 * 60 * 1000;
+const WEEK = 7 * 24 * HOUR;
+
+function signedCookie(name: string, value: string) {
+  const signature = createHmac("sha256", E2E_AUTH_SECRET).update(value).digest("base64");
+  return { name: `meda.${name}`, value: encodeURIComponent(`${value}.${signature}`), domain: "localhost", path: "/", httpOnly: true, sameSite: "Lax" as const };
 }
 
-/**
- * Signs the visitor in without Neon Auth: Neon's SDK trusts a session_data cookie signed with
- * the app's cookie secret (HS256 JWT) as long as a session_token cookie is present, so the
- * test mints both. Nothing here reaches the network.
- */
-export async function signInAs(
-  context: BrowserContext,
-  {
-    id = "e2e-user",
-    impersonatedBy = null,
-    ...user
-  }: {
-    id?: string;
-    name: string;
-    email: string;
-    image?: string | null;
-    /** An admin's id: signs in as if that admin were viewing Meda as this person (issue #80). */
-    impersonatedBy?: string | null;
-  },
-) {
-  const now = new Date();
-  const expires = new Date(now.getTime() + 5 * 60 * 1000);
-  const payload = {
-    session: { id: "e2e-session", userId: id, token: "e2e", expiresAt: expires, createdAt: now, updatedAt: now, impersonatedBy },
-    user: { id, image: null, ...user, emailVerified: true, createdAt: now, updatedAt: now },
-    iat: Math.floor(now.getTime() / 1000),
-    exp: Math.floor(expires.getTime() / 1000),
-    sub: id,
-  };
-  const unsigned = `${base64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${base64url(JSON.stringify(payload))}`;
-  const signature = createHmac("sha256", COOKIE_SECRET).update(unsigned).digest("base64url");
+type Person = {
+  id?: string;
+  name: string;
+  /** Give one only when the test is about it: two people can't have the same. */
+  email?: string;
+  image?: string | null;
+  /** An admin's id: signs in as if that admin were viewing Meda as this person (issue #80). */
+  impersonatedBy?: string | null;
+};
 
-  const cookie = { domain: "localhost", path: "/", httpOnly: true, secure: true, sameSite: "Lax" as const };
-  await context.addCookies([
-    { ...cookie, name: "__Secure-neon-auth.session_token", value: "e2e-token" },
-    { ...cookie, name: "__Secure-neon-auth.local.session_data", value: `${unsigned}.${signature}` },
-  ]);
+/**
+ * Signs the visitor in without the form: writes the account and a real session to the e2e
+ * database, and gives the browser the cookie the app would have set. Returns the account.
+ */
+export async function signInAs(context: BrowserContext, { id = randomUUID(), name, email = `${id}@example.com`, image = null, impersonatedBy = null }: Person) {
+  const database = openTestDatabase();
+  const { users, sessions } = database.schema;
+  const token = randomUUID();
+  try {
+    const { db } = database;
+    if (impersonatedBy) await db.insert(users).values({ id: impersonatedBy, name: "Admin", email: `${impersonatedBy}@example.com` }).onConflictDoNothing();
+    const account = { name, email, image, emailVerified: true };
+    await db.insert(users).values({ id, ...account }).onConflictDoUpdate({ target: users.id, set: account });
+    await db.insert(sessions).values({ id: token, token, userId: id, impersonatedBy, expiresAt: new Date(Date.now() + (impersonatedBy ? HOUR : WEEK)) });
+  } finally {
+    await database.close();
+  }
+  // Viewing as someone comes with a second cookie, which says not to renew the session.
+  await context.addCookies([signedCookie("session_token", token), ...(impersonatedBy ? [signedCookie("dont_remember", "true")] : [])]);
+  return { id, name, email };
+}
+
+/** How many browsers this person is signed in on. */
+export async function countSessions(userId: string): Promise<number> {
+  const database = openTestDatabase();
+  try {
+    return await database.db.$count(database.schema.sessions, eq(database.schema.sessions.userId, userId));
+  } finally {
+    await database.close();
+  }
 }

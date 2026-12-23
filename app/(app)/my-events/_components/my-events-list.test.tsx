@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bookings, events, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { Database } from "@/lib/db/client";
 
 // A real (in-memory) database with every migration applied, and a signed-in person.
@@ -51,6 +52,7 @@ async function renderList(params: Record<string, string> = {}) {
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "user-me");
 });
 
 beforeEach(async () => {

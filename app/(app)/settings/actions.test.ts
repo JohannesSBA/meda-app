@@ -2,11 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signedInUser = vi.fn();
-const account = { renameAccount: vi.fn(), changeAccountPassword: vi.fn(), deleteAccount: vi.fn() };
+const account = { renameAccount: vi.fn(), changeAccountPassword: vi.fn(), confirmPassword: vi.fn(), signOut: vi.fn() };
 const reportError = vi.fn();
 const refresh = vi.fn();
 const deleteAccountData = vi.fn();
-const rememberPerson = vi.fn();
 const addPayoutAccount = vi.fn();
 const acceptHostTerms = vi.fn();
 vi.mock("@/lib/hosts/service", () => ({ acceptHostTerms }));
@@ -15,7 +14,6 @@ vi.mock("server-only", () => ({}));
 const loadMembership = vi.fn();
 vi.mock("@/lib/organizations/workspace", () => ({ loadMembership }));
 vi.mock("@/lib/payouts/service", () => ({ addPayoutAccount }));
-vi.mock("@/lib/people/queries", () => ({ rememberPerson }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 /** Set to an admin's id to act as if that admin were viewing Meda as the person (issue #80). */
 const viewing = vi.hoisted(() => ({ by: null as string | null }));
@@ -57,7 +55,6 @@ describe("updateNameAction", () => {
   it("renames and refreshes the page", async () => {
     expect(await updateNameAction(null, form({ name: " Abebe  Bikila " }))).toEqual({ notice: "Name saved." });
     expect(account.renameAccount).toHaveBeenCalledWith("Abebe Bikila");
-    expect(rememberPerson).toHaveBeenCalledWith("db", { userId: "user-me", name: "Abebe Bikila", now: expect.any(Date) });
     expect(refresh).toHaveBeenCalledOnce();
   });
 
@@ -66,9 +63,9 @@ describe("updateNameAction", () => {
     expect(account.renameAccount).not.toHaveBeenCalled();
   });
 
-  it("reports a Neon failure nobody can fix by retyping", async () => {
-    account.renameAccount.mockResolvedValue({ ok: false, code: "NETWORK_DNS", status: 502 });
-    expect(await updateNameAction(null, form({ name: "Abebe" }))).toMatchObject({ error: expect.stringContaining("couldn't reach") });
+  it("reports a failure nobody can fix by retyping", async () => {
+    account.renameAccount.mockResolvedValue({ ok: false, code: "FAILED_TO_UPDATE_USER", status: 500 });
+    expect(await updateNameAction(null, form({ name: "Abebe" }))).toMatchObject({ error: "Something went wrong. Try again." });
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ operation: "settings.update_name", userId: "user-me" }));
   });
 
@@ -87,7 +84,7 @@ describe("changePasswordAction", () => {
   });
 
   it("says when the current password is wrong, without reporting it", async () => {
-    account.changeAccountPassword.mockResolvedValue({ ok: false, code: "invalid_password", status: 400 });
+    account.changeAccountPassword.mockResolvedValue({ ok: false, code: "INVALID_PASSWORD", status: 400 });
     expect(await changePasswordAction(null, form({ currentPassword: "nope-nope", newPassword: "new-secret" }))).toEqual({
       error: "That's not your current password.",
     });
@@ -98,8 +95,9 @@ describe("changePasswordAction", () => {
 describe("deleteAccountAction", () => {
   it("deletes and goes to the home page", async () => {
     await expect(deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).rejects.toThrow("redirect:/");
-    expect(account.deleteAccount).toHaveBeenCalledWith("user-me", "secret");
+    expect(account.confirmPassword).toHaveBeenCalledWith(expect.objectContaining({ id: "user-me" }), "secret");
     expect(deleteAccountData).toHaveBeenCalledWith("db", { userId: "user-me", now: expect.any(Date) });
+    expect(account.signOut).toHaveBeenCalledOnce();
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -114,39 +112,32 @@ describe("deleteAccountAction", () => {
   });
 
   it("keeps the person's data when the password is wrong", async () => {
-    account.deleteAccount.mockResolvedValue({ ok: false, code: "invalid_password", status: 400 });
+    account.confirmPassword.mockResolvedValue({ ok: false, code: "INVALID_PASSWORD", status: 400 });
     await deleteAccountAction(null, form({ confirm: "yes", password: "wrong" }));
     expect(deleteAccountData).not.toHaveBeenCalled();
-  });
-
-  it("reports a failed data cleanup and still leaves, since the account is gone", async () => {
-    const failure = new Error("database down");
-    deleteAccountData.mockRejectedValue(failure);
-    await expect(deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).rejects.toThrow("redirect:/");
-    expect(reportError).toHaveBeenCalledWith(failure, { operation: "settings.delete_account_data", userId: "user-me" });
   });
 
   it("does nothing until the box is ticked", async () => {
     expect(await deleteAccountAction(null, form({ password: "secret" }))).toEqual({
       error: "Tick the box to confirm you want to delete your account.",
     });
-    expect(account.deleteAccount).not.toHaveBeenCalled();
+    expect(account.confirmPassword).not.toHaveBeenCalled();
   });
 
-  it("reports an unexpected Neon refusal", async () => {
-    account.deleteAccount.mockResolvedValue({ ok: false, code: "feature_not_supported", status: 404 });
+  it("reports an unexpected refusal", async () => {
+    account.confirmPassword.mockResolvedValue({ ok: false, code: "SOMETHING_NEW", status: 500 });
     expect(await deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).toEqual({ error: "Something went wrong. Try again." });
     expect(reportError).toHaveBeenCalledOnce();
   });
 
-  it("explains and reports when the account couldn't be deleted, keeping the person's data", async () => {
-    const failure = new Error("Neon API refused to delete the auth user: HTTP 500");
-    account.deleteAccount.mockRejectedValue(failure);
+  it("explains and reports when the account couldn't be deleted, and keeps the person signed in", async () => {
+    const failure = new Error("database down");
+    deleteAccountData.mockRejectedValue(failure);
     expect(await deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).toEqual({
       error: "We couldn't delete your account, so nothing was removed. We've been told about it. Try again later.",
     });
     expect(reportError).toHaveBeenCalledWith(failure, { operation: "settings.delete_account", userId: "user-me" });
-    expect(deleteAccountData).not.toHaveBeenCalled();
+    expect(account.signOut).not.toHaveBeenCalled();
   });
 });
 
@@ -197,7 +188,7 @@ describe("while a Meda admin views Meda as the person (issue #80)", () => {
     expect(await deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).toEqual(blocked);
     expect(await addPayoutAccountAction(null, form({ bankCode: "1", accountName: "A", accountNumber: "1000" }))).toEqual(blocked);
     expect(account.changeAccountPassword).not.toHaveBeenCalled();
-    expect(account.deleteAccount).not.toHaveBeenCalled();
+    expect(account.confirmPassword).not.toHaveBeenCalled();
     expect(addPayoutAccount).not.toHaveBeenCalled();
   });
 });
@@ -205,7 +196,7 @@ describe("while a Meda admin views Meda as the person (issue #80)", () => {
 describe("acceptHostTermsAction (issue #87)", () => {
   it("records the person's acceptance and refreshes", async () => {
     expect(await acceptHostTermsAction()).toEqual({ notice: "Thanks. You can host paid events now." });
-    expect(acceptHostTerms).toHaveBeenCalledWith({ userId: "user-me", name: "Abebe", now: expect.any(Date) });
+    expect(acceptHostTerms).toHaveBeenCalledWith({ userId: "user-me", now: expect.any(Date) });
     expect(refresh).toHaveBeenCalled();
   });
 
