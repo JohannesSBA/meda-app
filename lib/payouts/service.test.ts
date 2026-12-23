@@ -45,7 +45,7 @@ beforeEach(async () => {
 
 describe("addPayoutAccount", () => {
   it("registers the account with Chapa at Meda's fee and keeps only its last four digits", async () => {
-    expect(await addPayoutAccount({ host, raw, now: NOW })).toEqual({ ok: true });
+    expect(await addPayoutAccount({ host, raw, now: NOW })).toEqual({ ok: true, replaced: false });
     expect(chapa.createSubaccount).toHaveBeenCalledWith({
       bankCode: "128",
       accountNumber: "1000123456789",

@@ -18,7 +18,9 @@ export const SECURITY: LegalDocument = {
             "New accounts confirm their email with a code before they work. Password resets also need a code sent to your email.",
             "Too many wrong passwords or codes, and Meda makes you wait before trying again. A code works for 5 minutes and stops after three wrong tries.",
             "Changing your password signs you out of your other sessions. Deleting your account needs your password.",
-            "Sign-in pages can't be shown inside another website, which blocks a common trick for stealing clicks.",
+            "Adding or changing the bank account you're paid into needs your password every time. Meda emails you when your bank account or password changes.",
+            "After you change your bank account, Meda sends no money to the new one for 72 hours, so you have time to tell us if it wasn't you.",
+            "Meda's pages can't be shown inside another website, which blocks a common trick for stealing clicks.",
           ],
         },
       ],
@@ -72,7 +74,7 @@ export const SECURITY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "Admin tools are open only to a short list of Meda staff; everyone else gets a page that says it doesn't exist. Only database-authorized admins can change feature flags; users cannot grant themselves administrator access through their profile. Every admin action is recorded, admins can't ban or delete other admins, and deleting an account or an event needs its name typed first.",
+          text: "Admin tools are open only to a short list of Meda staff; everyone else gets a page that says it doesn't exist. Only database-authorized admins can change feature flags; users cannot grant themselves administrator access through their profile. Every admin action is recorded, admins can't ban or delete other admins, and deleting an account or an event needs its name typed first. Before refunds, payouts, paying a host at checkout, deleting an account or viewing Meda as someone, an admin types their password again unless they did in the last 15 minutes.",
         },
       ],
     },

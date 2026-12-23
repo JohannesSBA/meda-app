@@ -1,5 +1,5 @@
 {
-  "id": "9fcb9338-6d06-4ca7-bf86-a02c7904ff32",
+  "id": "e83c6397-13ed-4057-b7da-22b59cbe5648",
   "prevId": "6e2e9bd2-614b-4104-bb47-4f7df9f8ef7e",
   "version": "7",
   "dialect": "postgresql",
@@ -990,12 +990,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "banned_host_left_at": {
-          "name": "banned_host_left_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "review_flags": {
           "name": "review_flags",
           "type": "text[]",
@@ -1951,6 +1945,12 @@
         "split_approved_by": {
           "name": "split_approved_by",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaced_at": {
+          "name": "replaced_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -3074,6 +3074,12 @@
         "impersonated_by": {
           "name": "impersonated_by",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password_confirmed_at": {
+          "name": "password_confirmed_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

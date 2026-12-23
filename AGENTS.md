@@ -125,6 +125,8 @@ public/         static assets
 - **Email goes through `lib/email`.** Build a sender with `createEmailSender(readEmailProvider(), { from })` from `@/lib/email/email-provider`; never call Resend or Mailpit directly. `APP_ENV` picks the default: `local` sends every email to the Mailpit at `MAILPIT_URL` (default http://localhost:8025), so no real inbox is written to; `test` sends none; `production` uses Resend. `EMAIL_PROVIDER` (`mailpit`, `resend` or `none`) overrides that.
 - **Sign-in is Meda's own** (`lib/auth`, [ADR 0002](docs/adr/0002-own-sign-in.md)): Better Auth on our Postgres, called only from server code through `auth.api`, with no public `/api/auth` route. Read the visitor with `getSignedInSession`. Better Auth's own rate limits don't cover those calls, so an action that checks a password or code, or emails one, asks `lib/auth/attempts.ts` first. Sign-up and reset codes go through `lib/email` (words in `lib/auth/code-emails.ts`). Only `proxy.ts` renews sessions, because pages can't set cookies.
 - **An admin viewing Meda as someone changes nothing** (MED-50): every action a signed-in person can run calls `blockedWhileViewingAs()` right after it checks who is signed in. `app/viewing-as-actions.test.ts` fails on a new action without it; the few exceptions are listed there with a reason.
+- **Steps that move money or accounts need a recently typed password** (MED-45). A signed-in session alone is not enough. A host types it every time they save a bank account (`confirmPassword`). An admin action that refunds, decides a payout, starts paying a host at checkout, deletes an account or views as someone first asks `hasRecentPassword` (`lib/auth/recent-password.ts`, 15 minutes, per session) and otherwise returns with `?notice=password`; its screen shows `ConfirmPasswordForm`. Tell the person by email (`lib/auth/change-emails.ts`) when their password or bank account changed, and never put account details in it.
+- **A replaced bank account waits 72 hours** (`BANK_CHANGE_HOLD_HOURS`, `lib/payouts/release.ts`). Code that sends a payout must skip rows whose `due_at` is still ahead: replacing the account moves it.
 - **`APP_ENV`** (`lib/app-env.ts`) is `local` (the default), `test` or `production` (the Docker image's default). Read it with `readAppEnv()` wherever behaviour depends on where Meda runs; never use `NODE_ENV` for that, because the production build also runs on laptops and in tests. The server doesn't start on an unknown value, or in production without `APP_URL`.
 - **Ops emails.** `npm run build` emails whether it succeeded, with the end of the output when it failed. Every app start emails too, with the running commit (`APP_COMMIT`, a Docker build argument): in production that email is the sign a release is live. `APP_ENV=test` sends neither. Both go to `ERROR_ALERT_EMAIL_TO` through `notifyOwner` in `@/lib/notify-owner`, and a failed send is logged, never fatal.
 - With `cacheComponents` on, wrap dynamic parts in `<Suspense>` and use `"use cache"` deliberately; read the caching guide first.
@@ -179,11 +181,14 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - Never commit `.env*` files or secrets. Document new env vars in `.env.example`. [GUESS]
 - A setting reaches the browser only as a prop a server component passes on purpose (§17); never pass a secret.
 - Server-only modules import `server-only` so they can't be bundled into client code.
+- Every page is sent with the headers in `lib/security-headers.ts` (`docs/adr/0003-browser-protections.md`). A new outside script, frame, font or browser feature is blocked until it is added there; `e2e/security-headers.spec.ts` fails when a main screen asks for something blocked.
+- The repository is public. Describe a weakness that isn't fixed yet in Linear, not in a GitHub issue, pull request or commit message.
 
 ## 13. Dependencies
 
 - Ask before adding a dependency. Prefer the platform, React or Next built-ins first.
 - Pin exact versions for `next`, `react` and Tailwind (as now); don't upgrade them in a feature PR.
+- CI's "Packages" job fails when a package the live app uses has a high or critical known hole. Fix it by upgrading that package in a PR of its own; never lower the level or skip the job. `.github/dependabot.yml` lets Dependabot open PRs for security fixes only, not for every new version.
 
 ## 14. Testing
 
@@ -202,7 +207,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - **A feature that adds a table or a column adds test data for it in the same PR** (owner's rule, December 22, 2026), in the matching file of `lib/db/seeds/`, or a new file listed in its `index.ts`. `seeds.test.ts` fails when a table has no rows, a column has no value or only its default, or an allowed value never appears. A new state (a paused partner, a new payment status) gets a row someone can open and look at.
 - Server Actions and `route.ts` handlers get integration tests that call them directly; Chapa and other vendors are faked at the thin `lib/` module that wraps them (§3.2), never called for real in tests.
 - No skipped (`.skip`, `.only`) or flaky tests on `main`. If a test is flaky, fix it or remove it in the same PR and say why.
-- CI (`.github/workflows/ci.yml`) runs on every PR with **one job per concern** (owner's rule, December 22, 2026): lint, unit and integration tests, migrations and seeds against a real Postgres, the Docker image build, the image check, and the e2e tests against that image. A new kind of check gets its own job, not another step in an existing one. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
+- CI (`.github/workflows/ci.yml`) runs on every PR with **one job per concern** (owner's rule, December 22, 2026): lint, unit and integration tests, known holes in packages, migrations and seeds against a real Postgres, the Docker image build, the image check, and the e2e tests against that image. A new kind of check gets its own job, not another step in an existing one. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
 
 ## 15. Git and pull requests
 
@@ -297,11 +302,11 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - e2e global setup makes `E2E_ADMIN_ID` an admin.
 
 **Auth and routing**
-- Return-after-sign-in (`lib/auth/return-path.ts`): only `safeReturnPath` values are trusted. The proxy *sets* the return cookie from `?next=` and never clears it on plain visits (Link prefetches hit the auth pages); the sign-in action reads and deletes it.
+- Return-after-sign-in (`lib/auth/return-path.ts`): only `safeReturnPath` values are trusted. The page stays in `?next=` and the auth forms send it (`ReturnPathField`); only a sent form writes the return cookie, which carries it across the emailed code. Never write it in the proxy: Next loads links ahead of time, and the proxy can't tell that from a visit.
 - New signed-in paths go in `lib/routes.ts` and the proxy matcher; `proxy.test.ts` checks they agree.
 
 **Tests**
-- Vendors (Chapa, email) are faked at their `lib/` wrapper; e2e runs with `EMAIL_PROVIDER=none` and a fake Chapa.
+- Vendors (Chapa, email) are faked at their `lib/` wrapper; e2e runs with a fake Chapa and a fake mailbox. Read what the app emailed with `readEmail` (`e2e/fake-mailbox.ts`).
 - e2e: rebuild (`npm run build`) before running specs; each test uses its own user ids; Leaflet maps need `expect(...).toPass()` because tiles and markers load late.
 - Race fixes get a test that fails on the old code (PGlite interleaves `Promise.all` queries enough to show it).
 

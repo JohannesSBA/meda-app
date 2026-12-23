@@ -53,6 +53,15 @@ describe("changeHostSelling", () => {
     ]);
   });
 
+  it("doesn't approve an account the host swapped in during the last 72 hours (MED-45)", async () => {
+    const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 60 * 60 * 1000);
+    const approve = () => changeHostSelling({ adminId: "admin", userId: "host", change: "approve-split", subaccountId: "sub-1", now: NOW });
+    await db.insert(hostPayoutAccounts).values({ userId: "host", ...account, replacedAt: hoursAgo(71) });
+    expect(await approve()).toEqual({ ok: false, reason: "unchanged" });
+    await db.update(hostPayoutAccounts).set({ replacedAt: hoursAgo(72) });
+    expect(await approve()).toEqual({ ok: true });
+  });
+
   it("approves paying at checkout only for the payout account the admin saw", async () => {
     expect(await changeHostSelling({ adminId: "admin", userId: "host", change: "approve-split", subaccountId: "sub-1", now: NOW })).toEqual({ ok: false, reason: "unchanged" });
     await db.insert(hostPayoutAccounts).values({ userId: "host", ...account });

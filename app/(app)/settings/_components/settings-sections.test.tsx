@@ -90,13 +90,14 @@ describe("SettingsSections", () => {
       expect(screen.getByRole("option", { name: "telebirr" })).toHaveValue("855");
       expect(screen.getByRole("textbox", { name: "Name on the account" })).toBeInTheDocument();
       expect(screen.getByRole("textbox", { name: "Account number" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Your Meda password")).toHaveAttribute("type", "password");
       expect(screen.getByRole("button", { name: "Save bank account" })).toBeInTheDocument();
     });
 
     it("shows the saved account by bank and last four digits, whether Meda holds the money, and a way to change it", async () => {
       payoutSettings.mockResolvedValue({
         paymentsOn: true,
-        account: { bankName: "telebirr", accountLast4: "6789", accountName: "Abebe Bikila", splitApprovedAt: null },
+        account: { bankName: "telebirr", accountLast4: "6789", accountName: "Abebe Bikila", splitApprovedAt: null, replacedAt: null },
         banks,
         feeBasisPoints: 500,
       });
@@ -111,13 +112,22 @@ describe("SettingsSections", () => {
     it("tells a verified host Chapa pays them at each payment", async () => {
       payoutSettings.mockResolvedValue({
         paymentsOn: true,
-        account: { bankName: "telebirr", accountLast4: "6789", accountName: "Abebe Bikila", splitApprovedAt: new Date("2026-12-18T10:00:00Z") },
+        account: { bankName: "telebirr", accountLast4: "6789", accountName: "Abebe Bikila", splitApprovedAt: new Date("2026-12-18T10:00:00Z"), replacedAt: new Date("2026-12-01T10:00:00Z") },
         banks,
         feeBasisPoints: 500,
       });
       signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
       render(await SettingsSections());
       expect(region()).toHaveTextContent("You're a verified host, so Chapa sends your share straight to this account at each payment.");
+      expect(region()).not.toHaveTextContent("Meda sends nothing to it until");
+    });
+
+    it("says until when nothing goes to an account that was just changed (MED-45)", async () => {
+      const account = { bankName: "telebirr", accountLast4: "6789", accountName: "Abebe Bikila", splitApprovedAt: null, replacedAt: new Date() };
+      payoutSettings.mockResolvedValue({ paymentsOn: true, account, banks, feeBasisPoints: 500 });
+      signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+      render(await SettingsSections());
+      expect(region()).toHaveTextContent("This account is new, so Meda sends nothing to it until");
     });
 
     it("says so when Chapa's bank list couldn't be loaded", async () => {

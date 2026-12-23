@@ -21,6 +21,8 @@ const isPersonKnown = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/people/queries", () => ({ isPersonKnown }));
 const isAttemptAllowed = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/attempts", () => ({ isAttemptAllowed }));
+const tellAboutAccountChange = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 
 vi.mock("@/lib/auth/server", () => ({
@@ -41,9 +43,12 @@ vi.mock("@/lib/auth/pending-email", () => ({
   forgetPendingEmail: vi.fn(async (purpose: string) => void pending.delete(purpose)),
 }));
 
-// The page remembered when the proxy sent someone to sign in (lib/auth/return-cookie.ts).
+// The page to return to, kept in a cookie by lib/auth/return-cookie.ts.
 const returnTo = vi.hoisted(() => ({ path: null as string | null }));
 vi.mock("@/lib/auth/return-cookie", () => ({
+  rememberReturnPath: vi.fn(async (formData: FormData) => {
+    returnTo.path = (formData.get("next") as string | null) ?? returnTo.path;
+  }),
   takeReturnPath: vi.fn(async (fallback: string) => {
     const path = returnTo.path ?? fallback;
     returnTo.path = null;
@@ -103,8 +108,7 @@ describe("signInAction", () => {
   });
 
   it("goes back to the page the person was trying to open", async () => {
-    returnTo.path = "/my-events";
-    await expect(signInAction(null, form(input))).rejects.toMatchObject(redirectTo("/my-events"));
+    await expect(signInAction(null, form({ ...input, next: "/my-events" }))).rejects.toMatchObject(redirectTo("/my-events"));
   });
 
   it("asks for a real email before trying anything", async () => {
@@ -260,6 +264,7 @@ describe("resetPasswordAction", () => {
     await expect(resetPasswordAction(null, form(filled))).rejects.toMatchObject(redirectTo("/auth/sign-in?password=changed"));
     expect(api.resetPasswordEmailOTP).toHaveBeenCalledWith({ body: { email: "abebe@example.com", otp: "123456", password: "new-password" } });
     expect(pending.has("reset-password")).toBe(false);
+    expect(tellAboutAccountChange).toHaveBeenCalledWith({ email: "abebe@example.com" }, "password");
   });
 
   it("checks the new password first, and stops after too many tries", async () => {

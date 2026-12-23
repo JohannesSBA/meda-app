@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { BetterAuthPlugin } from "better-auth";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
@@ -202,6 +203,14 @@ describe("sessions", () => {
     expect([await whoIs(laptop), await whoIs(phone)]).toEqual([null, null]);
   });
 
+  it("reads back when the password was last confirmed (MED-45)", async () => {
+    const { browser } = await join();
+    expect((await auth.api.getSession({ headers: browser }))?.session.passwordConfirmedAt ?? null).toBeNull();
+    const confirmedAt = new Date("2026-12-23T09:00:00Z");
+    await test.db.update(sessions).set({ passwordConfirmedAt: confirmedAt });
+    expect((await auth.api.getSession({ headers: browser }))?.session.passwordConfirmedAt).toEqual(confirmedAt);
+  });
+
   it("doesn't let a banned person sign in", async () => {
     const { id } = await join();
     await test.db.insert(accountBans).values({ userId: id, reason: "Fake events", bannedBy: "admin", bannedAt: new Date() });
@@ -258,4 +267,10 @@ describe("requests at the same moment", () => {
     expect(await test.db.select().from(users)).toHaveLength(1);
     expect(await test.db.select().from(accounts)).toHaveLength(1);
   });
+});
+
+it("leaves the cookies of a session it only read to proxy.ts", () => {
+  const plugin = (auth.options.plugins as BetterAuthPlugin[]).find(({ id }) => id === "next-cookies");
+  const writesCookies = (path: string) => plugin?.hooks?.after?.some(({ matcher }) => matcher({ path } as Parameters<typeof matcher>[0]));
+  expect([writesCookies("/get-session"), writesCookies("/sign-in/email")]).toEqual([false, true]);
 });

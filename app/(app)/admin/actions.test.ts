@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const isAdmin = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/admin/access", () => ({ isAdmin }));
+const hasRecentPassword = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/recent-password", () => ({ hasRecentPassword }));
 const signedInUser = vi.fn();
 const service = { banAccount: vi.fn(), unbanAccount: vi.fn(), deleteAccountAsAdmin: vi.fn(), deleteEventAsAdmin: vi.fn(), startViewingAs: vi.fn() };
 const redirect = vi.fn((to: string) => {
@@ -31,6 +33,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   isAdmin.mockImplementation(async (id: string) => id === "admin-1");
   signedInUser.mockResolvedValue({ id: "admin-1" });
+  hasRecentPassword.mockResolvedValue(true);
   for (const fn of Object.values(service)) fn.mockResolvedValue({ ok: true, guests: 0 });
   changeHostSelling.mockResolvedValue({ ok: true });
 });
@@ -74,6 +77,24 @@ describe("admin page actions (issue #80)", () => {
     await expect(viewAsAction(form({ userId: "admin-2", q: "x" }))).rejects.toThrow("redirected to /admin?notice=admin&q=x");
     signedInUser.mockResolvedValue({ id: "guest" });
     await expect(viewAsAction(form({ userId: "host" }))).rejects.toThrow("not found");
+  });
+});
+
+describe("steps that need the admin's password (MED-45)", () => {
+  it("does nothing and asks for it when it wasn't typed recently", async () => {
+    hasRecentPassword.mockResolvedValue(false);
+    await expect(deleteAccountAction(form({ userId: "host", confirm: "Dawit Host", reason: "Fraud", q: "dawit" }))).rejects.toThrow("redirected to /admin?notice=password&q=dawit");
+    await expect(viewAsAction(form({ userId: "guest" }))).rejects.toThrow("redirected to /admin?notice=password");
+    await expect(changeHostSellingAction(form({ userId: "host", change: "approve-split", subaccountId: "sub-1" }))).rejects.toThrow("redirected to /admin?notice=password");
+    expect(service.deleteAccountAsAdmin).not.toHaveBeenCalled();
+    expect(service.startViewingAs).not.toHaveBeenCalled();
+    expect(changeHostSelling).not.toHaveBeenCalled();
+  });
+
+  it("still bans and stops paying at checkout without it, because those protect people", async () => {
+    hasRecentPassword.mockResolvedValue(false);
+    await expect(banAccountAction(form({ userId: "host", reason: "Fake events" }))).rejects.toThrow("notice=banned");
+    await expect(changeHostSellingAction(form({ userId: "host", change: "revoke-split" }))).rejects.toThrow("notice=split-revoked");
   });
 });
 

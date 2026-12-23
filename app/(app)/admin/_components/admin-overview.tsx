@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { ConfirmPasswordForm } from "@/app/(app)/admin/_components/confirm-password-form";
 import { banAccountAction, changeHostSellingAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } from "@/app/(app)/admin/actions";
 import type { HostSellingChange } from "@/lib/hosts/service";
 import { ActionButton } from "@/components/ui/action-button";
@@ -10,6 +11,8 @@ import type { AdminAccount, AdminEvent, AdminLogEntry } from "@/lib/admin/querie
 import { ADMIN_REASON_MAX } from "@/lib/admin/rules";
 import { isAdmin } from "@/lib/admin/access";
 import { loadAdminOverview } from "@/lib/admin/service";
+import { PASSWORD_NEEDED } from "@/lib/admin-password-copy";
+import { hasRecentPassword, RECENT_PASSWORD_MINUTES } from "@/lib/auth/recent-password";
 import { getSignedInUser } from "@/lib/auth/server";
 import { hasStarted } from "@/lib/events/rules";
 import { formatShortDate, formatTime } from "@/lib/format";
@@ -82,8 +85,10 @@ function SellingForm({ account, query, change, label, children }: { account: Adm
   );
 }
 
-function AccountRow({ account, adminId, query, copy, locale }: { account: AdminAccount; adminId: string; query: string; copy: Copy; locale: Locale }) {
+function AccountRow({ account, adminId, query, copy, locale, now }: { account: AdminAccount; adminId: string; query: string; copy: Copy; locale: Locale; now: Date }) {
   const c = copy.accounts;
+  const holdUntil = account.payoutAccount?.holdUntil ?? null;
+  const onHold = holdUntil !== null && now < holdUntil;
   const protectedAccount = account.userId === adminId || account.isAdmin;
   return (
     <li>
@@ -103,6 +108,7 @@ function AccountRow({ account, adminId, query, copy, locale }: { account: AdminA
               ? `${c.payoutAccount(account.payoutAccount.accountName, account.payoutAccount.bankName)} · ${account.payoutAccount.splitApproved ? c.paidAtCheckout : c.paidAfterEvents}`
               : c.noPayoutAccount}
             {" · "}
+            {onHold ? `${c.newBankAccount(when(holdUntil, locale))} · ` : null}
             {account.capsLifted || account.payoutAccount?.splitApproved ? c.capsOff : c.capsOn}
           </p>
         </div>
@@ -144,7 +150,7 @@ function AccountRow({ account, adminId, query, copy, locale }: { account: AdminA
               <SellingForm account={account} query={query} change="revoke-split" label={c.revokeSplitLabel(account.name)}>
                 {c.revokeSplit}
               </SellingForm>
-            ) : account.payoutAccount && !account.ban ? (
+            ) : account.payoutAccount && !account.ban && !onHold ? (
               <SellingForm account={account} query={query} change="approve-split" label={c.approveSplitLabel(account.name)}>
                 {c.approveSplit}
               </SellingForm>
@@ -238,6 +244,8 @@ export async function AdminOverview({ searchParams }: { searchParams: Promise<Re
   const copy = ADMIN_COPY[locale];
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const notice = parseAdminNotice(params.notice);
+  const passwordNeeded = !(await hasRecentPassword(new Date()));
+  const passwordAsked = params.notice === PASSWORD_NEEDED;
   const now = new Date();
   const { accounts, events, log } = await loadAdminOverview({ query });
 
@@ -266,6 +274,8 @@ export async function AdminOverview({ searchParams }: { searchParams: Promise<Re
         </p>
       ) : null}
 
+      {accounts.length > 0 || passwordAsked ? <ConfirmPasswordForm needed={passwordNeeded} asked={passwordAsked} minutes={RECENT_PASSWORD_MINUTES} hasNotice={notice !== null} /> : null}
+
       {query ? (
         <>
           <section aria-labelledby="admin-accounts" className="grid gap-3">
@@ -277,7 +287,7 @@ export async function AdminOverview({ searchParams }: { searchParams: Promise<Re
             ) : (
               <ul className="divide-y divide-rule border-y border-rule">
                 {accounts.map((account) => (
-                  <AccountRow key={account.userId} account={account} adminId={user.id} query={query} copy={copy} locale={locale} />
+                  <AccountRow key={account.userId} account={account} adminId={user.id} query={query} copy={copy} locale={locale} now={now} />
                 ))}
               </ul>
             )}

@@ -70,7 +70,7 @@ export async function ManageScreen({
 
   const { event, attendees, spotsTaken, paymentsWithoutBooking } = view;
   const owner: PictureOwner = { kind: "event", id: event.id };
-  const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id }), loadPictures(owner)]);
+  const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner)]);
   const copy = MANAGE_COPY[locale];
   const editable = !event.cancelledAt && !hasStarted(event, now);
   const canChangeBookings = byHand !== undefined && !event.cancelledAt && !hasFinished(event, now);

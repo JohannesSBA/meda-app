@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidePayout, eventEndsAt, hasEnoughCheckIns, hostPayoutStage, payoutDueAt, readPayoutPolicy, type PayoutFacts } from "@/lib/payouts/release";
+import { decidePayout, eventEndsAt, hasEnoughCheckIns, hostPayoutStage, bankHoldUntil, payoutDueAt, readPayoutPolicy, type PayoutFacts } from "@/lib/payouts/release";
 
 const policy = { delayHours: 72, minCheckInPercent: 30 };
 const startsAt = new Date("2026-12-20T04:00:00Z");
@@ -14,6 +14,7 @@ const facts = (overrides: Partial<PayoutFacts> = {}): PayoutFacts => ({
   openBookedReports: 0,
   hostBanned: false,
   salesPaused: false,
+  bankHoldUntil: null,
   ...overrides,
 });
 
@@ -32,7 +33,7 @@ describe("readPayoutPolicy", () => {
 describe("when a payout is due", () => {
   it("is the event's end plus the wait", () => {
     expect(eventEndsAt({ startsAt, durationMinutes: 90 })).toEqual(ends);
-    expect(payoutDueAt({ startsAt, durationMinutes: 90 }, policy)).toEqual(due);
+    expect(payoutDueAt({ startsAt, durationMinutes: 90 }, policy, null)).toEqual(due);
   });
 });
 
@@ -66,18 +67,48 @@ describe("hasEnoughCheckIns", () => {
   });
 });
 
+describe("the wait after a bank account change (MED-45)", () => {
+  const changed = new Date("2026-12-22T05:30:00Z");
+  const holdEnds = new Date("2026-12-25T05:30:00Z");
+
+  it("lasts 72 hours, and a first account starts none", () => {
+    expect(bankHoldUntil(changed)).toEqual(holdEnds);
+    expect(bankHoldUntil(null)).toBeNull();
+  });
+
+  it("pushes a payout back, but never makes one earlier", () => {
+    const held = facts({ bankHoldUntil: holdEnds });
+    expect(decidePayout(held, due, policy)).toEqual({ kind: "wait", dueAt: holdEnds });
+    expect(decidePayout(held, holdEnds, policy)).toEqual({ kind: "due", dueAt: holdEnds });
+    expect(decidePayout(facts({ bankHoldUntil: ends }), due, policy)).toEqual({ kind: "due", dueAt: due });
+  });
+
+  it("doesn't delay a cancelled event's money, which goes back to the guests", () => {
+    expect(decidePayout(facts({ bankHoldUntil: holdEnds, event: { startsAt, durationMinutes: 90, cancelledAt: ends } }), ends, policy)).toEqual({ kind: "cancelled" });
+  });
+
+  it("shows on the host's screen, also for a payout that was already due", () => {
+    const event = { startsAt, durationMinutes: 90, cancelledAt: null };
+    expect(hostPayoutStage(null, event, 9500, policy, { holdUntil: holdEnds, now: ends })).toEqual({ kind: "held", dueAt: holdEnds });
+    const recorded = { status: "due" as const, paidAt: null, dueAt: holdEnds };
+    expect(hostPayoutStage(recorded, event, 9500, policy, { holdUntil: holdEnds, now: due })).toEqual({ kind: "held", dueAt: holdEnds });
+    expect(hostPayoutStage(recorded, event, 9500, policy, { holdUntil: holdEnds, now: holdEnds })).toEqual({ kind: "due" });
+  });
+});
+
 describe("hostPayoutStage", () => {
+  const noHold = { holdUntil: null, now: due };
   const event = { startsAt, durationMinutes: 90, cancelledAt: null };
   it("works out the due date before Meda has decided, and nothing when nothing is held", () => {
-    expect(hostPayoutStage(null, event, 9500, policy)).toEqual({ kind: "held", dueAt: due });
-    expect(hostPayoutStage(null, event, 0, policy)).toBeNull();
-    expect(hostPayoutStage(null, { ...event, cancelledAt: ends }, 9500, policy)).toEqual({ kind: "cancelled" });
+    expect(hostPayoutStage(null, event, 9500, policy, noHold)).toEqual({ kind: "held", dueAt: due });
+    expect(hostPayoutStage(null, event, 0, policy, noHold)).toBeNull();
+    expect(hostPayoutStage(null, { ...event, cancelledAt: ends }, 9500, policy, noHold)).toEqual({ kind: "cancelled" });
   });
 
   it("follows the recorded payout once there is one", () => {
-    expect(hostPayoutStage({ status: "review", paidAt: null }, event, 9500, policy)).toEqual({ kind: "review" });
-    expect(hostPayoutStage({ status: "sending", paidAt: null }, event, 9500, policy)).toEqual({ kind: "due" });
-    expect(hostPayoutStage({ status: "paid", paidAt: due }, event, 0, policy)).toEqual({ kind: "paid", paidAt: due });
-    expect(() => hostPayoutStage({ status: "paid", paidAt: null }, event, 0, policy)).toThrow("paidAt");
+    expect(hostPayoutStage({ status: "review", paidAt: null, dueAt: due }, event, 9500, policy, noHold)).toEqual({ kind: "review" });
+    expect(hostPayoutStage({ status: "sending", paidAt: null, dueAt: due }, event, 9500, policy, noHold)).toEqual({ kind: "due" });
+    expect(hostPayoutStage({ status: "paid", paidAt: due, dueAt: due }, event, 0, policy, noHold)).toEqual({ kind: "paid", paidAt: due });
+    expect(() => hostPayoutStage({ status: "paid", paidAt: null, dueAt: due }, event, 0, policy, noHold)).toThrow("paidAt");
   });
 });

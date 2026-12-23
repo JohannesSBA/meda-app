@@ -81,6 +81,15 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
           {copy.accountNumberHint}
         </p>
       </div>
+      <div className="grid gap-2">
+        <label htmlFor="payout-password" className={LABEL}>
+          {copy.password}
+        </label>
+        <input id="payout-password" name="password" type="password" autoComplete="current-password" required aria-describedby="payout-password-hint" className={FIELD} />
+        <p id="payout-password-hint" className="text-sm text-muted">
+          {copy.passwordHint}
+        </p>
+      </div>
       {state && "error" in state ? (
         <p role="alert" className={ERROR_BOX}>
           {state.error}

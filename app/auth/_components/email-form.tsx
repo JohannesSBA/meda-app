@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { ReturnPathField } from "@/app/auth/_components/return-path";
 import { ActionButton } from "@/components/ui/action-button";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -20,6 +21,7 @@ export function EmailForm({ action, submitLabel, pendingLabel }: EmailFormProps)
 
   return (
     <form action={formAction} className="grid gap-5" aria-describedby={state ? "email-error" : undefined} noValidate>
+      <ReturnPathField />
       <div className="grid gap-2">
         <label htmlFor="email" className={LABEL}>
           {AUTH_COPY[locale].fields.email}
