@@ -9,6 +9,9 @@ import { getGroupForMember } from "@/lib/groups/queries";
 let db: Database;
 let close: () => Promise<void>;
 const signedInUser = vi.fn();
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 /** Set to act as an admin viewing Meda as this person (issue #80). */
 const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
@@ -44,6 +47,13 @@ afterAll(async () => {
 });
 
 describe("createGroupAction", () => {
+  it("starts nothing after too many groups in a day", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait");
+    expect(await createGroupAction(null, form({ name: "Bole Lions", kind: "team", area: "Bole" }))).toMatchObject({ error: "Wait", values: { name: "Bole Lions" } });
+    expect(refusedByLimit).toHaveBeenCalledWith("newGroup", { account: expect.any(String) });
+    expect(await db.select().from(groups)).toEqual([]);
+  });
+
   it("starts no group while an admin views Meda as the person (MED-50)", async () => {
     blockedWhileViewingAs.mockResolvedValueOnce("Viewing");
     expect(await createGroupAction(null, form({ name: "Bole Lions", kind: "team", area: "Bole" }))).toEqual({ error: "Viewing", values: { name: "Bole Lions", kind: "team", area: "Bole" } });

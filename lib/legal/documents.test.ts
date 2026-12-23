@@ -97,4 +97,9 @@ describe("claims that must match the code", () => {
     expect(text("terms", "live")).not.toMatch(/no refunds once the event has started/i);
     expect(text("terms", "live")).toMatch(/That limit applies only to cancelling/);
   });
+
+  it("tells people the limits on how often (MED-40)", () => {
+    expect(text("how-meda-works", "live")).toMatch(/hold unpaid spots at up to 3 events at once/);
+    expect(text("how-meda-works", "live")).toMatch(/Meda says how long to wait/);
+  });
 });

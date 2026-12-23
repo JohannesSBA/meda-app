@@ -8,6 +8,7 @@ import { cancelSpots, reserveSpots, type ReserveResult } from "@/lib/bookings/re
 import { getDb } from "@/lib/db/client";
 import { appEmailSender } from "@/lib/email/app-sender";
 import { reportError, withErrorReporting } from "@/lib/errors";
+import { countHold } from "@/lib/limits/service";
 import { markPaidDirectly, undoPaidDirectly } from "@/lib/payments/direct";
 import { ticketPath } from "@/lib/routes";
 
@@ -32,7 +33,7 @@ export const bookSpots = withErrorReporting(
     details: { eventId },
   }),
   async ({ guest, eventId, spots, now }: { guest: Guest; eventId: string; spots: number; now: Date }): Promise<ReserveResult> => {
-    const result = await reserveSpots(getDb(), { eventId, user: guest, spots, now });
+    const result = await reserveSpots(getDb(), { eventId, user: guest, spots, now, countHold });
     if (result.ok && result.status === "confirmed") await emailConfirmation(guest, result, spots);
     return result;
   },

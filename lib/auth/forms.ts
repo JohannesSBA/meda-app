@@ -1,5 +1,6 @@
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
+import { tooManyTriesMessage } from "@/lib/limits/answer";
 
 /** Password rules, checked here for a clear message and again by Better Auth. */
 export const PASSWORD_MIN_LENGTH = 8;
@@ -131,8 +132,8 @@ export function parseSignUp(formData: FormData, locale: Locale = DEFAULT_LOCALE)
   return { ok: true, input: { name, email: email.input, password } };
 }
 
-/** Meda's own code for refusing another try for now (lib/auth/attempts.ts). */
-export const TOO_MANY_TRIES = "TOO_MANY_TRIES";
+/** The parts of a refused call that pick its words (lib/auth/call.ts). */
+type AuthRefusal = { code?: string; waitMinutes?: number };
 
 type AuthErrorWord = keyof (typeof AUTH_COPY)[Locale]["errors"];
 
@@ -147,14 +148,14 @@ const EXPECTED_ERRORS: ReadonlyMap<string, AuthErrorWord> = new Map([
   ["INVALID_OTP", "codeWrong"],
   ["OTP_EXPIRED", "codeWrong"],
   ["TOO_MANY_ATTEMPTS", "codeWrong"],
-  [TOO_MANY_TRIES, "tooManyTries"],
 ]);
 
 /** Words a person can act on for a refused sign-in or account call. */
-export function messageForAuthError(code: string | undefined, locale: Locale = DEFAULT_LOCALE): string {
+export function messageForAuthError({ code, waitMinutes }: AuthRefusal, locale: Locale = DEFAULT_LOCALE): string {
+  if (waitMinutes) return tooManyTriesMessage(waitMinutes, locale);
   return AUTH_COPY[locale].errors[EXPECTED_ERRORS.get(code ?? "") ?? "unknown"];
 }
 
-export function isExpectedAuthError(code: string | undefined): boolean {
-  return EXPECTED_ERRORS.has(code ?? "");
+export function isExpectedAuthError({ code, waitMinutes }: AuthRefusal): boolean {
+  return waitMinutes !== undefined || EXPECTED_ERRORS.has(code ?? "");
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { featureEnabled } from "@/lib/feature-flags/service";
 import { getDb } from "@/lib/db/client";
 import { logger, reportError, withErrorReporting } from "@/lib/errors";
+import { checkLimit } from "@/lib/limits/service";
 import { ChapaError, createChapaGateway, readChapaConfig, type ChapaBank, type PayoutGateway } from "@/lib/payments/chapa";
 import { recordAdminAction } from "@/lib/admin/queries";
 import { notifyOwner } from "@/lib/notify-owner";
@@ -46,6 +47,7 @@ export const loadPayoutSettings = withErrorReporting(
 export type AddPayoutAccountResult =
   | { ok: true; replaced: boolean }
   | { ok: false; reason: "invalid"; fields: PayoutAccountField[] }
+  | { ok: false; reason: "too-many-tries"; waitMinutes: number }
   | { ok: false; reason: "payments-off" | "banks-unavailable" | "chapa-refused" };
 
 /**
@@ -64,6 +66,9 @@ export const addPayoutAccount = withErrorReporting(
     const parsed = parsePayoutAccount(raw, new Set(banks.map((bank) => bank.code)));
     if (!parsed.ok) return { ok: false, reason: "invalid", fields: parsed.fields };
     const { bankCode, accountName, accountNumber } = parsed.input;
+    // Counted only now, so a missed field doesn't use up a try (MED-40).
+    const limit = await checkLimit("changeBankAccount", { account: host.id });
+    if (!limit.ok) return { ok: false, reason: "too-many-tries", waitMinutes: limit.waitMinutes };
 
     let subaccountId: string;
     try {

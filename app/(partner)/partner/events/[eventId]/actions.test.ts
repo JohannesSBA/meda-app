@@ -5,6 +5,9 @@ const signedInUser = vi.fn();
 const blocked = vi.fn();
 const refresh = vi.fn();
 const service = { bookByHand: vi.fn(), changeByHand: vi.fn(), cancelByHand: vi.fn(), markPaid: vi.fn(), undoPaid: vi.fn() };
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -39,6 +42,13 @@ describe("adding a booking", () => {
     expect(await addBookingAction("e1", null, form(typed))).toEqual({ notice: "Kebede Worku is booked for 2 spots." });
     expect(service.bookByHand).toHaveBeenCalledWith({ eventId: "e1", actorId: "staff", contact: { name: "Kebede", phone: "+251911234567", email: null, notes: null }, spots: 2, now: expect.any(Date) });
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("adds nothing after too many in an hour", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait");
+    expect(await addBookingAction("e1", null, form(typed))).toEqual({ error: "Wait", errors: {}, values: typed });
+    expect(refusedByLimit).toHaveBeenCalledWith("bookByHand", { account: "staff" });
+    expect(service.bookByHand).not.toHaveBeenCalled();
   });
 
   it("keeps what was typed and says why it was refused", async () => {
