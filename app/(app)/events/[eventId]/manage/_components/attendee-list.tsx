@@ -12,7 +12,7 @@ type AttendeeListProps = {
   attendees: Attendee[];
   now: Date;
   locale?: Locale;
-  /** What a partner's team can do with a live booking it made by hand (MED-34). */
+  /** What a partner's team can do with a booking: change one made by hand (MED-34), record a payment (MED-35). */
   renderControls?: (row: Attendee) => ReactNode;
 };
 
@@ -48,7 +48,7 @@ export function AttendeeList({ attendees, now, locale = DEFAULT_LOCALE, renderCo
               {row.paid ? <span className="rounded-full bg-pitch/10 px-3 py-1 text-pitch">{copy.paid}</span> : null}
               {row.checkedInAt ? <span className="rounded-full bg-pitch px-3 py-1 text-paper">{copy.checkedIn}</span> : null}
             </span>
-            {row.contact && status !== "cancelled" ? renderControls?.(row) : null}
+            {renderControls?.(row)}
           </li>
         );
       })}

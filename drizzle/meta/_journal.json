@@ -239,6 +239,13 @@
       "when": 1797983985494,
       "tag": "0033_names_and_emails_in_one_place",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797985005599,
+      "tag": "0034_direct_payments",
+      "breakpoints": true
     }
   ]
 }

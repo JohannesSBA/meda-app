@@ -41,6 +41,7 @@ export async function loadSellingFacts(
       and(
         eq(events.organizerId, hostId),
         gt(events.priceSantim, 0),
+        eq(events.payment, "online"),
         isNull(events.cancelledAt),
         isNull(hostPayouts.id),
         // An event that is over counts only while Meda still holds money for it: one that sold

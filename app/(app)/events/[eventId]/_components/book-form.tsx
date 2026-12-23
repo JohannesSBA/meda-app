@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { bookSpotsAction, type BookingFormState } from "@/app/(app)/events/[eventId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { bookingTotalSantim, clampSpots } from "@/lib/events/rules";
+import type { EventPayment } from "@/lib/events/payment";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { BOOKING_COPY } from "@/lib/booking-copy";
 
@@ -13,7 +14,7 @@ const STEP =
 const initialState: BookingFormState = { error: null };
 
 /** Choose how many spots and book them (issue #29). The server checks everything again. */
-export function BookForm({ eventId, priceSantim, spotsLeft }: { eventId: string; priceSantim: number; spotsLeft: number }) {
+export function BookForm({ eventId, priceSantim, payment, spotsLeft }: { eventId: string; priceSantim: number; payment: EventPayment; spotsLeft: number }) {
   const copy = BOOKING_COPY[useLocale()];
   const [state, action, pending] = useActionState(bookSpotsAction, initialState);
   const [spots, setSpots] = useState(() => clampSpots(1, spotsLeft));
@@ -62,7 +63,7 @@ export function BookForm({ eventId, priceSantim, spotsLeft }: { eventId: string;
       <ActionButton type="submit" disabled={pending} className="w-full md:w-auto md:justify-self-start">
         {pending ? copy.booking : copy.bookFree(spots)}
       </ActionButton>
-      <p className="text-base text-muted">{copy.note(priceSantim)}</p>
+      <p className="text-base text-muted">{payment === "direct" ? copy.direct.note : copy.note(priceSantim)}</p>
       {state.error ? (
         <p role="alert" className="text-base font-medium text-clay">
           {state.error}

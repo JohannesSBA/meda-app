@@ -23,7 +23,7 @@ export const BUYER_GUARANTEE: LegalDocument = {
         },
         {
           kind: "p",
-          text: "This covers payments made on Meda. It doesn't cover money paid to a host any other way, such as cash at the door or a bank transfer outside Meda.",
+          text: "This covers payments made on Meda. It doesn't cover money paid to a host any other way, such as cash at the door or a bank transfer outside Meda. That includes events where the page says you pay the organizer directly: ask the organizer for that money back.",
         },
       ],
     },

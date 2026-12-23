@@ -1,10 +1,11 @@
 import { and, asc, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, organizationContacts, payments, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { bookings, directPayments, events, organizationContacts, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import { finishedSql, spotsTakenSql } from "@/lib/events/queries";
 import { ADDIS_ABABA_TIME_ZONE } from "@/lib/format";
 import { guestNameSql } from "@/lib/people/queries";
+import { bookingPaidSql, standingPayment } from "@/lib/payments/direct";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 /** What a partner's workspace lists (MED-18). Every query is limited to one partner's events. */
@@ -120,13 +121,14 @@ export async function listWorkspaceBookings(
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
       checkedInAt: bookings.checkedInAt,
-      paid: sql<boolean>`exists (select 1 from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid')`,
+      paid: bookingPaidSql,
       event: { id: events.id, title: events.title, startsAt: events.startsAt },
     })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
     .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
+    .leftJoin(directPayments, standingPayment)
     .where(and(eq(events.organizationId, organizationId), inView(view, now)))
     .orderBy(sql`${events.startsAt} ${view === "past" ? sql`desc` : sql`asc`}`, events.id, sql`${bookings.status} = 'cancelled'`, asc(bookings.createdAt), bookings.id)
     .limit(limit)

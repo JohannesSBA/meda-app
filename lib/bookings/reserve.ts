@@ -3,6 +3,7 @@ import type { Database } from "@/lib/db/client";
 import { decideBooking, decideCancel, type BookingRefusal, type CancelRefusal } from "@/lib/bookings/rules";
 import { type BookableEvent, findBooking, liveSpotsTaken, lockEventForBooking, markBookingCancelled, saveBooking } from "@/lib/bookings/queries";
 import { loadEventActor } from "@/lib/events/access";
+import { onlinePriceSantim } from "@/lib/events/payment";
 import { isMemberOf } from "@/lib/groups/queries";
 import { notify } from "@/lib/notifications/queries";
 import { markRefundDue } from "@/lib/payments/queries";
@@ -15,7 +16,7 @@ export type ReserveResult =
 /**
  * Books `spots` at the event for the person, all in one transaction: lock the event row, count
  * what others hold, decide (lib/bookings/rules.ts), write. The row lock is what stops two people
- * getting the last spot. Free events confirm at once and notify the guest; paid ones hold the
+ * getting the last spot. Free events, and ones paid to a partner directly, confirm at once and notify the guest; the others hold the
  * spots while the person pays (issue #30).
  */
 export async function reserveSpots(
@@ -26,7 +27,7 @@ export async function reserveSpots(
   if (!isUuid(eventId)) return { ok: false, reason: "not-found" };
   return db.transaction(async (tx) => {
     const event = await lockEventForBooking(tx, eventId);
-    const paymentsOff = event !== null && event.priceSantim > 0 && !(await readFeatureFlag(tx, "chapa_payments"));
+    const paymentsOff = event !== null && onlinePriceSantim(event) > 0 && !(await readFeatureFlag(tx, "chapa_payments"));
     const existing = event ? await findBooking(tx, { eventId, userId: user.id }) : null;
     const taken = event ? await liveSpotsTaken(tx, { eventId, exceptBookingId: existing?.id, now }) : 0;
     const isGroupMember = event?.membersOnly && event.groupId ? await isMemberOf(tx, { groupId: event.groupId, userId: user.id }) : false;
