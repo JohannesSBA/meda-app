@@ -31,24 +31,25 @@ export const editEventAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
     const visibility = parseVisibility(formData);
-    if (blocked) return { errors: {}, values, visibility, formError: blocked };
-    const now = new Date();
     const locale = await getLocale();
+    // Only for later dates of a series: how they repeat, kept through every refusal.
+    const later = formData.get("scope") === "later" ? parseLaterRepeat(formData, locale) : null;
+    const repeat = later ? { values: parseRepeat(formData), errors: later.ok ? {} : later.errors } : undefined;
+    if (blocked) return { errors: {}, values, visibility, repeat, formError: blocked };
+    const now = new Date();
     const copy = MANAGE_COPY[locale];
     const parsed = parseNewEvent(formData, now, { editing: true, locale });
-    if (!parsed.ok) return { ...parsed.state, visibility };
+    if (!parsed.ok) return { ...parsed.state, visibility, repeat };
 
-    if (formData.get("scope") === "later") {
-      const words = SERIES_COPY[locale];
-      const later = parseLaterRepeat(formData, locale);
-      if (!later.ok) return { errors: {}, values, visibility, repeat: later.repeat };
+    if (later && repeat) {
+      if (!later.ok) return { errors: {}, values, visibility, repeat };
       const saved = await saveLaterDatesEdit({ eventId, hostId: user.id, input: parsed.input, visibility, repeats: later.repeats, now, locale });
       // The date itself may be gone, so show the series: the old one while it has dates to move or cancel.
       if (saved.ok) redirect(partnerSeriesPath(saved.leftOverIn ?? saved.seriesId));
-      const kept = { values, visibility, repeat: { values: parseRepeat(formData), errors: {} } };
-      if ("errors" in saved) return { errors: saved.errors, ...kept };
-      if (saved.reason === "no-dates") return { errors: {}, ...kept, repeat: { ...kept.repeat, errors: { endsOn: words.form.errors.noDates } } };
-      return { errors: {}, ...kept, formError: words.change.refusals[saved.reason] };
+      if ("errors" in saved) return { errors: saved.errors, values, visibility, repeat };
+      const words = SERIES_COPY[locale];
+      if (saved.reason === "no-dates") return { errors: {}, values, visibility, repeat: { ...repeat, errors: { endsOn: words.form.errors.noDates } } };
+      return { errors: {}, values, visibility, repeat, formError: words.change.refusals[saved.reason] };
     }
 
     const result = await saveEventEdit({ eventId, hostId: user.id, input: parsed.input, visibility, now, locale });
