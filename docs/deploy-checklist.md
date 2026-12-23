@@ -9,19 +9,17 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
 ## 1. Before you start
 
 - [ ] Every PR you want live is merged into `main`, and CI on `main` is green.
+- [ ] `release` is protected: GitHub → Settings → Rules lists a rule for it (pull requests only, green CI, no deletion).
 - [ ] Pick the production domain and point it at the app on AletCloud.
-- [ ] **Rotate the keys that were pasted into chat** (owner): the Resend API key and the Neon storage key.
-      Create new ones, use only the new ones below, then delete the old ones in Resend and Neon.
+- [ ] **Rotate the keys that were pasted into chat** (owner): the Resend API key and the old picture
+      storage key. Use only new ones below, and delete the old ones where they were made.
 
-## 2. Database (Neon, branch `main`, database `meda_app`) (owner)
+## 2. Database (AletCloud) (owner)
 
-- [ ] Neon Console → project **meda** → branch **main** → **Connect** → database **meda_app** → copy the
-      connection string. Make sure it says `meda_app`, not the old `neondb`.
-- [ ] Run every migration against it from your machine (this is the one step that changes production data):
-      ```bash
-      DATABASE_URL='<main meda_app connection string>' npm run db:migrate
-      ```
-      It applies whatever in `drizzle/` hasn't run yet and is safe to run again.
+- [ ] Create a Postgres 17 database named `meda_app` on a plan **with backups**, private to the app, and copy its
+      connection string. It starts empty: everyone signs up again.
+- [ ] Nothing to migrate by hand: the app's container applies every migration in `drizzle/` before it starts
+      (`docs/local-setup.md`, step 12).
 - [ ] After signing up on the production app and entering the emailed code, make yourself an admin:
       `DATABASE_URL='<connection string>' npm run admin -- grant <your email>`.
 
@@ -61,10 +59,10 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
 - [ ] Create a Geoapify project and key (see `docs/local-setup.md`, Maps) and restrict it to the production
       domain.
 
-## 6b. Pictures (Neon object storage) (owner)
+## 6b. Pictures (AletCloud storage) (owner)
 
-- [ ] Neon Console → project `meda` → branch **main** → Storage: create a bucket `meda-pictures` with access
-      **public read**, and storage keys for it (see `docs/local-setup.md`, Pictures).
+- [ ] Create a bucket `meda-pictures` that anyone can read, and keys for it.
+- [ ] After the first deploy, add a picture, open it while signed out, and remove it (step 9).
 
 ## 7. App settings on AletCloud (owner)
 
@@ -73,7 +71,7 @@ itself, and the app doesn't start without `APP_URL`.
 
 | Variable | Value |
 | --- | --- |
-| `DATABASE_URL` | main branch, `meda_app` (step 2) |
+| `DATABASE_URL` | the connection string (step 2) |
 | `BETTER_AUTH_SECRET` | the new secret (step 3) |
 | `APP_URL` | production address |
 | `RESEND_API_KEY` | the new key (step 4) |
@@ -89,11 +87,12 @@ itself, and the app doesn't start without `APP_URL`.
 | `TICKET_SIGNING_SECRET` | new: `openssl rand -base64 32`. Never change it after launch: old tickets stop scanning |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
 | `GEOAPIFY_API_KEY` | step 6 (once #62 is merged) |
-| `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY` | step 6b (main branch's bucket and keys) |
+| `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY` | step 6b |
 
 Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `PICTURE_STORAGE` and `CHAPA_API_URL` unset.
 
-- [ ] All of the above set, then deploy. The "App started" email names the commit that is live.
+- [ ] Connect AletCloud to the `release` branch, never `main`.
+- [ ] All of the above set, then cut the first release ([Releasing](releasing.md)). The "App started" email names the commit that is live.
 
 ## 8. Scheduled job (owner, once #64 is merged)
 
@@ -125,5 +124,4 @@ Use two accounts (two browsers) and Chapa's test key first.
 ## If something goes wrong
 
 - Error alerts go to `ERROR_ALERT_EMAIL_TO` with an incident id; the app's log has the same entry.
-- Roll back by deploying the previous image again. Migrations are additive, so the previous version
-  keeps working against the migrated database.
+- Go back to the version before with [Undo a release](releasing.md#undo-a-release).

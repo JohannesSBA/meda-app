@@ -257,15 +257,29 @@
     {
       "idx": 36,
       "version": "7",
-      "when": 1797986417791,
-      "tag": "0036_bank_change_hold",
+      "when": 1797989389276,
+      "tag": "0036_recurring_events",
       "breakpoints": true
     },
     {
       "idx": 37,
       "version": "7",
-      "when": 1797987063211,
-      "tag": "0037_banned_host_left",
+      "when": 1797999771492,
+      "tag": "0037_series_later_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798049990446,
+      "tag": "0038_bank_change_hold",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798050514141,
+      "tag": "0039_banned_host_left",
       "breakpoints": true
     }
   ]

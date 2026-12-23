@@ -8,10 +8,11 @@ import { payouts } from "@/lib/db/seeds/payouts";
 import { partners } from "@/lib/db/seeds/partners";
 import { people } from "@/lib/db/seeds/people";
 import { pictures } from "@/lib/db/seeds/pictures";
+import { series } from "@/lib/db/seeds/series";
 import type { SeedArea } from "@/lib/db/seeds/shared";
 
 /** Filled in this order and cleared in the opposite one. A new feature adds its area here. */
-const AREAS: readonly SeedArea[] = [people, partners, groups, events, pictures, bookings, payouts, activity, admin];
+const AREAS: readonly SeedArea[] = [people, partners, series, groups, events, pictures, bookings, payouts, activity, admin];
 
 /**
  * Puts Meda's made-up test data into a migrated database, all or nothing. Run again, it puts the

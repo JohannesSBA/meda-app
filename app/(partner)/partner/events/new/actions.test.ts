@@ -37,6 +37,20 @@ describe("adding an event from the workspace", () => {
     expect(hostEvent).toHaveBeenCalledWith(expect.objectContaining({ host: { id: "staff" }, asPartner: true, visibility: "link" }));
   });
 
+  it("sends how it repeats, from the first day that fits (MED-53)", async () => {
+    hostEvent.mockResolvedValue({ ok: true, eventId: "e1" });
+    // December 19, 2099 is a Saturday.
+    await expect(addPartnerEventAction(null, form({ repeats: "weekly", intervalWeeks: "2", weekdays: "2", ends: "after", maxDates: "4" }))).rejects.toThrow("redirected to /partner/events/e1");
+    expect(hostEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({ startsAt: new Date("2099-12-22T13:00:00Z") }),
+        repeats: expect.objectContaining({ repeats: "weekly", intervalWeeks: 2, weekdays: [2], startsOn: "2099-12-19", maxDates: 4 }),
+      }),
+    );
+    hostEvent.mockResolvedValue({ ok: false, reason: "feature-disabled" });
+    expect(await addPartnerEventAction(null, form({ repeats: "monthly" }))).toMatchObject({ repeat: { values: { repeats: "monthly" } }, formError: expect.stringMatching(/turned off/) });
+  });
+
   it.each([
     ["paused", /paused this account/],
     ["no-owner", /no owner right now/],
