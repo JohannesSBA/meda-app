@@ -1,6 +1,6 @@
 {
-  "id": "01d9645d-9465-4203-ab24-90db26b4e024",
-  "prevId": "36125aa3-17cb-480b-872b-64ef0af756af",
+  "id": "73121014-dbe6-4175-912e-4ea8e39efee6",
+  "prevId": "396cd09d-1a40-4f53-917e-15fd9e57848a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -401,7 +401,7 @@
         },
         "amount_santim": {
           "name": "amount_santim",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
