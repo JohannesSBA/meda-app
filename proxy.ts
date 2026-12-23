@@ -6,6 +6,11 @@ import {
   RETURN_PARAM,
   safeReturnPath,
 } from "@/lib/auth/return-path";
+import { isLocale, LOCALE_COOKIE, localeFromAcceptLanguage } from "@/lib/i18n/locales";
+import { clientAddress } from "@/lib/limits/address";
+import { tooManyTriesPage, tooManyTriesResponse } from "@/lib/limits/answer";
+import { AddressCounts, publicLimitFor } from "@/lib/limits/public";
+import type { PublicLimitName } from "@/lib/limits/rules";
 
 const RETURN_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -39,12 +44,27 @@ function sendToSignIn(request: NextRequest): NextResponse {
   return redirect;
 }
 
+const publicRequests = new AddressCounts();
+
+/** Lets a public request through, or answers 429 when its address asked for too much. */
+function limitPublicRequest(request: NextRequest, limit: PublicLimitName): Response {
+  const isPrefetch = limit === "browse" && request.headers.has("next-router-prefetch");
+  const answer = publicRequests.count(isPrefetch ? "prefetch" : limit, clientAddress(request.headers), Date.now());
+  if (answer.ok) return NextResponse.next();
+  const chosen = request.cookies.get(LOCALE_COOKIE)?.value;
+  const locale = isLocale(chosen) ? chosen : localeFromAcceptLanguage(request.headers.get("accept-language"));
+  const respond = request.nextUrl.pathname.startsWith("/api/") ? tooManyTriesResponse : tooManyTriesPage;
+  return respond(answer.waitMinutes, locale);
+}
+
 /**
- * Sends signed-out visitors to the sign-in page before any signed-in page renders. This is also
+ * Limits public pages (lib/limits/public.ts), and sends signed-out visitors to the sign-in page before any signed-in page renders. This is also
  * where a session is renewed and an ended one's cookie cleared, because pages can't write cookies.
  */
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const publicLimit = publicLimitFor(pathname);
+  if (publicLimit) return limitPublicRequest(request, publicLimit);
   if (pathname === SIGN_IN_PATH || pathname === SIGN_UP_PATH) return rememberReturnPath(request);
   const { response: session, headers } = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
   const response = session ? NextResponse.next() : sendToSignIn(request);
@@ -54,10 +74,16 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Pages that need an account, plus sign-in and sign-up to remember where to return. Everything
-  // else, like browsing events, stays public. Next reads this statically, so it can't be built
+  // Pages that need an account, sign-in and sign-up to remember where to return, and the public
+  // paths with a limit (publicLimitFor). Everything else stays out of here. Next reads this statically, so it can't be built
   // from SIGNED_IN_ROUTES; proxy.test.ts keeps them in step.
   matcher: [
+    "/events",
+    "/events/:eventId",
+    "/people/:userId",
+    "/api/events/:path*",
+    "/api/people/:userId/events",
+    "/api/payments/chapa/callback",
     "/auth/sign-in",
     "/auth/sign-up",
     "/dashboard/:path*",

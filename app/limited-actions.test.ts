@@ -14,7 +14,9 @@ const UNLIMITED: [reason: string, names: string[]][] = [
   ["works once for each member, guest, invite, picture or event they already run", ["removeMemberAction", "promoteMemberAction", "leaveGroupAction", "deleteGroupAction", "resetInviteAction", "editGroupAction", "removePictureAction", "makeCoverAction", "cancelEventAction", "editEventAction", "withdrawInviteAction", "removeStaffAction", "editGuestAction", "eraseGuestAction", "changeSpotsAction", "markPaidAction", "undoPaidAction", "app/(app)/events/[eventId]/actions.ts cancelBookingAction", "app/(partner)/partner/events/[eventId]/actions.ts cancelBookingAction"]],
   ["needs a one-time code made for that person's email", ["acceptPartnerInviteAction"]],
   ["one report per person and event", ["reportEventAction"]],
-  ["MED-41, limits on public pages", ["app/api/events/", "app/api/people/", "app/api/pictures/", "app/api/profile-pictures/", "app/api/payments/chapa/callback/", "app/api/feature-flags/"]],
+  ["is limited by address in proxy.ts (publicLimitFor)", ["app/api/events/", "app/api/people/", "app/api/payments/chapa/callback/"]],
+  ["serves pictures, dozens to a page, which browsers and caches keep", ["app/api/pictures/", "app/api/profile-pictures/"]],
+  ["answers only signed-in people, with settings kept in memory", ["app/api/feature-flags/"]],
 ];
 
 const label = ({ file, name }: { file: string; name: string }) => `${file} ${name}`;
