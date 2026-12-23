@@ -16,6 +16,8 @@ vi.mock("@/lib/auth/known-browser", () => ({ rememberBrowser }));
 vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/hosts/service", () => ({ acceptHostTerms }));
 vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
+const endDevices = vi.fn();
+vi.mock("@/lib/devices/service", () => ({ endDevices }));
 vi.mock("server-only", () => ({}));
 const loadMembership = vi.fn();
 vi.mock("@/lib/organizations/workspace", () => ({ loadMembership }));
@@ -27,7 +29,7 @@ vi.mock("@/lib/auth/server", () => ({
   getSignedInUser: signedInUser,
   getSignedInSession: async () => {
     const user = await signedInUser();
-    return user ? { user, impersonatedBy: viewing.by } : null;
+    return user ? { id: "s-here", user, impersonatedBy: viewing.by } : null;
   },
   SIGN_IN_PATH: "/auth/sign-in",
 }));
@@ -40,7 +42,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { acceptHostTermsAction, addPayoutAccountAction, changePasswordAction, deleteAccountAction, updateNameAction } = await import("@/app/(app)/settings/actions");
+const { acceptHostTermsAction, addPayoutAccountAction, changePasswordAction, deleteAccountAction, signOutDevicesAction, updateNameAction } = await import("@/app/(app)/settings/actions");
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -234,6 +236,24 @@ describe("while a Meda admin views Meda as the person (issue #80)", () => {
     expect(account.changeAccountPassword).not.toHaveBeenCalled();
     expect(account.confirmPassword).not.toHaveBeenCalled();
     expect(addPayoutAccount).not.toHaveBeenCalled();
+  });
+});
+
+describe("signOutDevicesAction (MED-43)", () => {
+  it("signs out the chosen device, or every other one", async () => {
+    expect(await signOutDevicesAction(null, form({ device: "s-phone" }))).toEqual({ notice: "Signed out." });
+    expect(endDevices).toHaveBeenLastCalledWith({ userId: "user-me", currentId: "s-here", deviceId: "s-phone" });
+    expect(await signOutDevicesAction(null, form({}))).toEqual({ notice: "Your other devices are signed out." });
+    expect(endDevices).toHaveBeenLastCalledWith({ userId: "user-me", currentId: "s-here", deviceId: undefined });
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("does nothing for a visitor, or an admin viewing as the person", async () => {
+    viewing.by = "admin-1";
+    expect(await signOutDevicesAction(null, form({}))).toMatchObject({ error: expect.any(String) });
+    signedInUser.mockResolvedValue(null);
+    await expect(signOutDevicesAction(null, form({}))).rejects.toThrow("redirect:/auth/sign-in");
+    expect(endDevices).not.toHaveBeenCalled();
   });
 });
 

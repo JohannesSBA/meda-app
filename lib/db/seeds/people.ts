@@ -62,7 +62,7 @@ export const people: SeedArea = {
     await db.insert(accounts).values(everyone.map((key) => ({ id: PEOPLE[key].id, userId: PEOPLE[key].id, providerId: "credential", accountId: PEOPLE[key].id, password })));
     // Someone signed in on a phone, and the admin viewing Meda as someone. Nobody has these tokens' cookies.
     await db.insert(sessions).values([
-      { id: "seed-session-selam", token: randomUUID(), userId: PEOPLE.selam.id, passwordConfirmedAt: minutesFrom(now, -5), expiresAt: daysFrom(now, 6) },
+      { id: "seed-session-selam", token: randomUUID(), userId: PEOPLE.selam.id, passwordConfirmedAt: minutesFrom(now, -5), device: "phone-chrome", lastSeenAt: minutesFrom(now, -5), expiresAt: daysFrom(now, 6) },
       { id: "seed-session-viewing", token: randomUUID(), userId: PEOPLE.yonas.id, impersonatedBy: PEOPLE.admin.id, expiresAt: minutesFrom(now, 60) },
     ]);
     // A password reset nobody finished. No code matches this value.

@@ -34,7 +34,6 @@ vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 
 vi.mock("@/lib/auth/server", () => ({
-  AFTER_SIGN_IN_PATH: "/dashboard",
   SIGN_UP_PATH: "/auth/sign-up",
   VERIFY_EMAIL_PATH: "/auth/verify-email",
   FORGOT_PASSWORD_PATH: "/auth/forgot-password",
@@ -51,16 +50,13 @@ vi.mock("@/lib/auth/pending-email", () => ({
   forgetPendingEmail: vi.fn(async (purpose: string) => void pending.delete(purpose)),
 }));
 
-// The page to return to, kept in a cookie by lib/auth/return-cookie.ts.
+// Where to go after signing in: back to the page they asked for, or told about a signed-out device first (lib/devices/service.test.ts).
 const returnTo = vi.hoisted(() => ({ path: null as string | null }));
+const finishSignIn = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/devices/service", () => ({ finishSignIn }));
 vi.mock("@/lib/auth/return-cookie", () => ({
   rememberReturnPath: vi.fn(async (formData: FormData) => {
     returnTo.path = (formData.get("next") as string | null) ?? returnTo.path;
-  }),
-  takeReturnPath: vi.fn(async (fallback: string) => {
-    const path = returnTo.path ?? fallback;
-    returnTo.path = null;
-    return path;
   }),
 }));
 
@@ -103,11 +99,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   pending.clear();
   returnTo.path = null;
+  finishSignIn.mockImplementation(async () => returnTo.path ?? "/dashboard");
   countSignedOutTry.mockResolvedValue({ ok: true, giveBack });
   checkLimit.mockResolvedValue({ ok: true });
   isPersonKnown.mockResolvedValue(true);
   findPasswordOwner.mockResolvedValue({ name: "Abebe", email: "abebe@example.com", minLength: 8 });
-  for (const call of Object.values(api)) call.mockResolvedValue({});
+  for (const call of Object.values(api)) call.mockResolvedValue({ token: "token-1" });
 });
 
 const input = { email: "a@b.et", password: "secret" };
@@ -116,6 +113,7 @@ describe("signInAction", () => {
   it("signs in and goes to the dashboard", async () => {
     await expect(signInAction(null, form({ ...input, email: "A@B.et" }))).rejects.toMatchObject(redirectTo("/dashboard"));
     expect(api.signInEmail).toHaveBeenCalledWith({ body: input, headers: requestHeaders });
+    expect(finishSignIn).toHaveBeenCalledExactlyOnceWith("token-1");
   });
 
   it("remembers the browser and gives the try back only for a right password (MED-42)", async () => {
@@ -226,6 +224,7 @@ describe("verifyEmailAction", () => {
     returnTo.path = "/events/abc";
     await expect(verifyEmailAction(null, form({ code: "123 456" }))).rejects.toMatchObject(redirectTo("/events/abc"));
     expect(api.verifyEmailOTP).toHaveBeenCalledWith({ body: { email: "abebe@example.com", otp: "123456" }, headers: requestHeaders });
+    expect(finishSignIn).toHaveBeenCalledExactlyOnceWith("token-1");
     expect(pending.has("verify-email")).toBe(false);
   });
 

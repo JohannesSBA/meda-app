@@ -302,6 +302,13 @@
       "when": 1798065272965,
       "tag": "0042_organization_spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798067087664,
+      "tag": "0043_signed_in_devices",
+      "breakpoints": true
     }
   ]
 }

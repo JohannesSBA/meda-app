@@ -5,6 +5,8 @@ const signedInUser = vi.fn();
 const blocked = vi.fn();
 const refresh = vi.fn();
 const team = { inviteToTeam: vi.fn(), withdrawInvite: vi.fn(), removeFromTeam: vi.fn(), loadMembership: vi.fn() };
+const endStaffDevices = vi.fn();
+vi.mock("@/lib/devices/service", () => ({ endStaffDevices }));
 /** Set to what a person reads once they reached a limit (MED-40). */
 const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
 vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
@@ -20,7 +22,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { inviteStaffAction, removeStaffAction, withdrawInviteAction } = await import("@/app/(partner)/partner/settings/actions");
+const { inviteStaffAction, removeStaffAction, signOutStaffAction, withdrawInviteAction } = await import("@/app/(partner)/partner/settings/actions");
 
 function form(email: string): FormData {
   const data = new FormData();
@@ -74,12 +76,21 @@ describe("managing staff", () => {
     expect(await withdrawInviteAction("i1")).toEqual({ error: "Only the owner can do that." });
   });
 
+  it("signs a staff member out everywhere as the signed-in person (MED-43)", async () => {
+    endStaffDevices.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "not-owner" });
+    expect(await signOutStaffAction("staff")).toEqual({ notice: "Signed out on all their devices." });
+    expect(endStaffDevices).toHaveBeenCalledWith({ ownerId: "owner", userId: "staff" });
+    expect(await signOutStaffAction("staff")).toEqual({ error: "Only the owner can do that." });
+  });
+
   it("does nothing for an admin viewing as the owner, or a visitor", async () => {
     blocked.mockResolvedValue("Not while viewing as someone");
     const refused = { error: "Not while viewing as someone" };
     expect(await inviteStaffAction(null, form("a@b.et"))).toMatchObject(refused);
     expect(await removeStaffAction("staff")).toEqual(refused);
     expect(await withdrawInviteAction("i1")).toEqual(refused);
+    expect(await signOutStaffAction("staff")).toEqual(refused);
+    expect(endStaffDevices).not.toHaveBeenCalled();
     signedInUser.mockResolvedValue(null);
     await expect(removeStaffAction("staff")).rejects.toThrow("redirected to /auth/sign-in");
     for (const call of Object.values(team)) expect(call).not.toHaveBeenCalled();

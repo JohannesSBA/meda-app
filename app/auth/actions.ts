@@ -10,10 +10,11 @@ import { isExpectedAuthError, messageForAuthError, PASSWORD_MIN_LENGTH, parseCod
 import { countSignedOutTry, rememberBrowser } from "@/lib/auth/known-browser";
 import { findPasswordOwner, passwordProblem } from "@/lib/auth/password-rules";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
-import { rememberReturnPath, takeReturnPath } from "@/lib/auth/return-cookie";
-import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
+import { rememberReturnPath } from "@/lib/auth/return-cookie";
+import { FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
 import type { CodePurpose } from "@/lib/auth/codes";
 import { getDb } from "@/lib/db/client";
+import { finishSignIn } from "@/lib/devices/service";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
@@ -60,7 +61,7 @@ export const signInAction = withErrorReporting(
     if (signedIn.ok) {
       await limit.giveBack();
       await rememberBrowser(email);
-      redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+      redirect(await finishSignIn(signedIn.data.token));
     }
     if (signedIn.code !== "EMAIL_NOT_VERIFIED") return { error: await explain("sign_in", signedIn, locale), values };
 
@@ -118,7 +119,7 @@ export const verifyEmailAction = withErrorReporting(
 
     await rememberBrowser(email);
     await forgetPendingEmail("verify-email");
-    redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+    redirect(await finishSignIn(verified.data.token));
   },
 );
 
