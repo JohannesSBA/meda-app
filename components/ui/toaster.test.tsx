@@ -123,6 +123,35 @@ describe("useActionToast", () => {
     );
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
+
+  it("shows a result that lands as the form changes shape, and only once", () => {
+    // A form that worked often swaps to another branch in the same render, which mounts the
+    // toast part afresh: the result must still show, and must not show again on the next swap.
+    const saved = { notice: "Payment recorded." };
+    const { rerender } = render(
+      <Toaster>
+        <div>
+          <ActionResult state={null} />
+        </div>
+      </Toaster>,
+    );
+    rerender(
+      <Toaster>
+        <section>
+          <ActionResult state={saved} />
+        </section>
+      </Toaster>,
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    rerender(
+      <Toaster>
+        <div>
+          <ActionResult state={saved} />
+        </div>
+      </Toaster>,
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
 });
 
 describe("UrlToast", () => {

@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { addPeople } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 /** Meda admins verify groups; the badge shows next to the group's name (issue #79). */
 test.describe("verified groups", () => {
@@ -34,7 +35,7 @@ test.describe("verified groups", () => {
     const admin = await adminContext.newPage();
     await admin.goto(`/admin/groups?q=${encodeURIComponent(name)}`);
     await admin.getByRole("button", { name: `Verify ${name}` }).click();
-    await expect(admin.getByRole("status")).toHaveText("Group verified.");
+    await expect(toast(admin, "Group verified.")).toBeVisible();
     await expect(admin.getByRole("button", { name: `Remove the verified badge from ${name}` })).toBeVisible();
     await adminContext.close();
 

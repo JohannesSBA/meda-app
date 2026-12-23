@@ -30,7 +30,28 @@ export function ConfirmPasswordForm({ needed, asked, minutes, hasNotice }: Confi
     />
   );
 
-  if (!needed) return toast;
+  // The toast keeps one place in the tree, so it survives the form going away when it worked.
+  return (
+    <>
+      {toast}
+      {needed ? <PasswordSection copy={copy} minutes={minutes} asked={asked && !state} formAction={formAction} isPending={isPending} /> : null}
+    </>
+  );
+}
+
+function PasswordSection({
+  copy,
+  minutes,
+  asked,
+  formAction,
+  isPending,
+}: {
+  copy: (typeof ADMIN_PASSWORD_COPY)["en"];
+  minutes: number;
+  asked: boolean;
+  formAction: (formData: FormData) => void;
+  isPending: boolean;
+}) {
   return (
     <section aria-labelledby="confirm-password-title" className="grid max-w-xl gap-4 rounded-lg border border-rule bg-paper p-4 md:p-6">
       <div className="grid gap-1">
@@ -46,8 +67,7 @@ export function ConfirmPasswordForm({ needed, asked, minutes, hasNotice }: Confi
           </label>
           <input id="admin-password" name="password" type="password" autoComplete="current-password" required className={FIELD} />
         </div>
-        {asked && !state ? <p className="text-base text-clay">{copy.asked}</p> : null}
-        {toast}
+        {asked ? <p className="text-base text-clay">{copy.asked}</p> : null}
         <ActionButton type="submit" disabled={isPending} className="justify-self-start">
           {isPending ? copy.pending : copy.submit}
         </ActionButton>

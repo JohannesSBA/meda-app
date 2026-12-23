@@ -7,6 +7,7 @@ import { readEmail } from "./fake-mailbox";
 import { withFlagToItself } from "./feature-flags";
 import { signInAs } from "./session";
 import { confirmEmail, signUp } from "./sign-up";
+import { latestToast, toast } from "./toasts";
 
 /** An admin sets up a partner, its owner accepts the invite, and the deal shows on the admin page (MED-17). */
 test.describe("partners", () => {
@@ -38,7 +39,7 @@ test.describe("partners", () => {
       await expect(admin.getByText(/Enter an amount from/)).toBeVisible();
       await admin.getByLabel("Fee in ETB").fill("5000");
       await admin.getByRole("button", { name: "Add and send invite" }).click();
-      await expect(admin.getByRole("main").getByRole("status")).toHaveText("Partner added and the invite sent.");
+      await expect(latestToast(admin)).toHaveText("Partner added and the invite sent.");
       await expect(admin.getByRole("heading", { level: 1, name })).toBeVisible();
       await expect(admin.getByRole("region", { name: "Deal", exact: true }).getByText("Not paid yet")).toBeVisible();
 
@@ -61,9 +62,9 @@ test.describe("partners", () => {
       await admin.reload();
       await expect(admin.getByText("Sara Owner")).toBeVisible();
       await admin.getByRole("button", { name: /^Mark paid until/ }).click();
-      await expect(admin.getByRole("main").getByRole("status")).toHaveText("Payment recorded.");
+      await expect(latestToast(admin)).toHaveText("Payment recorded.");
       await admin.getByRole("button", { name: "Pause partner" }).click();
-      await expect(admin.getByRole("main").getByRole("status")).toHaveText("Partner paused.");
+      await expect(latestToast(admin)).toHaveText("Partner paused.");
       await expect(admin.getByRole("button", { name: "Resume partner" })).toBeVisible();
       await expect(admin.getByText(/^Paid until/).first()).toBeVisible();
     });
@@ -225,11 +226,11 @@ test.describe("partners", () => {
     await page.getByLabel("Spots", { exact: true }).fill("5");
     await page.getByLabel("Phone (optional)").fill("0911 23 45 67");
     await page.getByRole("button", { name: "Add booking" }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Only 4 spots are left.");
+    await expect(latestToast(page)).toHaveText("Only 4 spots are left.");
     await expect(page.getByLabel("Guest's name")).toHaveValue("Kebede Worku");
     await page.getByLabel("Spots", { exact: true }).fill("2");
     await page.getByRole("button", { name: "Add booking" }).click();
-    await expect(page.getByText("Kebede Worku is booked for 2 spots.")).toBeVisible();
+    await expect(toast(page, "Kebede Worku is booked for 2 spots.")).toBeVisible();
     await expect(page.getByText("2 of 4 spots taken")).toBeVisible();
     await expect(page.getByRole("link", { name: "0911 234 567" })).toBeVisible();
 
@@ -241,7 +242,7 @@ test.describe("partners", () => {
 
     await page.goto(`/partner/events/${eventId}/check-in`);
     await page.getByRole("button", { name: "Check in Kebede Worku" }).click();
-    await expect(page.getByText("Kebede Worku is in · 4 spots")).toBeVisible();
+    await expect(toast(page, "Kebede Worku is in · 4 spots")).toBeVisible();
     await page.goto(`/partner/events/${eventId}`);
     await row.getByText("Change", { exact: true }).click();
     await expect(row.getByRole("button", { name: "Save spots" })).toBeVisible();
@@ -262,7 +263,7 @@ test.describe("partners", () => {
     await page.getByText("Change details").click();
     await page.getByLabel("Notes (optional)").fill("Prefers the far pitch");
     await page.getByRole("button", { name: "Save details" }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
+    await expect(toast(page, "Saved.")).toBeVisible();
     await expect(page.getByRole("paragraph").filter({ hasText: "Prefers the far pitch" })).toBeVisible();
 
     // Paused: the booking that's there can go, but nothing new can come in.

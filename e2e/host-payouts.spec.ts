@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 test.describe("host payouts", () => {
   const database = openTestDatabase();
@@ -66,13 +67,13 @@ test.describe("host payouts", () => {
     await section.getByRole("textbox", { name: "Account number" }).fill("12");
     // An unlocked phone isn't enough: the password is asked for every time (MED-45).
     await section.getByRole("button", { name: "Save bank account" }).click();
-    await expect(section.getByRole("alert")).toHaveText("Enter your password.");
+    await expect(toast(page, "Enter your password.")).toBeVisible();
     await section.getByLabel("Your Meda password").fill("not-the-password");
     await section.getByRole("button", { name: "Save bank account" }).click();
-    await expect(section.getByRole("alert")).toHaveText("That's not your current password.");
+    await expect(toast(page, "That's not your current password.")).toBeVisible();
     await section.getByLabel("Your Meda password").fill("abebe-password");
     await section.getByRole("button", { name: "Save bank account" }).click();
-    await expect(section.getByRole("alert")).toHaveText("Enter the account number: 6 to 20 digits.");
+    await expect(toast(page, "Enter the account number: 6 to 20 digits.")).toBeVisible();
 
     await section.getByRole("textbox", { name: "Account number" }).fill("0911 234 567");
     await section.getByRole("button", { name: "Save bank account" }).click();

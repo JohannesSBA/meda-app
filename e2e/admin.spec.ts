@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { addPeople, person } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 /** The admin page (issue #80): find, ban and delete, with every action logged. */
 test.describe("admin page", () => {
@@ -85,14 +86,14 @@ test.describe("admin page", () => {
     await row.getByLabel("Reason").fill("Not a real event");
     await row.getByLabel(`Type “${title}” to confirm`).fill("Fake run");
     await row.getByRole("button", { name: "Delete event for good" }).click();
-    await expect(page.getByText("The name you typed doesn't match, so nothing was deleted.")).toHaveAttribute("role", "alert");
+    await expect(toast(page, "The name you typed doesn't match, so nothing was deleted.")).toBeVisible();
 
     const again = page.getByRole("article", { name: title });
     await again.locator("summary").click();
     await again.getByLabel("Reason").fill("Not a real event");
     await again.getByLabel(`Type “${title}” to confirm`).fill(title.toUpperCase());
     await again.getByRole("button", { name: "Delete event for good" }).click();
-    await expect(page.getByRole("status")).toHaveText("Event deleted. Its guests have been told.");
+    await expect(toast(page, "Event deleted. Its guests have been told.")).toBeVisible();
     await expect(page.getByRole("article", { name: title })).toContainText("Cancelled");
     await expect(page.getByRole("region", { name: "Recent admin actions" })).toContainText(`Deleted the event ${title}`);
 
@@ -173,26 +174,26 @@ test.describe("admin page", () => {
     await expect(banner.getByRole("button", { name: "Stop viewing" })).toBeVisible();
 
     await page.getByRole("button", { name: /^Book/ }).first().click();
-    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    await expect(toast(page, "That's off while a Meda admin is viewing Meda as this person.").first()).toBeVisible();
     const booked = await database.db.select().from(database.schema.bookings).where(eq(database.schema.bookings.eventId, eventId));
     expect(booked).toEqual([]);
 
     await page.goto("/settings");
     await page.getByLabel("Your name").fill("Someone Else");
     await page.getByRole("button", { name: "Save name" }).click();
-    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    await expect(toast(page, "That's off while a Meda admin is viewing Meda as this person.").first()).toBeVisible();
     await page.reload();
     await page.getByLabel("Current password").fill("old-secret-1");
     await page.getByLabel("New password").fill("new-secret-1");
     await page.getByRole("button", { name: "Change password" }).click();
-    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    await expect(toast(page, "That's off while a Meda admin is viewing Meda as this person.").first()).toBeVisible();
 
     // Cancelling an event the person hosts would owe its guests refunds, so it's off too.
     const hostedId = await addEvent(`Viewed host run ${tag}`, `viewed-${tag}`);
     await page.goto(`/events/${hostedId}/manage`);
     await page.getByLabel("I understand: cancel the event for everyone").check();
     await page.getByRole("button", { name: "Cancel event" }).click();
-    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    await expect(toast(page, "That's off while a Meda admin is viewing Meda as this person.").first()).toBeVisible();
     const [hosted] = await database.db.select().from(database.schema.events).where(eq(database.schema.events.id, hostedId));
     expect(hosted.cancelledAt).toBeNull();
     await context.close();

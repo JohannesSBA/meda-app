@@ -5,6 +5,7 @@ import { addPeople, person } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { readEmail } from "./fake-mailbox";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 test.describe("host manages an event", () => {
   const database = openTestDatabase();
@@ -53,7 +54,7 @@ test.describe("host manages an event", () => {
     // Message everyone booked: the guest gets it by email and in the app (issue #60).
     await page.getByLabel("Message", { exact: true }).fill("Bring water and studs. See you at 6.");
     await page.getByRole("button", { name: "Send message" }).click();
-    await expect(page.getByText("Sent to 1 person.")).toBeVisible();
+    await expect(toast(page, "Sent to 1 person.")).toBeVisible();
     expect(await readEmail(`${guest}@example.com`, new RegExp(`^Message about ${title}$`))).toContain("Bring water and studs. See you at 6.");
 
     const guestContext = await browser.newContext();

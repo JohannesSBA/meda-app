@@ -5,6 +5,7 @@ import { eq, inArray } from "drizzle-orm";
 import { addPeople, person } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 test.describe("tickets and check-in", () => {
   const database = openTestDatabase();
@@ -74,12 +75,12 @@ test.describe("tickets and check-in", () => {
 
     await hostPage.getByRole("textbox", { name: "Ticket code" }).fill(code);
     await hostPage.getByRole("button", { name: "Check in", exact: true }).click();
-    await expect(hostPage.getByRole("status").filter({ hasText: "Derartu Tulu is in · 1 spot" })).toBeVisible();
+    await expect(toast(hostPage, "Derartu Tulu is in · 1 spot")).toBeVisible();
     await expect(hostPage.getByText("1 of 4 spots checked in")).toBeVisible();
 
     await hostPage.getByRole("textbox", { name: "Ticket code" }).fill(code);
     await hostPage.getByRole("button", { name: "Check in", exact: true }).click();
-    await expect(hostPage.getByRole("status").filter({ hasText: "already checked in" })).toBeVisible();
+    await expect(toast(hostPage, "already checked in")).toBeVisible();
 
     await hostPage.getByRole("searchbox", { name: "Search by name" }).fill("haile");
     await hostPage.getByRole("button", { name: "Check in Haile Gebrselassie" }).click();
@@ -126,7 +127,7 @@ test.describe("tickets and check-in", () => {
     await hostPage.goto(`/events/${eventId}/check-in`);
 
     await hostPage.getByRole("button", { name: "Scan a ticket" }).click();
-    await expect(hostPage.getByRole("status").filter({ hasText: "Kenenisa Bekele is in · 1 spot" })).toBeVisible({ timeout: 10_000 });
+    await expect(toast(hostPage, "Kenenisa Bekele is in · 1 spot")).toBeVisible({ timeout: 10_000 });
     await hostPage.getByRole("button", { name: "Stop scanning" }).click();
     await desk.close();
   });

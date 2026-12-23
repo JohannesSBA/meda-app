@@ -130,13 +130,19 @@ export function useToast(): Show {
 }
 
 /**
+ * Results already shown, page-wide. A result is a new object each time an action answers, so
+ * this shows each one once even when the part showing it moves or mounts again (a form that
+ * swaps branches when it worked), and never shows an old one twice.
+ */
+const shownResults = new WeakSet<object>();
+
+/**
  * Turns each new result of a server action (`useActionState`) into a toast. Reads Meda's usual
- * shapes (`{ error } | { notice }`, `{ tone, message }`) unless `read` says otherwise. The state a
- * form starts with never shows, and the same result object never shows twice.
+ * shapes (`{ error } | { notice }`, `{ tone, message }`) unless `read` says otherwise. A form's
+ * starting state (`null`, or `tone: "idle"`) reads as nothing, so it never shows.
  */
 export function useActionToast<S>(state: S, read: (state: S) => ToastInput | null = toastFromState): void {
   const show = useToast();
-  const seen = useRef(state);
   // `read` is often an inline arrow: reading it through an effect event keeps a new one each
   // render from counting as a new result.
   const announce = useEffectEvent((next: S) => {
@@ -144,8 +150,8 @@ export function useActionToast<S>(state: S, read: (state: S) => ToastInput | nul
     if (toast) show(toast);
   });
   useEffect(() => {
-    if (seen.current === state) return;
-    seen.current = state;
+    if (typeof state !== "object" || state === null || shownResults.has(state)) return;
+    shownResults.add(state);
     announce(state);
   }, [state]);
 }

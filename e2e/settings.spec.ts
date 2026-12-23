@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAs } from "./session";
+import { latestToast } from "./toasts";
 
 test("sends signed-out visitors from settings to sign in", async ({ page }) => {
   await page.goto("/settings");
@@ -26,7 +27,7 @@ test.describe("settings", () => {
   test("won't delete the account until the box is ticked", async ({ page }) => {
     await page.getByLabel("Your password").fill("secret-password");
     await page.getByRole("button", { name: "Delete my account" }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Tick the box to confirm you want to delete your account.");
+    await expect(latestToast(page)).toHaveText("Tick the box to confirm you want to delete your account.");
     await expect(page).toHaveURL(/\/settings$/);
   });
 
@@ -34,6 +35,6 @@ test.describe("settings", () => {
     await page.getByLabel("Current password").fill("old-secret");
     await page.getByLabel("New password").fill("short");
     await page.getByRole("button", { name: "Change password" }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Use at least 8 characters for your password.");
+    await expect(latestToast(page)).toHaveText("Use at least 8 characters for your password.");
   });
 });

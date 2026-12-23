@@ -4,12 +4,13 @@ import { eq } from "drizzle-orm";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 import { confirmEmail, readCode, signUp } from "./sign-up";
+import { latestToast, toast } from "./toasts";
 
 /** Real accounts from the first form to a new password, with the codes read from the emails (MED-26). */
 const database = openTestDatabase();
 test.afterAll(() => database.close());
 
-const alert = (page: Page) => page.getByRole("main").getByRole("alert");
+const alert = (page: Page) => latestToast(page);
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("Email").fill(email);
@@ -60,7 +61,7 @@ test("signs up, confirms the email, signs out, resets the password and signs in"
   await page.getByLabel("6-digit code").fill(await readCode(email, "password reset"));
   await page.getByLabel("New password").fill("second-password");
   await page.getByRole("button", { name: "Change password" }).click();
-  await expect(page.getByText("Your password has been changed. Sign in with the new one.")).toBeVisible();
+  await expect(toast(page, "Your password has been changed. Sign in with the new one.")).toBeVisible();
   const phonePage = await phone.newPage();
   await phonePage.goto("/dashboard");
   await expect(phonePage).toHaveURL(/\/auth\/sign-in/);

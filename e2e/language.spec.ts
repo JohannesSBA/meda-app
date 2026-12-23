@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 test("switches the app to Amharic from the header and remembers it", async ({ page }) => {
   await page.goto("/events");
@@ -49,5 +50,5 @@ test("signs in in Amharic, with mistakes explained in Amharic", async ({ page })
   await page.getByLabel("ኢሜይል").fill("abebe");
   await page.getByLabel("የይለፍ ቃል").fill("secret-password");
   await page.getByRole("button", { name: "ይግቡ", exact: true }).click();
-  await expect(page.getByText("ትክክለኛ የኢሜይል አድራሻ ያስገቡ።")).toBeVisible();
+  await expect(toast(page, "ትክክለኛ የኢሜይል አድራሻ ያስገቡ።")).toBeVisible();
 });
