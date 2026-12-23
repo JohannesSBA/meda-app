@@ -135,7 +135,7 @@ export function parseSignUp(formData: FormData, locale: Locale = DEFAULT_LOCALE)
 /** The parts of a refused call that pick its words (lib/auth/call.ts). */
 type AuthRefusal = { code?: string; waitMinutes?: number };
 
-type AuthErrorWord = keyof (typeof AUTH_COPY)[Locale]["errors"];
+type AuthErrorWord = Exclude<keyof (typeof AUTH_COPY)[Locale]["errors"], "passwordTooShortFor">;
 
 /** Better Auth's codes for what a person caused and can fix. Any other code is our problem and gets reported. */
 const EXPECTED_ERRORS: ReadonlyMap<string, AuthErrorWord> = new Map([

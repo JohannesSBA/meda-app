@@ -13,11 +13,14 @@ const api = vi.hoisted(() => ({
   sendVerificationOTP: vi.fn(),
   verifyEmailOTP: vi.fn(),
   resetPasswordEmailOTP: vi.fn(),
+  checkVerificationOTP: vi.fn(),
 }));
 const requestHeaders = vi.hoisted(() => new Headers());
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
+const findPasswordOwner = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/password-rules", async (original) => ({ ...(await original<typeof import("@/lib/auth/password-rules")>()), findPasswordOwner }));
 const isPersonKnown = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/people/queries", () => ({ isPersonKnown }));
 const countSignedOutTry = vi.hoisted(() => vi.fn());
@@ -103,6 +106,7 @@ beforeEach(() => {
   countSignedOutTry.mockResolvedValue({ ok: true, giveBack });
   checkLimit.mockResolvedValue({ ok: true });
   isPersonKnown.mockResolvedValue(true);
+  findPasswordOwner.mockResolvedValue({ name: "Abebe", email: "abebe@example.com", minLength: 8 });
   for (const call of Object.values(api)) call.mockResolvedValue({});
 });
 
@@ -173,7 +177,16 @@ describe("signInAction", () => {
 });
 
 describe("signUpAction", () => {
-  const valid = { name: "Abebe Bikila", email: "abebe@example.com", password: "marathon" };
+  it("creates no account with a password that is easy to guess (MED-46)", async () => {
+    for (const password of ["ethiopia123", "Abebe Bikila"]) {
+      const state = await signUpAction(null, form({ name: "Abebe Bikila", email: "abebe@example.com", password }));
+      expect([errors.passwordCommon, errors.passwordOwnName]).toContain(state?.error);
+    }
+    expect(countSignedOutTry).not.toHaveBeenCalled();
+    expect(api.signUpEmail).not.toHaveBeenCalled();
+  });
+
+  const valid = { name: "Abebe Bikila", email: "abebe@example.com", password: "marathon-1960" };
   const user = { id: "new-person", name: valid.name, email: valid.email };
   beforeEach(() => void api.signUpEmail.mockResolvedValue({ token: null, user }));
 
@@ -289,6 +302,18 @@ describe("resetPasswordAction", () => {
     expect((await resetPasswordAction(null, form({ ...filled, password: "short" })))?.error).toBe(errors.passwordTooShort);
     countSignedOutTry.mockResolvedValue({ ok: false, waitMinutes: 12 });
     expect((await resetPasswordAction(null, form(filled)))?.error).toBe(TOO_MANY);
+    expect(api.resetPasswordEmailOTP).not.toHaveBeenCalled();
+  });
+
+  it("refuses an easy or too short new password only once the code is right (MED-46)", async () => {
+    pending.set("reset-password", "abebe@example.com");
+    expect((await resetPasswordAction(null, form({ ...filled, password: "ethiopia123" })))?.error).toBe(errors.passwordCommon);
+    findPasswordOwner.mockResolvedValue({ name: "Abebe", email: "abebe@example.com", minLength: 12 });
+    expect((await resetPasswordAction(null, form({ ...filled, password: "ten-goats" })))?.error).toBe(errors.passwordTooShortFor(12));
+
+    // Someone guessing codes must not learn which accounts need a longer one.
+    api.checkVerificationOTP.mockRejectedValue(refuse("INVALID_OTP", "BAD_REQUEST"));
+    expect((await resetPasswordAction(null, form({ ...filled, password: "ten-goats" })))?.error).toBe(errors.codeWrong);
     expect(api.resetPasswordEmailOTP).not.toHaveBeenCalled();
   });
 

@@ -152,6 +152,16 @@ describe("passwords", () => {
     expect(await signIn("new-password")).toMatchObject({ ok: true });
   });
 
+  it("a reset code can be checked first and still be used (MED-46)", async () => {
+    await join();
+    const code = await sendCode("forget-password");
+    const check = (otp: string) => callAuth(auth.api.checkVerificationOTP({ body: { email: person.email, otp, type: "forget-password" } }));
+    expect(await check("000000" === code ? "111111" : "000000")).toMatchObject({ ok: false, code: "INVALID_OTP" });
+    expect(await check(code)).toMatchObject({ ok: true });
+    await auth.api.resetPasswordEmailOTP({ body: { email: person.email, otp: code, password: "new-password" } });
+    expect(await signIn("new-password")).toMatchObject({ ok: true });
+  });
+
   it("a change needs the current password and signs out the other browsers", async () => {
     const { browser: phone } = await join();
     const laptop = cookieFrom((await auth.api.signInEmail({ body: person, returnHeaders: true })).headers);

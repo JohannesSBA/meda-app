@@ -15,6 +15,7 @@ vi.mock("@/app/(app)/settings/actions", () => ({
   acceptHostTermsAction: vi.fn(),
 }));
 const hostTermsAcceptedAt = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/password-rules", () => ({ findPasswordOwner: async () => ({ minLength: 12 }) }));
 vi.mock("@/lib/hosts/service", () => ({ loadHostTermsAcceptedAt: hostTermsAcceptedAt }));
 const payoutSettings = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/payouts/service", () => ({ loadPayoutSettings: payoutSettings }));
@@ -41,6 +42,7 @@ describe("SettingsSections", () => {
     }
     expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue("Abebe Bikila");
     expect(screen.getByText("abebe@example.com")).toBeInTheDocument();
+    expect(screen.getByText(/^At least 12 characters/)).toBeInTheDocument();
   });
 
   it("lets the person pick a language, with the current one pressed", async () => {

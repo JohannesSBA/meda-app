@@ -9,6 +9,8 @@ const deleteAccountData = vi.fn();
 const addPayoutAccount = vi.fn();
 const acceptHostTerms = vi.fn();
 const tellAboutAccountChange = vi.fn();
+const findPasswordOwner = vi.fn();
+vi.mock("@/lib/auth/password-rules", async (original) => ({ ...(await original<typeof import("@/lib/auth/password-rules")>()), findPasswordOwner }));
 const rememberBrowser = vi.fn();
 vi.mock("@/lib/auth/known-browser", () => ({ rememberBrowser }));
 vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
@@ -50,6 +52,7 @@ beforeEach(() => {
   viewing.by = null;
   vi.clearAllMocks();
   loadMembership.mockResolvedValue(null);
+  findPasswordOwner.mockResolvedValue({ name: "Abebe", email: "abebe@example.com", minLength: 8 });
   signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe", email: "abebe@example.com" });
   for (const fn of Object.values(account)) fn.mockResolvedValue({ ok: true });
   deleteAccountData.mockResolvedValue({ refundDue: [] });
@@ -88,6 +91,13 @@ describe("changePasswordAction", () => {
     expect(tellAboutAccountChange).toHaveBeenCalledWith(expect.objectContaining({ id: "user-me", email: "abebe@example.com" }), "password");
     // The new password ended the old mark, so this browser gets a new one (MED-42).
     expect(rememberBrowser).toHaveBeenCalledWith("abebe@example.com");
+  });
+
+  it("refuses a new password that is easy to guess, or too short for this account (MED-46)", async () => {
+    expect(await changePasswordAction(null, form({ currentPassword: "old-secret", newPassword: "ethiopia123" }))).toMatchObject({ error: expect.stringContaining("first guessed") });
+    findPasswordOwner.mockResolvedValue({ name: "Abebe", email: "abebe@example.com", minLength: 12 });
+    expect(await changePasswordAction(null, form({ currentPassword: "old-secret", newPassword: "new-secret" }))).toEqual({ error: "Use at least 12 characters for your password." });
+    expect(account.changeAccountPassword).not.toHaveBeenCalled();
   });
 
   it("says when the current password is wrong, without reporting it", async () => {
