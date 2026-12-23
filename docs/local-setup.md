@@ -173,6 +173,15 @@ at `/admin/payouts` when few tickets were scanned. To try it locally, finish an 
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/decide-payouts
 ```
 
+Partners' recurring events get their next dates from `/api/cron/extend-series` (daily, from
+`.github/workflows/extend-series.yml`), so there are always 12 weeks of them. It answers how many it `added`, how
+many are `waiting` for a new host's limits, and how many series `failed` (each is reported). To try it locally, turn
+on "Recurring events" at `/admin/feature-flags`, add one, then:
+
+```sh
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/extend-series
+```
+
 ## 10. Tests
 
 ```bash

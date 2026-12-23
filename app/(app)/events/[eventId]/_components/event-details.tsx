@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookingPanel } from "@/app/(app)/events/[eventId]/_components/booking-panel";
 import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-action";
@@ -12,11 +13,12 @@ import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { kindName } from "@/lib/events/categories";
 import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
-import { loadCanOpenEvent, loadEventDetails, loadHostCard, loadHostMessages } from "@/lib/events/service";
+import { loadCanOpenEvent, loadEventDetails, loadHostCard, loadHostMessages, loadOtherDates } from "@/lib/events/service";
 import { loadIsGroupMember } from "@/lib/groups/service";
 import { loadHasReported } from "@/lib/reports/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
-import { groupPath, personPath } from "@/lib/routes";
+import { SERIES_COPY } from "@/lib/series-copy";
+import { eventPath, groupPath, personPath } from "@/lib/routes";
 import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
 import { geoapifyApiKey, TILE_REFERRER_POLICY } from "@/lib/maps/tiles";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
@@ -50,13 +52,14 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   // The host's notes are for the people coming (issue #60), not for anyone browsing.
   // Signed-in people other than the host can report a live event (issue #85).
   const canReport = user !== null && role !== "host" && event.cancelledAt === null && (!isPrivate || booking !== null);
-  const [messages, pictures, host, inGroup, reported] = await Promise.all([
+  const [messages, pictures, host, inGroup, reported, otherDates] = await Promise.all([
     role === "host" || booking ? loadHostMessages(event.id) : Promise.resolve([]),
     loadPictures({ kind: "event", id: event.id }),
     event.organizerId ? loadHostCard(event.organizerId, event.organizationId) : Promise.resolve(null),
     // A group's page is for its members only, so the host card links only them to it.
     event.groupId && user ? loadIsGroupMember({ groupId: event.groupId, userId: user.id }) : Promise.resolve(false),
     canReport ? loadHasReported({ eventId: event.id, userId: user.id }) : Promise.resolve(false),
+    event.seriesId ? loadOtherDates({ eventId: event.id, seriesId: event.seriesId, now }) : Promise.resolve([]),
   ]);
   const group =
     event.groupId && groupName
@@ -107,6 +110,23 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
             booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} payment={event.payment} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} salesPaused={event.salesPausedAt !== null} inReview={event.reviewHeldAt !== null} partnerPaused={details.partnerPaused} locale={locale} />}
           />
         </div>
+
+        {otherDates.length > 0 ? (
+          <section aria-labelledby="other-dates" className="grid gap-1">
+            <h2 id="other-dates" className="text-xl font-semibold">
+              {SERIES_COPY[locale].otherDates}
+            </h2>
+            <ul className="grid gap-x-8 sm:grid-cols-2">
+              {otherDates.map(({ id, startsAt, durationMinutes }) => (
+                <li key={id}>
+                  <Link href={eventPath(id)} className={`${LINK} inline-flex min-h-11 items-center text-lg tabular-nums`}>
+                    {formatShortDate(startsAt.toISOString(), locale)}, {formatTimeRange(startsAt.toISOString(), durationMinutes, locale)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <HostCard host={host} group={group} profileHref={host?.hasPublicProfile && event.organizerId ? personPath(event.organizerId) : null} locale={locale} />
         {canReport ? <ReportEventForm eventId={event.id} alreadyReported={reported} /> : null}
