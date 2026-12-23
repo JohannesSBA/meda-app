@@ -15,7 +15,7 @@ import { standingPayment, type RecordedPayment } from "@/lib/payments/direct";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
 import { checkHostCanSell } from "@/lib/hosts/check";
-import { reviewEventEdit } from "@/lib/review/check";
+import { reviewEventEdits } from "@/lib/review/check";
 import type { ReviewFlag } from "@/lib/review/rules";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
@@ -49,6 +49,13 @@ async function anyPayments(tx: Database, eventId: string): Promise<boolean> {
   return Boolean(direct);
 }
 
+/** Whether the locked event can become `input`, and who to tell when it moves. Shared by editing one event and a series' later dates. */
+export async function checkEdit(tx: Database, { current, input, now, locale }: { current: EventRow; input: NewEventInput; now: Date; locale?: Locale }): Promise<{ decision: EditDecision; guestIds: string[] }> {
+  const heldSpots = await liveSpotsTaken(tx, { eventId: current.id, now });
+  const decision = decideEventEdit({ current, input, heldSpots, hasBookings: heldSpots > 0, hasPayments: await anyPayments(tx, current.id), now, locale });
+  return { decision, guestIds: decision.ok && decision.notifyGuests ? await liveGuestIds(tx, { eventId: current.id, now }) : [] };
+}
+
 export type EditResult = (EditDecision & { ok: false }) | { ok: false; reason: "not-host" } | { ok: true; notifiedGuestIds: string[]; inReview: ReviewFlag[] };
 
 /** Saves the host's edit, and notifies everyone booked when the time or the place changed. */
@@ -60,10 +67,7 @@ export async function editHostedEvent(
   return db.transaction(async (tx) => {
     const current = await lockHostedEvent(tx, { eventId, hostId });
     if (!current) return { ok: false, reason: "not-host" };
-    const heldSpots = await liveSpotsTaken(tx, { eventId, now });
-    const guests = await liveGuestIds(tx, { eventId, now });
-    const hasPayments = await anyPayments(tx, eventId);
-    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: heldSpots > 0, hasPayments, now, locale });
+    const { decision, guestIds } = await checkEdit(tx, { current, input, now, locale });
     if (!decision.ok) return decision;
     const payment = input.payment ?? current.payment;
     if (payment === "direct" && !current.organizationId) return { ok: false, errors: { payment: EVENT_FORM_COPY[locale ?? DEFAULT_LOCALE].errors.directPartnersOnly } };
@@ -73,23 +77,25 @@ export async function editHostedEvent(
     const sellerId = current.organizerId ?? hostId;
     const priceSantim = onlinePriceSantim({ ...input, payment });
     if (input.capacity > current.capacity || priceSantim > onlinePriceSantim(current)) {
-      const errors = await checkHostCanSell(tx, { hostId: sellerId, actorId: hostId, input: { capacity: input.capacity, priceSantim }, exceptEventId: eventId, now, locale });
+      const errors = await checkHostCanSell(tx, { hostId: sellerId, actorId: hostId, input: { capacity: input.capacity, priceSantim }, exceptEventIds: [eventId], now, locale });
       if (errors) return { ok: false, errors };
     }
 
     // Only a partner can hide its events; everyone else's stay public.
-    await tx.update(events).set(current.organizationId && visibility ? { ...input, visibility } : input).where(eq(events.id, eventId));
+    const change = { ...input, payment, visibility: (current.organizationId && visibility) || current.visibility };
+    // A date changed on its own keeps that when its series changes (MED-54); saving the same again isn't a change.
+    const isChanged = (Object.keys(change) as (keyof typeof change)[]).some((key) => String(change[key]) !== String(current[key]));
+    await tx.update(events).set({ ...change, seriesEditedAt: current.seriesId && isChanged ? now : current.seriesEditedAt }).where(eq(events.id, eventId));
     // A move after guests paid, or a price raised by a host Meda doesn't know yet, waits for an admin (issue #86).
-    const inReview = await reviewEventEdit(tx, { current, input: { ...input, payment }, hostId: sellerId, now });
-    if (!decision.notifyGuests) return { ok: true, notifiedGuestIds: [], inReview };
-    for (const userId of guests) await notify(tx, { userId, kind: "event_changed", eventId });
-    return { ok: true, notifiedGuestIds: guests, inReview };
+    const inReview = await reviewEventEdits(tx, { edits: [{ current, input: { ...input, payment } }], hostId: sellerId, now });
+    for (const userId of guestIds) await notify(tx, { userId, kind: "event_changed", eventId });
+    return { ok: true, notifiedGuestIds: guestIds, inReview };
   });
 }
 
 export type CancelEventResult =
   | { ok: false; reason: EditRefusal | "not-host" }
-  | { ok: true; cancelledGuestIds: string[]; refundDue: string[] };
+  | { ok: true; cancelledGuestIds: string[]; /** Those of them owed a refund. */ paidGuestIds: string[]; refundDue: string[] };
 
 /**
  * Cancels the event: every live booking is cancelled and its guest notified, and paid bookings
@@ -109,9 +115,10 @@ export async function cancelHostedEvent(
 
 /**
  * Cancels an event whose row the caller locked: bookings cancelled, guests notified, paid ones owed
- * a refund. Shared with an admin deleting an event (lib/admin/queries.ts).
+ * a refund. Shared with an admin deleting an event (lib/admin/queries.ts) and with cancelling several dates
+ * of a series, which passes the same `told` for each so nobody is notified twice.
  */
-export async function cancelLockedEvent(tx: Database, current: EventRow, now: Date): Promise<CancelEventResult> {
+export async function cancelLockedEvent(tx: Database, current: EventRow, now: Date, told: Set<string> = new Set()): Promise<CancelEventResult> {
   const decision = decideEventCancel(current, now);
   if (!decision.ok) return decision;
 
@@ -122,11 +129,16 @@ export async function cancelLockedEvent(tx: Database, current: EventRow, now: Da
     .where(and(eq(bookings.eventId, current.id), liveBookingSql("bookings", now)))
     .returning({ id: bookings.id, userId: bookings.userId });
   const refundDue: string[] = [];
-  for (const booking of cancelled) {
-    refundDue.push(...(await markRefundDue(tx, { bookingId: booking.id, now })));
-    if (booking.userId) await notify(tx, { userId: booking.userId, kind: "event_cancelled", eventId: current.id });
+  const paidGuestIds: string[] = [];
+  for (const { id, userId } of cancelled) {
+    const owed = await markRefundDue(tx, { bookingId: id, now });
+    refundDue.push(...owed);
+    if (!userId) continue;
+    if (owed.length > 0) paidGuestIds.push(userId);
+    if (!told.has(userId)) await notify(tx, { userId, kind: "event_cancelled", eventId: current.id });
+    told.add(userId);
   }
-  return { ok: true, cancelledGuestIds: accountIds(cancelled), refundDue };
+  return { ok: true, cancelledGuestIds: accountIds(cancelled), paidGuestIds, refundDue };
 }
 
 export type Attendee = {

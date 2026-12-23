@@ -22,6 +22,22 @@ export const SERIES_LIMITS = {
   daysAhead: 84,
 } as const;
 
+/** What a change to one date of a series covers (MED-54). */
+export const SERIES_SCOPES = ["one", "later"] as const;
+export type SeriesScope = (typeof SERIES_SCOPES)[number];
+
+/** Why a date and the later ones can't change together. */
+export type LaterRefusal =
+  | "started"
+  | "cancelled"
+  | "not-host"
+  /** The date stayed when its series ended or changed days. */
+  | "left-over"
+  /** The days can't change: that adds dates. */
+  | "paused"
+  | "no-owner"
+  | "feature-disabled";
+
 type Ends = {
   /** The last day a date may fall on. At most one of `endsOn` and `maxDates` is set; with neither it never ends. */
   endsOn: string | null;
@@ -89,4 +105,27 @@ export function seriesDates(pattern: SeriesPattern, today: string): string[] {
     dates.push(day);
   }
   return dates;
+}
+
+/** The rest of the series from one of its dates on, as if it started there: a count of dates leaves out the ones before. */
+export function patternFrom(pattern: SeriesPattern, date: string): SeriesPattern {
+  if (pattern.maxDates === null) return { ...pattern, startsOn: date };
+  let before = 0;
+  for (const day of matchingDays(pattern)) {
+    if (day >= date) break;
+    before += 1;
+  }
+  return { ...pattern, startsOn: date, maxDates: pattern.maxDates - before };
+}
+
+/** Whether two patterns that start together make the same dates. */
+export function isSamePattern(a: SeriesPattern, b: SeriesPattern): boolean {
+  const key = ({ repeats, intervalWeeks, weekdays, monthWeek, endsOn, maxDates }: SeriesPattern) =>
+    JSON.stringify([repeats, intervalWeeks, weekdays.toSorted((x, y) => x - y), monthWeek, endsOn, maxDates]);
+  return key(a) === key(b);
+}
+
+/** Whether a date is left over from before its series ended or changed days, so it no longer follows the series. */
+export function isLeftOver(series: Pick<SeriesPattern, "endsOn">, seriesDate: string | null): boolean {
+  return series.endsOn !== null && seriesDate !== null && seriesDate > series.endsOn;
 }

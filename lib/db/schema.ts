@@ -102,6 +102,8 @@ export const events = pgTable(
     seriesId: uuid("series_id").references((): AnyPgColumn => eventSeries.id, { onDelete: "restrict" }),
     /** The day its series planned it for, in Addis Ababa. It stays when this date is moved, so the series never makes that day twice. */
     seriesDate: date("series_date", { mode: "string" }),
+    /** When someone changed this date on its own (MED-54). A change to its series' later dates then leaves it alone. */
+    seriesEditedAt: timestamp("series_edited_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
@@ -115,6 +117,7 @@ export const events = pgTable(
     index("events_review_held_idx").on(table.reviewHeldAt).where(sql`${table.reviewHeldAt} is not null`),
     uniqueIndex("events_series_date_idx").on(table.seriesId, table.seriesDate),
     check("events_series_whole", sql`(${table.seriesId} is null) = (${table.seriesDate} is null)`),
+    check("events_series_edited_needs_series", sql`${table.seriesEditedAt} is null or ${table.seriesId} is not null`),
     check("events_series_needs_partner", sql`${table.seriesId} is null or ${table.organizationId} is not null`),
     check("events_visibility_valid", sql`${table.visibility} in ('private', 'link', 'public')`),
     check("events_hidden_needs_partner", sql`${table.visibility} = 'public' or ${table.organizationId} is not null`),

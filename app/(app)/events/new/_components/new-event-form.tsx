@@ -4,6 +4,7 @@ import { BOOKING_COPY } from "@/lib/booking-copy";
 
 import { useActionState, useState } from "react";
 import { LocationPicker } from "@/app/(app)/events/new/_components/location-picker";
+import { ScopeChoice } from "@/app/(partner)/partner/events/_components/scope-choice";
 import { RepeatChoice } from "@/app/(partner)/partner/events/new/_components/repeat-choice";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
@@ -13,6 +14,9 @@ import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibilit
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { MapTiles } from "@/lib/maps/tiles";
 import { EVENT_PAYMENTS, type EventPayment } from "@/lib/events/payment";
+import type { RepeatValues } from "@/lib/series/form";
+import type { SeriesScope } from "@/lib/series/rules";
+import { SERIES_COPY } from "@/lib/series-copy";
 import { etbToSantim, NEW_EVENT_LIMITS, type NewEventField, type NewEventFormState } from "@/lib/events/new-event";
 
 const ERROR = "text-sm font-medium text-clay";
@@ -33,6 +37,8 @@ type NewEventFormProps = {
   visibility?: EventVisibility;
   /** Whether it can repeat (MED-53): a partner's new event, while recurring events are on. */
   canRepeat?: boolean;
+  /** When editing a date of a series: later dates can change with it (MED-54). `repeat` is missing while recurring events are off, and then their days can't change. */
+  series?: { repeat?: RepeatValues };
 };
 
 /** Props an input needs to show its label, hint and error together. */
@@ -130,7 +136,7 @@ function PaymentChoice({ chosen, onChoose, state }: { chosen: EventPayment; onCh
  * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
  * server. Also the host's edit form, started from `initial`.
  */
-export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility, canRepeat = false }: NewEventFormProps) {
+export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility, canRepeat = false, series }: NewEventFormProps) {
   const locale = useLocale();
   const copy = EVENT_FORM_COPY[locale];
   const [state, formAction, isPending] = useActionState(action, null);
@@ -142,6 +148,8 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
   const isPartner = visibility !== undefined;
   // A free event has no way to pay, so a partner that puts a price on one starts from paying directly.
   const [payment, setPayment] = useState<EventPayment>(initial?.payment === "online" && initial.priceEtb !== "0" ? "online" : "direct");
+  const [scope, setScope] = useState<SeriesScope>("one");
+  const isLater = scope === "later";
   const priceField = (
     <>
       <label htmlFor="priceEtb" className={LABEL}>
@@ -159,6 +167,8 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
           {state.formError ?? copy.errors.summary}
         </p>
       ) : null}
+
+      {series ? <ScopeChoice id="edit" legend={SERIES_COPY[locale].change.editLegend} hints={SERIES_COPY[locale].change.editHints} chosen={scope} onChoose={setScope} /> : null}
 
       <section className="grid gap-5">
         <div className="grid gap-2">
@@ -218,14 +228,19 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
         />
       </section>
 
-      <section className="grid gap-5 md:grid-cols-3">
-        <div className="grid content-start gap-2">
-          <label htmlFor="date" className={LABEL}>
-            {fields.date.label}
-          </label>
-          <input id="date" name="date" type="date" min={minDate} defaultValue={value("date")} className={FIELD} {...described("date", state, false)} />
-          <FieldMessage field="date" state={state} />
-        </div>
+      <section className={`grid gap-5 ${isLater ? "md:grid-cols-2" : "md:grid-cols-3"}`}>
+        {isLater ? (
+          // Each date keeps its own day; which days they fall on is chosen below.
+          <input type="hidden" name="date" value={initial?.date} />
+        ) : (
+          <div className="grid content-start gap-2">
+            <label htmlFor="date" className={LABEL}>
+              {fields.date.label}
+            </label>
+            <input id="date" name="date" type="date" min={minDate} defaultValue={value("date")} className={FIELD} {...described("date", state, false)} />
+            <FieldMessage field="date" state={state} />
+          </div>
+        )}
         <div className="grid content-start gap-2">
           <label htmlFor="time" className={LABEL}>
             {fields.time.label}
@@ -248,6 +263,7 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
         </div>
       </section>
 
+      {isLater && series?.repeat ? <RepeatChoice key={JSON.stringify(state?.repeat?.values ?? series.repeat)} state={state?.repeat} initial={series.repeat} /> : null}
       {canRepeat ? <RepeatChoice key={JSON.stringify(state?.repeat?.values)} state={state?.repeat} /> : null}
 
       <section className="grid gap-5 md:grid-cols-2">
