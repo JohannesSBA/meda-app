@@ -351,4 +351,77 @@ test.describe("partners", () => {
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
+
+  test("a partner changes the later dates of a series, then cancels them (MED-54)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const [ownerId, guestId] = [`owner-${tag}`, `guest-${tag}`];
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, ownerId, guestId);
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const details = { organizationId, title: `Weeknight ${tag}`, kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.9935, longitude: 38.7861, durationMinutes: 90, priceSantim: 0, capacity: 10, visibility: "private", payment: "online" } as const;
+    // Four Tuesdays from December 1, 2099, with a guest on the third.
+    const [{ id: seriesId }] = await db
+      .insert(schema.eventSeries)
+      .values({ ...details, repeats: "weekly", intervalWeeks: 1, weekdays: [2], startsOn: "2099-12-01", maxDates: 4, startTime: "18:00" })
+      .returning({ id: schema.eventSeries.id });
+    const days = ["2099-12-01", "2099-12-08", "2099-12-15", "2099-12-22"];
+    const rows = await db
+      .insert(schema.events)
+      .values(days.map((day) => ({ ...details, organizerId: ownerId, seriesId, seriesDate: day, startsAt: new Date(`${day}T15:00:00Z`) })))
+      .returning({ id: schema.events.id });
+    await db.insert(schema.bookings).values({ eventId: rows[2].id, userId: guestId, spots: 1, status: "confirmed" });
+
+    const context = await browser.newContext();
+    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    await signInAs(context, { id: ownerId, name: "Sara Owner", email: `${ownerId}@example.com` });
+    const page = await context.newPage();
+    const dates = async () => {
+      const all = await db.select({ startsAt: schema.events.startsAt, cancelledAt: schema.events.cancelledAt }).from(schema.events).where(eq(schema.events.organizationId, organizationId));
+      return all.filter((row) => !row.cancelledAt).map((row) => row.startsAt.toISOString().slice(0, 16)).sort();
+    };
+
+    await withFlagToItself(database, "recurring_events", async () => {
+      await db.update(schema.featureFlags).set({ enabled: true }).where(eq(schema.featureFlags.key, "recurring_events"));
+      const details = page.getByRole("region", { name: "Details" });
+      await page.goto(`/partner/events/${rows[1].id}`);
+      await details.getByRole("radio", { name: "This and later dates" }).check();
+      await page.getByLabel("Start time (EAT)").fill("19:00");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page).toHaveURL(new RegExp(`/partner/events\\?series=${seriesId}$`));
+      expect(await dates()).toEqual(["2099-12-01T15:00", "2099-12-08T16:00", "2099-12-15T16:00", "2099-12-22T16:00"]);
+
+      // Thursdays instead: the booked Tuesday stays, to move or cancel by itself.
+      await page.goto(`/partner/events/${rows[1].id}`);
+      await details.getByRole("radio", { name: "This and later dates" }).check();
+      await page.getByRole("checkbox", { name: "Tuesday" }).uncheck();
+      await page.getByRole("checkbox", { name: "Thursday" }).check();
+      await page.getByRole("button", { name: "Save changes" }).click();
+      const leftOver = page.getByRole("region", { name: "Dates to move or cancel" });
+      await expect(leftOver.getByRole("link")).toHaveCount(1);
+      // Starting far ahead, only the first of the new dates exists so far.
+      expect(await dates()).toEqual(["2099-12-01T15:00", "2099-12-10T16:00", "2099-12-15T16:00"]);
+      await leftOver.getByRole("link").click();
+      await expect(page.getByText(/This date no longer follows its series/)).toBeVisible();
+      await expect(page.getByRole("radio", { name: "This and later dates" })).toHaveCount(0);
+
+      await page.goto(`/partner/events/${rows[0].id}`);
+      const cancel = page.getByRole("region", { name: "Cancel this event" });
+      await cancel.getByRole("radio", { name: "This and later dates" }).check();
+      await cancel.getByRole("checkbox", { name: "I understand: cancel this and every later date for everyone" }).check();
+      await cancel.getByRole("button", { name: "Cancel event" }).click();
+      await expect(page.getByText("This event is cancelled. Guests have been told.")).toBeVisible();
+      expect(await dates()).toEqual(["2099-12-10T16:00", "2099-12-15T16:00"]);
+    });
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.eventSeries).where(eq(schema.eventSeries.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(inArray(schema.users.id, [ownerId, guestId]));
+  });
 });

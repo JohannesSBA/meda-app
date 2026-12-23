@@ -31,7 +31,8 @@ import { notify } from "@/lib/notifications/queries";
 import { contactsFor } from "@/lib/people/queries";
 import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
-import { findSeries, insertSeries } from "@/lib/series/queries";
+import { cancelLaterDates, changeLaterDates, type CancelLaterResult, type ChangeLaterResult, type GuestDates } from "@/lib/series/change";
+import { findSeries, insertSeries, insertSeriesDates, seriesDetails } from "@/lib/series/queries";
 import { seriesDates, type SeriesPattern } from "@/lib/series/rules";
 import { addisAbabaDate } from "@/lib/time";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
@@ -152,7 +153,7 @@ export const hostEvent = withErrorReporting(
       if (errors) return { ok: false, reason: "cannot-sell", errors };
       const eventIds =
         repeats && workspace
-          ? await insertSeries(tx, { organizationId: workspace.organizationId, organizerId, visibility, input, pattern: repeats, dates })
+          ? await insertSeriesDates(tx, { series: await insertSeries(tx, { ...seriesDetails(input, visibility), ...repeats, organizationId: workspace.organizationId }), dates, organizerId })
           : [await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, visibility: workspace ? visibility : "public", input, group })];
       const [eventId] = eventIds;
       const inReview = await reviewNewEvents(tx, { eventIds, hostId: organizerId, priceSantim, now });
@@ -222,11 +223,39 @@ export const saveEventEdit = withErrorReporting(
     const result = await editHostedEvent(getDb(), { eventId, hostId, input, visibility, now, locale });
     if (result.ok && result.inReview.length > 0) await alertOwnerOfReview({ eventId, title: input.title, flags: result.inReview });
     if (result.ok) {
-      await emailGuests(result.notifiedGuestIds, ({ name, email }) => eventChangedEmail({ to: email, name, event: input, link: appUrl(eventPath(eventId)) }), eventId);
+      await emailGuests(result.notifiedGuestIds, ({ name, email }) => eventChangedEmail({ to: email, name, events: [input], link: appUrl(eventPath(eventId)) }), eventId);
     }
     return result;
   },
 );
+
+type LaterEdit = { eventId: string; hostId: string; input: NewEventInput; visibility?: EventVisibility; repeats?: SeriesPattern; now: Date; locale?: Locale };
+
+/** Saves an edit over a date of a series and every later one (MED-54). Each guest gets one email, with all their dates that moved. */
+export const saveLaterDatesEdit = withErrorReporting(
+  ({ eventId, hostId }: LaterEdit) => ({ operation: "events.edit_later_dates", userId: hostId, details: { eventId } }),
+  async (request: LaterEdit): Promise<ChangeLaterResult> => {
+    const { eventId, input } = request;
+    const result = await changeLaterDates(getDb(), request);
+    if (!result.ok) return result;
+    if (result.inReview.length > 0) await alertOwnerOfReview({ eventId, title: input.title, flags: result.inReview });
+    const guests = new Map(result.guests.map((guest) => [guest.userId, guest]));
+    await emailGuests(
+      [...guests.keys()],
+      ({ userId, name, email }) => {
+        const { eventId: first, startsAt } = guests.get(userId) as GuestDates;
+        return eventChangedEmail({ to: email, name, events: onDates(input, startsAt), link: appUrl(eventPath(first)) });
+      },
+      eventId,
+    );
+    return result;
+  },
+);
+
+/** The same event on each of a guest's dates. */
+function onDates<Event extends object>(event: Event, [first, ...others]: GuestDates["startsAt"]): [Event & { startsAt: Date }, ...(Event & { startsAt: Date })[]] {
+  return [{ ...event, startsAt: first }, ...others.map((startsAt) => ({ ...event, startsAt }))];
+}
 
 /** Cancels the host's event: guests are notified and emailed, and the owner is alerted about refunds. */
 export const cancelEvent = withErrorReporting(
@@ -234,6 +263,38 @@ export const cancelEvent = withErrorReporting(
   async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }): Promise<CancelEventResult> =>
     cancelAndTellGuests({ eventId, actorId: hostId, now, cancel: (db) => cancelHostedEvent(db, { eventId, hostId, now }) }),
 );
+
+/** Cancels a date of a series and every later one (MED-54), and tells each guest once. */
+export const cancelLaterEvents = withErrorReporting(
+  ({ eventId, hostId }: { eventId: string; hostId: string; now: Date }) => ({ operation: "events.cancel_later_dates", userId: hostId, details: { eventId } }),
+  async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }): Promise<CancelLaterResult> => {
+    const db = getDb();
+    const details = await getEventDetails(db, eventId, now);
+    const result = await cancelLaterDates(db, { eventId, hostId, now });
+    if (result.ok && details) await tellCancelledGuests({ ...result, eventId, actorId: hostId, event: details.event });
+    return result;
+  },
+);
+
+/** Alerts the owner about refunds owed, then emails each guest every date of `event` that was cancelled for them. */
+async function tellCancelledGuests({ eventId, actorId, event, guests, refundDue }: { eventId: string; actorId: string; event: EventRow; guests: (Pick<GuestDates, "userId" | "startsAt"> & { paid: boolean })[]; refundDue: string[] }): Promise<void> {
+  if (refundDue.length > 0) {
+    await reportError(new Error("An event with paid bookings was cancelled; refund them in Chapa"), {
+      operation: "payments.refund_due",
+      userId: actorId,
+      details: { eventId, txRefs: refundDue },
+    });
+  }
+  const byId = new Map(guests.map((guest) => [guest.userId, guest]));
+  await emailGuests(
+    [...byId.keys()],
+    ({ userId, name, email }) => {
+      const { startsAt, paid } = byId.get(userId) as (typeof guests)[number];
+      return eventCancelledEmail({ to: email, name, events: onDates(event, startsAt), paid, link: appUrl(EVENT_SEARCH_PATH) });
+    },
+    eventId,
+  );
+}
 
 /**
  * Runs `cancel`, then emails every guest it cancelled and alerts the owner about refunds owed.
@@ -252,23 +313,11 @@ export async function cancelAndTellGuests<Result extends { ok: false } | (Extrac
 }): Promise<Result> {
   const db = getDb();
   const details = await getEventDetails(db, eventId, now);
-  // Read before cancelling: afterwards their payments are refund_due, not paid.
-  const paidGuests = new Set((await listAttendees(db, eventId)).filter((row) => row.paid).map((row) => row.userId));
   const result = await cancel(db);
   if (!result.ok || !details) return result;
-  if (result.refundDue.length > 0) {
-    await reportError(new Error("An event with paid bookings was cancelled; refund them in Chapa"), {
-      operation: "payments.refund_due",
-      userId: actorId,
-      details: { eventId, txRefs: result.refundDue },
-    });
-  }
-  await emailGuests(
-    result.cancelledGuestIds,
-    ({ userId, name, email }) =>
-      eventCancelledEmail({ to: email, name, event: details.event, paid: paidGuests.has(userId), link: appUrl(EVENT_SEARCH_PATH) }),
-    eventId,
-  );
+  const { event } = details;
+  const guests = result.cancelledGuestIds.map((userId) => ({ userId, startsAt: [event.startsAt] satisfies [Date], paid: result.paidGuestIds.includes(userId) }));
+  await tellCancelledGuests({ eventId, actorId, event, guests, refundDue: result.refundDue });
   return result;
 }
 

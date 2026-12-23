@@ -7,9 +7,12 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { parseNewEvent, parseVisibility, type NewEventFormState } from "@/lib/events/new-event";
-import { cancelEvent, messageGuests, saveEventEdit } from "@/lib/events/service";
+import { cancelEvent, cancelLaterEvents, messageGuests, saveEventEdit, saveLaterDatesEdit } from "@/lib/events/service";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
+import { partnerSeriesPath } from "@/lib/routes";
+import { SERIES_COPY } from "@/lib/series-copy";
+import { parseLaterRepeat, parseRepeat } from "@/lib/series/form";
 
 /** A message under a form: what happened, or what went wrong. */
 export type ManageNotice = { tone: "idle" | "ok" | "error"; message: string | null };
@@ -20,7 +23,7 @@ async function requireHost() {
   return user;
 }
 
-/** Saves the host's edit of the event bound as the first argument. */
+/** Saves the host's edit of the event bound as the first argument, over the later dates of its series too when they picked that (MED-54). */
 export const editEventAction = withErrorReporting(
   (...[eventId]: [string, NewEventFormState, FormData]) => ({ operation: "events.edit_action", details: { eventId } }),
   async (eventId: string, _previous: NewEventFormState, formData: FormData): Promise<NewEventFormState> => {
@@ -34,6 +37,19 @@ export const editEventAction = withErrorReporting(
     const copy = MANAGE_COPY[locale];
     const parsed = parseNewEvent(formData, now, { editing: true, locale });
     if (!parsed.ok) return { ...parsed.state, visibility };
+
+    if (formData.get("scope") === "later") {
+      const words = SERIES_COPY[locale];
+      const later = parseLaterRepeat(formData, locale);
+      if (!later.ok) return { errors: {}, values, visibility, repeat: later.repeat };
+      const saved = await saveLaterDatesEdit({ eventId, hostId: user.id, input: parsed.input, visibility, repeats: later.repeats, now, locale });
+      // The date itself may be gone, so show the series: the old one while it has dates to move or cancel.
+      if (saved.ok) redirect(partnerSeriesPath(saved.leftOverIn ?? saved.seriesId));
+      const kept = { values, visibility, repeat: { values: parseRepeat(formData), errors: {} } };
+      if ("errors" in saved) return { errors: saved.errors, ...kept };
+      if (saved.reason === "no-dates") return { errors: {}, ...kept, repeat: { ...kept.repeat, errors: { endsOn: words.form.errors.noDates } } };
+      return { errors: {}, ...kept, formError: words.change.refusals[saved.reason] };
+    }
 
     const result = await saveEventEdit({ eventId, hostId: user.id, input: parsed.input, visibility, now, locale });
     if (!result.ok) {
@@ -61,14 +77,21 @@ export const messageGuestsAction = withErrorReporting(
 export const cancelEventAction = withErrorReporting(
   (...[eventId]: [string, ManageNotice, FormData]) => ({ operation: "events.cancel_action", details: { eventId } }),
   async (eventId: string, _previous: ManageNotice, formData: FormData): Promise<ManageNotice> => {
-    const copy = MANAGE_COPY[await getLocale()];
+    const locale = await getLocale();
+    const copy = MANAGE_COPY[locale];
     const user = await requireHost();
     // Cancelling owes every paid guest a refund, so a support viewing session can't do it.
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { tone: "error", message: blocked };
     if (formData.get("confirm") !== "yes") return { tone: "error", message: copy.cancelConfirm };
-    const result = await cancelEvent({ eventId, hostId: user.id, now: new Date() });
-    if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
+    const request = { eventId, hostId: user.id, now: new Date() };
+    if (formData.get("scope") === "later") {
+      const cancelled = await cancelLaterEvents(request);
+      if (!cancelled.ok) return { tone: "error", message: SERIES_COPY[locale].change.refusals[cancelled.reason] };
+    } else {
+      const result = await cancelEvent(request);
+      if (!result.ok) return { tone: "error", message: copy.refusals[result.reason] };
+    }
     refresh();
     return { tone: "ok", message: copy.cancelledNotice };
   },

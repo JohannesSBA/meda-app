@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LAST_WEEK, seriesDates, type SeriesPattern } from "@/lib/series/rules";
+import { isLeftOver, isSamePattern, LAST_WEEK, patternFrom, seriesDates, type SeriesPattern } from "@/lib/series/rules";
 
 // 2026-12-22 is a Tuesday.
 const TODAY = "2026-12-22";
@@ -60,4 +60,25 @@ it("refuses a pattern without days, weeks or a week of the month", () => {
   expect(() => seriesDates({ ...weekly, weekdays: [] }, TODAY)).toThrow(RangeError);
   expect(() => seriesDates({ ...weekly, intervalWeeks: null }, TODAY)).toThrow(RangeError);
   expect(() => seriesDates({ ...monthly, monthWeek: null }, TODAY)).toThrow(RangeError);
+});
+
+describe("the rest of a series from one of its dates (MED-54)", () => {
+  it("makes the same dates from there on, counting only the ones left", () => {
+    for (const pattern of [weekly, { ...weekly, intervalWeeks: 2, maxDates: 7 }, { ...weekly, endsOn: "2027-01-31" }, { ...monthly, maxDates: 3 }]) {
+      const dates = seriesDates(pattern, TODAY);
+      expect(seriesDates(patternFrom(pattern, dates[1]), TODAY)).toEqual(dates.slice(1));
+    }
+    expect(patternFrom({ ...weekly, maxDates: 6 }, "2026-12-29").maxDates).toBe(4);
+  });
+
+  it("is the same whatever order its days come in, until a day or the end changes", () => {
+    expect(isSamePattern(weekly, { ...weekly, weekdays: [4, 2] })).toBe(true);
+    for (const other of [{ weekdays: [2] }, { intervalWeeks: 2 }, { maxDates: 5 }, { endsOn: "2027-01-31" }]) expect(isSamePattern(weekly, { ...weekly, ...other })).toBe(false);
+  });
+
+  it("a date after the series ended is left over", () => {
+    expect(isLeftOver({ endsOn: "2026-12-28" }, "2026-12-29")).toBe(true);
+    expect(isLeftOver({ endsOn: "2026-12-28" }, "2026-12-28")).toBe(false);
+    expect(isLeftOver({ endsOn: null }, "2026-12-29")).toBe(false);
+  });
 });

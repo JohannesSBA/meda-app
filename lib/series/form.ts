@@ -50,9 +50,9 @@ export function parseRepeat(formData: FormData): RepeatValues {
   };
 }
 
-function repeatErrors(values: RepeatValues, locale: Locale): RepeatState["errors"] {
+function repeatErrors(values: RepeatValues, locale: Locale, datesMin: number = SERIES_LIMITS.datesMin): RepeatState["errors"] {
   const say = SERIES_COPY[locale].form.errors;
-  const { datesMin, datesMax } = SERIES_LIMITS;
+  const { datesMax } = SERIES_LIMITS;
   const errors: RepeatState["errors"] = {};
   if (values.repeats === "weekly" && values.weekdays.length === 0) errors.weekdays = say.weekdays;
   if (values.ends === "on" && !parseDay(values.endsOn)) errors.endsOn = say.endsOn;
@@ -73,6 +73,31 @@ function toPattern(values: RepeatValues, repeats: SeriesPattern["repeats"], star
     endsOn: values.ends === "on" ? values.endsOn : null,
     maxDates: values.ends === "after" ? Number(values.maxDates) : null,
   };
+}
+
+/** A pattern as the form's starting values (MED-54). */
+export function repeatValues({ repeats, intervalWeeks, weekdays, monthWeek, endsOn, maxDates }: SeriesPattern): RepeatValues {
+  return {
+    repeats,
+    intervalWeeks: intervalWeeks ?? 1,
+    weekdays,
+    monthWeek: monthWeek ?? 1,
+    monthDay: weekdays[0],
+    ends: endsOn ? "on" : maxDates ? "after" : "never",
+    endsOn: endsOn ?? "",
+    maxDates: maxDates === null ? "" : String(maxDates),
+  };
+}
+
+/**
+ * How a date and the later ones repeat, from their edit form (MED-54). No pattern when the form doesn't
+ * say, because recurring events were off when it was shown. One date left is enough here.
+ */
+export function parseLaterRepeat(formData: FormData, locale: Locale): { ok: true; repeats?: SeriesPattern } | { ok: false; repeat: RepeatState } {
+  const values = parseRepeat(formData);
+  if (values.repeats === "no") return { ok: true };
+  const errors = repeatErrors(values, locale, 1);
+  return Object.keys(errors).length > 0 ? { ok: false, repeat: { values, errors } } : { ok: true, repeats: toPattern(values, values.repeats, text(formData, "date")) };
 }
 
 export type RepeatingEventParse =

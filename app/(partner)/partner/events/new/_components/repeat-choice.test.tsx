@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { RepeatChoice } from "@/app/(partner)/partner/events/new/_components/repeat-choice";
-import { parseRepeat } from "@/lib/series/form";
+import { parseLaterRepeat, parseRepeat, repeatValues } from "@/lib/series/form";
 
 function sentFrom(container: HTMLElement) {
   return parseRepeat(new FormData(container.querySelector("form") as HTMLFormElement));
@@ -36,4 +36,12 @@ it("starts from what was sent and ties each error to its field", () => {
   expect(screen.getByRole("group", { name: "On these days" })).toHaveAccessibleDescription("Pick at least one day.");
   expect(screen.getByLabelText("Number of dates")).toHaveValue(1);
   expect(screen.getByLabelText("Number of dates")).toHaveAccessibleDescription("Enter a whole number.");
+});
+
+it("starts from how a series repeats, which can't stop, and sends the same pattern back (MED-54)", () => {
+  const pattern = { repeats: "monthly" as const, intervalWeeks: null, weekdays: [6], monthWeek: 5, startsOn: "2026-12-26", endsOn: null, maxDates: 1 };
+  const { container } = render(<form><input type="hidden" name="date" value="2026-12-26" /><RepeatChoice initial={repeatValues(pattern)} /></form>);
+  expect(screen.queryByRole("option", { name: "Doesn't repeat" })).not.toBeInTheDocument();
+  expect(screen.getByText(/Booked ones stay/)).toBeInTheDocument();
+  expect(parseLaterRepeat(new FormData(container.querySelector("form") as HTMLFormElement), "en")).toEqual({ ok: true, repeats: pattern });
 });

@@ -165,4 +165,32 @@ describe("NewEventForm", () => {
     await userEvent.type(screen.getByLabelText("Price per spot (ETB)"), "5");
     expect(screen.queryByRole("group", { name: "How guests pay" })).toBeNull();
   });
+
+  it("changes one date of a series, or the later ones with their days, and keeps the choice after a refusal (MED-54)", async () => {
+    const initial = { title: "Weeknight", kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: "8.99", longitude: "38.78", date: "2026-12-29", time: "18:00", durationMinutes: "90", priceEtb: "0", payment: "online", capacity: "10" };
+    const repeat = { repeats: "weekly" as const, intervalWeeks: 1, weekdays: [2, 4], monthWeek: 1, monthDay: 2, ends: "never" as const, endsOn: "", maxDates: "" };
+    const sent: Record<string, unknown>[] = [];
+    const action = async (_previous: NewEventFormState, data: FormData): Promise<NewEventFormState> => {
+      sent.push({ scope: data.get("scope"), date: data.get("date"), weekdays: data.getAll("weekdays") });
+      return { errors: {}, values: { ...initial, title: "Typed" }, formError: "No", repeat: { values: { ...repeat, weekdays: [1] }, errors: {} } };
+    };
+    render(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" initial={initial} visibility="private" series={{ repeat }} />);
+    expect(screen.getByRole("radio", { name: /^This date only/ })).toBeChecked();
+    expect(screen.queryByLabelText("Repeats")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: /^This and later dates/ }));
+    expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Tuesday" })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No");
+    expect(sent).toEqual([{ scope: "later", date: "2026-12-29", weekdays: ["2", "4"] }]);
+    expect(screen.getByRole("radio", { name: /^This and later dates/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Monday" })).toBeChecked();
+  });
+
+  it("offers later dates without their days while recurring events are off", async () => {
+    render(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" series={{}} />);
+    await userEvent.click(screen.getByRole("radio", { name: /^This and later dates/ }));
+    expect(screen.queryByLabelText("Repeats")).not.toBeInTheDocument();
+  });
 });

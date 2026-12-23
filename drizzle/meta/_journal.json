@@ -260,6 +260,13 @@
       "when": 1797989389276,
       "tag": "0036_recurring_events",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797999771492,
+      "tag": "0037_series_later_dates",
+      "breakpoints": true
     }
   ]
 }

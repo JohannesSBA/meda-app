@@ -93,16 +93,27 @@ describe("the lists", () => {
   });
 
   it("shows one series' dates with its pattern, and keeps to it while switching and paging (MED-53)", async () => {
-    load.loadWorkspaceSeries.mockResolvedValue({ id: "s1", title: "Weeknight 5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2, 4], monthWeek: null, startsOn: "2026-12-22", endsOn: null, maxDates: 30 });
+    load.loadWorkspaceSeries.mockResolvedValue({ id: "s1", title: "Weeknight 5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2, 4], monthWeek: null, startsOn: "2026-12-22", endsOn: null, maxDates: 30, leftOver: [] });
     load.loadWorkspaceEvents.mockResolvedValue(page([{ ...EVENT, seriesId: "s1" }], 1, true));
     render(await EventsList(params({ series: "s1" })));
-    expect(load.loadWorkspaceSeries).toHaveBeenCalledWith({ organizationId: "o1", seriesId: "s1" });
+    expect(load.loadWorkspaceSeries).toHaveBeenCalledWith({ organizationId: "o1", seriesId: "s1", now: NOW });
+    expect(screen.queryByText("Dates to move or cancel")).not.toBeInTheDocument();
     expect(load.loadWorkspaceEvents).toHaveBeenCalledWith(expect.objectContaining({ when: { view: "upcoming", seriesId: "s1" } }));
     expect(screen.getByRole("heading", { name: "Weeknight 5-a-side" })).toBeInTheDocument();
     expect(screen.getByText("Every Tuesday and Thursday, 30 dates")).toBeInTheDocument();
     expect(screen.getByText(/· Repeats$/)).toBeInTheDocument();
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     expect(links).toEqual(expect.arrayContaining(["/partner/events?view=past&series=s1", "/partner/events?series=s1&page=2", "/partner/events"]));
+  });
+
+  it("lists the dates left over from a series, to move or cancel each (MED-54)", async () => {
+    const leftOver = [{ id: "e7", startsAt: EVENT.startsAt, capacity: 10, spotsTaken: 3 }];
+    load.loadWorkspaceSeries.mockResolvedValue({ id: "s1", title: "Weeknight 5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2], monthWeek: null, startsOn: "2026-12-01", endsOn: "2026-12-21", maxDates: null, leftOver });
+    load.loadWorkspaceEvents.mockResolvedValue(page([]));
+    render(await EventsList(params({ series: "s1" })));
+    const region = within(screen.getByRole("region", { name: "Dates to move or cancel" }));
+    expect(region.getByRole("link", { name: /Dec 25, 4:00 PM/ })).toHaveAttribute("href", "/partner/events/e7");
+    expect(region.getByText("3 of 10 booked")).toBeInTheDocument();
   });
 
   it("shows every event when the series isn't the partner's", async () => {

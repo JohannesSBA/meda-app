@@ -211,6 +211,10 @@ Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 - [ ] "Once a month", last Saturday, ending on a day: no date falls after that day. "After a number of dates" makes exactly that many, or as many as fit in 12 weeks.
 - [ ] No day picked, or a last day before the first date, is refused and keeps every choice.
 - [ ] Sold online by a partner Meda hasn't approved for split payouts, a long series is refused because its dates count together. Paid directly, it goes through.
+- [ ] On a date's screen, "This and later dates" with a new time moves that date and the ones after it, not the ones before or one you changed by itself. Someone booked on three of them gets one notification and one email with all three.
+- [ ] A price change refused because of a booking on a later date names that date, and nothing changes.
+- [ ] Changing the days from a date on: unbooked dates that don't fit are gone, new ones appear, and booked ones are listed under "Dates to move or cancel" with a link to each. Those can only be changed or cancelled one at a time.
+- [ ] Cancelling "This and later dates" ends the series. Earlier dates stay, and each guest hears about it once.
 - [ ] With the flag off, "Repeats" is gone and dates already made still work. A regular account never sees it.
 
 ## 13. Everywhere
