@@ -58,8 +58,8 @@ export async function listWorkspaceEvents(
   return toPage(rows, page);
 }
 
-/** How many events a calendar day shows before "more". */
-export const CALENDAR_DAY_EVENTS = 3;
+/** How many events a calendar day shows before "more": a box in the month has little room, a day of the week plenty. */
+export const CALENDAR_DAY_EVENTS = { month: 3, week: 40 } as const;
 
 export type CalendarDay = { events: WorkspaceEvent[]; total: number };
 
@@ -69,7 +69,7 @@ export type CalendarDay = { events: WorkspaceEvent[]; total: number };
  */
 export async function listCalendarDays(
   db: Database,
-  { organizationId, from, to, now }: { organizationId: string; from: Date; to: Date; now: Date },
+  { organizationId, from, to, perDay, now }: { organizationId: string; from: Date; to: Date; perDay: number; now: Date },
 ): Promise<Map<string, CalendarDay>> {
   const day = sql`(${events.startsAt} at time zone ${sql.raw(`'${ADDIS_ABABA_TIME_ZONE}'`)})::date`;
   const ranked = db.$with("ranked").as(
@@ -88,7 +88,7 @@ export async function listCalendarDays(
     .select({ ...eventFields(now), day: ranked.day, total: ranked.total })
     .from(events)
     .innerJoin(ranked, eq(ranked.eventId, events.id))
-    .where(sql`${ranked.position} <= ${CALENDAR_DAY_EVENTS}`)
+    .where(sql`${ranked.position} <= ${perDay}`)
     .orderBy(asc(events.startsAt), asc(events.id));
   const days = new Map<string, CalendarDay>();
   for (const { day: key, total, ...event } of rows) {

@@ -178,6 +178,7 @@ Turn on "Partner accounts" at `/admin/feature-flags` first.
 As the partner's owner and staff:
 
 - [ ] After accepting, you land on the calendar. `/dashboard`, `/events`, `/my-events`, `/settings` and the home page all lead back to `/partner`.
+- [ ] The calendar switches between month and week. On a computer the week is a grid of hours with events that overlap side by side; on a phone it lists each day, free ones too. Every day also shows its Ethiopian date.
 - [ ] A regular account gets a "not found" page at `/partner` and everything under it.
 - [ ] Add a public event as staff. It shows on the calendar for the owner too, and its public page names the partner as the host.
 - [ ] A new event starts as "Private". Open its public address (`/events/<id>`) signed out and as another account: "not found". It isn't in search or on the map.

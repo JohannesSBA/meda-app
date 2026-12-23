@@ -18,7 +18,7 @@ const { WorkspaceNav } = await import("@/app/(partner)/partner/_components/works
 const { EventsList } = await import("@/app/(partner)/partner/events/_components/events-list");
 const { BookingsList } = await import("@/app/(partner)/partner/bookings/_components/bookings-list");
 const { OwnerSections } = await import("@/app/(partner)/partner/settings/_components/owner-sections");
-const { monthWeeks } = await import("@/lib/organizations/calendar");
+const { monthWeeks, weekDays } = await import("@/lib/organizations/calendar");
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const PARTNER = { organizationId: "o1", organizationName: "Bole pitch", role: "owner", pausedAt: null };
@@ -53,7 +53,7 @@ describe("the calendar", () => {
   it("shows the month's events with links to each, to the rest of a busy day and to other months", async () => {
     load.loadCalendar.mockResolvedValue({ weeks: monthWeeks("2026-12"), days: new Map([["2026-12-25", { events: [EVENT], total: 6 }]]) });
     render(await Calendar(params()));
-    expect(load.loadCalendar).toHaveBeenCalledWith({ organizationId: "o1", month: "2026-12", now: NOW });
+    expect(load.loadCalendar).toHaveBeenCalledWith({ organizationId: "o1", span: { month: "2026-12" }, now: NOW });
     expect(screen.getByRole("link", { name: /Friday 5-a-side/ })).toHaveAttribute("href", "/partner/events/e1");
     expect(screen.getByText("4 of 10 booked")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /See every event on/ })).toHaveTextContent("5 more");
@@ -61,6 +61,38 @@ describe("the calendar", () => {
     expect(screen.getByRole("link", { name: "Next month" })).toHaveAttribute("href", "/partner?month=2027-01");
     expect(screen.getByRole("link", { name: "Add event" })).toHaveAttribute("href", "/partner/events/new");
     expect(screen.queryByRole("link", { name: "This month" })).not.toBeInTheDocument();
+  });
+
+  it("shows each day's Ethiopian date, and opens the week from the month (MED-56)", async () => {
+    load.loadCalendar.mockResolvedValue({ weeks: monthWeeks("2026-12"), days: new Map() });
+    render(await Calendar(params()));
+    expect(screen.getByText("Hedar – Tahsas 2019")).toBeInTheDocument();
+    expect(screen.getByText("Tahsas 16").closest("time")).toHaveAttribute("datetime", "2026-12-25");
+    expect(screen.getByRole("link", { name: "Month" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Week" })).toHaveAttribute("href", "/partner?week=2026-12-21");
+  });
+
+  it("shows a week with its busy and free days (MED-56)", async () => {
+    const clash = { ...EVENT, id: "e2", title: "Far pitch rental", startsAt: new Date("2026-12-25T13:30:00Z") };
+    load.loadCalendar.mockResolvedValue({ weeks: [weekDays("2026-12-21")], days: new Map([["2026-12-25", { events: [EVENT, clash], total: 42 }]]) });
+    render(await Calendar(params({ week: "2026-12-25" })));
+    expect(load.loadCalendar).toHaveBeenCalledWith({ organizationId: "o1", span: { monday: "2026-12-21" }, now: NOW });
+    expect(screen.getByRole("heading", { name: /^Dec 21\s–\s27, 2026$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /4:00\s–\s5:30\sPM.*Friday 5-a-side.*4 of 10 booked/ })).toHaveAttribute("href", "/partner/events/e1");
+    expect(screen.getByRole("link", { name: /Far pitch rental/ })).toHaveAttribute("href", "/partner/events/e2");
+    expect(screen.getByRole("link", { name: /See every event on/ })).toHaveTextContent("40 more");
+    expect(screen.getAllByText("Nothing scheduled")).toHaveLength(6);
+    expect(screen.getByRole("link", { name: "Previous week" })).toHaveAttribute("href", "/partner?week=2026-12-14");
+    expect(screen.getByRole("link", { name: "Next week" })).toHaveAttribute("href", "/partner?week=2026-12-28");
+    expect(screen.getByRole("link", { name: "Month" })).toHaveAttribute("href", "/partner?month=2026-12");
+    expect(screen.queryByRole("link", { name: "This week" })).not.toBeInTheDocument();
+  });
+
+  it("says an empty week is empty, and leads back to this one (MED-56)", async () => {
+    load.loadCalendar.mockResolvedValue({ weeks: [weekDays("2027-02-01")], days: new Map() });
+    render(await Calendar(params({ week: "2027-02-01" })));
+    expect(screen.getByText("Nothing scheduled this week.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "This week" })).toHaveAttribute("href", "/partner?week=2026-12-21");
   });
 
   it("says an empty month is empty, and a paused partner can't add to it", async () => {

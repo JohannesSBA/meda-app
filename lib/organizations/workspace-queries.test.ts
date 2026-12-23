@@ -68,7 +68,7 @@ describe("what a partner's workspace lists", () => {
   });
 
   it("gives each calendar day its first three events and how many it has, without cancelled ones", async () => {
-    const days = await listCalendarDays(db, { organizationId, from: at("20T21:00"), to: at("27T21:00"), now: NOW });
+    const days = await listCalendarDays(db, { organizationId, from: at("20T21:00"), to: at("27T21:00"), perDay: 3, now: NOW });
     expect([...days].map(([day, { events: shown, total }]) => [day, shown.map((event) => event.title), total])).toEqual([
       ["2026-12-21", ["Recent"], 1],
       ["2026-12-22", ["Running"], 1],
@@ -76,6 +76,9 @@ describe("what a partner's workspace lists", () => {
       ["2026-12-25", ["Late night"], 1],
     ]);
     expect(days.get("2026-12-24")?.events[0].spotsTaken).toBe(2);
+
+    const roomier = await listCalendarDays(db, { organizationId, from: at("20T21:00"), to: at("27T21:00"), perDay: 40, now: NOW });
+    expect(roomier.get("2026-12-24")?.events.map((event) => event.title)).toEqual(["A", "B", "C", "D"]);
   });
 
   it("lists bookings by event with who paid and who came, cancelled ones last", async () => {

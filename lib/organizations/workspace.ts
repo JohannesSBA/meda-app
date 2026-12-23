@@ -5,13 +5,13 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import type { SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
-import { addDays, dayStart, monthWeeks } from "@/lib/organizations/calendar";
+import { addDays, dayStart, monthWeeks, weekDays, type CalendarSpan } from "@/lib/organizations/calendar";
 import { editContact, eraseContact, type ContactInput } from "@/lib/organizations/contacts";
 import { findWorkspaceGuest, listGuestBookings, listWorkspaceGuests } from "@/lib/organizations/guest-queries";
 import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
 import { emailInvite } from "@/lib/organizations/service";
 import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
-import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, type WorkspaceView } from "@/lib/organizations/workspace-queries";
+import { CALENDAR_DAY_EVENTS, listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, type WorkspaceView } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { findSeries, listLeftOverDates } from "@/lib/series/queries";
 import { isUuid } from "@/lib/uuid";
@@ -54,16 +54,19 @@ export async function sendPartnersToWorkspace(path: string = PARTNER_ROUTES.cale
   if (isPartner) redirect(path);
 }
 
-/** The month's weeks with each day's events, for the calendar. */
+type CalendarRequest = { organizationId: string; span: CalendarSpan; now: Date };
+
+/** The weeks of a month, or one week, with each day's events, for the calendar. */
 export const loadCalendar = withErrorReporting(
-  ({ organizationId, month }: { organizationId: string; month: string; now: Date }) => ({ operation: "organizations.calendar", details: { organizationId, month } }),
-  async ({ organizationId, month, now }: { organizationId: string; month: string; now: Date }) => {
-    const weeks = monthWeeks(month);
+  ({ organizationId, span }: CalendarRequest) => ({ operation: "organizations.calendar", details: { organizationId, ...span } }),
+  async ({ organizationId, span, now }: CalendarRequest) => {
+    const isWeek = "monday" in span;
+    const weeks = isWeek ? [weekDays(span.monday)] : monthWeeks(span.month);
     const lastWeek = weeks[weeks.length - 1];
     const from = dayStart(weeks[0][0]);
     const to = dayStart(addDays(lastWeek[lastWeek.length - 1], 1));
-    if (!from || !to) throw new RangeError(`Expected a month like 2026-12, got ${month}`);
-    return { weeks, days: await listCalendarDays(getDb(), { organizationId, from, to, now }) };
+    if (!from || !to) throw new RangeError(`Expected a month or a Monday, got ${JSON.stringify(span)}`);
+    return { weeks, days: await listCalendarDays(getDb(), { organizationId, from, to, perDay: CALENDAR_DAY_EVENTS[isWeek ? "week" : "month"], now }) };
   },
 );
 
