@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAs } from "./session";
 
-// These flows stop before any call to Neon Auth, so they run offline with the
-// placeholder auth settings from playwright.config.ts.
 test.describe("accounts", () => {
   test("the landing page links to sign in", async ({ page }) => {
     await page.goto("/");
@@ -93,7 +91,7 @@ test.describe("email codes and password reset", () => {
 
 test.describe("staying signed in", () => {
   test.beforeEach(async ({ context }) => {
-    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { name: "Abebe Bikila" });
   });
 
   for (const path of ["/", "/auth/sign-in", "/auth/sign-up", "/auth/forgot-password"]) {

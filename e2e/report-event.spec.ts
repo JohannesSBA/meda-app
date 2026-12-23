@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
+import { person } from "@/lib/db/test-people";
 import { signInAs } from "./session";
 
 /** Guests report an event; enough reports pause it, and an admin dismisses them (issue #85). */
@@ -13,7 +14,7 @@ test.describe("reporting an event", () => {
   let eventId = "";
 
   test.beforeAll(async () => {
-    const { events, bookings, eventReports, userProfiles } = database.schema;
+    const { events, bookings, eventReports, users } = database.schema;
     const [row] = await database.db
       .insert(events)
       .values({
@@ -31,23 +32,23 @@ test.describe("reporting an event", () => {
       })
       .returning({ id: events.id });
     eventId = row.id;
-    await database.db.insert(userProfiles).values({ userId: `host-${tag}`, name: `Host ${tag}` });
+    await database.db.insert(users).values([person(`host-${tag}`, `Host ${tag}`), ...guests.map((id) => person(id))]);
     await database.db.insert(bookings).values(guests.map((userId) => ({ eventId, userId, spots: 1, status: "confirmed" as const })));
     // Two guests who booked already reported it; the third does it in the browser.
     await database.db.insert(eventReports).values(guests.slice(0, 2).map((reporterId) => ({ eventId, reporterId, reason: "fake" as const, reporterBooked: true })));
   });
 
   test.afterAll(async () => {
-    const { events, adminActions, userProfiles } = database.schema;
+    const { events, adminActions, users } = database.schema;
     await database.db.delete(adminActions).where(eq(adminActions.targetId, eventId));
     await database.db.delete(events).where(eq(events.id, eventId));
-    await database.db.delete(userProfiles).where(eq(userProfiles.userId, `host-${tag}`));
+    await database.db.delete(users).where(inArray(users.id, [`host-${tag}`, ...guests]));
     await database.close();
   });
 
   test("a third guest's report pauses bookings, and an admin's dismissal reopens them", async ({ browser }) => {
     const guest = await browser.newContext();
-    await signInAs(guest, { id: guests[2], name: "Guest Three", email: "three@example.com" });
+    await signInAs(guest, { id: guests[2], name: "Guest Three" });
     const page = await guest.newPage();
     await page.goto(`/events/${eventId}`);
     await page.getByText("Report this event").click();
@@ -58,14 +59,14 @@ test.describe("reporting an event", () => {
     await guest.close();
 
     const visitor = await browser.newContext();
-    await signInAs(visitor, { id: `visitor-${tag}`, name: "Visitor", email: "visitor@example.com" });
+    await signInAs(visitor, { id: `visitor-${tag}`, name: "Visitor" });
     const visitorPage = await visitor.newPage();
     await visitorPage.goto(`/events/${eventId}`);
     await expect(visitorPage.getByText("Guests reported this event, so Meda paused bookings and payments while it looks into it.")).toBeVisible();
     await expect(visitorPage.getByRole("button", { name: /^Book/ })).toHaveCount(0);
 
     const admin = await browser.newContext();
-    await signInAs(admin, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(admin, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const adminPage = await admin.newPage();
     await adminPage.goto("/admin/reports");
     const row = adminPage.getByRole("article", { name: title });
@@ -83,7 +84,7 @@ test.describe("reporting an event", () => {
   });
 
   test("the reports page is a 404 for anyone but admins", async ({ context, page }) => {
-    await signInAs(context, { id: `nosy-${tag}`, name: "Nosy", email: "nosy@example.com" });
+    await signInAs(context, { id: `nosy-${tag}`, name: "Nosy" });
     await page.goto("/admin/reports");
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
     await expect(page.getByText("This page could not be found.")).toBeVisible();

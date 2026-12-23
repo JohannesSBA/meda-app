@@ -39,7 +39,7 @@ test("shows the footer on sign-in and to signed-in people", async ({ context, pa
   await page.goto("/auth/sign-in");
   await expect(footer(page).getByRole("link", { name: "Privacy" })).toBeVisible();
 
-  await signInAs(context, { id: `legal-${randomUUID()}`, name: "Footer Reader", email: "footer@example.com" });
+  await signInAs(context, { id: `legal-${randomUUID()}`, name: "Footer Reader" });
   await page.goto("/dashboard");
   await expect(footer(page).getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
 });

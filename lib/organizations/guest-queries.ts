@@ -1,7 +1,7 @@
 import { and, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, organizationContacts, userProfiles, type BookingStatus, type DirectPaymentRow, type EventRow, type OrganizationContactRow } from "@/lib/db/schema";
+import { bookings, directPayments, events, organizationContacts, users, type BookingStatus, type DirectPaymentRow, type EventRow, type OrganizationContactRow } from "@/lib/db/schema";
 import { finishedSql } from "@/lib/events/queries";
 import { escapeLike } from "@/lib/events/search";
 import { guestSearch } from "@/lib/organizations/guest-search";
@@ -34,7 +34,7 @@ export type WorkspaceGuest = {
   id: string;
   /** Set for a guest the partner added by hand. */
   contactId: string | null;
-  /** Null when Meda doesn't know it, or when the partner erased the contact's details. */
+  /** Null when the partner erased the contact's details. */
   name: string | null;
   phone: string | null;
   /** Bookings that weren't cancelled, and their spots. */
@@ -64,10 +64,10 @@ function guestRows(db: Database, { organizationId, matching, now }: { organizati
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
     .leftJoin(directPayments, standingPayment)
-    .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
+    .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
     .where(and(eq(events.organizationId, organizationId), everBookedSql(now), matching))
-    .groupBy(bookings.userId, userProfiles.name, bookings.contactId, organizationContacts.name, organizationContacts.phone);
+    .groupBy(bookings.userId, users.name, bookings.contactId, organizationContacts.name, organizationContacts.phone);
 }
 
 /** Matches the guest's name or phone number, or everyone for an empty query. */

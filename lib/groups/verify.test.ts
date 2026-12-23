@@ -5,6 +5,7 @@ import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
 import { events, groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { getEventDetails } from "@/lib/events/queries";
 import { editGroup } from "@/lib/groups/members";
 import { createGroup, listGroupsForAdmin, setGroupVerified } from "@/lib/groups/queries";
@@ -24,6 +25,7 @@ describe("verified groups (issue #79)", () => {
   beforeEach(async () => {
     await db.delete(events);
     await db.delete(groups);
+    await addPeople(db, ORG, ADMIN);
     groupId = await createGroup(db, { userId: ORG, input: { name: "Kirkos runners", kind: "club", area: "Kirkos" } });
   });
   afterAll(async () => {

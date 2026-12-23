@@ -26,7 +26,7 @@ export const addPartnerEventAction = withErrorReporting(
     const locale = await getLocale();
     const parsed = parseNewEvent(formData, now, { locale });
     if (!parsed.ok) return { ...parsed.state, visibility };
-    const result = await hostEvent({ host: { id: user.id, name: user.name }, input: parsed.input, now, asPartner: true, visibility, locale });
+    const result = await hostEvent({ host: { id: user.id }, input: parsed.input, now, asPartner: true, visibility, locale });
     if (result.ok) redirect(partnerEventPath(result.eventId));
     if (result.reason === "cannot-sell") return { errors: result.errors, values, visibility };
     // A partner's event never has a group, so only a rule change could bring this answer here.

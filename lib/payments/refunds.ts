@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { events, payments, userProfiles, type PaymentRow } from "@/lib/db/schema";
+import { events, payments, users, type PaymentRow } from "@/lib/db/schema";
 import { ChapaError, type RefundGateway } from "@/lib/payments/chapa";
 import { OPEN_REFUND_STATUSES, refundOutcome, TX_REF_PREFIX } from "@/lib/payments/rules";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
@@ -19,7 +19,7 @@ export type OpenRefund = {
   chapaReference: string | null;
   amountSantim: number;
   status: (typeof OPEN_REFUND_STATUSES)[number];
-  /** The guest's remembered name, else the email they paid with; both are gone once their account is deleted. */
+  /** The guest's name, else the email they paid with; both are gone once their account is deleted. */
   guestName: string | null;
   payerEmail: string | null;
   eventTitle: string | null;
@@ -39,7 +39,7 @@ export async function listOpenRefunds(db: Database, { page }: { page: number }):
       chapaReference: payments.chapaReference,
       amountSantim: payments.amountSantim,
       status: payments.status,
-      guestName: userProfiles.name,
+      guestName: users.name,
       payerEmail: payments.payerEmail,
       eventTitle: events.title,
       paidAt: sql<Date>`coalesce(${payments.verifiedAt}, ${payments.createdAt})`.mapWith(payments.createdAt),
@@ -48,7 +48,7 @@ export async function listOpenRefunds(db: Database, { page }: { page: number }):
     })
     .from(payments)
     .leftJoin(events, eq(events.id, payments.eventId))
-    .leftJoin(userProfiles, eq(userProfiles.userId, payments.userId))
+    .leftJoin(users, eq(users.id, payments.userId))
     .where(inArray(payments.status, [...OPEN_REFUND_STATUSES]))
     .orderBy(asc(payments.createdAt), asc(payments.id))
     .limit(limit)

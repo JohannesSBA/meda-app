@@ -7,7 +7,6 @@ import { onlinePriceSantim } from "@/lib/events/payment";
 import { isMemberOf } from "@/lib/groups/queries";
 import { notify } from "@/lib/notifications/queries";
 import { markRefundDue } from "@/lib/payments/queries";
-import { rememberPerson } from "@/lib/people/queries";
 import { isUuid } from "@/lib/uuid";
 
 export type ReserveResult =
@@ -22,7 +21,7 @@ export type ReserveResult =
  */
 export async function reserveSpots(
   db: Database,
-  { eventId, user, spots, now }: { eventId: string; user: { id: string; name: string; email?: string }; spots: number; now: Date },
+  { eventId, user, spots, now }: { eventId: string; user: { id: string }; spots: number; now: Date },
 ): Promise<ReserveResult> {
   if (!user.id) throw new Error("reserveSpots needs the person's id");
   if (!isUuid(eventId)) return { ok: false, reason: "not-found" };
@@ -45,7 +44,6 @@ export async function reserveSpots(
       holdExpiresAt: decision.holdExpiresAt,
       now,
     });
-    await rememberPerson(tx, { userId: user.id, name: user.name, email: user.email, now });
     if (decision.status === "confirmed") await notify(tx, { userId: user.id, kind: "booking_confirmed", eventId });
     return {
       ok: true,

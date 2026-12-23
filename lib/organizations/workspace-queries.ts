@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, organizationContacts, userProfiles, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { bookings, directPayments, events, organizationContacts, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import { finishedSql, spotsTakenSql } from "@/lib/events/queries";
 import { ADDIS_ABABA_TIME_ZONE } from "@/lib/format";
 import { guestNameSql } from "@/lib/people/queries";
@@ -125,7 +125,7 @@ export async function listWorkspaceBookings(
     })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
-    .leftJoin(userProfiles, eq(userProfiles.userId, bookings.userId))
+    .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
     .leftJoin(directPayments, standingPayment)
     .where(and(eq(events.organizationId, organizationId), inView(view, now)))

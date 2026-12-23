@@ -31,7 +31,7 @@ export const createEventAction = withErrorReporting(
     // Keep the members-only box as it was, or fixing a typo would quietly publish the game to everyone.
     if (!parsed.ok) return { ...parsed.state, membersOnly: formData.get("membersOnly") === "yes" };
 
-    const result = await hostEvent({ host: { id: user.id, name: user.name }, input: parsed.input, now, group: groupFrom(formData), locale });
+    const result = await hostEvent({ host: { id: user.id }, input: parsed.input, now, group: groupFrom(formData), locale });
     if (!result.ok) {
       const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
       const membersOnly = formData.get("membersOnly") === "yes";

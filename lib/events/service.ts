@@ -28,7 +28,7 @@ import { lockWorkspace } from "@/lib/organizations/queries";
 import { listPaymentsWithoutBooking } from "@/lib/payments/direct";
 import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
-import { contactsFor, rememberPerson } from "@/lib/people/queries";
+import { contactsFor } from "@/lib/people/queries";
 import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
@@ -77,10 +77,7 @@ export const loadHostCard = cache(
   ),
 );
 
-/**
- * Publishes an event hosted by `host` (issue #26): remembers the host's name so the event page
- * can show it, and stores the event, in one transaction. Returns the new event's id.
- */
+/** What publishing an event did: the new event's id, or why it was refused. */
 export type HostEventResult =
   /** `inReview` lists the red flags that sent it to an admin before it goes live (issue #86). */
   | { ok: true; eventId: string; /** The partner it belongs to, if any. */ organizationId: string | null; inReview: ReviewFlag[] }
@@ -100,7 +97,7 @@ export type HostEventResult =
  * and its owner is the organizer, because they are paid and hold the payout account.
  */
 export const hostEvent = withErrorReporting(
-  ({ host, group }: { host: { id: string; name: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; asPartner?: boolean; visibility?: EventVisibility; locale?: Locale }) => ({
+  ({ host, group }: { host: { id: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; asPartner?: boolean; visibility?: EventVisibility; locale?: Locale }) => ({
     operation: "events.create",
     userId: host.id,
     details: group ? { groupId: group.id } : undefined,
@@ -114,7 +111,7 @@ export const hostEvent = withErrorReporting(
     visibility = "private",
     locale,
   }: {
-    host: { id: string; name: string };
+    host: { id: string };
     input: NewEventInput;
     now: Date;
     group?: { id: string; membersOnly: boolean };
@@ -135,7 +132,6 @@ export const hostEvent = withErrorReporting(
       if (group && members.find((member) => member.userId === host.id)?.role !== "organizer") {
         return { ok: false, reason: "not-organizer" };
       }
-      await rememberPerson(tx, { userId: host.id, name: host.name, now });
       const organizerId = workspace?.ownerId ?? host.id;
       if (input.payment === "direct" && !workspace) return { ok: false, reason: "cannot-sell", errors: { payment: EVENT_FORM_COPY[locale ?? DEFAULT_LOCALE].errors.directPartnersOnly } };
       // Paid straight to the partner (MED-35), nothing is sold on Meda: no terms, bank account, cap or red flags.
@@ -177,7 +173,7 @@ export const loadManageView = withErrorReporting(
   },
 );
 
-/** Emails `userIds` (those Meda has an address for); a failed email is reported, never fatal. Returns how many went out. */
+/** Emails `userIds`; a failed email is reported, never fatal. Returns how many went out. */
 async function emailGuests(
   userIds: string[],
   build: (contact: { userId: string; name: string; email: string }) => EmailMessage,
@@ -188,9 +184,8 @@ async function emailGuests(
   const contacts = await contactsFor(getDb(), userIds);
   let delivered = 0;
   for (const contact of contacts) {
-    if (!contact.email) continue;
     try {
-      await send(build({ userId: contact.userId, name: contact.name, email: contact.email }));
+      await send(build(contact));
       delivered += 1;
     } catch (error) {
       await reportError(error, { operation: "events.guest_email", userId: contact.userId, details: { eventId } });

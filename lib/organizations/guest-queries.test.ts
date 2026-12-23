@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, organizationContacts, organizations, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, directPayments, events, organizationContacts, organizations, payments, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople, person } from "@/lib/db/test-people";
 import { findWorkspaceGuest, listGuestBookings, listWorkspaceGuests } from "@/lib/organizations/guest-queries";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
@@ -47,10 +48,7 @@ beforeAll(async () => {
     ])
     .returning({ id: organizationContacts.id });
   [kebede, erased] = contacts.map((contact) => contact.id);
-  await db.insert(userProfiles).values([
-    { userId: "tirunesh", name: "Tirunesh" },
-    { userId: "abebe", name: "abebe 100%" },
-  ]);
+  await addPeople(db, "owner", person("tirunesh", "Tirunesh"), person("abebe", "abebe 100%"), "never-paid");
   const confirmed = { spots: 1, status: "confirmed" } as const;
   const rows = await db
     .insert(bookings)

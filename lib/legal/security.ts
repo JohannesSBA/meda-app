@@ -16,6 +16,7 @@ export const SECURITY: LegalDocument = {
           items: [
             "Passwords are stored only in a scrambled form that can't be turned back into the password.",
             "New accounts confirm their email with a code before they work. Password resets also need a code sent to your email.",
+            "Too many wrong passwords or codes, and Meda makes you wait before trying again. A code works for 5 minutes and stops after three wrong tries.",
             "Changing your password signs you out of your other sessions. Deleting your account needs your password.",
             "Sign-in pages can't be shown inside another website, which blocks a common trick for stealing clicks.",
           ],

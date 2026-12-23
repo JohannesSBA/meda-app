@@ -8,6 +8,7 @@ import { cancelSpots, reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
 import { bookings, directPayments, events, organizationMembers, organizations, payments, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { listAttendees } from "@/lib/events/manage";
 import { listWorkspaceBookings } from "@/lib/organizations/workspace-queries";
 import { listPaymentsWithoutBooking, markPaidDirectly, undoPaidDirectly } from "@/lib/payments/direct";
@@ -51,6 +52,8 @@ beforeEach(async () => {
   await db.delete(payments);
   await db.delete(events);
   await db.delete(organizations);
+  // Again each time: one test deletes the guest's account.
+  await addPeople(db, "owner", "staff", "other-owner", "guest");
   const deal = { dealAmountSantim: 500_000, dealPeriod: "month" } as const;
   const [bole, other] = await db.insert(organizations).values([{ ...deal, name: "Bole pitch" }, { ...deal, name: "Other" }]).returning({ id: organizations.id });
   organizationId = bole.id;
@@ -60,7 +63,7 @@ beforeEach(async () => {
     { userId: "other-owner", organizationId: other.id, role: "owner" },
   ]);
   eventId = await addEvent();
-  const booked = await reserveSpots(db, { eventId, user: { id: "guest", name: "Guest" }, spots: 2, now: NOW });
+  const booked = await reserveSpots(db, { eventId, user: { id: "guest" }, spots: 2, now: NOW });
   if (!booked.ok) throw new Error(booked.reason);
   bookingId = booked.bookingId;
 });
@@ -122,7 +125,7 @@ it("keeps the money on a cancelled booking, for the partner to give back, and on
   expect(await mark()).toEqual({ ok: false, reason: "no-booking" });
   const paid = (await standing())!;
   expect(paid.amountSantim).toBe(30_000);
-  await reserveSpots(db, { eventId, user: { id: "guest", name: "Guest" }, spots: 3, now: NOW });
+  await reserveSpots(db, { eventId, user: { id: "guest" }, spots: 3, now: NOW });
   expect(await findBooking(db, { eventId, userId: "guest" })).toMatchObject({ status: "confirmed", spots: 3, paidToPartnerSantim: 30_000 });
   expect(await isPaid()).toEqual([false]);
   expect(await undo(paid.id)).toEqual({ ok: true });
@@ -130,7 +133,7 @@ it("keeps the money on a cancelled booking, for the partner to give back, and on
 
 it("takes money directly on an online event only from guests added by hand", async () => {
   eventId = await addEvent({ payment: "online" });
-  const online = await reserveSpots(db, { eventId, user: { id: "guest", name: "Guest" }, spots: 2, now: NOW });
+  const online = await reserveSpots(db, { eventId, user: { id: "guest" }, spots: 2, now: NOW });
   if (!online.ok) throw new Error(online.reason);
   expect(await mark({ bookingId: online.bookingId })).toEqual({ ok: false, reason: "nothing-due" });
   await db.insert(payments).values({ txRef: "meda-1", bookingId: online.bookingId, eventId, userId: "guest", amountSantim: 30_000, spots: 2, status: "paid" });

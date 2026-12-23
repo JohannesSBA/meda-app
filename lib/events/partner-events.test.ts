@@ -5,8 +5,9 @@ import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
 import { listEventsInArea, listHappeningSoon, searchEvents } from "@/lib/events/queries";
 import type { EventVisibility } from "@/lib/events/visibility";
-import { bookings, events, featureFlags, notifications, organizationMembers, organizations, payments, userProfiles } from "@/lib/db/schema";
+import { bookings, directPayments, events, featureFlags, notifications, organizationMembers, organizations, payments, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { addGalleryPicture, canEditGallery, detachGalleryPicture, setGalleryCover } from "@/lib/pictures/queries";
 
 /** Events that belong to a partner (MED-18): everyone in it runs them, and nobody else does. */
@@ -42,9 +43,9 @@ const OUTSIDERS = ["other-owner", "guest"];
 
 let organizationId = "";
 
-const host = (id: string, extra: object = {}) => hostEvent({ host: { id, name: `Name ${id}` }, input, now: NOW, asPartner: true, ...extra });
+const host = (id: string, extra: object = {}) => hostEvent({ host: { id }, input, now: NOW, asPartner: true, ...extra });
 const pause = (pausedAt: Date | null) => db.update(organizations).set({ pausedAt }).where(eq(organizations.id, organizationId));
-const book = (eventId: string, id: string) => reserveSpots(db, { eventId, user: { id, name: id }, spots: 1, now: NOW });
+const book = (eventId: string, id: string) => reserveSpots(db, { eventId, user: { id }, spots: 1, now: NOW });
 
 async function staffEvent(visibility: EventVisibility = "public"): Promise<string> {
   const result = await host("staff", { visibility });
@@ -60,7 +61,8 @@ beforeEach(async () => {
   await db.delete(bookings);
   await db.delete(events);
   await db.delete(organizations);
-  await db.delete(userProfiles);
+  await db.delete(users);
+  await addPeople(db, "owner", "staff", "colleague", "other-owner", "guest", "late");
   const deal = { dealAmountSantim: 500_000, dealPeriod: "month" } as const;
   const [bole, other] = await db.insert(organizations).values([{ ...deal, name: "Bole pitch" }, { ...deal, name: "Other" }]).returning({ id: organizations.id });
   organizationId = bole.id;
@@ -183,7 +185,7 @@ describe("running a partner's event", () => {
     const eventId = await staffEvent();
     for (const id of ["owner", "colleague"]) {
       expect(await book(eventId, id)).toMatchObject({ ok: false, reason: "host" });
-      expect(await reportEvent({ userId: id, name: id, eventId, reason: "fake", note: "", now: NOW, policy: { pauseThreshold: 3, perDay: 5 } })).toEqual({ ok: false, reason: "host" });
+      expect(await reportEvent({ userId: id, eventId, reason: "fake", note: "", now: NOW, policy: { pauseThreshold: 3, perDay: 5 } })).toEqual({ ok: false, reason: "host" });
     }
   });
 });
@@ -240,7 +242,7 @@ describe("who can see a partner's event (MED-19)", () => {
 
   it("can't be opened, booked or reported by outsiders while private", async () => {
     const eventId = await staffEvent("private");
-    await db.insert(userProfiles).values({ userId: "admin", name: "Admin", isAdmin: true });
+    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
     for (const id of [null, ...OUTSIDERS]) expect(await canOpen(eventId, id)).toBe(false);
     for (const id of ["owner", "colleague", "admin"]) expect(await canOpen(eventId, id)).toBe(true);
     expect(await book(eventId, "guest")).toEqual({ ok: false, reason: "not-found" });
@@ -314,5 +316,20 @@ describe("paying the partner directly (MED-35)", () => {
     expect(await saveEventEdit({ eventId, hostId: "staff", input: paid, now: NOW })).toMatchObject({ ok: false, errors: { payment: expect.stringContaining("gone to pay") } });
     await db.delete(payments);
     expect(await saveEventEdit({ eventId, hostId: "staff", input: paid, now: NOW })).toMatchObject({ ok: true });
+  });
+
+  it("can't move online while the partner still has a cancelled guest's money", async () => {
+    // Free, so no rule about selling online is in the way.
+    const result = await host("staff", { input: paid, visibility: "link" });
+    if (!result.ok) throw new Error(result.reason);
+    const { eventId } = result;
+    const cancelled = { status: "cancelled", cancelledAt: NOW } as const;
+    const [{ id: bookingId }] = await db.insert(bookings).values({ eventId, userId: "guest", spots: 1, ...cancelled }).returning({ id: bookings.id });
+    await db.insert(directPayments).values({ eventId, bookingId, amountSantim: 15_000, method: "cash" });
+    const goFree = () => saveEventEdit({ eventId, hostId: "staff", input: { ...paid, priceSantim: 0, payment: "online" }, now: NOW });
+    expect(await goFree()).toMatchObject({ ok: false, errors: { payment: expect.stringContaining("paid") } });
+    await db.update(directPayments).set({ undoneAt: NOW });
+    expect(await goFree()).toMatchObject({ ok: true });
+    await db.delete(directPayments);
   });
 });

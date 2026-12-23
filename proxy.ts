@@ -29,32 +29,28 @@ function rememberReturnPath(request: NextRequest): NextResponse {
   return response;
 }
 
-/** When Neon Auth sends a signed-out visitor to sign in, adds the page they asked for as `?next=`. */
-function addReturnPath(response: Response, request: NextRequest): Response {
-  const location = response.headers.get("location");
-  if (!location) return response;
-  const sent = new URL(location, request.url);
-  if (sent.origin !== request.nextUrl.origin || sent.pathname !== SIGN_IN_PATH) return response;
-
-  const path = safeReturnPath(`${request.nextUrl.pathname}${request.nextUrl.search}`);
-  if (!path) return response;
-  // A clean sign-in URL: Neon Auth copies the page's own query (like ?page=2) onto it.
+/** To the sign-in page, remembering the page they asked for. */
+function sendToSignIn(request: NextRequest): NextResponse {
   const target = new URL(SIGN_IN_PATH, request.nextUrl.origin);
-  target.searchParams.set(RETURN_PARAM, path);
-  const redirect = NextResponse.redirect(target, response.status);
-  redirect.cookies.set(RETURN_COOKIE, path, RETURN_COOKIE_OPTIONS);
-  // Keep any cookies Neon Auth set or cleared on the way (an expired session, for example). Appended
-  // after cookies.set, which rewrites the set-cookie header from its own list.
-  for (const cookie of response.headers.getSetCookie()) redirect.headers.append("set-cookie", cookie);
+  const path = safeReturnPath(`${request.nextUrl.pathname}${request.nextUrl.search}`);
+  if (path) target.searchParams.set(RETURN_PARAM, path);
+  const redirect = NextResponse.redirect(target);
+  if (path) redirect.cookies.set(RETURN_COOKIE, path, RETURN_COOKIE_OPTIONS);
   return redirect;
 }
 
-/** Sends signed-out visitors to the sign-in page before any signed-in page renders, remembering where they were going. */
+/**
+ * Sends signed-out visitors to the sign-in page before any signed-in page renders. This is also
+ * where a session is renewed and an ended one's cookie cleared, because pages can't write cookies.
+ */
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname === SIGN_IN_PATH || pathname === SIGN_UP_PATH) return rememberReturnPath(request);
-  const response = await getAuth().middleware({ loginUrl: SIGN_IN_PATH })(request);
-  return addReturnPath(response, request);
+  const { response: session, headers } = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
+  const response = session ? NextResponse.next() : sendToSignIn(request);
+  // Appended after cookies.set, which rewrites the set-cookie header from its own list.
+  for (const cookie of headers.getSetCookie()) response.headers.append("set-cookie", cookie);
+  return response;
 }
 
 export const config = {

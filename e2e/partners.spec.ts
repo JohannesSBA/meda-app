@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
+import { addPeople, person } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { withFlagToItself } from "./feature-flags";
 import { signInAs } from "./session";
@@ -18,7 +19,7 @@ test.describe("partners", () => {
     const name = `Pitch ${tag}`;
     const email = `owner-${tag}@example.com`;
     const adminContext = await browser.newContext();
-    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Admin", email: "admin@example.com" });
+    await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Admin" });
     const admin = await adminContext.newPage();
 
     await withFlagToItself(database, "partner_workspace", async () => {
@@ -81,14 +82,10 @@ test.describe("partners", () => {
       .insert(schema.organizations)
       .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
       .returning({ id: schema.organizations.id });
+    await addPeople(db, person(people.owner, "Sara Owner"), person(people.staff, "Dawit Staff"), person(people.guest, "Derartu Tulu"));
     await db.insert(schema.organizationMembers).values([
       { userId: people.owner, organizationId, role: "owner" },
       { userId: people.staff, organizationId, role: "staff" },
-    ]);
-    await db.insert(schema.userProfiles).values([
-      { userId: people.owner, name: "Sara Owner", email: `${people.owner}@example.com` },
-      { userId: people.staff, name: "Dawit Staff", email: `${people.staff}@example.com` },
-      { userId: people.guest, name: "Derartu Tulu" },
     ]);
     const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const title = `League ${tag}`;
@@ -101,7 +98,7 @@ test.describe("partners", () => {
     const as = async (id: string) => {
       const context = await browser.newContext();
       await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
-      await signInAs(context, { id, name: `Name ${id}`, email: `${id}@example.com` });
+      await signInAs(context, { id, name: `Name ${id}` });
       return { context, page: await context.newPage() };
     };
 
@@ -199,7 +196,7 @@ test.describe("partners", () => {
     for (const { context } of [staff, owner, regular]) await context.close();
     await db.delete(schema.events).where(eq(schema.events.id, eventId));
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
-    await db.delete(schema.userProfiles).where(inArray(schema.userProfiles.userId, Object.values(people)));
+    await db.delete(schema.users).where(inArray(schema.users.id, Object.values(people)));
   });
 
   test("a partner books a guest without an account, checks them in, and never overfills (MED-34)", async ({ browser }) => {
@@ -211,6 +208,7 @@ test.describe("partners", () => {
       .insert(schema.organizations)
       .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
       .returning({ id: schema.organizations.id });
+    await addPeople(db, staffId);
     await db.insert(schema.organizationMembers).values({ userId: staffId, organizationId, role: "staff" });
     // Already under way: guests can still walk in.
     const startsAt = new Date(Date.now() - 10 * 60 * 1000);
@@ -288,6 +286,6 @@ test.describe("partners", () => {
     await context.close();
     await db.delete(schema.events).where(eq(schema.events.id, eventId));
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
-    await db.delete(schema.userProfiles).where(eq(schema.userProfiles.userId, staffId));
+    await db.delete(schema.users).where(eq(schema.users.id, staffId));
   });
 });

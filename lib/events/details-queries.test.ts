@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, users, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { getEventDetails } from "@/lib/events/queries";
 
 const game: NewEventRow = {
@@ -31,7 +32,8 @@ describe("getEventDetails", () => {
 
   beforeEach(async () => {
     await db.delete(events);
-    await db.delete(userProfiles);
+    await db.delete(users);
+    await addPeople(db, "a", "b", "c", "d");
   });
 
   afterAll(async () => {

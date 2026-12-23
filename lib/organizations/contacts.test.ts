@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { organizationContacts, organizationMembers, organizations } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { editContact, eraseContact, saveContact } from "@/lib/organizations/contacts";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
@@ -25,6 +26,7 @@ const rows = () => db.select({ name, phone, email, notes }).from(organizationCon
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "staff", "other-owner");
 });
 beforeEach(async () => {
   await db.delete(organizations);

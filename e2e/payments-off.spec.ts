@@ -31,7 +31,7 @@ test.describe("with new payments switched off", () => {
   function newGuest() {
     const id = `payments-off-${randomUUID()}`;
     userIds.push(id);
-    return { id, name: "Derartu Tulu", email: "derartu@example.com" };
+    return { id, name: "Derartu Tulu" };
   }
   const bookingsFor = (eventId: string) => database.db.select().from(database.schema.bookings).where(eq(database.schema.bookings.eventId, eventId));
   const paymentsFor = (eventId: string) => database.db.select().from(database.schema.payments).where(eq(database.schema.payments.eventId, eventId));
@@ -39,14 +39,14 @@ test.describe("with new payments switched off", () => {
   test.beforeEach(() => setPayments(false));
   test.afterAll(async () => {
     await setPayments(true);
-    const { events, notifications, payments, userProfiles } = database.schema;
+    const { events, notifications, payments, users } = database.schema;
     if (paymentIds.length) await database.db.delete(payments).where(inArray(payments.id, paymentIds));
     if (eventIds.length) {
       await database.db.delete(payments).where(inArray(payments.eventId, eventIds));
       await database.db.delete(notifications).where(inArray(notifications.eventId, eventIds));
       await database.db.delete(events).where(inArray(events.id, eventIds));
     }
-    if (userIds.length) await database.db.delete(userProfiles).where(inArray(userProfiles.userId, userIds));
+    if (userIds.length) await database.db.delete(users).where(inArray(users.id, userIds));
     await database.close();
   });
 
@@ -115,7 +115,7 @@ test.describe("with new payments switched off", () => {
       .values({ txRef, chapaReference: `AP${txRef.slice(-8)}`, amountSantim: 12345, spots: 1, status: "refund_due", payerEmail: "refund-guest@example.com", createdAt: new Date(Date.UTC(2020, 0, 1)) })
       .returning({ id: payments.id });
     paymentIds.push(owed.id);
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto("/admin/refunds");
     await page.getByRole("article").filter({ hasText: txRef }).getByRole("button", { name: "Refund with Chapa" }).click();
     await expect(page.getByRole("status")).toHaveText("Chapa is refunding it. Check back later to confirm it's done.");
@@ -133,7 +133,6 @@ test.describe("with new payments switched off", () => {
       .insert(schema.organizations)
       .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
       .returning({ id: schema.organizations.id });
-    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
     const as = async (id: string) => {
       const context = await browser.newContext();
       await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
@@ -142,6 +141,7 @@ test.describe("with new payments switched off", () => {
     };
     const owner = await as(ownerId);
     const guest = await as(guestId);
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
 
     const { page } = owner;
     await page.goto("/partner/events/new");
@@ -192,6 +192,6 @@ test.describe("with new payments switched off", () => {
     await db.delete(schema.directPayments).where(inArray(schema.directPayments.eventId, mine));
     await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
-    await db.delete(schema.userProfiles).where(inArray(schema.userProfiles.userId, [ownerId, guestId]));
+    await db.delete(schema.users).where(inArray(schema.users.id, [ownerId, guestId]));
   });
 });

@@ -2,7 +2,7 @@ import "server-only";
 import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
-import type { SessionUser } from "@/lib/auth/session-lookup";
+import type { SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { addDays, dayStart, monthWeeks } from "@/lib/organizations/calendar";

@@ -45,7 +45,7 @@ export function canOpenEventSql(userId: string, now: Date): SQL {
   return or(
     ne(events.visibility, "private"),
     sql`exists (select 1 from organization_members m where m.organization_id = ${events.organizationId} and m.user_id = ${userId})`,
-    sql`exists (select 1 from user_profiles viewer where viewer.user_id = ${userId} and viewer.is_admin)`,
+    sql`exists (select 1 from users viewer where viewer.id = ${userId} and viewer.role = 'admin')`,
     sql`exists (
       select 1 from bookings mine
       where mine.event_id = ${events.id} and mine.user_id = ${userId}

@@ -15,14 +15,14 @@ test.describe("host an event", () => {
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.events).where(eq(database.schema.events.organizerId, host));
-    await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, host));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, host));
     await database.db.delete(database.schema.hostPayoutAccounts).where(eq(database.schema.hostPayoutAccounts.userId, host));
     await database.close();
   });
 
   test("publishes an event from the account menu and opens its page", async ({ context, page }) => {
     const title = `Friday ${randomUUID().slice(0, 8)} 7-a-side`;
-    await signInAs(context, { id: host, name: "Haile Gebrselassie", email: "haile@example.com" });
+    await signInAs(context, { id: host, name: "Haile Gebrselassie" });
     // Tests never reach the network: map tiles come back empty.
     const tileReferrers: (string | undefined)[] = [];
     await context.route(/tile\.openstreetmap\.org/, (route) => {

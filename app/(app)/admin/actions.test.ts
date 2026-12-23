@@ -42,8 +42,8 @@ describe("admin page actions (issue #80)", () => {
   });
 
   it("shows why an action was refused", async () => {
-    service.banAccount.mockResolvedValue({ ok: false, reason: "neon-role" });
-    await expect(banAccountAction(form({ userId: "host", reason: "x" }))).rejects.toThrow("redirected to /admin?notice=neon-role");
+    service.banAccount.mockResolvedValue({ ok: false, reason: "already-banned" });
+    await expect(banAccountAction(form({ userId: "host", reason: "x" }))).rejects.toThrow("redirected to /admin?notice=already-banned");
     service.deleteEventAsAdmin.mockResolvedValue({ ok: false, reason: "not-host" });
     await expect(deleteEventAction(form({ eventId: "e" }))).rejects.toThrow("redirected to /admin?notice=no-event");
   });

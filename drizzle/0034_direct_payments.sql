@@ -15,6 +15,8 @@ CREATE TABLE "direct_payments" (
 ALTER TABLE "events" ADD COLUMN "payment" text DEFAULT 'online' NOT NULL;--> statement-breakpoint
 ALTER TABLE "direct_payments" ADD CONSTRAINT "direct_payments_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "public"."events"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "direct_payments" ADD CONSTRAINT "direct_payments_booking_id_bookings_id_fk" FOREIGN KEY ("booking_id") REFERENCES "public"."bookings"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "direct_payments" ADD CONSTRAINT "direct_payments_recorded_by_users_id_fk" FOREIGN KEY ("recorded_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "direct_payments" ADD CONSTRAINT "direct_payments_undone_by_users_id_fk" FOREIGN KEY ("undone_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "direct_payments_standing_idx" ON "direct_payments" USING btree ("booking_id") WHERE "direct_payments"."undone_at" is null;--> statement-breakpoint
 CREATE INDEX "direct_payments_event_idx" ON "direct_payments" USING btree ("event_id");--> statement-breakpoint
 ALTER TABLE "events" ADD CONSTRAINT "events_payment_valid" CHECK ("events"."payment" in ('online', 'direct'));--> statement-breakpoint

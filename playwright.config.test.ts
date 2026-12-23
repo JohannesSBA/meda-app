@@ -14,11 +14,7 @@ const developerServices = {
   PICTURE_S3_SECRET_ACCESS_KEY: "synthetic-storage-key",
   PICTURE_S3_REGION: "us-east-1",
   PICTURE_PUBLIC_URL: "https://pictures.example.invalid",
-  NEON_AUTH_BASE_URL: "https://developer-auth.example.invalid/meda_app/auth",
-  NEON_AUTH_COOKIE_SECRET: "synthetic-cookie-secret-0123456789abcdef",
-  NEON_API_KEY: "synthetic-neon-key",
-  NEON_PROJECT_ID: "developer-project",
-  NEON_BRANCH_ID: "developer-branch",
+  BETTER_AUTH_SECRET: "synthetic-auth-secret-0123456789abcdef",
 };
 
 describe("the Playwright app's external services", () => {
@@ -32,23 +28,19 @@ describe("the Playwright app's external services", () => {
           writeFileSync(join(directory, ".env.local"), Object.entries(developerServices).map(([name, value]) => `${name}=${value}`).join("\n"));
         }
         // Use Next's real dotenv loader in an isolated process: empty explicit variables must
-        // prevent .env.local from restoring a developer's live storage or management keys.
+        // prevent .env.local from restoring a developer's live storage keys.
         const output = execFileSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "-e", `
           const config = require("./playwright.config.ts").default;
           Object.assign(process.env, config.webServer.env);
           require("@next/env").loadEnvConfig(${JSON.stringify(directory)}, false, { info() {}, error() {} }, true);
           const { pictureStorageConfig } = require("./lib/pictures/store-config.ts");
           const { readEmailProvider, createEmailSender } = require("./lib/email/email-provider.ts");
-          const { readNeonAdminConfig } = require("./lib/auth/neon-admin.ts");
           const { readAuthConfig } = require("./lib/auth/config.ts");
           const provider = readEmailProvider(process.env);
-          let managementConfigured = true;
-          try { readNeonAdminConfig(process.env); } catch { managementConfigured = false; }
           process.stdout.write(JSON.stringify({
             pictures: pictureStorageConfig(process.env),
             emailSenderEnabled: Boolean(createEmailSender(provider, { from: "setup@example.invalid" })),
-            managementConfigured,
-            authHost: new URL(readAuthConfig(process.env).baseUrl).hostname,
+            developerSecret: readAuthConfig(process.env).secret === ${JSON.stringify(developerServices.BETTER_AUTH_SECRET)},
           }));
         `], {
           cwd: process.cwd(),
@@ -62,8 +54,7 @@ describe("the Playwright app's external services", () => {
         expect(JSON.parse(output)).toEqual({
           pictures: { driver: "database" },
           emailSenderEnabled: false,
-          managementConfigured: false,
-          authHost: "auth.example.invalid",
+          developerSecret: false,
         });
       } finally {
         rmSync(directory, { recursive: true, force: true });

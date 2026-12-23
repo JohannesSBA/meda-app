@@ -44,7 +44,7 @@ describe("createEventAction", () => {
   it("publishes the event as the signed-in host and opens its page", async () => {
     await expect(createEventAction(null, form())).rejects.toThrow("redirect:/events/3f2b8c1e-9d4a-4b6e-8f00-1234567890ab");
     expect(hostEvent).toHaveBeenCalledWith({
-      host: { id: "host-1", name: "Abebe Bikila" },
+      host: { id: "host-1" },
       input: expect.objectContaining({ title: "Friday night 5-a-side", priceSantim: 15000, startsAt: new Date("2099-12-19T13:00:00Z") }),
       now: expect.any(Date),
       group: undefined,

@@ -1,88 +1,53 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { APIError } from "better-auth/api";
 
-const neon = { updateUser: vi.fn(), changePassword: vi.fn(), deleteUser: vi.fn() };
-const forgetCachedSession = vi.fn();
-const forgetSession = vi.fn();
-const deleteAuthUser = vi.fn();
-const readNeonAdminConfig = vi.fn((env: Record<string, string | undefined>) => ({ apiKey: env.NEON_API_KEY }));
-vi.mock("@/lib/auth/server", () => ({ getAuth: () => neon }));
-vi.mock("@/lib/auth/session-cache", () => ({ forgetCachedSession, forgetSession }));
-vi.mock("@/lib/auth/neon-admin", () => ({ deleteAuthUser, readNeonAdminConfig }));
+const api = { updateUser: vi.fn(), changePassword: vi.fn(), verifyPassword: vi.fn(), signOut: vi.fn() };
+const isAttemptAllowed = vi.fn();
+const requestHeaders = new Headers({ cookie: "session" });
+vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
+vi.mock("@/lib/auth/server", () => ({ getAuth: () => ({ api }) }));
+vi.mock("@/lib/auth/attempts", () => ({ isAttemptAllowed }));
 
-const { changeAccountPassword, deleteAccount, renameAccount } = await import("@/lib/auth/account-settings");
+const { changeAccountPassword, confirmPassword, renameAccount, setAccountImage, signOut } = await import("@/lib/auth/account-settings");
 
-const ok = { data: { status: true }, error: null };
-const failed = { data: null, error: { code: "invalid_credentials", status: 400 } };
+const user = { id: "me", name: "Abebe", email: "abebe@example.com", createdAt: new Date() };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  isAttemptAllowed.mockResolvedValue(true);
 });
 
-describe("renameAccount", () => {
-  it("renames and drops the cached account", async () => {
-    neon.updateUser.mockResolvedValue(ok);
-    expect(await renameAccount("Abebe Bikila")).toEqual({ ok: true });
-    expect(neon.updateUser).toHaveBeenCalledWith({ name: "Abebe Bikila" });
-    expect(forgetCachedSession).toHaveBeenCalledOnce();
+describe("the signed-in person's account", () => {
+  it("changes the name, the picture, and takes the picture away", async () => {
+    expect(await renameAccount("Abebe Bikila")).toMatchObject({ ok: true });
+    await setAccountImage("/picture");
+    await setAccountImage(null);
+    expect(api.updateUser.mock.calls).toEqual([{ name: "Abebe Bikila" }, { image: "/picture" }, { image: null }].map((body) => [{ body, headers: requestHeaders }]));
   });
 
-  it("keeps the cache when Neon refuses", async () => {
-    neon.updateUser.mockResolvedValue(failed);
-    expect(await renameAccount("x")).toEqual({ ok: false, code: "invalid_credentials", status: 400 });
-    expect(forgetCachedSession).not.toHaveBeenCalled();
-  });
-});
-
-describe("changeAccountPassword", () => {
-  it("signs out other devices", async () => {
-    neon.changePassword.mockResolvedValue(ok);
-    expect(await changeAccountPassword("old-secret", "new-secret")).toEqual({ ok: true });
-    expect(neon.changePassword).toHaveBeenCalledWith({
-      currentPassword: "old-secret",
-      newPassword: "new-secret",
-      revokeOtherSessions: true,
-    });
-  });
-});
-
-describe("deleteAccount", () => {
-  beforeEach(() => {
-    vi.stubEnv("NEON_API_KEY", "key");
+  it("changes the password and signs out other devices", async () => {
+    expect(await changeAccountPassword(user, { currentPassword: "old-secret", newPassword: "new-secret" })).toMatchObject({ ok: true });
+    expect(api.changePassword).toHaveBeenCalledWith({ body: { currentPassword: "old-secret", newPassword: "new-secret", revokeOtherSessions: true }, headers: requestHeaders });
   });
 
-  it("checks the password without changing it, then deletes through Neon's API and signs out", async () => {
-    neon.changePassword.mockResolvedValue(ok);
-    expect(await deleteAccount("user-me", "secret")).toEqual({ ok: true });
-    expect(neon.changePassword).toHaveBeenCalledWith({
-      currentPassword: "secret",
-      newPassword: "secret",
-      revokeOtherSessions: false,
-    });
-    expect(deleteAuthUser).toHaveBeenCalledWith({ apiKey: "key" }, "user-me");
-    expect(forgetSession).toHaveBeenCalledOnce();
-    expect(neon.deleteUser).not.toHaveBeenCalled();
+  it("says why a password was refused", async () => {
+    api.verifyPassword.mockRejectedValue(new APIError("BAD_REQUEST", { code: "INVALID_PASSWORD", message: "Invalid password" }));
+    expect(await confirmPassword(user, "wrong")).toEqual({ ok: false, code: "INVALID_PASSWORD", status: 400 });
   });
 
-  it("deletes nothing when the password is wrong", async () => {
-    neon.changePassword.mockResolvedValue(failed);
-    expect(await deleteAccount("user-me", "wrong")).toEqual({ ok: false, code: "invalid_credentials", status: 400 });
-    expect(deleteAuthUser).not.toHaveBeenCalled();
-    expect(forgetSession).not.toHaveBeenCalled();
+  it("stops guessing at the current password", async () => {
+    isAttemptAllowed.mockResolvedValue(false);
+    expect(await confirmPassword(user, "guess")).toEqual({ ok: false, code: "TOO_MANY_TRIES" });
+    expect(await changeAccountPassword(user, { currentPassword: "guess", newPassword: "new-secret" })).toEqual({ ok: false, code: "TOO_MANY_TRIES" });
+    expect(isAttemptAllowed).toHaveBeenCalledWith("confirmPassword", user.email);
+    expect(api.verifyPassword).not.toHaveBeenCalled();
+    expect(api.changePassword).not.toHaveBeenCalled();
   });
 
-  it("checks the settings before touching the account", async () => {
-    readNeonAdminConfig.mockImplementationOnce(() => {
-      throw new Error("Deleting accounts needs NEON_API_KEY");
-    });
-    await expect(deleteAccount("user-me", "secret")).rejects.toThrow(/NEON_API_KEY/);
-    expect(neon.changePassword).not.toHaveBeenCalled();
-  });
-
-  it("keeps the person signed in when Neon's API fails", async () => {
-    neon.changePassword.mockResolvedValue(ok);
-    deleteAuthUser.mockRejectedValueOnce(new Error("HTTP 500"));
-    await expect(deleteAccount("user-me", "secret")).rejects.toThrow("HTTP 500");
-    expect(forgetSession).not.toHaveBeenCalled();
+  it("passes on failures that aren't a refusal", async () => {
+    api.signOut.mockRejectedValue(new Error("database down"));
+    await expect(signOut()).rejects.toThrow("database down");
   });
 });
