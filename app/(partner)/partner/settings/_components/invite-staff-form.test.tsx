@@ -1,0 +1,35 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { InviteStaffForm } from "@/app/(partner)/partner/settings/_components/invite-staff-form";
+import type { TeamFormState } from "@/app/(partner)/partner/settings/actions";
+import { findToast, queryToast, renderWithToaster } from "@/lib/test-toasts";
+
+type Action = (previous: TeamFormState, formData: FormData) => Promise<TeamFormState>;
+
+describe("InviteStaffForm", () => {
+  it("keeps a problem with the typed address beside the field, not in a toast", async () => {
+    const action = vi.fn<Action>(async () => ({ error: "Enter their email address.", email: "", field: true }));
+    renderWithToaster(<InviteStaffForm action={action} />);
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+
+    const email = await screen.findByRole("textbox", { name: "Staff member's email" });
+    await vi.waitFor(() => expect(email).toHaveAccessibleDescription(expect.stringContaining("Enter their email address.")));
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(queryToast("Enter their email address.")).toBeNull();
+  });
+
+  it("shows any other refusal, and a sent invite, as a toast", async () => {
+    const action = vi
+      .fn<Action>()
+      .mockResolvedValueOnce({ error: "Only the owner can do that.", email: "a@b.et" })
+      .mockResolvedValueOnce({ notice: "Invite sent to a@b.et." });
+    renderWithToaster(<InviteStaffForm action={action} />);
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    expect(await findToast("Only the owner can do that.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Staff member's email" })).not.toHaveAttribute("aria-invalid");
+
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    expect(await findToast("Invite sent to a@b.et.")).toBeInTheDocument();
+  });
+});
