@@ -146,20 +146,14 @@ outgrows that.
 To use another tile server instead, set `MAP_TILE_URL` (it wins over the Geoapify key) and
 `MAP_TILE_ATTRIBUTION`.
 
-## 9. Pictures (Neon object storage)
+## 9. Pictures
 
-Events and groups can have up to 6 pictures each (issue #78). They are kept in Neon object storage, which is
-S3-compatible and has its own buckets per Neon branch.
+Events and groups can have up to 6 pictures each (issue #78). Locally, set `PICTURE_STORAGE=database` in `.env`: pictures
+go into the `stored_picture_files` table and are served from `/api/pictures/...`. E2E tests run that way.
 
-1. In the Neon Console, open the `meda` project, branch **dev**, then **Storage**. Create a bucket named
-   `meda-pictures` with access **public read** (the access can't be changed later).
-2. Create storage keys for that branch. Neon shows them as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
-   `AWS_ENDPOINT_URL_S3`. Put them in `.env` under Meda's own names:
-   `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY`, `PICTURE_S3_ENDPOINT`, plus `PICTURE_BUCKET=meda-pictures`.
-3. Restart `npm run dev`, open one of your events' **Manage event** page and add a picture.
-
-No bucket yet? Set `PICTURE_STORAGE=database` instead: pictures go into the `stored_picture_files` table and are
-served from `/api/pictures/...`. E2E tests run that way. Production must use a bucket.
+Production must use an S3-compatible bucket that anyone can read. To try one locally, set `PICTURE_BUCKET`,
+`PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID` and `PICTURE_S3_SECRET_ACCESS_KEY` instead; they win over
+`PICTURE_STORAGE`. Then restart `npm run dev`, open one of your events' **Manage event** page and add a picture.
 
 Removing a picture deletes its file at once. Files left behind (a failed delete, or a deleted group) are
 cleaned up by `/api/cron/sweep-pictures`, which `.github/workflows/sweep-pictures.yml` calls hourly with
@@ -171,6 +165,15 @@ at `/admin/payouts` when few tickets were scanned. To try it locally, finish an 
 
 ```sh
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/decide-payouts
+```
+
+Partners' recurring events get their next dates from `/api/cron/extend-series` (daily, from
+`.github/workflows/extend-series.yml`), so there are always 12 weeks of them. It answers how many it `added`, how
+many are `waiting` for a new host's limits, and how many series `failed` (each is reported). To try it locally, turn
+on "Recurring events" at `/admin/feature-flags`, add one, then:
+
+```sh
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/extend-series
 ```
 
 ## 10. Tests

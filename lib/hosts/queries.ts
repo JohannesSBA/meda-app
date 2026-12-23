@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { events, hostLimits, hostPayoutAccounts, hostPayouts, payments, userProfiles, users } from "@/lib/db/schema";
 import { hostCaps, type HostCapPolicy, type SellingFacts } from "@/lib/hosts/selling";
@@ -11,11 +11,11 @@ const PAID_OUT = ["due", "sending", "paid"] as const;
 /**
  * What decidePaidEvent needs about a host. Open events are their paid events that aren't cancelled
  * and have no payout decision yet (#82), and either haven't ended or still have money Meda holds,
- * other than `exceptEventId` (the one being edited).
+ * other than `exceptEventIds` (the ones being edited).
  */
 export async function loadSellingFacts(
   db: Database,
-  { hostId, exceptEventId, policy, now }: { hostId: string; exceptEventId?: string; policy: HostCapPolicy; now: Date },
+  { hostId, exceptEventIds = [], policy, now }: { hostId: string; exceptEventIds?: string[]; policy: HostCapPolicy; now: Date },
 ): Promise<SellingFacts> {
   const [profile] = await db
     .select({ name: users.name, hostTermsVersion: userProfiles.hostTermsVersion })
@@ -48,7 +48,7 @@ export async function loadSellingFacts(
         // An event that is over counts only while Meda still holds money for it: one that sold
         // nothing never gets a payout row, and must not use up the cap for good.
         sql`(${events.startsAt} + make_interval(mins => ${events.durationMinutes}) > ${now} or exists (select 1 from ${payments} p where p.event_id = ${events.id} and p.status = 'paid' and p.payout_subaccount_id is null))`,
-        exceptEventId ? ne(events.id, exceptEventId) : undefined,
+        notInArray(events.id, exceptEventIds),
       ),
     );
   const uncapped = Boolean(account?.splitApprovedAt) || Boolean(limits?.capsLiftedAt);

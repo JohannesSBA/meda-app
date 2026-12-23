@@ -15,6 +15,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 - [docs/local-setup.md](docs/local-setup.md): every setting, step by step, and running the production image.
 - [docs/deploy-checklist.md](docs/deploy-checklist.md): the first production deploy.
+- [docs/releasing.md](docs/releasing.md): cutting a release, urgent fixes and undoing one.
 - [AGENTS.md](AGENTS.md): commands and coding standards.
 
 ## Local database
