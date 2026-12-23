@@ -51,6 +51,29 @@ test("signs in with a password, goes back to the page asked for, and signs out f
   await expect(page).toHaveURL(/\/auth\/sign-in/);
 });
 
+test("signing in again goes to the dashboard, not to a page from the menu", async ({ page }) => {
+  const person = await addAccount();
+  await page.goto("/auth/sign-in?next=%2Fmy-groups");
+  await signIn(page, person.email);
+  await expect(page).toHaveURL(/\/my-groups$/);
+  await page.getByRole("button", { name: "Open your account menu" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Next loads the menu's links ahead of time, like this, which mustn't count as opening them (MED-52).
+  await page.request.get("/settings");
+  await page.goto("/auth/sign-in");
+  await signIn(page, person.email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("signing in on another site's link stays on Meda", async ({ page }) => {
+  const person = await addAccount();
+  await page.goto("/auth/sign-in?next=https%3A%2F%2Fevil.example%2F");
+  await signIn(page, person.email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
 test("sends someone who never confirmed their email to the code screen", async ({ page }) => {
   const person = await addAccount({ emailVerified: false });
   await page.goto("/auth/sign-in");

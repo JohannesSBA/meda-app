@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
-import { hashInviteCode } from "@/lib/organizations/invite-code";
 import { addPeople, person } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
+import { readEmail } from "./fake-mailbox";
 import { withFlagToItself } from "./feature-flags";
 import { signInAs } from "./session";
+import { confirmEmail, signUp } from "./sign-up";
 
 /** An admin sets up a partner, its owner accepts the invite, and the deal shows on the admin page (MED-17). */
 test.describe("partners", () => {
@@ -37,22 +38,19 @@ test.describe("partners", () => {
       await expect(admin.getByText(/Enter an amount from/)).toBeVisible();
       await admin.getByLabel("Fee in ETB").fill("5000");
       await admin.getByRole("button", { name: "Add and send invite" }).click();
-      // Email is off in e2e, so the page says to send it again.
-      await expect(admin.getByRole("main").getByRole("status")).toHaveText(/the invite email didn't go out/);
+      await expect(admin.getByRole("main").getByRole("status")).toHaveText("Partner added and the invite sent.");
       await expect(admin.getByRole("heading", { level: 1, name })).toBeVisible();
       await expect(admin.getByRole("region", { name: "Deal", exact: true }).getByText("Not paid yet")).toBeVisible();
 
-      // The code is only ever in the email, so give the invite one this test knows.
-      const code = `e2e-${randomUUID()}`;
-      await db.update(schema.organizationInvites).set({ codeHash: hashInviteCode(code) }).where(eq(schema.organizationInvites.email, email));
+      const link = (await readEmail(email, new RegExp(`^Set up ${name} on Meda$`))).match(/https?:\/\/\S+/)?.[0] ?? "";
       const ownerContext = await browser.newContext();
       const owner = await ownerContext.newPage();
-      await owner.goto(`/partner-invite/${code}`);
+      await owner.goto(link);
       await expect(owner.getByRole("heading", { name: `Run ${name} on Meda` })).toBeVisible();
       await owner.getByRole("link", { name: "Create account" }).click();
-      await expect(owner).toHaveURL(/\/auth\/sign-up/);
-      await signInAs(ownerContext, { id: `owner-${tag}`, name: "Sara Owner", email });
-      await owner.goto(`/partner-invite/${code}`);
+      await signUp(owner, { name: "Sara Owner", email, password: "owner-password" });
+      await confirmEmail(owner, email);
+      await expect(owner).toHaveURL(link);
       await owner.getByRole("button", { name: "Accept invite" }).click();
       await expect(owner).toHaveURL(/\/partner$/);
       await expect(owner.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
@@ -70,6 +68,7 @@ test.describe("partners", () => {
       await expect(admin.getByText(/^Paid until/).first()).toBeVisible();
     });
     await db.delete(schema.organizations).where(eq(schema.organizations.name, name));
+    await db.delete(schema.users).where(eq(schema.users.email, email));
     await adminContext.close();
   });
 
