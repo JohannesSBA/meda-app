@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { ReturnPathField } from "@/app/auth/_components/return-path";
 import { ActionButton } from "@/components/ui/action-button";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -22,6 +23,7 @@ export function AuthForm({ mode, action }: AuthFormProps) {
 
   return (
     <form action={formAction} className="grid gap-5" aria-describedby={state ? errorId : undefined} noValidate>
+      <ReturnPathField />
       {mode === "sign-up" && (
         <div className="grid gap-2">
           <label htmlFor="name" className={LABEL}>

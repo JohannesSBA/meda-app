@@ -181,7 +181,7 @@ npm test                 # Vitest, uses PGlite (in-memory Postgres): no database
 npm run db:up            # e2e needs local Postgres (it creates and migrates `meda_e2e`)
 npx playwright install chromium   # once
 npm run build            # e2e runs against the production build
-npm run test:e2e         # starts that build on its own port; Chapa is faked
+npm run test:e2e         # starts that build on its own port; Chapa and the mailbox are faked
 ```
 
 ## 11. Production settings (when you deploy)

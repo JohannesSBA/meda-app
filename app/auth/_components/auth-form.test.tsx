@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { AuthForm } from "@/app/auth/_components/auth-form";
 import type { AuthFormState } from "@/lib/auth/forms";
 
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+
 describe("AuthForm", () => {
   it("asks only for email and password when signing in", () => {
     render(<AuthForm mode="sign-in" action={vi.fn()} />);
