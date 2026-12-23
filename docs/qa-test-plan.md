@@ -197,14 +197,13 @@ As the partner's owner and staff:
 | 12.4 | Stop the database (`npm run db:down`) and click around | Friendly error pages with "Try again". An alert email for each error (throttled). |
 | 12.5 | Double-click every submit button | One action, not two. |
 | 12.6 | Two tabs, act in one, then the other (cancel then book, leave then edit) | The second tab gets a clear refusal, not a crash or stale success. |
-| 12.7 | View page source | No secret keys (`CHASECK`, `NEON_API_KEY`, cookie secret) anywhere. |
+| 12.7 | View page source | No secret keys (`CHASECK`, `BETTER_AUTH_SECRET`) anywhere. |
 
 ## Not tested for real yet
 
 These were only tested against fakes overnight, so they need the most attention:
 
 - Chapa end to end (test keys, real checkout page, real webhook once deployed).
-- Neon Auth sign-up, codes and password reset against the real dev branch with the new return-path cookie.
-- Account deletion through the Neon API.
+- Sign-up and reset codes through Resend to a real inbox (Mailpit stands in locally).
 - Camera scanning on a real phone.
 - Map tiles (blocked in the cloud sandbox, so screenshots show blank maps).

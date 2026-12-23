@@ -17,6 +17,7 @@ describe("onRequestError", () => {
     // Production unless a test says otherwise, so email goes to Resend.
     vi.stubEnv("APP_ENV", "production");
     vi.stubEnv("APP_URL", "https://meda.example");
+    vi.stubEnv("BETTER_AUTH_SECRET", "a-secret-that-is-32-characters-long!");
     vi.stubEnv("EMAIL_PROVIDER", "");
     vi.stubEnv("MAILPIT_URL", "");
     vi.stubEnv("RESEND_API_KEY", "re_test");
@@ -74,7 +75,7 @@ describe("onRequestError", () => {
     expect(JSON.parse(String(init?.body)).subject).toBe("[Meda production] App started (c37fdfc)");
   });
 
-  it("refuses to start with an unknown APP_ENV, or in production without an address", async () => {
+  it("refuses to start with an unknown APP_ENV, in production without an address, or without a sign-in secret", async () => {
     vi.spyOn(process, "exit").mockImplementation((code) => {
       throw new Error(`exit ${code}`);
     });
@@ -88,6 +89,11 @@ describe("onRequestError", () => {
     vi.stubEnv("APP_URL", "");
     expect(() => register()).toThrow("exit 1");
     expect(console.error).toHaveBeenLastCalledWith(expect.stringContaining("APP_URL must be set"));
+
+    vi.stubEnv("APP_URL", "https://meda.example");
+    vi.stubEnv("BETTER_AUTH_SECRET", "");
+    expect(() => register()).toThrow("exit 1");
+    expect(console.error).toHaveBeenLastCalledWith(expect.stringContaining("BETTER_AUTH_SECRET is not set"));
   });
 
   it("does not email when the app starts for tests", async () => {

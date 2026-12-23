@@ -23,7 +23,7 @@ function hrefFor(page: number): string {
 }
 
 function ownerLine({ owner, invite }: Partner, copy: Copy, now: Date): string {
-  if (owner) return copy.ownerIs(owner.name ?? owner.email ?? owner.userId);
+  if (owner) return copy.ownerIs(owner.name);
   if (!invite) return copy.noOwner;
   return invite.expiresAt.getTime() <= now.getTime() ? copy.inviteExpired(invite.email) : copy.invited(invite.email);
 }

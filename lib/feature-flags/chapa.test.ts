@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { bookings, events, featureFlags, organizations, payments } from "@/lib/db/schema";
 import { reserveSpots } from "@/lib/bookings/reserve";
 import { startCheckout } from "@/lib/payments/checkout";
@@ -16,7 +17,7 @@ const { payForBooking } = await import("@/lib/payments/service");
 const { addPayoutAccount, loadPayoutSettings } = await import("@/lib/payouts/service");
 const now = new Date("2099-01-01T00:00:00Z");
 const user = { id: "guest", name: "Guest", email: "guest@example.com" };
-beforeAll(async () => { database = await createTestDb(); });
+beforeAll(async () => { database = await createTestDb(); await addPeople(database.db, "guest"); });
 afterAll(async () => { await database.close(); vi.unstubAllEnvs(); });
 beforeEach(async () => {
   vi.clearAllMocks();

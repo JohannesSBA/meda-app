@@ -28,7 +28,7 @@ test("starts in Amharic for a browser set to it", async ({ browser }) => {
 });
 
 test("picks the language in settings", async ({ context, page }) => {
-  await signInAs(context, { id: `e2e-${randomUUID()}`, name: "Abebe Bikila", email: "abebe@example.com" });
+  await signInAs(context, { id: `e2e-${randomUUID()}`, name: "Abebe Bikila" });
   await page.goto("/settings");
 
   await page.getByRole("button", { name: "አማርኛ", exact: true }).click();

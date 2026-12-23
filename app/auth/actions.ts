@@ -1,52 +1,41 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { synchronizeAuthProfile } from "@/lib/people/service";
+import { headers } from "next/headers";
+import { signOut } from "@/lib/auth/account-settings";
+import { isAttemptAllowed } from "@/lib/auth/attempts";
+import { callAuth, type AuthCall } from "@/lib/auth/call";
 import { AUTH_COPY } from "@/lib/auth/copy";
-import {
-  isBannedError,
-  isExpectedAuthError,
-  isExpectedCodeError,
-  messageForAuthError,
-  messageForCodeError,
-  parseCode,
-  parseEmailOnly,
-  parseResetPassword,
-  parseSignIn,
-  parseSignUp,
-  type AuthFormState,
-} from "@/lib/auth/forms";
+import { isExpectedAuthError, messageForAuthError, parseCode, parseEmailOnly, parseResetPassword, parseSignIn, parseSignUp, TOO_MANY_TRIES, type AuthFormState } from "@/lib/auth/forms";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
 import { takeReturnPath } from "@/lib/auth/return-cookie";
-import {
-  AFTER_SIGN_IN_PATH,
-  getAuth,
-  PASSWORD_CHANGED_PATH,
-  RESET_PASSWORD_PATH,
-  SIGN_UP_PATH,
-  VERIFY_EMAIL_PATH,
-  FORGOT_PASSWORD_PATH,
-} from "@/lib/auth/server";
+import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
+import type { CodePurpose } from "@/lib/auth/codes";
+import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
+import type { Locale } from "@/lib/i18n/locales";
+import { isPersonKnown } from "@/lib/people/queries";
 
-type AuthApiError = { code?: string; status?: number; message?: string };
+type Refusal = Extract<AuthCall, { ok: false }>;
 
 function typed(formData: FormData, key: string): string | undefined {
   const value = formData.get(key);
   return typeof value === "string" ? value : undefined;
 }
 
-/**
- * Sends failures a person can't fix (Neon down, a code we don't recognize) to the error
- * alerts. Only the operation and Neon's code and status go out: never emails or passwords.
- */
-async function reportUnexpected(operation: string, error: AuthApiError, expected: boolean): Promise<void> {
-  if (expected) return;
-  await reportError(new Error(`Neon Auth ${operation} failed: ${error.code ?? "no code"}`), {
-    operation: `auth.${operation}`,
-    details: { code: error.code, status: error.status },
-  });
+/** Words for a refused call. One the person can't fix also goes to the error alerts, without emails or passwords. */
+async function explain(operation: string, { code, status }: Refusal, locale: Locale): Promise<string> {
+  if (!isExpectedAuthError(code)) {
+    await reportError(new Error(`Better Auth ${operation} failed: ${code ?? "no code"}`), { operation: `auth.${operation}`, details: { code, status } });
+  }
+  return messageForAuthError(code, locale);
+}
+
+/** Emails a new code, unless this address asked for too many. An address without an account gets none, and nobody is told. */
+async function sendCode(email: string, type: CodePurpose): Promise<AuthCall> {
+  if (!(await isAttemptAllowed("sendCode", email))) return { ok: false, code: TOO_MANY_TRIES };
+  return callAuth(getAuth().api.sendVerificationOTP({ body: { email, type } }));
 }
 
 export const signInAction = withErrorReporting(
@@ -56,20 +45,18 @@ export const signInAction = withErrorReporting(
     const values = { email: typed(formData, "email") };
     const parsed = parseSignIn(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values };
+    const { email } = parsed.input;
+    if (!(await isAttemptAllowed("signIn", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values };
 
-    const { error } = await getAuth().signIn.email(parsed.input);
-    if (error?.code === "email_not_confirmed") {
-      // Neon Auth has just emailed a fresh code (send_verification_email_on_sign_in).
-      await rememberPendingEmail("verify-email", parsed.input.email);
-      redirect(VERIFY_EMAIL_PATH);
-    }
-    if (isBannedError(error)) return { error: AUTH_COPY[locale].errors.banned, values };
-    if (error) {
-      await reportUnexpected("sign_in", error, isExpectedAuthError(error.code));
-      return { error: messageForAuthError(error.code, locale), values };
-    }
+    const signedIn = await callAuth(getAuth().api.signInEmail({ body: parsed.input, headers: await headers() }));
+    if (signedIn.ok) redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+    if (signedIn.code !== "EMAIL_NOT_VERIFIED") return { error: await explain("sign_in", signedIn, locale), values };
 
-    redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+    // The password is right, but they never typed the sign-up code, which has expired by now.
+    const sent = await sendCode(email, "email-verification");
+    if (!sent.ok) return { error: await explain("sign_in", sent, locale), values };
+    await rememberPendingEmail("verify-email", email);
+    redirect(VERIFY_EMAIL_PATH);
   },
 );
 
@@ -80,25 +67,23 @@ export const signUpAction = withErrorReporting(
     const values = { name: typed(formData, "name"), email: typed(formData, "email") };
     const parsed = parseSignUp(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values };
+    const { email } = parsed.input;
+    if (!(await isAttemptAllowed("signUp", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values };
 
-    const { data, error } = await getAuth().signUp.email(parsed.input);
-    if (error) {
-      await reportUnexpected("sign_up", error, isExpectedAuthError(error.code));
-      return { error: messageForAuthError(error.code, locale), values };
-    }
+    const created = await callAuth(getAuth().api.signUpEmail({ body: parsed.input }));
+    if (!created.ok) return { error: await explain("sign_up", created, locale), values };
+    // For an email that has an account, Better Auth answers with a made-up person. Meda says so instead,
+    // because someone who forgot they had signed up would wait for a code that never comes.
+    if (!(await isPersonKnown(getDb(), created.data.user.id))) return { error: AUTH_COPY[locale].errors.emailTaken, values };
 
-    if (data?.user) await synchronizeAuthProfile(data.user);
-
-    // With verification required, Neon creates the account unconfirmed and emails a code.
-    if (!data?.user?.emailVerified) {
-      await rememberPendingEmail("verify-email", parsed.input.email);
-      redirect(VERIFY_EMAIL_PATH);
-    }
-    redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+    const sent = await sendCode(email, "email-verification");
+    if (!sent.ok) return { error: await explain("sign_up", sent, locale), values };
+    await rememberPendingEmail("verify-email", email);
+    redirect(VERIFY_EMAIL_PATH);
   },
 );
 
-/** Checks the emailed code; Neon signs the person in once it matches. */
+/** Checks the emailed code and, once it matches, signs the person in. */
 export const verifyEmailAction = withErrorReporting(
   { operation: "auth.verify_email" },
   async (_previous: AuthFormState, formData: FormData): Promise<AuthFormState> => {
@@ -108,12 +93,10 @@ export const verifyEmailAction = withErrorReporting(
 
     const parsed = parseCode(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: {} };
+    if (!(await isAttemptAllowed("useCode", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values: {} };
 
-    const { error } = await getAuth().emailOtp.verifyEmail({ email, otp: parsed.input.otp });
-    if (error) {
-      await reportUnexpected("verify_email", error, isExpectedCodeError(error.code));
-      return { error: messageForCodeError(error.code, locale), values: {} };
-    }
+    const verified = await callAuth(getAuth().api.verifyEmailOTP({ body: { email, otp: parsed.input.otp }, headers: await headers() }));
+    if (!verified.ok) return { error: await explain("verify_email", verified, locale), values: {} };
 
     await forgetPendingEmail("verify-email");
     redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
@@ -129,11 +112,8 @@ export const resendVerificationCodeAction = withErrorReporting(
     const email = await readPendingEmail("verify-email");
     if (!email) redirect(SIGN_UP_PATH);
 
-    const { error } = await getAuth().emailOtp.sendVerificationOtp({ email, type: "email-verification" });
-    if (error) {
-      await reportUnexpected("resend_verification", error, isExpectedAuthError(error.code));
-      return { error: messageForAuthError(error.code, locale) };
-    }
+    const sent = await sendCode(email, "email-verification");
+    if (!sent.ok) return { error: await explain("resend_verification", sent, locale) };
     return { notice: AUTH_COPY[locale].verifyEmail.resent };
   },
 );
@@ -144,27 +124,17 @@ export const resendVerificationCodeAction = withErrorReporting(
  */
 export const requestPasswordResetAction = withErrorReporting(
   { operation: "auth.request_password_reset" },
-  async (
-  _previous: AuthFormState,
-  formData: FormData,
-): Promise<AuthFormState> => {
-  const locale = await getLocale();
-  const values = { email: typed(formData, "email") };
-  const parsed = parseEmailOnly(formData, locale);
-  if (!parsed.ok) return { error: parsed.error, values };
+  async (_previous: AuthFormState, formData: FormData): Promise<AuthFormState> => {
+    const locale = await getLocale();
+    const values = { email: typed(formData, "email") };
+    const parsed = parseEmailOnly(formData, locale);
+    if (!parsed.ok) return { error: parsed.error, values };
 
-  const { error } = await getAuth().emailOtp.sendVerificationOtp({
-    email: parsed.input.email,
-    type: "forget-password",
-  });
-  // An unknown address is not an error worth showing; a network failure or rate limit is.
-  if (error && error.code !== "user_not_found") {
-    await reportUnexpected("request_password_reset", error, isExpectedAuthError(error.code));
-    return { error: messageForAuthError(error.code, locale), values };
-  }
+    const sent = await sendCode(parsed.input.email, "forget-password");
+    if (!sent.ok) return { error: await explain("request_password_reset", sent, locale), values };
 
-  await rememberPendingEmail("reset-password", parsed.input.email);
-  redirect(RESET_PASSWORD_PATH);
+    await rememberPendingEmail("reset-password", parsed.input.email);
+    redirect(RESET_PASSWORD_PATH);
   },
 );
 
@@ -177,12 +147,10 @@ export const resetPasswordAction = withErrorReporting(
 
     const parsed = parseResetPassword(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: {} };
+    if (!(await isAttemptAllowed("useCode", email))) return { error: messageForAuthError(TOO_MANY_TRIES, locale), values: {} };
 
-    const { error } = await getAuth().emailOtp.resetPassword({ email, ...parsed.input });
-    if (error) {
-      await reportUnexpected("reset_password", error, isExpectedCodeError(error.code));
-      return { error: messageForCodeError(error.code, locale), values: {} };
-    }
+    const reset = await callAuth(getAuth().api.resetPasswordEmailOTP({ body: { email, ...parsed.input } }));
+    if (!reset.ok) return { error: await explain("reset_password", reset, locale), values: {} };
 
     await forgetPendingEmail("reset-password");
     redirect(PASSWORD_CHANGED_PATH);
@@ -191,14 +159,14 @@ export const resetPasswordAction = withErrorReporting(
 
 export type SignOutState = { error: string } | null;
 
-/** Leaves the session in place and reports it if Neon Auth couldn't end it, so nobody thinks they're signed out when they aren't. */
+/** Leaves the session in place and reports it if it couldn't be ended, so nobody thinks they're signed out when they aren't. */
 export const signOutAction = withErrorReporting(
   { operation: "auth.sign_out" },
   async (): Promise<SignOutState> => {
     const locale = await getLocale();
-    const { error } = await getAuth().signOut();
-    if (error) {
-      await reportUnexpected("sign_out", error, false);
+    const ended = await signOut();
+    if (!ended.ok) {
+      await explain("sign_out", ended, locale);
       return { error: AUTH_COPY[locale].errors.signOutFailed };
     }
     redirect("/");

@@ -22,7 +22,7 @@ test.describe("feature flags console", () => {
 
   test("an admin turns a feature on and off, and the state and history persist", async ({ context, page }) => {
     await withFlagToItself(database, KEY, async () => {
-      await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+      await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
       await page.goto("/admin");
       await page.getByRole("link", { name: "Feature Flags" }).click();
       const row = flagRow(page);
@@ -45,7 +45,7 @@ test.describe("feature flags console", () => {
 
   test("a change made from an outdated screen is refused, then works from the current state", async ({ context, page }) => {
     await withFlagToItself(database, KEY, async () => {
-      await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+      await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
       await page.goto("/admin/feature-flags");
       const row = flagRow(page);
       await expect(row.getByRole("button", { name: `Turn on: ${NAME}` })).toBeEnabled();
@@ -67,7 +67,7 @@ test.describe("feature flags console", () => {
     await page.goto("/admin/feature-flags");
     await expect(page.getByText("This page could not be found.")).toBeVisible();
 
-    await signInAs(context, { id: `flag-guest-${randomUUID()}`, name: "Guest", email: "guest@example.com" });
+    await signInAs(context, { id: `flag-guest-${randomUUID()}`, name: "Guest" });
     await page.goto("/admin/feature-flags");
     await expect(page.getByText("This page could not be found.")).toBeVisible();
     await expect(page.getByRole("heading", { name: NAME })).toHaveCount(0);
@@ -76,7 +76,7 @@ test.describe("feature flags console", () => {
   });
 
   test("an admin viewing Meda as someone can't see or change flags", async ({ context, page }) => {
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com", impersonatedBy: "another-admin" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", impersonatedBy: "another-admin" });
     await page.goto("/admin/feature-flags");
     await expect(page.getByText("This page could not be found.")).toBeVisible();
     expect(await callApi(page, "/api/admin/feature-flags")).toMatchObject({ status: 404 });
@@ -85,7 +85,7 @@ test.describe("feature flags console", () => {
 
   test("two admins changing a flag at once: one wins, one is told, and history has one entry", async ({ context, page }) => {
     await withFlagToItself(database, KEY, async () => {
-      await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+      await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
       await page.goto("/admin/feature-flags");
       const change = { key: KEY, enabled: true, version: 0 };
       const answers = await Promise.all([1, 2, 3, 4].map(() => callApi(page, "/api/admin/feature-flags", change)));
@@ -103,7 +103,7 @@ test.describe("feature flags console", () => {
     await withFlagToItself(database, KEY, async () => {
       const guest = await openAsGuest(browser);
       try {
-        await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", email: "owner@example.com" });
+        await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
         await page.goto("/admin/feature-flags");
         const row = flagRow(page);
         const preview = page.getByRole("button", { name: "Check preview backend" });
@@ -141,7 +141,7 @@ const PREVIEW = "/api/feature-flags/preview";
 
 async function openAsGuest(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
-  await signInAs(context, { id: `flag-guest-${randomUUID()}`, name: "Guest", email: "guest@example.com" });
+  await signInAs(context, { id: `flag-guest-${randomUUID()}`, name: "Guest" });
   const page = await context.newPage();
   await page.goto("/dashboard");
   return page;

@@ -2,8 +2,10 @@
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
+import { CODE_PURPOSES, codeIdentifier } from "@/lib/auth/codes";
 import type { Database } from "@/lib/db/client";
-import { bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, userProfiles } from "@/lib/db/schema";
+import { bookings, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
+import { addPeople } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 
@@ -16,6 +18,7 @@ let close: () => Promise<void>;
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "partner-owner", "user-checked-in-88", "user-guest-88", "user-leader", "user-me", "partner-staff", "user-other-88", "user-second", "user-someone", "user-first", "user-third", "user-co-lead");
 });
 
 afterAll(async () => {
@@ -23,6 +26,19 @@ afterAll(async () => {
 });
 
 describe("deleteAccountData", () => {
+  it("removes how the person signs in, every session and unused codes, and nobody else's", async () => {
+    for (const id of ["leaving", "staying"]) {
+      await addPeople(db, { id, name: id, email: `${id}@example.com` });
+      await db.insert(sessions).values({ id, token: id, userId: id, expiresAt: NOW });
+      for (const purpose of CODE_PURPOSES) await db.insert(verifications).values({ id: `${purpose}-${id}`, identifier: codeIdentifier(purpose, `${id}@example.com`), value: "x", expiresAt: NOW });
+    }
+    await deleteAccountData(db, { userId: "leaving", now: NOW });
+    expect(await db.select({ id: users.id }).from(users).where(inArray(users.id, ["leaving", "staying"]))).toEqual([{ id: "staying" }]);
+    expect(await db.select({ id: sessions.id }).from(sessions)).toEqual([{ id: "staying" }]);
+    // A code asked for but never used names their email.
+    expect((await db.select({ id: verifications.id }).from(verifications)).map((row) => row.id).sort()).toEqual(["email-verification-staying", "forget-password-staying"]);
+  });
+
   it("takes a partner's owner out of it and keeps the partner and its staff (MED-17)", async () => {
     const owner = "partner-owner";
     const [partner] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
@@ -72,7 +88,7 @@ describe("deleteAccountData", () => {
     ]);
     const picture = { contentType: "image/png" as const, data: Uint8Array.from([1, 2, 3]) };
     await db.insert(profilePictures).values([{ userId: ME, ...picture }, { userId: SOMEONE, ...picture }]);
-    await db.insert(userProfiles).values([{ userId: ME, name: "Me" }, { userId: SOMEONE, name: "Someone" }]);
+    await db.insert(userProfiles).values([{ userId: ME, hostTermsVersion: "1" }, { userId: SOMEONE, hostTermsVersion: "1" }]);
     const payout = { chapaSubaccountId: "sub", bankCode: "128", bankName: "CBE", accountName: "X", accountLast4: "1234" };
     await db.insert(hostPayoutAccounts).values([{ userId: ME, ...payout }, { userId: SOMEONE, ...payout }]);
     await db.insert(hostLimits).values([{ userId: ME, capsLiftedAt: new Date(), capsLiftedBy: "admin" }, { userId: SOMEONE }]);

@@ -1,8 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, groupMembers, groups, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, groupMembers, groups, users, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople, person } from "@/lib/db/test-people";
 
 let db: Database;
 let close: () => Promise<void>;
@@ -50,7 +51,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.delete(events);
   await db.delete(groups);
-  await db.delete(userProfiles);
+  await db.delete(users);
   signedInUser.mockResolvedValue(abebe);
 });
 afterAll(() => close());
@@ -73,7 +74,7 @@ describe("ProfileDetails", () => {
   });
 
   it("shows their record, next events and groups, and links to their public profile", async () => {
-    await db.insert(userProfiles).values({ userId: abebe.id, name: abebe.name });
+    await addPeople(db, person(abebe.id, abebe.name));
     const [mine, , attended] = await db
       .insert(events)
       .values([{ ...run, title: "My own run", organizerId: abebe.id }, run, { ...run, title: "Old run", startsAt: new Date("2026-01-10T04:00:00Z") }])

@@ -22,17 +22,14 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
       DATABASE_URL='<main meda_app connection string>' npm run db:migrate
       ```
       It applies whatever in `drizzle/` hasn't run yet and is safe to run again.
-- [ ] After signing up on production auth, make yourself an admin with the one-time bootstrap, before deploying:
-      [feature flag rollout runbook](feature-flags.md#rollout-runbook), steps 2 and 3.
+- [ ] After signing up on the production app and entering the emailed code, make yourself an admin:
+      `DATABASE_URL='<connection string>' npm run admin -- grant <your email>`.
 
-## 3. Sign-in (Neon Auth on `main`) (owner)
+## 3. Sign-in (owner)
 
-- [ ] Neon Console → branch **main** → **Auth** → **Settings**: copy the auth URL (ends in `/meda_app/auth`).
-- [ ] Add `APP_URL` as a trusted origin (domain) in the same screen.
-- [ ] Generate a **new** cookie secret for production: `openssl rand -base64 32`.
-- [ ] Auth webhooks: point the **main** branch's auth webhook at `<APP_URL>/api/webhooks/neon-auth`, so sign-up
-      codes and reset links are sent by Meda (from your verified domain) instead of Neon.
-- [ ] Organization settings → API keys: a project-scoped key for **meda** (account deletion uses it).
+- [ ] Generate a **new** `BETTER_AUTH_SECRET` for production: `openssl rand -base64 32`. Changing it later signs everyone out.
+- [ ] Sign-in limits count tries per network address, read from the last entry of `X-Forwarded-For`. Check on AletCloud that
+      this entry is the visitor's address: if it's the platform's own, everyone shares one limit.
 
 ## 4. Email (Resend) (owner)
 
@@ -77,9 +74,7 @@ itself, and the app doesn't start without `APP_URL`.
 | Variable | Value |
 | --- | --- |
 | `DATABASE_URL` | main branch, `meda_app` (step 2) |
-| `NEON_AUTH_BASE_URL` | main branch auth URL (step 3) |
-| `NEON_AUTH_COOKIE_SECRET` | the new secret (step 3) |
-| `NEON_API_KEY`, `NEON_PROJECT_ID`, `NEON_BRANCH_ID` | key from step 3; `NEON_BRANCH_ID=br-shy-bread-aiz5zdpu` (main) |
+| `BETTER_AUTH_SECRET` | the new secret (step 3) |
 | `APP_URL` | production address |
 | `RESEND_API_KEY` | the new key (step 4) |
 | `APP_EMAIL_FROM`, `AUTH_EMAIL_FROM`, `ERROR_ALERT_EMAIL_FROM` | senders on the verified domain |
@@ -92,12 +87,11 @@ itself, and the app doesn't start without `APP_URL`.
 | `MEDA_REPORT_PAUSE_THRESHOLD`, `MEDA_REPORTS_PER_DAY` | step 5 (optional, defaults 3 and 5) |
 | `MEDA_REVIEW_NEW_ACCOUNT_DAYS`, `MEDA_REVIEW_HIGH_PRICE_ETB`, `MEDA_REVIEW_BURST_EVENTS`, `MEDA_REVIEW_BURST_HOURS` | step 5 (optional, defaults 7, 1000, 3 and 24) |
 | `TICKET_SIGNING_SECRET` | new: `openssl rand -base64 32`. Never change it after launch: old tickets stop scanning |
-| `ADMIN_USER_IDS` | not read by the running app. Set it only in the shell that runs the one-time admin bootstrap (docs/feature-flags.md, MED-6 operating procedure): your Neon Auth user id on **main** (sign up first, then copy it from Auth → Users). Also choose **Make admin** next to your account in Auth → Users, or banning from /admin is refused |
 | `CRON_SECRET` | new: `openssl rand -base64 32` (once the hold-ending job, #64, is merged) |
 | `GEOAPIFY_API_KEY` | step 6 (once #62 is merged) |
 | `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY` | step 6b (main branch's bucket and keys) |
 
-Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `PICTURE_STORAGE`, `CHAPA_API_URL`, `NEON_DEV_BRANCH_ID` and `AUTH_EMAILS_PUBLIC_URL` unset.
+Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `PICTURE_STORAGE` and `CHAPA_API_URL` unset.
 
 - [ ] All of the above set, then deploy. The "App started" email names the commit that is live.
 
@@ -112,7 +106,7 @@ Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `PICTURE_STORAGE`, `CHAPA_API_URL`, `NEON
 
 Use two accounts (two browsers) and Chapa's test key first.
 
-- [ ] Sign up with a real inbox: the code arrives from your domain, not from Neon.
+- [ ] Sign up with a real inbox: the code arrives from your domain.
 - [ ] Sign in, sign out, reset the password.
 - [ ] Host: create a free event; it shows in the list and on the map, with map tiles loading.
 - [ ] Host: add two pictures on Manage event and make the second the cover; it shows on the event page and in
@@ -120,7 +114,7 @@ Use two accounts (two browsers) and Chapa's test key first.
 - [ ] Guest: book the free event, get the confirmation email and the ticket; the host checks them in by scanning
       the QR code on a phone.
 - [ ] As admin, open `/admin/feature-flags`, run the pilot check, then turn on **Chapa payments** (it starts off:
-      [runbook](feature-flags.md#rollout-runbook), steps 5 and 6).
+      [runbook](feature-flags.md#rollout-runbook), steps 4 and 5).
 - [ ] Host: create a paid event. Guest: book it, pay with a Chapa test number, get the ticket.
 - [ ] Guest: cancel the paid booking. As admin, open `/admin/refunds` and refund it through Chapa.
 - [ ] The footer's policy pages open, and `/contact` shows the contact address.

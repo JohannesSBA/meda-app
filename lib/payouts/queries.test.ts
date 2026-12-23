@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { events, hostPayoutAccounts, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { eventEarnings, findPayoutAccount, savePayoutAccount } from "@/lib/payouts/queries";
 
 const NOW = new Date("2026-12-18T10:00:00Z");
@@ -11,6 +12,7 @@ let close: () => Promise<void>;
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "host");
 });
 
 afterAll(async () => {

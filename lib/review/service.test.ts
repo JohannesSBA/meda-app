@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { adminActions, events, notifications } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 
 let db: Database;
 let close: () => Promise<void>;
@@ -32,6 +33,7 @@ const base = {
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "rv-host");
 });
 afterAll(async () => {
   await close();

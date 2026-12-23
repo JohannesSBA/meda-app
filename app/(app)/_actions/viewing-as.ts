@@ -15,8 +15,7 @@ export const stopViewingAsAction = withErrorReporting(
   async (): Promise<void> => {
     const session = await getSignedInSession();
     if (!session?.impersonatedBy) redirect(SIGNED_IN_ROUTES.dashboard);
-    const result = await stopViewingAs({ adminId: session.impersonatedBy, userId: session.user.id, label: session.user.name, now: new Date() });
-    // If Neon refused (already ended, say), the error was reported; the admin page shows who they are now.
-    redirect(result.ok ? `${ADMIN_ROUTES.home}?notice=stopped-viewing` : ADMIN_ROUTES.home);
+    await stopViewingAs({ adminId: session.impersonatedBy, userId: session.user.id, label: session.user.name, now: new Date() });
+    redirect(`${ADMIN_ROUTES.home}?notice=stopped-viewing`);
   },
 );

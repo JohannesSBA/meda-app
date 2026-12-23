@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostPayoutAccounts, userProfiles } from "@/lib/db/schema";
+import { bookings, events, hostPayoutAccounts, users } from "@/lib/db/schema";
 import { normalizeAccountName, REVIEW_FLAGS, type ListingFacts, type ReviewFlag, type ReviewPolicy } from "@/lib/review/rules";
 
 /**
@@ -12,7 +12,7 @@ export async function loadListingFacts(
   db: Database,
   { hostId, exceptEventId, now, policy }: { hostId: string; exceptEventId?: string; now: Date; policy: ReviewPolicy },
 ): Promise<ListingFacts> {
-  const [profile] = await db.select({ createdAt: userProfiles.createdAt }).from(userProfiles).where(eq(userProfiles.userId, hostId));
+  const [profile] = await db.select({ createdAt: users.createdAt }).from(users).where(eq(users.id, hostId));
   const [account] = await db.select().from(hostPayoutAccounts).where(eq(hostPayoutAccounts.userId, hostId));
   const since = new Date(now.getTime() - policy.burstHours * 60 * 60 * 1000);
   const [recent] = await db
@@ -112,12 +112,12 @@ export async function listEventsInReview(db: Database, { limit }: { limit: numbe
       heldAt: events.reviewHeldAt,
       flags: events.reviewFlags,
       hostId: events.organizerId,
-      hostName: userProfiles.name,
-      hostSince: userProfiles.createdAt,
+      hostName: users.name,
+      hostSince: users.createdAt,
       paidGuests: sql<number>`(select count(*)::int from ${bookings} b where b.event_id = ${events.id} and b.status = 'confirmed' and b.user_id is not null and ${events.priceSantim} > 0)`,
     })
     .from(events)
-    .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
+    .leftJoin(users, eq(users.id, events.organizerId))
     .where(and(sql`${events.reviewHeldAt} is not null`, sql`${events.cancelledAt} is null`))
     .orderBy(asc(events.reviewHeldAt), asc(events.id))
     .limit(limit);

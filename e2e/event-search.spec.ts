@@ -38,7 +38,7 @@ test.describe("event search", () => {
   });
 
   test("finds matching events from the header and loads more while scrolling", async ({ context, page }) => {
-    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { name: "Abebe Bikila" });
     await page.goto("/dashboard");
     await page.getByRole("searchbox", { name: "Search events" }).fill(word);
     await page.keyboard.press("Enter");
@@ -74,7 +74,7 @@ test.describe("event search", () => {
   });
 
   test("a link past the last event leads back to the first", async ({ context, page }) => {
-    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+    await signInAs(context, { name: "Abebe Bikila" });
     await page.goto(`/events?q=${word}&after=2199-01-01T00:00:00.000Z_${randomUUID()}`);
 
     await expect(page.getByRole("heading", { level: 2 })).toHaveText("No more events");

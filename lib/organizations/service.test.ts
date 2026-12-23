@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Database } from "@/lib/db/client";
 import { featureFlags, organizations } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { EmailMessage } from "@/lib/email/send-email";
 
 let db: Database;
@@ -29,6 +30,7 @@ function sentCode(): string {
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "owner-1");
   await db.update(featureFlags).set({ enabled: true }).where(eq(featureFlags.key, "partner_workspace"));
 });
 beforeEach(async () => {

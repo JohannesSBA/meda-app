@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { inArray } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -10,8 +11,9 @@ test("sends signed-out visitors from the dashboard to sign in", async ({ page })
 });
 
 test.describe("signed-in header", () => {
+  let email: string;
   test.beforeEach(async ({ context, page }) => {
-    await signInAs(context, { name: "Abebe Bikila", email: "abebe@example.com" });
+    ({ email } = await signInAs(context, { name: "Abebe Bikila" }));
     await page.goto("/dashboard");
   });
 
@@ -42,7 +44,7 @@ test.describe("signed-in header", () => {
     ]) {
       await expect(nav.getByRole("link", { name })).toHaveAttribute("href", href);
     }
-    await expect(page.getByText("abebe@example.com")).toBeVisible();
+    await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
 
     await page.keyboard.press("Escape");
@@ -87,7 +89,7 @@ test.describe("dashboard content", () => {
   });
 
   test("a new account sees empty states and ways to start", async ({ context, page }) => {
-    await signInAs(context, { id: `new-${tag}`, name: "Tirunesh Dibaba", email: "tirunesh@example.com" });
+    await signInAs(context, { id: `new-${tag}`, name: "Tirunesh Dibaba" });
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome back, Tirunesh");
     await expect(page.getByText("Nothing booked yet")).toBeVisible();
@@ -103,12 +105,13 @@ test.describe("dashboard content", () => {
     const hosted = await addEvent({ title: `Dash ${tag} hosting`, startsAt: soon, organizerId: me });
     const booked = await addEvent({ title: `Dash ${tag} booked`, startsAt: soon, organizerId: "someone-else" });
     await addEvent({ title: `Dash ${tag} open`, startsAt: new Date(Date.now() + 5 * 60_000), organizerId: "someone-else" });
+    await addPeople(database.db, me);
     const [booking] = await database.db
       .insert(database.schema.bookings)
       .values({ eventId: booked, userId: me, spots: 2, status: "confirmed" })
       .returning({ id: database.schema.bookings.id });
 
-    await signInAs(context, { id: me, name: "Haile Gebrselassie", email: "haile@example.com" });
+    await signInAs(context, { id: me, name: "Haile Gebrselassie" });
     await page.goto("/dashboard");
 
     const nextUp = page.getByRole("region", { name: "Next up" });

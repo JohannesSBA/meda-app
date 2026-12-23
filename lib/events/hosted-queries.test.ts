@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { accountBans, events, groups, organizations, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { EVENTS_BATCH } from "@/lib/events/cursor";
 import { listHostedEvents, type HostedView } from "@/lib/events/queries";
 
@@ -30,6 +31,7 @@ const titles = async (view: HostedView) => (await listHostedEvents(db, { hostId:
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "host");
 });
 beforeEach(async () => {
   await db.delete(events);

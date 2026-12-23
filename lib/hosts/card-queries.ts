@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, organizations, profilePictures, userProfiles } from "@/lib/db/schema";
+import { bookings, events, organizations, profilePictures, users } from "@/lib/db/schema";
 import { finishedSql, publiclyHostedSql } from "@/lib/events/queries";
 import { profilePictureUrl } from "@/lib/profile/picture-rules";
 
@@ -9,7 +9,7 @@ export type HostCard = {
   name: string;
   /** Their uploaded picture, or null to show initials. */
   image: string | null;
-  /** When Meda first saw them (user_profiles.created_at). */
+  /** When they signed up. */
   onMedaSince: Date;
   /** Their events that have ended and weren't cancelled. */
   eventsHosted: number;
@@ -37,10 +37,10 @@ async function trackRecord(db: Database, mine: SQL, now: Date): Promise<Pick<Hos
 export async function getHostCard(db: Database, hostId: string, now: Date): Promise<HostCard | null> {
   if (!hostId) return null;
   const [profile] = await db
-    .select({ name: userProfiles.name, createdAt: userProfiles.createdAt, pictureAt: profilePictures.updatedAt })
-    .from(userProfiles)
-    .leftJoin(profilePictures, eq(profilePictures.userId, userProfiles.userId))
-    .where(eq(userProfiles.userId, hostId));
+    .select({ name: users.name, createdAt: users.createdAt, pictureAt: profilePictures.updatedAt })
+    .from(users)
+    .leftJoin(profilePictures, eq(profilePictures.userId, users.id))
+    .where(eq(users.id, hostId));
   if (!profile) return null;
   const [listed] = await db.select({ id: events.id }).from(events).where(publiclyHostedSql(hostId)).limit(1);
 

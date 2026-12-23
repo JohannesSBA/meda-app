@@ -43,7 +43,7 @@ describe("RedirectIfSignedIn", () => {
     await expect(RedirectIfSignedIn()).resolves.toBeNull();
   });
 
-  it("doesn't ask Neon Auth about visitors with no session cookie", async () => {
+  it("doesn't look up a session for visitors with no session cookie", async () => {
     sessionCookie.mockResolvedValue(false);
 
     await expect(RedirectIfSignedIn()).resolves.toBeNull();
