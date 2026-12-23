@@ -1,17 +1,39 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuth, SIGN_IN_PATH } from "@/lib/auth/server";
 import { signInPathFor } from "@/lib/auth/return-path";
+import { isLocale, LOCALE_COOKIE, localeFromAcceptLanguage } from "@/lib/i18n/locales";
+import { clientAddress } from "@/lib/limits/address";
+import { tooManyTriesPage, tooManyTriesResponse } from "@/lib/limits/answer";
+import { AddressCounts, publicLimitFor } from "@/lib/limits/public";
+import type { PublicLimitName } from "@/lib/limits/rules";
 
 /** To the sign-in page, with the page they asked for in the address. */
 function sendToSignIn({ nextUrl }: NextRequest): NextResponse {
   return NextResponse.redirect(new URL(signInPathFor(SIGN_IN_PATH, `${nextUrl.pathname}${nextUrl.search}`), nextUrl.origin));
 }
 
+const publicRequests = new AddressCounts();
+
+/** Lets a public request through, or answers 429 when its address asked for too much. */
+function limitPublicRequest(request: NextRequest, limit: PublicLimitName): Response {
+  const isApi = request.nextUrl.pathname.startsWith("/api/");
+  const isInApp = limit === "browse" && !isApi && request.headers.get("sec-fetch-dest") === "empty";
+  const answer = publicRequests.count(isInApp ? "inApp" : limit, clientAddress(request.headers), Date.now());
+  if (answer.ok) return NextResponse.next();
+  const chosen = request.cookies.get(LOCALE_COOKIE)?.value;
+  const locale = isLocale(chosen) ? chosen : localeFromAcceptLanguage(request.headers.get("accept-language"));
+  const respond = isApi ? tooManyTriesResponse : tooManyTriesPage;
+  return respond(answer.waitMinutes, locale);
+}
+
 /**
- * Sends signed-out visitors to the sign-in page before any signed-in page renders. This is also
- * where a session is renewed and an ended one's cookie cleared, because pages can't write cookies.
+ * Limits public pages (lib/limits/public.ts), and sends signed-out visitors to the sign-in page
+ * before any signed-in page renders. This is also where a session is renewed and an ended one's
+ * cookie cleared, because pages can't write cookies.
  */
 export default async function proxy(request: NextRequest) {
+  const publicLimit = publicLimitFor(request.nextUrl.pathname);
+  if (publicLimit) return limitPublicRequest(request, publicLimit);
   const { response: session, headers } = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
   const response = session ? NextResponse.next() : sendToSignIn(request);
   // A link loaded in the background may still carry the session an admin's "View as" or a new password
@@ -23,9 +45,16 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Pages that need an account. Everything else, like browsing events, stays public. Next reads
-  // this statically, so it can't be built from SIGNED_IN_ROUTES; proxy.test.ts keeps them in step.
+  // Pages that need an account, and the public paths with a limit (publicLimitFor). Everything
+  // else stays out of here. Next reads this statically, so it can't be built from
+  // SIGNED_IN_ROUTES; proxy.test.ts keeps them in step.
   matcher: [
+    "/events",
+    "/events/:eventId",
+    "/people/:userId",
+    "/api/events/:path*",
+    "/api/people/:userId/events",
+    "/api/payments/chapa/callback",
     "/dashboard/:path*",
     "/my-events/:path*",
     "/my-groups/:path*",

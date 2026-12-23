@@ -21,6 +21,7 @@ export const SECURITY: LegalDocument = {
             "Changing your password signs you out of your other sessions. Deleting your account needs your password.",
             "Adding or changing the bank account you're paid into needs your password every time. Meda emails you when your bank account or password changes.",
             "After you change your bank account, Meda sends no money to the new one for 72 hours, so you have time to tell us if it wasn't you.",
+            "Meda limits how fast one internet address can load events, searches and the map, so nobody can overload it for everyone else.",
             "Meda's pages can't be shown inside another website, which blocks a common trick for stealing clicks.",
           ],
         },

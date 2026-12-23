@@ -57,6 +57,26 @@ export const LIMITS = {
   bookByHand: { minutes: HOUR, account: 300 },
 } as const satisfies Record<string, LimitRule>;
 
+/**
+ * Requests a minute from one network address to pages anyone can open (MED-41), counted in memory
+ * (lib/limits/public.ts). High, because in Ethiopia many phones share one address.
+ */
+export const PUBLIC_LIMITS = {
+  /** Opening the event list, an event or a profile, and asking for more events or a search. */
+  browse: 300,
+  /**
+   * The same pages loaded by one already open: a link that is followed, or loaded ahead because it
+   * is on screen, many at a time. Next hides from proxy.ts which of the two it is.
+   */
+  inApp: 1500,
+  /** Dragging the map asks for a new area each time it stops. */
+  mapArea: 120,
+  /** Chapa saying a payment finished. Unsigned, and each call can ask Chapa about the payment. */
+  paymentCallback: 60,
+} as const;
+
+export type PublicLimitName = keyof typeof PUBLIC_LIMITS;
+
 export type LimitName = keyof typeof LIMITS;
 
 /** The `accountEvent` subject for this person at this event. */
