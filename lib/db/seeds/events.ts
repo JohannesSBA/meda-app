@@ -35,6 +35,8 @@ type SeedEvent = {
   membersOnly?: true;
   cancelled?: true;
   salesPaused?: true;
+  /** Its host was banned and then deleted their account; `host` only says who it was made as. */
+  bannedHostLeft?: true;
   /** Why a red flag sent it to an admin; `held` while no admin has cleared it. */
   review?: { flags: readonly ReviewFlag[]; held: boolean };
 };
@@ -50,6 +52,7 @@ export const EVENTS = {
   cancelledConcert: { title: "Rooftop acoustic concert", kind: "Concert", place: "piassa", host: "selam", when: [7, 17], minutes: 180, priceSantim: 60_000, capacity: 80, cancelled: true },
   reportedHike: { title: "Weekend waterfall hike", kind: "Hike", place: "entoto", host: "hanna", when: [8, 4], minutes: 300, priceSantim: 35_000, capacity: 25, salesPaused: true },
   heldConference: { title: "Founders conference", kind: "Conference", place: "sarbet", host: "hanna", when: [12, 6], minutes: 480, priceSantim: 250_000, capacity: 100, review: { flags: ["new-account-high-price", "shared-payout-account", "changed-after-sales"], held: true } },
+  bannedHostLeft: { title: "Rooftop meetup", kind: "Meetup", place: "bole", host: "robel", when: [12, 18], minutes: 240, priceSantim: 0, capacity: 90, bannedHostLeft: true },
   bannedRace: { title: "City night race", kind: "Race", place: "meskel", host: "robel", when: [9, 17], minutes: 120, priceSantim: 50_000, capacity: 200 },
   // Run by partners (partners.ts), in their calendars
   arenaLeague: { title: "Office league night", kind: "5-a-side", place: "bole", host: "tigist", partner: "arena", visibility: "private", when: [1, 16], minutes: 90, priceSantim: 0, capacity: 14 },
@@ -93,7 +96,7 @@ function storyRow(key: EventKey, now: Date) {
     durationMinutes: event.minutes,
     priceSantim: event.priceSantim,
     capacity: event.capacity,
-    organizerId: PEOPLE[event.host].id,
+    organizerId: event.bannedHostLeft ? "seed-deleted-host" : PEOPLE[event.host].id,
     organizationId: event.partner ? partnerId(event.partner) : null,
     visibility: event.visibility ?? "public",
     createdAt: daysFrom(startsAt, -20),
@@ -102,6 +105,7 @@ function storyRow(key: EventKey, now: Date) {
     cancelledAt: event.cancelled ? daysFrom(startsAt, -10) : null,
     salesPausedAt: event.salesPaused ? daysFrom(now, -1) : null,
     reviewHeldAt: event.review?.held ? daysFrom(startsAt, -19) : null,
+    bannedHostLeftAt: event.bannedHostLeft ? daysFrom(now, -2) : null,
     reviewFlags: [...(event.review?.flags ?? [])],
   };
 }

@@ -46,6 +46,8 @@ export const updateNameAction = withErrorReporting(
   async (_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> => {
     const user = await requireUser();
     const locale = await getLocale();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked, values: { name: typed(formData, "name") } };
     const parsed = parseName(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: { name: typed(formData, "name") } };
 

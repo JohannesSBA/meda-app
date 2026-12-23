@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { setAccountImage } from "@/lib/auth/account-settings";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
@@ -26,6 +27,8 @@ export const uploadProfilePictureAction = withErrorReporting(
   { operation: "profile.upload_picture" },
   async (_previous: PictureFormState, formData: FormData): Promise<PictureFormState> => {
     const user = await requireUser();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
     const copy = PROFILE_COPY[await getLocale()].picture;
     const errors = copy.errors;
 
@@ -56,6 +59,8 @@ export const removeProfilePictureAction = withErrorReporting(
   { operation: "profile.remove_picture" },
   async (): Promise<PictureFormState> => {
     const user = await requireUser();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
     const copy = PROFILE_COPY[await getLocale()].picture;
     const errors = copy.errors;
 

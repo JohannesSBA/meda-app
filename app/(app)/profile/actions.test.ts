@@ -12,6 +12,9 @@ const setAccountImage = vi.fn();
 const reportError = vi.fn();
 const refresh = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+/** Set to act as an admin viewing Meda as this person (issue #80). */
+const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/auth/account-settings", () => ({ setAccountImage }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError }));
@@ -48,6 +51,13 @@ afterAll(async () => {
 });
 
 describe("uploadProfilePictureAction", () => {
+  it("changes no picture while an admin views Meda as the person (MED-50)", async () => {
+    blockedWhileViewingAs.mockResolvedValueOnce("Viewing").mockResolvedValueOnce("Viewing");
+    expect(await uploadProfilePictureAction(null, withPicture(WEBP))).toEqual({ error: "Viewing" });
+    expect(await removeProfilePictureAction()).toEqual({ error: "Viewing" });
+    expect(setAccountImage).not.toHaveBeenCalled();
+  });
+
   it("stores the picture, points the account at it and refreshes the page", async () => {
     expect(await uploadProfilePictureAction(null, withPicture(WEBP))).toEqual({ notice: "Picture saved." });
 

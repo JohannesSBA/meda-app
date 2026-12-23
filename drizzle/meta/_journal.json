@@ -239,6 +239,13 @@
       "when": 1797983985494,
       "tag": "0033_names_and_emails_in_one_place",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797986137385,
+      "tag": "0034_banned_host_left",
+      "breakpoints": true
     }
   ]
 }
