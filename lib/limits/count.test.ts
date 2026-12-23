@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { limitCounts } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
-import { countTry } from "@/lib/limits/count";
+import { countTry, uncountTry } from "@/lib/limits/count";
 import { accountEvent, type LimitName } from "@/lib/limits/rules";
 
 const NOW = new Date("2027-01-15T09:00:00Z");
@@ -98,5 +98,23 @@ describe("countTry", () => {
   it("limits an invited address for partners too", async () => {
     const invite = async (account: string) => (await countTry(test.db, { limit: "inviteStaff", who: { account, email: "sara@example.com" }, isPartner: true, secret: "secret", now: NOW })).ok;
     expect([await invite("a"), await invite("b"), await invite("c"), await invite("d")]).toEqual([true, true, true, false]);
+  });
+});
+
+describe("uncountTry", () => {
+  const giveBack = () => uncountTry(test.db, { limit: "signIn", who: { email: "abebe@example.com", address: "196.188.1.1" }, secret: "secret" });
+
+  it("leaves no trace of the only try", async () => {
+    await attempt();
+    await giveBack();
+    expect(await test.db.select().from(limitCounts)).toEqual([]);
+    await giveBack();
+    expect(await allowed(12, () => ({}))).toBe(10);
+  });
+
+  it("takes one off, and only one", async () => {
+    await allowed(10, () => ({}));
+    await giveBack();
+    expect([await attempt(), await attempt()]).toEqual([true, false]);
   });
 });

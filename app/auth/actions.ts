@@ -7,6 +7,7 @@ import { callAuth, type AuthCall } from "@/lib/auth/call";
 import { tellAboutAccountChange } from "@/lib/auth/change-emails";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { isExpectedAuthError, messageForAuthError, parseCode, parseEmailOnly, parseResetPassword, parseSignIn, parseSignUp, type AuthFormState } from "@/lib/auth/forms";
+import { countSignedOutTry, rememberBrowser } from "@/lib/auth/known-browser";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
 import { rememberReturnPath, takeReturnPath } from "@/lib/auth/return-cookie";
 import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
@@ -37,8 +38,8 @@ async function explain(operation: string, refusal: Refusal, locale: Locale): Pro
 
 /** Emails a new code, unless this address asked for too many. An address without an account gets none, and nobody is told. */
 async function sendCode(email: string, type: CodePurpose): Promise<AuthCall> {
-  const limit = await checkLimit("sendCode", { email });
-  if (!limit.ok) return limit;
+  const limit = await countSignedOutTry("sendCode", email);
+  if (!limit.ok) return { ok: false, waitMinutes: limit.waitMinutes };
   return callAuth(getAuth().api.sendVerificationOTP({ body: { email, type } }));
 }
 
@@ -50,15 +51,20 @@ export const signInAction = withErrorReporting(
     const parsed = parseSignIn(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values };
     const { email } = parsed.input;
-    const limit = await checkLimit("signIn", { email });
+    const limit = await countSignedOutTry("signIn", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
     await rememberReturnPath(formData);
 
     const signedIn = await callAuth(getAuth().api.signInEmail({ body: parsed.input, headers: await headers() }));
-    if (signedIn.ok) redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+    if (signedIn.ok) {
+      await limit.giveBack();
+      await rememberBrowser(email);
+      redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+    }
     if (signedIn.code !== "EMAIL_NOT_VERIFIED") return { error: await explain("sign_in", signedIn, locale), values };
 
     // The password is right, but they never typed the sign-up code, which has expired by now.
+    await limit.giveBack();
     const sent = await sendCode(email, "email-verification");
     if (!sent.ok) return { error: await explain("sign_in", sent, locale), values };
     await rememberPendingEmail("verify-email", email);
@@ -101,12 +107,13 @@ export const verifyEmailAction = withErrorReporting(
 
     const parsed = parseCode(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: {} };
-    const limit = await checkLimit("useCode", { email });
+    const limit = await countSignedOutTry("useCode", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values: {} };
 
     const verified = await callAuth(getAuth().api.verifyEmailOTP({ body: { email, otp: parsed.input.otp }, headers: await headers() }));
     if (!verified.ok) return { error: await explain("verify_email", verified, locale), values: {} };
 
+    await rememberBrowser(email);
     await forgetPendingEmail("verify-email");
     redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
   },
@@ -157,7 +164,7 @@ export const resetPasswordAction = withErrorReporting(
 
     const parsed = parseResetPassword(formData, locale);
     if (!parsed.ok) return { error: parsed.error, values: {} };
-    const limit = await checkLimit("useCode", { email });
+    const limit = await countSignedOutTry("useCode", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values: {} };
 
     const reset = await callAuth(getAuth().api.resetPasswordEmailOTP({ body: { email, ...parsed.input } }));

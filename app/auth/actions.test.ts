@@ -20,8 +20,12 @@ vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 const isPersonKnown = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/people/queries", () => ({ isPersonKnown }));
+const countSignedOutTry = vi.hoisted(() => vi.fn());
+const giveBack = vi.hoisted(() => vi.fn());
+const rememberBrowser = vi.hoisted(() => vi.fn());
 const checkLimit = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/limits/service", () => ({ checkLimit }));
+vi.mock("@/lib/auth/known-browser", () => ({ countSignedOutTry, rememberBrowser }));
 const tellAboutAccountChange = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -96,6 +100,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   pending.clear();
   returnTo.path = null;
+  countSignedOutTry.mockResolvedValue({ ok: true, giveBack });
   checkLimit.mockResolvedValue({ ok: true });
   isPersonKnown.mockResolvedValue(true);
   for (const call of Object.values(api)) call.mockResolvedValue({});
@@ -109,13 +114,23 @@ describe("signInAction", () => {
     expect(api.signInEmail).toHaveBeenCalledWith({ body: input, headers: requestHeaders });
   });
 
+  it("remembers the browser and gives the try back only for a right password (MED-42)", async () => {
+    await expect(signInAction(null, form(input))).rejects.toMatchObject(redirectTo("/dashboard"));
+    expect(rememberBrowser).toHaveBeenCalledExactlyOnceWith("a@b.et");
+    expect(giveBack).toHaveBeenCalledOnce();
+    api.signInEmail.mockRejectedValue(refuse("INVALID_EMAIL_OR_PASSWORD", "UNAUTHORIZED"));
+    await signInAction(null, form(input));
+    expect(rememberBrowser).toHaveBeenCalledOnce();
+    expect(giveBack).toHaveBeenCalledOnce();
+  });
+
   it("goes back to the page the person was trying to open", async () => {
     await expect(signInAction(null, form({ ...input, next: "/my-events" }))).rejects.toMatchObject(redirectTo("/my-events"));
   });
 
   it("asks for a real email before trying anything", async () => {
     expect(await signInAction(null, form({ email: "a.b.et", password: "secret" }))).toEqual({ error: errors.emailInvalid, values: { email: "a.b.et" } });
-    expect(checkLimit).not.toHaveBeenCalled();
+    expect(countSignedOutTry).not.toHaveBeenCalled();
     expect(api.signInEmail).not.toHaveBeenCalled();
   });
 
@@ -140,9 +155,9 @@ describe("signInAction", () => {
   });
 
   it("checks no password once there were too many tries", async () => {
-    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    countSignedOutTry.mockResolvedValue({ ok: false, waitMinutes: 12 });
     expect((await signInAction(null, form(input)))?.error).toBe(TOO_MANY);
-    expect(checkLimit).toHaveBeenCalledWith("signIn", { email: "a@b.et" });
+    expect(countSignedOutTry).toHaveBeenCalledWith("signIn", "a@b.et");
     expect(api.signInEmail).not.toHaveBeenCalled();
   });
 
@@ -217,7 +232,7 @@ describe("verifyEmailAction", () => {
 
   it("checks no code once there were too many tries", async () => {
     pending.set("verify-email", "abebe@example.com");
-    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    countSignedOutTry.mockResolvedValue({ ok: false, waitMinutes: 12 });
     expect((await verifyEmailAction(null, form({ code: "123456" })))?.error).toBe(TOO_MANY);
     expect(api.verifyEmailOTP).not.toHaveBeenCalled();
   });
@@ -232,9 +247,9 @@ describe("resendVerificationCodeAction", () => {
   });
 
   it("stops filling an inbox", async () => {
-    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    countSignedOutTry.mockResolvedValue({ ok: false, waitMinutes: 12 });
     expect(await resendVerificationCodeAction()).toEqual({ error: TOO_MANY });
-    expect(checkLimit).toHaveBeenCalledWith("sendCode", { email: "abebe@example.com" });
+    expect(countSignedOutTry).toHaveBeenCalledWith("sendCode", "abebe@example.com");
     expect(api.sendVerificationOTP).not.toHaveBeenCalled();
   });
 });
@@ -248,7 +263,7 @@ describe("requestPasswordResetAction", () => {
 
   it("checks the email first, and stops after too many requests", async () => {
     expect((await requestPasswordResetAction(null, form({ email: "nope" })))?.error).toBe(errors.emailInvalid);
-    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    countSignedOutTry.mockResolvedValue({ ok: false, waitMinutes: 12 });
     expect((await requestPasswordResetAction(null, form({ email: "abebe@example.com" })))?.error).toBe(TOO_MANY);
     expect(api.sendVerificationOTP).not.toHaveBeenCalled();
   });
@@ -272,7 +287,7 @@ describe("resetPasswordAction", () => {
   it("checks the new password first, and stops after too many tries", async () => {
     pending.set("reset-password", "abebe@example.com");
     expect((await resetPasswordAction(null, form({ ...filled, password: "short" })))?.error).toBe(errors.passwordTooShort);
-    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    countSignedOutTry.mockResolvedValue({ ok: false, waitMinutes: 12 });
     expect((await resetPasswordAction(null, form(filled)))?.error).toBe(TOO_MANY);
     expect(api.resetPasswordEmailOTP).not.toHaveBeenCalled();
   });

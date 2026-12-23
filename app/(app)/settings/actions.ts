@@ -18,6 +18,7 @@ import { addPayoutAccount } from "@/lib/payouts/service";
 import { acceptHostTerms } from "@/lib/hosts/service";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
+import { rememberBrowser } from "@/lib/auth/known-browser";
 import { loadMembership } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
@@ -77,6 +78,7 @@ export const changePasswordAction = withErrorReporting(
 
     const change = await changeAccountPassword(user, parsed.input);
     if (!change.ok) return { error: await explainFailure(change, "change_password", user.id) };
+    await rememberBrowser(user.email);
     await tellAboutAccountChange(user, "password");
     return { notice: SETTINGS_COPY[locale].password.saved };
   },

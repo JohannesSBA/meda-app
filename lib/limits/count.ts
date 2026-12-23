@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { limitCounts } from "@/lib/db/schema";
 import { LIMITS, type LimitAnswer, type LimitName, type LimitSubject } from "@/lib/limits/rules";
@@ -26,15 +26,8 @@ export type LimitTry<Name extends LimitName = LimitName> = {
  * began with the first try is over; refused tries count too, but don't make the wait longer.
  */
 export async function countTry<Name extends LimitName>(db: Database, { limit, who, isPartner = false, cleanUp = true, secret, now }: LimitTry<Name>): Promise<LimitAnswer> {
-  const { minutes, partner, ...most }: { minutes: number; partner?: number } & Partial<Record<LimitSubject, number>> = LIMITS[limit];
-  const key = (subject: string, value: string) => createHmac("sha256", secret).update(`limit:${limit}:${subject}:${value}`).digest("base64url");
-  const allowed = new Map<string, number>();
-  for (const [subject, tries] of Object.entries(most) as [LimitSubject, number][]) {
-    const value = (who as Partial<Record<LimitSubject, string>>)[subject];
-    if (!value) throw new Error(`The ${limit} limit counts by ${subject}, which is missing`);
-    const mostTries = isPartner && partner !== undefined && subject !== "address" && subject !== "email" ? partner : tries;
-    allowed.set(key(subject, subject === "email" ? value.trim().toLowerCase() : value), mostTries);
-  }
+  const { minutes } = LIMITS[limit];
+  const allowed = triesByKey({ limit, who, isPartner, secret });
 
   if (cleanUp) await deleteExpired(db, now);
 
@@ -53,6 +46,36 @@ export async function countTry<Name extends LimitName>(db: Database, { limit, wh
   if (refused.length === 0) return { ok: true };
   const freeAt = Math.max(...refused.map((row) => row.resetsAt.getTime()));
   return { ok: false, waitMinutes: Math.max(1, Math.ceil((freeAt - now.getTime()) / MINUTE)) };
+}
+
+/** Uncounts one try, for one that turned out not to be a guess. */
+export async function uncountTry<Name extends LimitName>(db: Database, { limit, who, secret }: Pick<LimitTry<Name>, "limit" | "who" | "secret">): Promise<void> {
+  const keys = [...triesByKey({ limit, who, secret }).keys()].sort();
+  // One at a time, in the order countTry takes them, so the two can't wait for each other.
+  for (const key of keys) {
+    const lowered = await db
+      .update(limitCounts)
+      .set({ tries: sql`${limitCounts.tries} - 1` })
+      .where(and(eq(limitCounts.key, key), gt(limitCounts.tries, 1)))
+      .returning({ key: limitCounts.key });
+    // The only try: with it gone there is nothing to count.
+    if (lowered.length === 0) await db.delete(limitCounts).where(and(eq(limitCounts.key, key), eq(limitCounts.tries, 1)));
+  }
+}
+
+/** The stored key of each subject the limit counts by, with how many tries it gets. */
+function triesByKey<Name extends LimitName>({ limit, who, isPartner = false, secret }: Pick<LimitTry<Name>, "limit" | "who" | "isPartner" | "secret">): Map<string, number> {
+  const { partner, ...rule }: { minutes: number; partner?: number } & Partial<Record<LimitSubject, number>> = LIMITS[limit];
+  const allowed = new Map<string, number>();
+  for (const [subject, tries] of Object.entries(rule)) {
+    if (subject === "minutes") continue;
+    const value = (who as Partial<Record<string, string>>)[subject];
+    if (!value) throw new Error(`The ${limit} limit counts by ${subject}, which is missing`);
+    const name = subject === "email" ? value.trim().toLowerCase() : value;
+    const key = createHmac("sha256", secret).update(`limit:${limit}:${subject}:${name}`).digest("base64url");
+    allowed.set(key, isPartner && partner !== undefined && subject.startsWith("account") ? partner : tries);
+  }
+  return allowed;
 }
 
 async function deleteExpired(db: Database, now: Date): Promise<void> {

@@ -9,6 +9,8 @@ const deleteAccountData = vi.fn();
 const addPayoutAccount = vi.fn();
 const acceptHostTerms = vi.fn();
 const tellAboutAccountChange = vi.fn();
+const rememberBrowser = vi.fn();
+vi.mock("@/lib/auth/known-browser", () => ({ rememberBrowser }));
 vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/hosts/service", () => ({ acceptHostTerms }));
 vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
@@ -84,6 +86,8 @@ describe("changePasswordAction", () => {
       notice: "Password changed. Your other devices are signed out.",
     });
     expect(tellAboutAccountChange).toHaveBeenCalledWith(expect.objectContaining({ id: "user-me", email: "abebe@example.com" }), "password");
+    // The new password ended the old mark, so this browser gets a new one (MED-42).
+    expect(rememberBrowser).toHaveBeenCalledWith("abebe@example.com");
   });
 
   it("says when the current password is wrong, without reporting it", async () => {
