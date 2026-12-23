@@ -53,7 +53,13 @@ export async function uncountTry<Name extends LimitName>(db: Database, { limit, 
   const keys = [...triesByKey({ limit, who, secret }).keys()].sort();
   // One at a time, in the order countTry takes them, so the two can't wait for each other.
   for (const key of keys) {
-    await db.update(limitCounts).set({ tries: sql`${limitCounts.tries} - 1` }).where(and(eq(limitCounts.key, key), gt(limitCounts.tries, 1)));
+    const lowered = await db
+      .update(limitCounts)
+      .set({ tries: sql`${limitCounts.tries} - 1` })
+      .where(and(eq(limitCounts.key, key), gt(limitCounts.tries, 1)))
+      .returning({ key: limitCounts.key });
+    // The only try: with it gone there is nothing to count.
+    if (lowered.length === 0) await db.delete(limitCounts).where(and(eq(limitCounts.key, key), eq(limitCounts.tries, 1)));
   }
 }
 
