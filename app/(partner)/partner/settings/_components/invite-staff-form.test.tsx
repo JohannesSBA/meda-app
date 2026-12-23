@@ -32,4 +32,14 @@ describe("InviteStaffForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
     expect(await findToast("Invite sent to a@b.et.")).toBeInTheDocument();
   });
+
+  it("shows an invite whose email didn't go out as an error, keeping the address to send again", async () => {
+    const action = vi.fn<Action>(async () => ({ error: "The invite for a@b.et is saved, but the email didn't go out. Send it again to retry.", email: "a@b.et" }));
+    renderWithToaster(<InviteStaffForm action={action} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Staff member's email" }), "a@b.et");
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    expect(await findToast("didn't go out")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("didn't go out");
+    expect(screen.getByRole("textbox", { name: "Staff member's email" })).toHaveValue("a@b.et");
+  });
 });

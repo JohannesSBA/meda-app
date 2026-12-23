@@ -39,7 +39,9 @@ export const inviteStaffAction = withErrorReporting(
     const result = await inviteToTeam({ ownerId, email: parsed.input, now: new Date() });
     if (!result.ok) return { error: copy.errors[result.reason], email: typed };
     refresh();
-    return { notice: result.emailed ? copy.sent(parsed.input) : copy.notSent(parsed.input) };
+    // Saved but not emailed is still a failure the owner must act on: an error, with the address kept to send again.
+    if (!result.emailed) return { error: copy.notSent(parsed.input), email: typed };
+    return { notice: copy.sent(parsed.input) };
   },
 );
 

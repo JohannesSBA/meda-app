@@ -51,7 +51,7 @@ describe("managing staff", () => {
     expect(await inviteStaffAction(null, form(" Staff@Pitch.et "))).toEqual({ notice: "Invite sent to staff@pitch.et." });
     expect(team.inviteToTeam).toHaveBeenCalledWith({ ownerId: "owner", email: "staff@pitch.et", now: expect.any(Date) });
     expect(refresh).toHaveBeenCalledOnce();
-    expect(await inviteStaffAction(null, form("staff@pitch.et"))).toEqual({ notice: expect.stringContaining("didn't go out") });
+    expect(await inviteStaffAction(null, form("staff@pitch.et"))).toEqual({ error: expect.stringContaining("didn't go out"), email: "staff@pitch.et" });
   });
 
   it("keeps what was typed when it's refused", async () => {
