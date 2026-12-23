@@ -672,17 +672,17 @@ export const verifications = pgTable(
 );
 
 /**
- * How often an email or a network address tried to sign in, sign up or use a code lately
- * (lib/auth/attempt-limits.ts). `key` is a keyed hash, so the table names nobody.
+ * How often someone tried a limited thing lately (lib/limits). `key` is a keyed hash of the limit
+ * and of who tried, such as an email or a network address, so the table names nobody.
  */
-export const authAttempts = pgTable(
-  "auth_attempts",
+export const limitCounts = pgTable(
+  "limit_counts",
   {
     key: text("key").primaryKey(),
-    attempts: integer("attempts").notNull(),
+    tries: integer("tries").notNull(),
     resetsAt: timestamp("resets_at", { withTimezone: true, mode: "date" }).notNull(),
   },
-  (table) => [check("auth_attempts_positive", sql`${table.attempts} > 0`), index("auth_attempts_resets_idx").on(table.resetsAt)],
+  (table) => [check("limit_counts_positive", sql`${table.tries} > 0`), index("limit_counts_resets_idx").on(table.resetsAt)],
 );
 
 /**

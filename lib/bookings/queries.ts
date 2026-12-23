@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { bookings, directPayments, events, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import type { BookingState } from "@/lib/bookings/rules";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import { partnerPausedSql } from "@/lib/organizations/paused-sql";
@@ -61,6 +61,20 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
     .where(eq(events.id, eventId))
     .for("update");
   return row ?? null;
+}
+
+/** How many paid bookings the person holds at `now` without having paid, at events other than `exceptEventId`. */
+export async function countUnpaidHolds(db: Database, { userId, exceptEventId, now }: { userId: string; exceptEventId: string; now: Date }): Promise<number> {
+  const [row] = await db
+    .select({ holds: sql<number>`count(*)::int` })
+    .from(bookings)
+    .where(and(eq(bookings.userId, userId), eq(bookings.status, "pending"), ne(bookings.eventId, exceptEventId), liveBookingSql("bookings", now)));
+  return row.holds;
+}
+
+/** Makes this person's bookings at different events wait for each other. Take it after the event's lock. */
+export async function lockGuest(tx: Database, userId: string): Promise<void> {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("no key update");
 }
 
 /** Spots held at `now` by live bookings for the event, leaving out the booking being changed, if any. */

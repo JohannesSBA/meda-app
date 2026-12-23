@@ -1,6 +1,6 @@
 {
-  "id": "cc5661f9-16fd-49c1-ab1e-550344878137",
-  "prevId": "7c003990-6b47-4aa0-ba02-92e555f1b231",
+  "id": "b56cfa33-5ff4-4d91-aa5b-7400348c085f",
+  "prevId": "51918b3b-e3cf-4017-90b8-270c30e21f05",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -273,58 +273,6 @@
         "admin_actions_target_known": {
           "name": "admin_actions_target_known",
           "value": "\"admin_actions\".\"target_kind\" in ('account', 'event', 'group', 'organization')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.auth_attempts": {
-      "name": "auth_attempts",
-      "schema": "",
-      "columns": {
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "resets_at": {
-          "name": "resets_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "auth_attempts_resets_idx": {
-          "name": "auth_attempts_resets_idx",
-          "columns": [
-            {
-              "expression": "resets_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "auth_attempts_positive": {
-          "name": "auth_attempts_positive",
-          "value": "\"auth_attempts\".\"attempts\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -1063,12 +1011,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "space_id": {
-          "name": "space_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1104,21 +1046,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "event_series_space_fk": {
-          "name": "event_series_space_fk",
-          "tableFrom": "event_series",
-          "tableTo": "organization_spaces",
-          "columnsFrom": [
-            "space_id",
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organization_id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -1296,12 +1223,6 @@
           "notNull": true,
           "default": "'{}'::text[]"
         },
-        "space_id": {
-          "name": "space_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "series_id": {
           "name": "series_id",
           "type": "uuid",
@@ -1429,28 +1350,6 @@
           "method": "btree",
           "with": {}
         },
-        "events_space_idx": {
-          "name": "events_space_idx",
-          "columns": [
-            {
-              "expression": "space_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "starts_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"events\".\"space_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "events_review_held_idx": {
           "name": "events_review_held_idx",
           "columns": [
@@ -1528,31 +1427,12 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
-        },
-        "events_space_fk": {
-          "name": "events_space_fk",
-          "tableFrom": "events",
-          "tableTo": "organization_spaces",
-          "columnsFrom": [
-            "space_id",
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organization_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "events_space_needs_partner": {
-          "name": "events_space_needs_partner",
-          "value": "\"events\".\"space_id\" is null or \"events\".\"organization_id\" is not null"
-        },
         "events_series_whole": {
           "name": "events_series_whole",
           "value": "(\"events\".\"series_id\" is null) = (\"events\".\"series_date\" is null)"
@@ -2619,6 +2499,58 @@
       },
       "isRLSEnabled": false
     },
+    "public.limit_counts": {
+      "name": "limit_counts",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tries": {
+          "name": "tries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resets_at": {
+          "name": "resets_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "limit_counts_resets_idx": {
+          "name": "limit_counts_resets_idx",
+          "columns": [
+            {
+              "expression": "resets_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "limit_counts_positive": {
+          "name": "limit_counts_positive",
+          "value": "\"limit_counts\".\"tries\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.notifications": {
       "name": "notifications",
       "schema": "",
@@ -3061,101 +2993,6 @@
         "organization_members_role_known": {
           "name": "organization_members_role_known",
           "value": "\"organization_members\".\"role\" in ('owner', 'staff')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.organization_spaces": {
-      "name": "organization_spaces",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "retired_at": {
-          "name": "retired_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "organization_spaces_name_idx": {
-          "name": "organization_spaces_name_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "organization_spaces_organization_id_organizations_id_fk": {
-          "name": "organization_spaces_organization_id_organizations_id_fk",
-          "tableFrom": "organization_spaces",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "organization_spaces_partner_key": {
-          "name": "organization_spaces_partner_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organization_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "organization_spaces_name_not_blank": {
-          "name": "organization_spaces_name_not_blank",
-          "value": "length(trim(\"organization_spaces\".\"name\")) > 0"
         }
       },
       "isRLSEnabled": false

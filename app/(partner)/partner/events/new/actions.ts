@@ -8,6 +8,8 @@ import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { parseVisibility, type NewEventFormState } from "@/lib/events/new-event";
 import { hostEvent } from "@/lib/events/service";
 import { getLocale } from "@/lib/i18n/server";
+import { refusedByLimit } from "@/lib/limits/service";
+import { loadMembership } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { partnerEventPath } from "@/lib/routes";
 import { parseRepeat, parseRepeatingEvent } from "@/lib/series/form";
@@ -28,6 +30,9 @@ export const addPartnerEventAction = withErrorReporting(
     const locale = await getLocale();
     const parsed = parseRepeatingEvent(formData, now, locale);
     if (!parsed.ok) return { ...parsed.state, visibility };
+    const isPartner = (await loadMembership(user.id)) !== null;
+    const limited = await refusedByLimit("newEvent", { account: user.id }, { isPartner });
+    if (limited) return { errors: {}, ...kept, formError: limited };
     const result = await hostEvent({ host: { id: user.id }, input: parsed.input, now, asPartner: true, visibility, repeats: parsed.repeats, locale });
     if (result.ok) redirect(partnerEventPath(result.eventId));
     if ("errors" in result) return { errors: result.errors, ...kept };

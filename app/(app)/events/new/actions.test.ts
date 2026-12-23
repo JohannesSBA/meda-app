@@ -5,6 +5,10 @@ const signedInUser = vi.fn();
 const hostEvent = vi.fn();
 /** Set to act as an admin viewing Meda as this person (issue #80). */
 const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadMembership: async () => null }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/events/service", () => ({ hostEvent }));
@@ -44,6 +48,13 @@ beforeEach(() => {
 });
 
 describe("createEventAction", () => {
+  it("publishes nothing after too many events in a day, and keeps what was typed", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait");
+    expect(await createEventAction(null, form())).toMatchObject({ formError: "Wait", values: { title: "Friday night 5-a-side" } });
+    expect(refusedByLimit).toHaveBeenCalledWith("newEvent", { account: expect.any(String) }, { isPartner: false });
+    expect(hostEvent).not.toHaveBeenCalled();
+  });
+
   it("publishes nothing while an admin views Meda as the person, and keeps what was typed (MED-50)", async () => {
     blockedWhileViewingAs.mockResolvedValueOnce("Viewing");
     expect(await createEventAction(null, form())).toMatchObject({ formError: "Viewing", values: { title: "Friday night 5-a-side" } });

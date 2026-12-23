@@ -12,7 +12,6 @@ import {
   parseResetPassword,
   parseSignIn,
   parseSignUp,
-  TOO_MANY_TRIES,
 } from "@/lib/auth/forms";
 
 const errors = AUTH_COPY.en.errors;
@@ -89,15 +88,19 @@ describe("messageForAuthError", () => {
     ["INVALID_OTP", errors.codeWrong],
     ["OTP_EXPIRED", errors.codeWrong],
     ["TOO_MANY_ATTEMPTS", errors.codeWrong],
-    [TOO_MANY_TRIES, errors.tooManyTries],
   ])("maps %s to a message a person can act on, and doesn't report it", (code, message) => {
-    expect(messageForAuthError(code)).toBe(message);
-    expect(isExpectedAuthError(code)).toBe(true);
+    expect(messageForAuthError({ code })).toBe(message);
+    expect(isExpectedAuthError({ code })).toBe(true);
+  });
+
+  it("says how long to wait after too many tries", () => {
+    expect(messageForAuthError({ waitMinutes: 3 })).toBe("Too many tries. Wait 3 minutes, then try again.");
+    expect(isExpectedAuthError({ waitMinutes: 3 })).toBe(true);
   });
 
   it.each([undefined, "FAILED_TO_CREATE_USER"])("reports %s, which nobody can fix by retyping", (code) => {
-    expect(messageForAuthError(code)).toBe(errors.unknown);
-    expect(isExpectedAuthError(code)).toBe(false);
+    expect(messageForAuthError({ code })).toBe(errors.unknown);
+    expect(isExpectedAuthError({ code })).toBe(false);
   });
 });
 
@@ -204,8 +207,8 @@ describe("in Amharic", () => {
   });
 
   it("explains refusals in Amharic", () => {
-    expect(messageForAuthError("INVALID_EMAIL_OR_PASSWORD", "am")).toBe(am.errors.wrongCredentials);
-    expect(messageForAuthError("INVALID_OTP", "am")).toBe(am.errors.codeWrong);
+    expect(messageForAuthError({ code: "INVALID_EMAIL_OR_PASSWORD" }, "am")).toBe(am.errors.wrongCredentials);
+    expect(messageForAuthError({ code: "INVALID_OTP" }, "am")).toBe(am.errors.codeWrong);
     expect(maskEmail("nobody", "am")).toBe(am.fields.emailFallback);
   });
 });

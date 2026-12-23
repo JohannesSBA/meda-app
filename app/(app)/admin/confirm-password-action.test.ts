@@ -47,6 +47,8 @@ describe("confirmPasswordAction (MED-45)", () => {
     expect(confirmRecentPassword).not.toHaveBeenCalled();
     confirmRecentPassword.mockResolvedValue({ ok: false, code: "INVALID_PASSWORD", status: 400 });
     expect(await confirmPasswordAction(null, form("wrong"))).toEqual({ error: "That's not your current password." });
+    confirmRecentPassword.mockResolvedValue({ ok: false, waitMinutes: 4 });
+    expect(await confirmPasswordAction(null, form("wrong"))).toEqual({ error: "Too many tries. Wait 4 minutes, then try again." });
     expect(refresh).not.toHaveBeenCalled();
     expect(reportError).not.toHaveBeenCalled();
   });
