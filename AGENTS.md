@@ -180,6 +180,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - Never commit `.env*` files or secrets. Document new env vars in `.env.example`. [GUESS]
 - A setting reaches the browser only as a prop a server component passes on purpose (§17); never pass a secret.
 - Server-only modules import `server-only` so they can't be bundled into client code.
+- Every page is sent with the headers in `lib/security-headers.ts` (`docs/adr/0003-browser-protections.md`). A new outside script, frame, font or browser feature is blocked until it is added there; `e2e/security-headers.spec.ts` fails when a main screen asks for something blocked.
 
 ## 13. Dependencies
 
