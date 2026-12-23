@@ -11,6 +11,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  time,
   timestamp,
   uniqueIndex,
   uuid,
@@ -25,6 +26,7 @@ import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { DEAL_PERIODS, ORGANIZATION_ROLES } from "@/lib/organizations/rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
 import { REVIEW_FLAGS } from "@/lib/review/rules";
+import { SERIES_LIMITS, SERIES_REPEATS } from "@/lib/series/rules";
 import { PAYOUT_REVIEW_REASONS, PAYOUT_STATUSES } from "@/lib/payouts/release";
 import { DIRECT_PAYMENT_METHODS } from "@/lib/payments/direct-rules";
 import { PAYMENT_STATUSES, REFUND_METHODS } from "@/lib/payments/rules";
@@ -96,6 +98,10 @@ export const events = pgTable(
      */
     reviewHeldAt: timestamp("review_held_at", { withTimezone: true, mode: "date" }),
     reviewFlags: text("review_flags", { enum: REVIEW_FLAGS }).array().notNull().default(sql`'{}'::text[]`),
+    /** The recurring event it is a date of (MED-53), if any. */
+    seriesId: uuid("series_id").references((): AnyPgColumn => eventSeries.id, { onDelete: "restrict" }),
+    /** The day its series planned it for, in Addis Ababa. It stays when this date is moved, so the series never makes that day twice. */
+    seriesDate: date("series_date", { mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
@@ -107,6 +113,9 @@ export const events = pgTable(
     index("events_organizer_idx").on(table.organizerId, table.startsAt),
     index("events_organization_idx").on(table.organizationId, table.startsAt).where(sql`${table.organizationId} is not null`),
     index("events_review_held_idx").on(table.reviewHeldAt).where(sql`${table.reviewHeldAt} is not null`),
+    uniqueIndex("events_series_date_idx").on(table.seriesId, table.seriesDate),
+    check("events_series_whole", sql`(${table.seriesId} is null) = (${table.seriesDate} is null)`),
+    check("events_series_needs_partner", sql`${table.seriesId} is null or ${table.organizationId} is not null`),
     check("events_visibility_valid", sql`${table.visibility} in ('private', 'link', 'public')`),
     check("events_hidden_needs_partner", sql`${table.visibility} = 'public' or ${table.organizationId} is not null`),
     check("events_payment_valid", sql`${table.payment} in ('online', 'direct')`),
@@ -809,6 +818,63 @@ export const organizations = pgTable(
 );
 
 export type OrganizationRow = typeof organizations.$inferSelect;
+
+/**
+ * A partner's recurring event (MED-53): when it repeats (lib/series/rules.ts) and what each new date
+ * starts out as. Every date is a row in `events`, so bookings, payments and check-in work on it as on any event.
+ */
+export const eventSeries = pgTable(
+  "event_series",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "restrict" }),
+    repeats: text("repeats", { enum: SERIES_REPEATS }).notNull(),
+    /** Weekly only: every this many weeks. */
+    intervalWeeks: integer("interval_weeks"),
+    /** 1 is Monday, 7 is Sunday. A monthly series has one. */
+    weekdays: integer("weekdays").array().notNull(),
+    /** Monthly only: which one of that weekday, 5 being the last. */
+    monthWeek: integer("month_week"),
+    /** Days and the time of day are in Addis Ababa. */
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    /** At most one of these two; with neither, the series goes on until someone ends it. */
+    endsOn: date("ends_on", { mode: "string" }),
+    maxDates: integer("max_dates"),
+    startTime: time("start_time", { precision: 0 }).notNull(),
+    /** The rest is copied to each date, and means what it does on `events`. */
+    title: text("title").notNull(),
+    kind: text("kind").notNull(),
+    venue: text("venue").notNull(),
+    area: text("area").notNull(),
+    latitude: doublePrecision("latitude").notNull(),
+    longitude: doublePrecision("longitude").notNull(),
+    durationMinutes: integer("duration_minutes").notNull(),
+    priceSantim: integer("price_santim").notNull(),
+    capacity: integer("capacity").notNull(),
+    visibility: text("visibility", { enum: EVENT_VISIBILITIES }).notNull(),
+    payment: text("payment", { enum: EVENT_PAYMENTS }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("event_series_organization_idx").on(table.organizationId),
+    check(
+      "event_series_pattern_valid",
+      sql`(case ${table.repeats}
+        when 'weekly' then ${table.intervalWeeks} between 1 and ${sql.raw(String(SERIES_LIMITS.intervalMax))} and ${table.monthWeek} is null
+        when 'monthly' then ${table.monthWeek} between 1 and 5 and ${table.intervalWeeks} is null and cardinality(${table.weekdays}) = 1
+        else false end) is true`,
+    ),
+    check("event_series_weekdays_valid", sql`cardinality(${table.weekdays}) > 0 and ${table.weekdays} <@ array[1, 2, 3, 4, 5, 6, 7]`),
+    check("event_series_one_end", sql`num_nonnulls(${table.endsOn}, ${table.maxDates}) <= 1`),
+    check("event_series_max_dates_positive", sql`${table.maxDates} > 0`),
+    check("event_series_visibility_valid", sql`${table.visibility} in (${oneOf(EVENT_VISIBILITIES)})`),
+    check("event_series_payment_valid", sql`${table.payment} in (${oneOf(EVENT_PAYMENTS)}) and (${table.payment} = 'online' or ${table.priceSantim} > 0)`),
+  ],
+);
+
+export type EventSeriesRow = typeof eventSeries.$inferSelect;
 
 /** Who runs a partner. An account belongs to one partner at most, so its workspace is never ambiguous. */
 export const organizationMembers = pgTable(

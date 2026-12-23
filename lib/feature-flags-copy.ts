@@ -11,6 +11,7 @@ const en = {
     feature_flags_demo: { name: "Feature flag preview", description: "A safe preview for checking frontend visibility and backend enforcement." },
     chapa_payments: { name: "Chapa payments", description: "New payments and payout-account setup. Existing payment settlement and refunds continue when this is off." },
     partner_workspace: { name: "Partner accounts", description: "Adding partners, inviting their owners and accepting those invites. Existing partners and their deals stay as they are when this is off." },
+    recurring_events: { name: "Recurring events", description: "Partners setting up an event that repeats. Dates already made stay when this is off." },
   } satisfies Record<FeatureKey, { name: string; description: string }>,
 };
 const am = {
@@ -24,6 +25,7 @@ const am = {
     feature_flags_demo: { name: "የባህሪ መቆጣጠሪያ ቅድመ እይታ", description: "የገጽ ታይነትና የአገልጋይ ጥበቃን ለመፈተሽ የሚረዳ ቅድመ እይታ።" },
     chapa_payments: { name: "የChapa ክፍያዎች", description: "አዲስ ክፍያዎችና የክፍያ መቀበያ መለያ ማዘጋጀት። ይህ ሲጠፋ ያሉ ክፍያዎችን ማረጋገጥና ገንዘብ መመለስ ይቀጥላሉ።" },
     partner_workspace: { name: "የአጋር መለያዎች", description: "አጋሮችን መጨመር፣ ባለቤቶቻቸውን መጋበዝና ግብዣዎቹን መቀበል። ይህ ሲጠፋ ያሉ አጋሮችና ስምምነቶቻቸው እንዳሉ ይቆያሉ።" },
+    recurring_events: { name: "ተደጋጋሚ ዝግጅቶች", description: "አጋሮች የሚደጋገም ዝግጅት ሲያዘጋጁ። ይህ ሲጠፋ አስቀድመው የተፈጠሩ ቀኖች ይቆያሉ።" },
   },
 };
 export const FEATURE_FLAGS_COPY = defineCopies(en, am);
