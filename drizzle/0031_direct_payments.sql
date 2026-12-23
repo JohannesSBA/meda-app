@@ -2,7 +2,7 @@ CREATE TABLE "direct_payments" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"event_id" uuid NOT NULL,
 	"booking_id" uuid,
-	"amount_santim" integer NOT NULL,
+	"amount_santim" bigint NOT NULL,
 	"method" text NOT NULL,
 	"recorded_by" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

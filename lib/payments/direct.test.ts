@@ -11,6 +11,7 @@ import { createTestDb } from "@/lib/db/test-db";
 import { listAttendees } from "@/lib/events/manage";
 import { listWorkspaceBookings } from "@/lib/organizations/workspace-queries";
 import { listPaymentsWithoutBooking, markPaidDirectly, undoPaidDirectly } from "@/lib/payments/direct";
+import { parseDirectPayment } from "@/lib/payments/direct-rules";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const AFTER = new Date("2026-12-26T12:00:00Z");
@@ -64,6 +65,21 @@ beforeEach(async () => {
   bookingId = booked.bookingId;
 });
 afterAll(() => close());
+
+it("lists and takes payment for a hand booking worth more than 2^31 santim", async () => {
+  await db.update(events).set({ priceSantim: 10_000_000, capacity: 300 }).where(eq(events.id, eventId));
+  const added = await addHandBooking(db, { eventId, actorId: "staff", contact: { name: "Big company", phone: null, email: null, notes: null }, spots: 215, now: NOW });
+  if (!added.ok) throw new Error(added.reason);
+  expect(await isPaid()).toEqual([false, false]);
+  const formData = new FormData();
+  formData.set("method", "bank_transfer");
+  formData.set("amountEtb", "21500000");
+  const payment = parseDirectPayment(formData);
+  if (!payment) throw new Error("not read");
+  const [{ id }] = await db.select({ id: bookings.id }).from(bookings).where(eq(bookings.spots, 215));
+  expect(await mark({ bookingId: id, payment })).toEqual({ ok: true });
+  expect((await isPaid()).sort()).toEqual([false, true]);
+});
 
 it("records what a guest paid, once, and takes it back without losing the record", async () => {
   expect(await isPaid()).toEqual([false]);

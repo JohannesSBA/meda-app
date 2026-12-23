@@ -1,5 +1,5 @@
 {
-  "id": "36125aa3-17cb-480b-872b-64ef0af756af",
+  "id": "396cd09d-1a40-4f53-917e-15fd9e57848a",
   "prevId": "ce5b3537-556e-4f02-8eb4-79030bba10fe",
   "version": "7",
   "dialect": "postgresql",
@@ -401,7 +401,7 @@
         },
         "amount_santim": {
           "name": "amount_santim",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },

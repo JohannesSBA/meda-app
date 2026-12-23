@@ -18,7 +18,7 @@ export const standingPayment = and(eq(directPayments.bookingId, bookings.id), is
 /** Whether the booking is paid for: through Chapa, or in full to the partner. Needs `bookings`, `events` and `directPayments` (by `standingPayment`) in the query. */
 export const bookingPaidSql = sql<boolean>`(
   exists (select 1 from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid')
-  or coalesce(${directPayments.amountSantim} >= ${events.priceSantim} * ${bookings.spots}, false)
+  or coalesce(${directPayments.amountSantim} >= ${events.priceSantim}::bigint * ${bookings.spots}, false)
 )`;
 
 export type RecordedPayment = Pick<DirectPaymentRow, "id" | "amountSantim" | "method">;
