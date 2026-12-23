@@ -16,7 +16,7 @@ import type { ReviewFlag } from "@/lib/review/rules";
 import type { NewEventField, NewEventInput } from "@/lib/events/new-event";
 import { checkHostCanSell } from "@/lib/hosts/check";
 import { getHostCard, getPartnerHostCard } from "@/lib/hosts/card-queries";
-import { getEventDetails, insertEvent } from "@/lib/events/queries";
+import { getEventDetails, insertEvent, listOtherDates } from "@/lib/events/queries";
 import { appUrl } from "@/lib/app-url";
 import { appEmailSender } from "@/lib/email/app-sender";
 import type { EmailMessage } from "@/lib/email/send-email";
@@ -32,6 +32,7 @@ import { contactsFor } from "@/lib/people/queries";
 import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { cancelLaterDates, changeLaterDates, type CancelLaterResult, type ChangeLaterResult, type GuestDates } from "@/lib/series/change";
+import { extendSeries, listRunningSeries } from "@/lib/series/extend";
 import { findSeries, insertSeries, insertSeriesDates, seriesDetails } from "@/lib/series/queries";
 import { seriesDates, type SeriesPattern } from "@/lib/series/rules";
 import { addisAbabaDate } from "@/lib/time";
@@ -250,6 +251,34 @@ export const saveLaterDatesEdit = withErrorReporting(
     );
     return result;
   },
+);
+
+/** Fills every running series 12 weeks ahead (MED-55). One that fails is reported and doesn't stop the others. */
+export const extendRunningSeries = withErrorReporting(
+  { operation: "events.extend_series" },
+  async (now: Date): Promise<{ added: number; waiting: number; failed: number }> => {
+    const db = getDb();
+    const total = { added: 0, waiting: 0, failed: 0 };
+    for (const running of await listRunningSeries(db, now)) {
+      try {
+        const result = await extendSeries(db, { ...running, now });
+        if (!result) continue;
+        total.added += result.eventIds.length;
+        total.waiting += result.waiting;
+        if (result.inReview.length > 0) await alertOwnerOfReview({ eventId: result.eventIds[0], title: result.title, flags: result.inReview });
+      } catch (error) {
+        total.failed += 1;
+        await reportError(error, { operation: "events.extend_one_series", userId: running.ownerId, details: { seriesId: running.seriesId } });
+      }
+    }
+    return total;
+  },
+);
+
+/** The other dates of an event's series that anyone can book, for its page (MED-55): the lists only show the next one. */
+export const loadOtherDates = withErrorReporting(
+  ({ eventId }: { eventId: string; seriesId: string; now: Date }) => ({ operation: "events.other_dates", details: { eventId } }),
+  (request: { eventId: string; seriesId: string; now: Date }) => listOtherDates(getDb(), request),
 );
 
 /** The same event on each of a guest's dates. */

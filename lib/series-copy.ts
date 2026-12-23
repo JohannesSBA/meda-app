@@ -7,7 +7,7 @@ import { WEEKDAYS, type LaterRefusal, type SeriesPattern, type SeriesRepeats, ty
 const en = {
   form: {
     repeats: { label: "Repeats", options: { no: "Doesn't repeat", weekly: "On days of the week", monthly: "Once a month" } satisfies Record<"no" | SeriesRepeats, string> },
-    hint: "The first date is the first day that fits, from the date above. Meda adds every date in the next 12 weeks.",
+    hint: "The first date is the first day that fits, from the date above. Meda keeps the next 12 weeks filled.",
     intervalWeeks: { label: "How often", option: (weeks: number) => (weeks === 1 ? "Every week" : `Every ${weeks} weeks`) },
     weekdays: "On these days",
     monthWeek: "Which week",
@@ -30,6 +30,8 @@ const en = {
   until: (pattern: string, day: string) => `${pattern}, until ${day}`,
   times: (pattern: string, dates: number) => `${pattern}, ${dates} dates`,
   mark: "Repeats",
+  /** On an event's public page (MED-55). */
+  otherDates: "Other dates",
   event: {
     title: "Recurring event",
     leftOver: "This date no longer follows its series. It stayed because someone booked it or you changed it on its own, so move or cancel it by itself.",
@@ -65,7 +67,7 @@ const en = {
 export const SERIES_COPY = defineCopies(en, {
   form: {
     repeats: { label: "ይደጋገማል", options: { no: "አይደጋገምም", weekly: "በሳምንቱ ቀናት", monthly: "በወር አንድ ጊዜ" } },
-    hint: "የመጀመሪያው ቀን ከላይ ካለው ቀን ጀምሮ የሚስማማው የመጀመሪያ ቀን ነው። Meda በሚቀጥሉት 12 ሳምንታት ያሉትን ቀኖች ሁሉ ይጨምራል።",
+    hint: "የመጀመሪያው ቀን ከላይ ካለው ቀን ጀምሮ የሚስማማው የመጀመሪያ ቀን ነው። Meda የሚቀጥሉትን 12 ሳምንታት ቀኖች ሁልጊዜ ይሞላል።",
     intervalWeeks: { label: "በየስንት ጊዜው", option: (weeks) => (weeks === 1 ? "በየሳምንቱ" : `በየ${weeks} ሳምንቱ`) },
     weekdays: "በእነዚህ ቀናት",
     monthWeek: "የትኛው ሳምንት",
@@ -87,6 +89,7 @@ export const SERIES_COPY = defineCopies(en, {
   until: (pattern, day) => `${pattern}፣ እስከ ${day}`,
   times: (pattern, dates) => `${pattern}፣ ${dates} ቀኖች`,
   mark: "ይደጋገማል",
+  otherDates: "ሌሎች ቀኖች",
   event: {
     title: "ተደጋጋሚ ዝግጅት",
     leftOver: "ይህ ቀን ከእንግዲህ ተከታታዩን አይከተልም። የቀረው ሰው ስለያዘው ወይም ለብቻው ስለቀየሩት ነው፤ ስለዚህ ለብቻው ያዛውሩት ወይም ይሰርዙት።",

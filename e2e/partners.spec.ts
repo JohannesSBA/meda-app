@@ -424,4 +424,44 @@ test.describe("partners", () => {
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
     await db.delete(schema.users).where(inArray(schema.users.id, [ownerId, guestId]));
   });
+
+  test("a public series shows once in search, and its page links to the other dates (MED-55)", async ({ browser }) => {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, ownerId);
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const details = { organizationId, title: `Weeknight ${tag}`, kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.9935, longitude: 38.7861, durationMinutes: 90, priceSantim: 0, capacity: 10, visibility: "public", payment: "online" } as const;
+    const [{ id: seriesId }] = await db
+      .insert(schema.eventSeries)
+      .values({ ...details, repeats: "weekly", intervalWeeks: 1, weekdays: [2], startsOn: "2099-12-01", maxDates: 3, startTime: "18:00" })
+      .returning({ id: schema.eventSeries.id });
+    const days = ["2099-12-01", "2099-12-08", "2099-12-15"];
+    const rows = await db
+      .insert(schema.events)
+      .values(days.map((day) => ({ ...details, organizerId: ownerId, seriesId, seriesDate: day, startsAt: new Date(`${day}T15:00:00Z`) })))
+      .returning({ id: schema.events.id });
+
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(`/events?q=${encodeURIComponent(`Weeknight ${tag}`)}`);
+    const cards = page.getByRole("link", { name: new RegExp(`Weeknight ${tag}`) });
+    await expect(cards).toHaveCount(1);
+    await cards.click();
+    await expect(page).toHaveURL(new RegExp(`/events/${rows[0].id}$`));
+    const others = page.getByRole("region", { name: "Other dates" });
+    await expect(others.getByRole("link")).toHaveCount(2);
+    await others.getByRole("link").first().click();
+    await expect(page).toHaveURL(new RegExp(`/events/${rows[1].id}$`));
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.eventSeries).where(eq(schema.eventSeries.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+  });
 });
