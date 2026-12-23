@@ -91,7 +91,7 @@ export const PRIVACY: LegalDocument = {
             "The details a partner adds about a guest by hand are seen only by that partner's owner and staff. Other partners, hosts and guests never see them.",
             "Group members see the group's other members.",
             "When you report an event, only Meda's admins see that it was you. The host is told sales are paused, never who reported.",
-            "Meda's admins can see account and payment records to help with support, refunds and safety. Every admin action is recorded with who did it, to whom, when and why. Feature flag changes record the feature, previous and new state, time and administrator; deleting an administrator account removes its identity from that flag history. If an admin bans an account, Meda keeps the reason, who banned it and when, until the ban is lifted or the account is deleted. When an account is deleted, the admin record keeps the account's id but drops its name.",
+            "Meda's admins can see account and payment records to help with support, refunds and safety. Every admin action is recorded with who did it, to whom, when and why. Feature flag changes record the feature, previous and new state, time and administrator; deleting an administrator account removes its identity from that flag history. If an admin bans an account, Meda keeps the reason, who banned it and when, until the ban is lifted or the account is deleted. If a banned person deletes their account, the events they hosted keep a mark with the date, and nothing else about the ban, so they stay hidden. When an account is deleted, the admin record keeps the account's id but drops its name.",
           ],
         },
       ],
