@@ -12,6 +12,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
@@ -24,6 +25,7 @@ import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { DEAL_PERIODS, ORGANIZATION_ROLES } from "@/lib/organizations/rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
+import { SECURITY_EVENTS, type AnyLimit } from "@/lib/security-log/rules";
 import { REVIEW_FLAGS } from "@/lib/review/rules";
 import { PAYOUT_REVIEW_REASONS, PAYOUT_STATUSES } from "@/lib/payouts/release";
 import { DIRECT_PAYMENT_METHODS } from "@/lib/payments/direct-rules";
@@ -684,6 +686,32 @@ export const limitCounts = pgTable(
     resetsAt: timestamp("resets_at", { withTimezone: true, mode: "date" }).notNull(),
   },
   (table) => [check("limit_counts_positive", sql`${table.tries} > 0`), index("limit_counts_resets_idx").on(table.resetsAt)],
+);
+
+/**
+ * Refused tries and changes that matter for an account's safety (MED-47, lib/security-log), kept 90
+ * days. One row per hour, kind, limit and account. It never holds an email or a network address.
+ */
+export const securityEvents = pgTable(
+  "security_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind", { enum: SECURITY_EVENTS }).notNull(),
+    /** Which limit refused, for the kinds about one (lib/limits/rules.ts). */
+    limit: text("limit_name").$type<AnyLimit>(),
+    /** The account it is about, when Meda knows one. */
+    userId: text("user_id").references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
+    /** The start of the hour it happened in. */
+    hour: timestamp("hour", { withTimezone: true, mode: "date" }).notNull(),
+    times: integer("times").notNull().default(1),
+  },
+  (table) => [
+    // Without an account or limit it is still one row an hour, so nulls count as equal.
+    unique("security_events_once_an_hour").on(table.kind, table.limit, table.userId, table.hour).nullsNotDistinct(),
+    index("security_events_hour_idx").on(table.hour),
+    index("security_events_user_idx").on(table.userId),
+    check("security_events_limit_known", sql`(${table.limit} is not null) = (${table.kind} in ('refused', 'alerted'))`),
+  ],
 );
 
 /**

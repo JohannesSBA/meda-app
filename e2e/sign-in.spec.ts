@@ -281,3 +281,21 @@ test("a partner's owner is asked for the second step and can say not now (MED-44
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(ask).toHaveCount(0);
 });
+
+test("a guessing attack is counted for admins without the email it was aimed at (MED-47)", async ({ context, page }) => {
+  const person = await addAccount();
+  const { securityEvents } = database.schema;
+  const refusals = () => database.db.select().from(securityEvents).where(eq(securityEvents.userId, person.id));
+  await page.goto("/auth/sign-in");
+  for (let tries = 0; tries < 12; tries += 1) {
+    await signIn(page, person.email, `guess-number-${tries}`);
+    await expect(alert(page)).toHaveText(tries < 10 ? "That email and password don't match. Try again." : /Too many tries/);
+  }
+  await expect.poll(async () => (await refusals())[0]).toMatchObject({ kind: "refused", limit: "signIn", times: 2 });
+
+  await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
+  await page.goto("/admin");
+  await page.getByRole("navigation", { name: "Admin pages" }).getByRole("link", { name: "Security" }).click();
+  await expect(page.getByRole("region", { name: "Refused tries" }).getByRole("listitem").filter({ hasText: "Signing in" }).first()).toContainText("Busiest hour");
+  await expect(page.getByRole("main")).not.toContainText(person.email);
+});

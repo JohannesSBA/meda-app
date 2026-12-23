@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { eq, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { hashPassword, symmetricEncrypt } from "better-auth/crypto";
 import { codeIdentifier } from "@/lib/auth/codes";
-import { accountBans, accounts, hostLimits, hostPayoutAccounts, limitCounts, sessions, twoFactors, userProfiles, users, verifications } from "@/lib/db/schema";
+import { accountBans, accounts, hostLimits, hostPayoutAccounts, limitCounts, securityEvents, sessions, twoFactors, userProfiles, users, verifications } from "@/lib/db/schema";
 import { daysFrom, isSeededPerson, minutesFrom, personId, type SeedArea } from "@/lib/db/seeds/shared";
 import { HOST_TERMS_VERSION } from "@/lib/hosts/terms";
+import { hourOf, SECURITY_EVENTS } from "@/lib/security-log/rules";
 
 /** Everyone in the test data. None of them is real; example.com never delivers mail. */
 export const PEOPLE = {
@@ -39,6 +40,8 @@ const TEST_SECOND_STEP_SECRET = "meda-local-test-data-second-step";
 export const TEST_BACKUP_CODES = ["admin-local", "local-admin"];
 
 const SEEDED_COUNT = "seed-limit-count";
+/** Records about nobody, so deleting the people doesn't take them along. */
+const SEEDED_ATTACK = { refused: "5eed0000-0000-4000-8000-0000000000a1", alerted: "5eed0000-0000-4000-8000-0000000000a2" };
 
 const HOSTS: readonly PersonKey[] = ["selam", "hanna", "robel"];
 
@@ -49,6 +52,7 @@ export const people: SeedArea = {
     await db.delete(hostLimits).where(isSeededPerson(hostLimits.userId));
     await db.delete(hostPayoutAccounts).where(isSeededPerson(hostPayoutAccounts.userId));
     await db.delete(limitCounts).where(eq(limitCounts.key, SEEDED_COUNT));
+    await db.delete(securityEvents).where(inArray(securityEvents.id, Object.values(SEEDED_ATTACK)));
     await db.delete(verifications).where(like(verifications.identifier, "%@example.com"));
     // Takes their passwords and sessions with it.
     await db.delete(users).where(isSeededPerson(users.id));
@@ -81,6 +85,17 @@ export const people: SeedArea = {
 
     // Someone tried a few times. Real keys are hashes, so this one never limits anybody.
     await db.insert(limitCounts).values({ key: SEEDED_COUNT, tries: 3, resetsAt: minutesFrom(now, 15) });
+
+    // Last week's security records: people who tried too often, an attack Meda emailed about, and one of every change.
+    const hoursAgo = (hours: number) => hourOf(minutesFrom(now, -60 * hours));
+    await db.insert(securityEvents).values([
+      { id: SEEDED_ATTACK.refused, kind: "refused", limit: "signIn", hour: hoursAgo(30), times: 62 },
+      { id: SEEDED_ATTACK.alerted, kind: "alerted", limit: "signIn", hour: hoursAgo(30) },
+      { kind: "refused", limit: "signIn", userId: PEOPLE.selam.id, hour: hoursAgo(30), times: 4 },
+      { kind: "refused", limit: "book", userId: PEOPLE.yonas.id, hour: hoursAgo(3), times: 2 },
+      ...SECURITY_EVENTS.filter((kind) => kind !== "refused" && kind !== "alerted").map((kind, index) => ({ kind, userId: PEOPLE.tigist.id, hour: hoursAgo(5 + index) })),
+      // Someone trying out the app may have records for the same hour.
+    ]).onConflictDoNothing();
 
     await db.insert(userProfiles).values(HOSTS.map((key) => ({ userId: PEOPLE[key].id, hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: daysFrom(now, -PEOPLE[key].daysOnMeda) })));
 

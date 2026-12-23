@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { resetSecondStep, setAdmin } from "@/lib/admin/grant";
 import { hasAdminAccess } from "@/lib/admin/queries";
 import type { Database } from "@/lib/db/client";
-import { sessions, twoFactors, users } from "@/lib/db/schema";
+import { securityEvents, sessions, twoFactors, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 
 let db: Database;
@@ -56,6 +56,7 @@ describe("admin rights", () => {
     expect(await resetSecondStep(db, { email: " Hana@Example.com ", now: NOW })).toEqual({ ok: true });
     expect([await isAdmin("hana"), await isAdminAccount("hana")]).toEqual([false, true]);
     expect(await db.select().from(twoFactors)).toEqual([]);
+    expect(await db.select({ kind: securityEvents.kind, userId: securityEvents.userId }).from(securityEvents)).toEqual([{ kind: "second-step-reset", userId: "hana" }]);
     expect((await db.select().from(sessions)).map(({ id }) => id)).toEqual(["other"]);
   });
 

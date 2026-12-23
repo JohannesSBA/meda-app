@@ -2,6 +2,8 @@ import { PUBLIC_LIMITS, type LimitAnswer, type PublicLimitName } from "@/lib/lim
 
 const MINUTE = 60_000;
 
+type PublicLimitAnswer = Extract<LimitAnswer, { ok: true }> | (Extract<LimitAnswer, { ok: false }> & { isFirst: boolean });
+
 /**
  * Counts requests per network address in this process's memory (MED-41). A page view is too common
  * for a database write each. This works because Meda runs as one copy of the app: with two, each
@@ -14,14 +16,14 @@ export class AddressCounts {
   /** `maxAddresses` caps the memory an attack from many addresses can take up. */
   constructor(private readonly maxAddresses = 20_000) {}
 
-  /** Counts one request from `address` and says whether it may go ahead. */
-  count(limit: PublicLimitName, address: string, now: number): LimitAnswer {
+  /** Counts one request from `address` and says whether it may go ahead. `isFirst` marks an address's first refusal in its minute. */
+  count(limit: PublicLimitName, address: string, now: number): PublicLimitAnswer {
     const key = `${limit}:${networkOf(address)}`;
     const current = this.counts.get(key);
     if (current && current.resetsAt > now) {
       current.requests += 1;
       if (current.requests <= PUBLIC_LIMITS[limit]) return { ok: true };
-      return { ok: false, waitMinutes: Math.max(1, Math.ceil((current.resetsAt - now) / MINUTE)) };
+      return { ok: false, isFirst: current.requests === PUBLIC_LIMITS[limit] + 1, waitMinutes: Math.max(1, Math.ceil((current.resetsAt - now) / MINUTE)) };
     }
     // Deleted first, so the map stays ordered by when each window began: the first one is the oldest.
     this.counts.delete(key);

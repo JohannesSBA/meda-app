@@ -175,6 +175,10 @@ at `/admin/payouts` when few tickets were scanned. To try it locally, finish an 
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/decide-payouts
 ```
 
+Security records (MED-47) are deleted after 90 days by `/api/cron/delete-old-security-log`, which
+`.github/workflows/delete-old-security-log.yml` calls daily. Admins see the last 7 days at `/admin/security`, and
+`ERROR_ALERT_EMAIL_TO` gets an email when one limit refuses many tries within an hour (`lib/security-log/rules.ts`).
+
 ## 10. Tests
 
 ```bash

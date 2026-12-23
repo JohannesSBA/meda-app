@@ -9,7 +9,8 @@ describe("AddressCounts", () => {
   it("starts afresh after a minute", () => {
     const counts = new AddressCounts();
     for (let index = 0; index < PUBLIC_LIMITS.mapArea; index += 1) counts.count("mapArea", "10.0.0.1", NOW);
-    expect(counts.count("mapArea", "10.0.0.1", NOW + 59_000)).toEqual({ ok: false, waitMinutes: 1 });
+    expect(counts.count("mapArea", "10.0.0.1", NOW + 59_000)).toEqual({ ok: false, isFirst: true, waitMinutes: 1 });
+    expect(counts.count("mapArea", "10.0.0.1", NOW + 59_000)).toMatchObject({ ok: false, isFirst: false });
     expect(counts.count("mapArea", "10.0.0.1", NOW + 60_000)).toEqual({ ok: true });
   });
 

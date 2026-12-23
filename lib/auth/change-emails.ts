@@ -6,6 +6,7 @@ import type { EmailMessage } from "@/lib/email/send-email";
 import { reportError } from "@/lib/errors";
 import { BANK_CHANGE_HOLD_HOURS } from "@/lib/payouts/release";
 import { legalPath } from "@/lib/routes";
+import { recordAccountEvent } from "@/lib/security-log/service";
 
 /** What changed on someone's account that they must hear about, in case it wasn't them (MED-45). */
 export type AccountChange = "password" | "bank-added" | "bank-replaced" | "second-step-on" | "second-step-off";
@@ -57,8 +58,9 @@ export function accountChangeEmail({ to, change, resetLink, contactLink }: { to:
   };
 }
 
-/** Emails the person about a change that is already saved. A failure is reported, never shown: the change stands. */
+/** Records a change that is already saved (MED-47) and emails the person about it. A failure is reported, never shown: the change stands. */
 export async function tellAboutAccountChange(user: { id?: string; email: string }, change: AccountChange): Promise<void> {
+  recordAccountEvent(change, user.id ? { userId: user.id } : { email: user.email });
   const send = appEmailSender();
   if (!send) return;
   try {

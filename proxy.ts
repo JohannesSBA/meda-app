@@ -11,6 +11,7 @@ import { clientAddress } from "@/lib/limits/address";
 import { tooManyTriesPage, tooManyTriesResponse } from "@/lib/limits/answer";
 import { AddressCounts, publicLimitFor } from "@/lib/limits/public";
 import type { PublicLimitName } from "@/lib/limits/rules";
+import { recordRefusal } from "@/lib/security-log/service";
 
 const RETURN_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -49,8 +50,11 @@ const publicRequests = new AddressCounts();
 /** Lets a public request through, or answers 429 when its address asked for too much. */
 function limitPublicRequest(request: NextRequest, limit: PublicLimitName): Response {
   const isPrefetch = limit === "browse" && request.headers.has("next-router-prefetch");
-  const answer = publicRequests.count(isPrefetch ? "prefetch" : limit, clientAddress(request.headers), Date.now());
+  const counted = isPrefetch ? "prefetch" : limit;
+  const answer = publicRequests.count(counted, clientAddress(request.headers), Date.now());
   if (answer.ok) return NextResponse.next();
+  // Once a minute for each address, so an attack can't fill the database with its refusals.
+  if (answer.isFirst) recordRefusal(counted);
   const chosen = request.cookies.get(LOCALE_COOKIE)?.value;
   const locale = isLocale(chosen) ? chosen : localeFromAcceptLanguage(request.headers.get("accept-language"));
   const respond = request.nextUrl.pathname.startsWith("/api/") ? tooManyTriesResponse : tooManyTriesPage;
