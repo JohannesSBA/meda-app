@@ -12,24 +12,25 @@ export function parseView(value: string | string[] | undefined): WorkspaceView {
 }
 
 /** A list's address, leaving out what is already the default. */
-export function listHref(path: string, { view = "upcoming", page = 1, day, q }: { view?: WorkspaceView; page?: number; day?: string; q?: string }): string {
+export function listHref(path: string, { view = "upcoming", page = 1, day, q, seriesId }: { view?: WorkspaceView; page?: number; day?: string; q?: string; seriesId?: string }): string {
   const params = new URLSearchParams();
   if (view === "past") params.set("view", view);
   if (day) params.set("day", day);
   if (q) params.set("q", q);
+  if (seriesId) params.set("series", seriesId);
   if (page > 1) params.set("page", String(page));
   return params.size > 0 ? `${path}?${params}` : path;
 }
 
 /** Switches a list between upcoming and past events. */
-export function ViewLinks({ path, current, locale }: { path: string; current: WorkspaceView; locale: Locale }) {
+export function ViewLinks({ path, current, seriesId, locale }: { path: string; current: WorkspaceView; seriesId?: string; locale: Locale }) {
   const copy = PARTNER_WORKSPACE_COPY[locale].views;
   return (
     <nav aria-label={copy.label} className="flex flex-wrap gap-1 justify-self-start rounded-lg bg-ink/6 p-1">
       {(["upcoming", "past"] as const).map((view) => (
         <Link
           key={view}
-          href={listHref(path, { view })}
+          href={listHref(path, { view, seriesId })}
           aria-current={view === current ? "page" : undefined}
           className={`flex min-h-11 items-center rounded-md px-4 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${view === current ? "bg-paper shadow-sm shadow-ink/10" : "text-muted hover:text-ink"}`}
         >
