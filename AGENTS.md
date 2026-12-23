@@ -17,6 +17,7 @@ Items marked **[GUESS]** are proposals that have not been confirmed yet.
 | Install | `npm ci` |
 | Dev server | `npm run dev` |
 | Lint | `npm run lint` |
+| Check nothing names a host Meda has left | `npm run check:old-hosts` |
 | Build (also type-checks) | `npm run build` (runs `scripts/build.ts`: `next build`, then emails whether it passed) |
 | Unit and integration tests | `npm test` (Vitest; `npm run test:watch` while working) |
 | End-to-end tests | `npm run db:up`, then `npm run build && npm run test:e2e` (Playwright, runs against the production build and its own `meda_e2e` database, see `e2e/database.ts`) |
@@ -105,7 +106,7 @@ public/         static assets
   - `queries.ts`: data access. Takes `db: Database` (or a transaction `tx`) as its first argument and returns domain values. Tested against PGlite (`createTestDb()`).
   - `service.ts`: only for multi-step use cases (a transaction, several queries, emails, payments, notifications). Calls `getDb()`, opens transactions, reports errors. Pages and actions call it instead of ordering the steps themselves.
   - A rule that must also run in SQL keeps one TypeScript version in `rules.ts` and one SQL twin in `queries.ts`, with a test that they agree (example: `hasFinished` / `finishedSql`).
-- **Transactions**: every `Database` supports `db.transaction(async (tx) => …)` (Neon over its WebSocket pool, local Postgres, PGlite). Pass `tx` into query functions; only services open transactions.
+- **Transactions**: every `Database` supports `db.transaction(async (tx) => …)` (Postgres and the tests' PGlite). Pass `tx` into query functions; only services open transactions.
 - **Public vs signed-in screens**: in-app screens live in `app/(app)/` and share its header. `proxy.ts` alone decides which need an account (`SIGNED_IN_ROUTES` vs `PUBLIC_ROUTES` in `lib/routes.ts`; `proxy.test.ts` keeps them in step). Pages that need an account also check the session themselves and `redirect(SIGN_IN_PATH)`, because a session can expire after the proxy ran.
 
 ## 5. TypeScript
@@ -315,7 +316,7 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - Tests: assert the toast (by role and text) instead of an inline paragraph.
 
 **Pictures**
-- Event and group galleries (issue #78): up to `GALLERY_MAX` pictures each, one cover (`gallery_pictures`, unique cover per owner). The browser resizes before upload; the server sniffs the real type (`lib/pictures/rules.ts`). Files go through `PictureStore` (`lib/pictures/store.ts`): Neon object storage (public-read bucket, `PICTURE_*` env names, never the generic `AWS_*` ones) or, locally and in e2e, Postgres (`PICTURE_STORAGE=database`).
+- Event and group galleries (issue #78): up to `GALLERY_MAX` pictures each, one cover (`gallery_pictures`, unique cover per owner). The browser resizes before upload; the server sniffs the real type (`lib/pictures/rules.ts`). Files go through `PictureStore` (`lib/pictures/store.ts`): an S3-compatible bucket (public-read, `PICTURE_*` env names, never the generic `AWS_*` ones) or, locally and in e2e, Postgres (`PICTURE_STORAGE=database`).
 - Removing a picture, or deleting its event or group, leaves the row with no owner (`on delete set null`); `sweepOrphanPictures` deletes the file, then the row (hourly via `.github/workflows/sweep-pictures.yml`). Never cascade-delete these rows: the storage key would be lost.
 
 **Home page graphics**
