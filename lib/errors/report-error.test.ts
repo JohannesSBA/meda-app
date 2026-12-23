@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { readAlertConfig } from "@/lib/errors/alert-config";
 import { createLogger, type LogEntry } from "@/lib/errors/logger";
@@ -66,6 +67,13 @@ describe("createErrorReporter", () => {
     expect(email.text).toContain('"password": "[redacted]"');
     expect(email.text).not.toContain("correct-horse");
     expect(email.text).toMatch(/Stack:\nError: session store unavailable/);
+  });
+
+  it("keeps the values of a failed query out of the log and the email", async () => {
+    const { report, logs, emails } = setup();
+    await report(new DrizzleQueryError("select * from guests where name ilike $1", ["%Tirunesh%"], new Error("timeout")), { operation: "organizations.guests" });
+    expect(JSON.stringify([logs, emails])).not.toContain("Tirunesh");
+    expect(emails[0].text).toContain("select * from guests where name ilike $1");
   });
 
   it("emails the same error once per throttle window but logs every occurrence", async () => {

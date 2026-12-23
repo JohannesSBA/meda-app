@@ -63,6 +63,10 @@ describe("redactUrl", () => {
     );
   });
 
+  it("redacts what someone searched for", () => {
+    expect(redactUrl("/partner/guests?q=Tirunesh&page=2")).toBe("/partner/guests?q=%5Bredacted%5D&page=2");
+  });
+
   it("redacts every copy of a repeated parameter and drops the fragment", () => {
     expect(redactUrl("/reset?password=a&password=b#otp=1")).toBe("/reset?password=%5Bredacted%5D");
   });
