@@ -8,6 +8,9 @@ Set up first with [local-setup.md](local-setup.md). Use at least **three account
 stranger), two browsers (or one normal and one private window) so two people can act at once, and a phone
 (or Chrome's device toolbar at 390px).
 
+`e2e/sign-up.spec.ts`, `e2e/partners.spec.ts` and `e2e/partner-invites.spec.ts` run sign-up, password reset and the
+partner invites on every pull request, emails included. By hand, look at what they can't: how the emails and screens read.
+
 Legend: **Expect** is what should happen. Anything else is a bug.
 
 ## 0. Before you start
@@ -21,7 +24,7 @@ Legend: **Expect** is what should happen. Anything else is a bug.
 | # | Try | Expect |
 |---|---|---|
 | 1.1 | Sign up with a new email | A 6-digit code arrives in Mailpit (a real inbox in production). Entering it lands on the dashboard. |
-| 1.2 | Wrong code 5 times, then an expired code | A clear error each time, no crash, no sign-in. |
+| 1.2 | Wrong code 3 times, then the right one; then a code older than 5 minutes | A clear error each time, no crash, no sign-in. "Send a new code" brings one that works. |
 | 1.3 | Sign up with an email that already has an account | "There's already an account with that email", no second account and no email. |
 | 1.4 | Sign in with a wrong password | Generic error. The password never appears in the page, URL or Mailpit alerts. |
 | 1.5 | Forgot password → code → new password | Old sessions are signed out; the new password works; the old one doesn't. |
@@ -29,7 +32,7 @@ Legend: **Expect** is what should happen. Anything else is a bug.
 | 1.7 | Same, but go to "Create an account" first and sign up with a code | You still land on `/my-events?page=2`. |
 | 1.8 | Edit the URL to `/auth/sign-in?next=https://evil.example` and sign in | You land on the dashboard. Also try `next=//evil.example`, `next=/\evil.example`, `next=javascript:alert(1)`. Never leave the site. |
 | 1.9 | Signed in, open `/auth/sign-in` | Straight to the dashboard. |
-| 1.10 | Log out, press Back | No signed-in page shows real data. |
+| 1.10 | Log out, press Back | No signed-in page shows real data. Signing in again lands on the dashboard. |
 | 1.11 | Delete your account in Settings | Asks for the password. Afterwards you can't sign in, your bookings and memberships are gone, and payments stay but without your name or email. |
 
 ## 2. Profile and settings
@@ -163,7 +166,10 @@ Turn on "Partner accounts" at `/admin/feature-flags` first.
 - [ ] Add a partner with a fee and an owner's email. The email arrives with a link, and the partner shows "Not paid yet".
 - [ ] Adding a partner with an email that already has a Meda account is refused.
 - [ ] Open the link signed out: it names the pitch and the invited address. Create the account, enter the code, and you come back to accept.
+- [ ] Create the account but don't enter the code, then open the link again: it still asks you to create an account or sign in, and signing in asks for the code.
 - [ ] Open the link while signed in as someone else: it says the invite is for another address.
+- [ ] A link older than 14 days says the invite has expired, also if it ran out while the page was open.
+- [ ] An account made before the invite can't accept it.
 - [ ] After accepting, the admin page shows the owner, and the link no longer works for anyone else.
 - [ ] "Mark paid" moves the date one month or year. A date in the past shows "Overdue" and puts the partner at the top of the list.
 - [ ] Pause and resume show on the list, and every change is in the log at `/admin`.

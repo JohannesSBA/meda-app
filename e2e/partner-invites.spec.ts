@@ -58,7 +58,7 @@ test.describe("partner invites", () => {
       await signInAs(ownerContext, owner);
       const ownerPage = await ownerContext.newPage();
       await ownerPage.goto("/partner/settings");
-      await ownerPage.getByLabel("Email", { exact: true }).fill(email);
+      await ownerPage.getByLabel("Staff member's email").fill(email);
       await ownerPage.getByRole("button", { name: "Send invite" }).click();
       await expect(ownerPage.getByText(`Invite sent to ${email}.`)).toBeVisible();
 
@@ -87,7 +87,7 @@ test.describe("partner invites", () => {
       await expect(staff).toHaveURL(/\/partner$/);
       await expect(staff.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
       await ownerPage.reload();
-      await expect(ownerPage.getByText("Dawit Staff")).toBeVisible();
+      await expect(ownerPage.getByRole("button", { name: "Remove Dawit Staff", includeHidden: true })).toHaveCount(1);
 
       // The link is spent.
       const visitor = await browser.newContext();
