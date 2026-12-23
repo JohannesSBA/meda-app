@@ -7,20 +7,25 @@ import type { EventVisibility } from "@/lib/events/visibility";
 import type { SeriesPattern } from "@/lib/series/rules";
 import { addisAbabaTime, addisAbabaToUtc } from "@/lib/time";
 
+/** When the series' event on `date` starts. */
+export function seriesStart({ startTime }: Pick<EventSeriesRow, "startTime">, date: string): Date {
+  const startsAt = addisAbabaToUtc(date, startTime.slice(0, 5));
+  if (!startsAt) throw new RangeError(`Expected a day and time, got ${date} ${startTime}`);
+  return startsAt;
+}
+
 /** One date of a series as a new event. `organizerId` is the partner's owner today, who is paid for it. */
 export function seriesEvent(series: EventSeriesRow, date: string, organizerId: string): NewEventRow {
-  const { organizationId, title, kind, venue, area, latitude, longitude, durationMinutes, priceSantim, capacity, visibility, payment } = series;
-  const startsAt = addisAbabaToUtc(date, series.startTime.slice(0, 5));
-  if (!startsAt) throw new RangeError(`Expected a day and time, got ${date} ${series.startTime}`);
-  return { organizationId, title, kind, venue, area, latitude, longitude, durationMinutes, priceSantim, capacity, visibility, payment, startsAt, organizerId, seriesId: series.id, seriesDate: date };
+  const { organizationId, title, kind, venue, area, latitude, longitude, durationMinutes, priceSantim, capacity, visibility, payment, spaceId } = series;
+  return { organizationId, title, kind, venue, area, latitude, longitude, durationMinutes, priceSantim, capacity, visibility, payment, spaceId, startsAt: seriesStart(series, date), organizerId, seriesId: series.id, seriesDate: date };
 }
 
 /** What each new date of a series starts out as. */
 export type SeriesDetails = Omit<EventSeriesRow, "id" | "organizationId" | "createdAt" | keyof SeriesPattern>;
 
 /** The series' own details from the form: the time of day of `input`, and no date. */
-export function seriesDetails({ startsAt, payment = "online", ...details }: NewEventInput, visibility: EventVisibility): SeriesDetails {
-  return { ...details, payment, visibility, startTime: addisAbabaTime(startsAt) };
+export function seriesDetails({ startsAt, payment = "online", spaceId = null, ...details }: NewEventInput, visibility: EventVisibility): SeriesDetails {
+  return { ...details, payment, spaceId, visibility, startTime: addisAbabaTime(startsAt) };
 }
 
 export async function insertSeries(tx: Database, series: SeriesDetails & SeriesPattern & { organizationId: string }): Promise<EventSeriesRow> {

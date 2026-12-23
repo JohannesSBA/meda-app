@@ -178,6 +178,7 @@ Turn on "Partner accounts" at `/admin/feature-flags` first.
 As the partner's owner and staff:
 
 - [ ] After accepting, you land on the calendar. `/dashboard`, `/events`, `/my-events`, `/settings` and the home page all lead back to `/partner`.
+- [ ] The calendar switches between month and week. On a computer the week is a grid of hours with events that overlap side by side; on a phone it lists each day, free ones too. Every day also shows its Ethiopian date.
 - [ ] A regular account gets a "not found" page at `/partner` and everything under it.
 - [ ] Add a public event as staff. It shows on the calendar for the owner too, and its public page names the partner as the host.
 - [ ] A new event starts as "Private". Open its public address (`/events/<id>`) signed out and as another account: "not found". It isn't in search or on the map.
@@ -188,6 +189,11 @@ As the partner's owner and staff:
 - [ ] Staff can change, cancel, message about and check in for an event the owner added. They don't see the deal, "Getting paid" or earnings.
 - [ ] Remove a staff member while they have the workspace open: their next click gives "not found".
 - [ ] More than three events on a day show "more", which opens that day's list.
+- [ ] On Events, search by part of a name and by a venue, then add filters: dates, type, recurring event, status. Pages, "Past" and the download keep them, and "Clear search and filters" drops them. With a date, past and upcoming events show together.
+- [ ] Past events say how many guests arrived, and to the owner how much was collected: online payments plus what the team recorded, without refunded or undone ones. Staff don't see amounts, in the list or the download.
+- [ ] "Download as a spreadsheet" opens in Excel or Google Sheets with Amharic readable and every matching event, not only the page. An event named `=1+1` shows as that text, not 2. It still works while the partner is paused.
+- [ ] Write notes on an event. The other person in the partner sees them with your name, and they show in the event list. Open the event in two tabs and save in both: the second is refused, shows the first one's words and keeps yours. Guests never see notes.
+- [ ] "Duplicate" on an event opens the form filled in without a date. The new event has no bookings, pictures or notes, and the old one is unchanged. While paused the button is gone.
 - [ ] Pause the partner as an admin: a banner shows, "Add event" is gone, a guest can't book, and guests already booked can still be checked in.
 - [ ] On an event, open "Add a booking" and book a guest with a name, a phone number like 0911 23 45 67 and 2 spots. They show under "Who's coming", on Bookings, Guests and the check-in list, and the calendar count goes up.
 - [ ] Asking for more spots than are left is refused and keeps what you typed. "Change" sets the spots or cancels; a guest who is checked in can't be cancelled.
@@ -203,6 +209,10 @@ As the partner's owner and staff:
 - [ ] Open a guest: every event they booked is there, cancelled ones too, with what they paid. Nobody is a no-show at an event where the team checked nobody in.
 - [ ] Change a hand-added guest's details. Another guest's phone number is refused. A guest with a Meda account has no "Change details".
 - [ ] "Erase their details" asks first. After it the guest reads "Details erased" on Guests and "Guest without a name" on the event, their bookings and payments still count, and booking the same phone number again makes a new guest.
+- [ ] In Settings, the owner adds two pitches, renames one, and can't use a name twice. Staff don't see the list. A pitch with an upcoming event can't be retired; once it's free it can, and "Use again" brings it back.
+- [ ] Put an event on a pitch, then try a second one there at an overlapping time: by adding, by changing the time or pitch of another event, and with a recurring event. Each is refused and says what is in the way. Straight after, on another pitch, or once the first is cancelled, it works.
+- [ ] Put an event in the way of a recurring event's next new date and run the daily job: the date isn't added, and the series' list says why. Cancel what's in the way and run it again: the date appears.
+- [ ] The calendar and Events narrow to one pitch, and moving between weeks and pages keeps it.
 
 Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 

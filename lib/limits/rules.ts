@@ -61,6 +61,8 @@ export const LIMITS = {
   checkIn: { minutes: 1, account: 120 },
   /** Bookings a partner's team types in. */
   bookByHand: { minutes: HOUR, account: 300 },
+  /** Downloading the event list, which reads every event a partner has (MED-57). */
+  exportEvents: { minutes: HOUR, account: 30 },
 } as const satisfies Record<string, LimitRule>;
 
 /**

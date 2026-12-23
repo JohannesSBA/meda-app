@@ -6,6 +6,7 @@ import {
   customType,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -13,6 +14,7 @@ import {
   text,
   time,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
@@ -103,6 +105,8 @@ export const events = pgTable(
      */
     bannedHostLeftAt: timestamp("banned_host_left_at", { withTimezone: true, mode: "date" }),
     reviewFlags: text("review_flags", { enum: REVIEW_FLAGS }).array().notNull().default(sql`'{}'::text[]`),
+    /** The partner's pitch or room it is on (MED-58), if any. No two events that go ahead overlap on one (`checkSpaceFree`). */
+    spaceId: uuid("space_id"),
     /** The recurring event it is a date of (MED-53), if any. */
     seriesId: uuid("series_id").references((): AnyPgColumn => eventSeries.id, { onDelete: "restrict" }),
     /** The day its series planned it for, in Addis Ababa. It stays when this date is moved, so the series never makes that day twice. */
@@ -119,6 +123,10 @@ export const events = pgTable(
     index("events_location_idx").on(table.latitude, table.longitude),
     index("events_organizer_idx").on(table.organizerId, table.startsAt),
     index("events_organization_idx").on(table.organizationId, table.startsAt).where(sql`${table.organizationId} is not null`),
+    index("events_space_idx").on(table.spaceId, table.startsAt).where(sql`${table.spaceId} is not null`),
+    // With the partner's id, so an event can never be on another partner's pitch.
+    foreignKey({ name: "events_space_fk", columns: [table.spaceId, table.organizationId], foreignColumns: [organizationSpaces.id, organizationSpaces.organizationId] }).onDelete("restrict"),
+    check("events_space_needs_partner", sql`${table.spaceId} is null or ${table.organizationId} is not null`),
     index("events_review_held_idx").on(table.reviewHeldAt).where(sql`${table.reviewHeldAt} is not null`),
     uniqueIndex("events_series_date_idx").on(table.seriesId, table.seriesDate),
     check("events_series_whole", sql`(${table.seriesId} is null) = (${table.seriesDate} is null)`),
@@ -874,10 +882,12 @@ export const eventSeries = pgTable(
     capacity: integer("capacity").notNull(),
     visibility: text("visibility", { enum: EVENT_VISIBILITIES }).notNull(),
     payment: text("payment", { enum: EVENT_PAYMENTS }).notNull(),
+    spaceId: uuid("space_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
     index("event_series_organization_idx").on(table.organizationId),
+    foreignKey({ name: "event_series_space_fk", columns: [table.spaceId, table.organizationId], foreignColumns: [organizationSpaces.id, organizationSpaces.organizationId] }).onDelete("restrict"),
     check(
       "event_series_pattern_valid",
       sql`(case ${table.repeats}
@@ -976,3 +986,49 @@ export const organizationContacts = pgTable(
 );
 
 export type OrganizationContactRow = typeof organizationContacts.$inferSelect;
+
+/**
+ * What a partner's team wants to remember about an event (MED-57). A table of its own, so a query that
+ * reads `events` for guests can never carry it along. An emptied note loses its row.
+ */
+export const eventNotes = pgTable(
+  "event_notes",
+  {
+    eventId: uuid("event_id")
+      .primaryKey()
+      .references(() => events.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    /** Who last saved it; null once their account is deleted. */
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [check("event_notes_body_not_blank", sql`length(trim(${table.body})) > 0`)],
+);
+
+export type EventNoteRow = typeof eventNotes.$inferSelect;
+
+export const SPACE_NAME_UNIQUE_INDEX = "organization_spaces_name_idx";
+
+/**
+ * A partner's pitches and rooms (MED-58). One it no longer uses is retired, never deleted, so past events
+ * still say where they were.
+ */
+export const organizationSpaces = pgTable(
+  "organization_spaces",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    retiredAt: timestamp("retired_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex(SPACE_NAME_UNIQUE_INDEX).on(table.organizationId, sql`lower(${table.name})`),
+    unique("organization_spaces_partner_key").on(table.id, table.organizationId),
+    check("organization_spaces_name_not_blank", sql`length(trim(${table.name})) > 0`),
+  ],
+);
+
+export type OrganizationSpaceRow = typeof organizationSpaces.$inferSelect;

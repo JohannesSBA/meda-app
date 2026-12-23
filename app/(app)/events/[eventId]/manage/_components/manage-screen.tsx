@@ -1,6 +1,7 @@
 import { FeatureGate } from "@/components/feature-flags/provider";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { cancelEventAction, editEventAction, messageGuestsAction } from "@/app/(app)/events/[eventId]/manage/actions";
 import { AttendeeList } from "@/app/(app)/events/[eventId]/manage/_components/attendee-list";
 import { CancelEventForm } from "@/app/(app)/events/[eventId]/manage/_components/cancel-event-form";
@@ -57,6 +58,8 @@ export async function ManageScreen({
   backLabel,
   showsMoney = true,
   byHand,
+  extraAction,
+  notes,
 }: {
   params: Promise<{ eventId: string }>;
   paths?: ManagePaths;
@@ -64,6 +67,10 @@ export async function ManageScreen({
   showsMoney?: boolean;
   /** Set for a partner's team, who can make bookings by hand (MED-34). A paused partner can only change what's there. */
   byHand?: { canAdd: boolean };
+  /** Beside the title. */
+  extraAction?: ReactNode;
+  /** After who is coming. */
+  notes?: ReactNode;
 }) {
   const { eventId } = await params;
   const user = await getSignedInUser();
@@ -72,7 +79,8 @@ export async function ManageScreen({
   const view = await loadManageView({ eventId, hostId: user.id, now });
   if (!view) notFound();
 
-  const { event, attendees, spotsTaken, paymentsWithoutBooking, series } = view;
+  const { event, attendees, spotsTaken, paymentsWithoutBooking, series, spaces } = view;
+  const space = spaces.find(({ id }) => id === event.spaceId);
   const owner: PictureOwner = { kind: "event", id: event.id };
   const [locale, money, pictures, canRepeat] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner), featureEnabled("recurring_events")]);
   /** How the series goes on from this date, when the later ones can change with it (MED-54). */
@@ -97,10 +105,14 @@ export async function ManageScreen({
         <Link href={paths.back(eventId)} className={BACK}>
           {backLabel ?? copy.back}
         </Link>
-        <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
+          {extraAction}
+        </div>
         <p className="text-lg text-muted">{event.title}</p>
         <p className="text-base text-muted tabular-nums">
           {formatShortDate(event.startsAt.toISOString(), locale)} · {formatTimeRange(event.startsAt.toISOString(), event.durationMinutes, locale)}
+          {space ? ` · ${space.name}` : null}
         </p>
         {event.cancelledAt ? (
           <p role="status" className="mt-2 rounded-lg bg-clay/10 px-4 py-3 text-lg font-medium">
@@ -205,6 +217,8 @@ export async function ManageScreen({
         ) : null}
       </section>
 
+      {notes}
+
       {showsMoney && (event.payment === "direct" || receivedSantim > 0 || toPaySantim > 0) ? (
         <section aria-labelledby="direct-title" className="grid gap-4">
           <h2 id="direct-title" className="text-2xl font-semibold">
@@ -299,6 +313,7 @@ export async function ManageScreen({
             initial={eventFormValues(event)}
             submitLabels={copy.save}
             visibility={event.organizationId ? event.visibility : undefined}
+            spaces={spaces.filter(({ retiredAt }) => !retiredAt)}
             series={followed ? { repeat: canRepeat ? repeatValues(followed) : undefined } : undefined}
           />
         </section>
