@@ -215,6 +215,8 @@ Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 - [ ] A price change refused because of a booking on a later date names that date, and nothing changes.
 - [ ] Changing the days from a date on: unbooked dates that don't fit are gone, new ones appear, and booked ones are listed under "Dates to move or cancel" with a link to each. Those can only be changed or cancelled one at a time.
 - [ ] Cancelling "This and later dates" ends the series. Earlier dates stay, and each guest hears about it once.
+- [ ] Delete the last date of a series in the database and call `/api/cron/extend-series` twice (docs/local-setup.md): the date is back after the first call, and the second adds nothing. A cancelled date stays cancelled, and a paused partner gets no new dates.
+- [ ] A public series shows once on `/events`, on the map and under what's happening soon. With "This weekend" it shows its weekend date. Its page lists up to six other dates, each with its own page.
 - [ ] With the flag off, "Repeats" is gone and dates already made still work. A regular account never sees it.
 
 ## 13. Everywhere
