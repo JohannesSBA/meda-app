@@ -4,9 +4,9 @@ import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { callAuth, type AuthCall } from "@/lib/auth/call";
 import type { SecondStepCode } from "@/lib/auth/second-step-codes";
-import { getAuth } from "@/lib/auth/server";
+import { getAuth, getSignedInSession } from "@/lib/auth/server";
 import type { SessionUser } from "@/lib/auth/session";
-import { getDb, type Database } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { organizationMembers, sessions, users } from "@/lib/db/schema";
 import { checkLimit } from "@/lib/limits/service";
 
@@ -49,14 +49,12 @@ export async function confirmSecondStep(user: SessionUser, code: string): Promis
   if (!limit.ok) return limit;
   const confirmed = await callAuth(getAuth().api.verifyTOTP({ body: { code }, headers: await headers() }));
   if (!confirmed.ok) return confirmed;
-  await endOtherSessions(getDb(), { userId: user.id, token: confirmed.data.token });
+  // Turning it on gives this browser a new session; Better Auth's answer still names the old one.
+  const current = await getSignedInSession();
+  const others = and(eq(sessions.userId, user.id), current ? ne(sessions.id, current.id) : undefined);
+  // An admin's views of other people started from sign-ins that never passed it either.
+  await getDb().delete(sessions).where(or(others, eq(sessions.impersonatedBy, user.id)));
   return confirmed;
-}
-
-/** Ends the person's other sign-ins, and any view of someone else they started as an admin. */
-export async function endOtherSessions(db: Database, { userId, token }: { userId: string; token?: string }): Promise<void> {
-  const theirs = and(eq(sessions.userId, userId), token === undefined ? undefined : ne(sessions.token, token));
-  await db.delete(sessions).where(or(theirs, eq(sessions.impersonatedBy, userId)));
 }
 
 export async function turnOffSecondStep(user: SessionUser, password: string): Promise<AuthCall> {

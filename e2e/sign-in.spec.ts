@@ -217,8 +217,10 @@ test("an admin with only a password reaches no admin screen until the second ste
   const admin = await addAccount();
   const { users } = database.schema;
   await database.db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
-  await page.goto("/admin/people");
+  await page.goto("/auth/sign-in");
   await signIn(page, admin.email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/admin/payouts");
   await expect(page).toHaveURL(/\/auth\/second-step\/set-up$/);
 
   await page.getByLabel("Your password").fill(PASSWORD);
@@ -233,7 +235,7 @@ test("an admin with only a password reaches no admin screen until the second ste
   /** A fresh browser with the right password, waiting for the code. */
   async function atSecondStep() {
     const fresh = await (await browser.newContext()).newPage();
-    await fresh.goto("/admin");
+    await fresh.goto("/my-groups");
     await signIn(fresh, admin.email);
     await expect(fresh).toHaveURL(/\/auth\/second-step$/);
     return fresh;
@@ -245,18 +247,36 @@ test("an admin with only a password reaches no admin screen until the second ste
 
   const phone = await atSecondStep();
   await phone.goto("/admin");
-  await expect(phone).toHaveURL(/\/auth\/sign-in/);
+  await expect(phone.getByText("This page could not be found.")).toBeVisible();
   await phone.goto("/auth/second-step");
   await typeCode(phone, "zzzzz-zzzzz");
   await expect(alert(phone)).toBeVisible();
   await typeCode(phone, backupCode);
-  await expect(phone).toHaveURL(/\/admin$/);
+  await expect(phone).toHaveURL(/\/my-groups$/);
+  await phone.goto("/admin");
+  await expect(phone.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
 
   const laptop = await atSecondStep();
   await typeCode(laptop, backupCode);
   await expect(alert(laptop)).toBeVisible();
   await typeCode(laptop, totpCode(key));
-  await expect(laptop).toHaveURL(/\/admin$/);
+  await expect(laptop).toHaveURL(/\/my-groups$/);
   await phone.context().close();
   await laptop.context().close();
+});
+
+test("a partner's owner is asked for the second step and can say not now (MED-44)", async ({ context, page }) => {
+  const { db, schema } = database;
+  const owner = await addAccount();
+  const [{ id: organizationId }] = await db.insert(schema.organizations).values({ name: `Pitch ${owner.id}`, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
+  await db.insert(schema.organizationMembers).values({ userId: owner.id, organizationId, role: "owner" });
+  await signInAs(context, owner);
+  await page.goto("/partner");
+  const ask = page.getByRole("region", { name: "Protect your partner account" });
+  await expect(ask.getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "/auth/second-step/set-up");
+  await ask.getByRole("button", { name: "Not now" }).click();
+  await expect(ask).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(ask).toHaveCount(0);
 });
