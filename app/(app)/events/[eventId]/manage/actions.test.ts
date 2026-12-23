@@ -5,6 +5,8 @@ const signedInUser = vi.fn();
 const saveEventEdit = vi.fn();
 const messageGuests = vi.fn();
 const cancelEvent = vi.fn();
+const saveLaterDatesEdit = vi.fn();
+const cancelLaterEvents = vi.fn();
 const refresh = vi.fn();
 const blockedWhileViewingAs = vi.fn(async (): Promise<string | null> => null);
 /** Set to what a person reads once they reached a limit (MED-40). */
@@ -13,7 +15,7 @@ vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
 vi.mock("@/lib/organizations/workspace", () => ({ loadMembership: async () => null }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
-vi.mock("@/lib/events/service", () => ({ saveEventEdit, messageGuests, cancelEvent }));
+vi.mock("@/lib/events/service", () => ({ saveEventEdit, messageGuests, cancelEvent, saveLaterDatesEdit, cancelLaterEvents }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("next/cache", () => ({ refresh }));
 vi.mock("next/navigation", () => ({
@@ -82,6 +84,45 @@ describe("editEventAction", () => {
   it("sends signed-out people to sign in", async () => {
     signedInUser.mockResolvedValue(null);
     await expect(editEventAction("e1", null, form(event))).rejects.toThrow("redirect:/auth/sign-in");
+  });
+});
+
+describe("later dates of a series (MED-54)", () => {
+  const later = { ...event, scope: "later" };
+  const weekly = { ...later, repeats: "weekly", intervalWeeks: "2", weekdays: "4", ends: "after", maxDates: "1" };
+
+  it("changes them together, then shows the series: the old one while dates are left over", async () => {
+    saveLaterDatesEdit.mockResolvedValue({ ok: true, seriesId: "new", leftOverIn: null });
+    await expect(editEventAction("e1", null, form(weekly))).rejects.toThrow("redirect:/partner/events?series=new");
+    expect(saveLaterDatesEdit).toHaveBeenCalledWith(expect.objectContaining({ eventId: "e1", hostId: "host", repeats: expect.objectContaining({ repeats: "weekly", intervalWeeks: 2, weekdays: [4], maxDates: 1 }) }));
+    saveLaterDatesEdit.mockResolvedValue({ ok: true, seriesId: "new", leftOverIn: "old" });
+    await expect(editEventAction("e1", null, form(later))).rejects.toThrow("redirect:/partner/events?series=old");
+    expect(saveLaterDatesEdit).toHaveBeenLastCalledWith(expect.objectContaining({ repeats: undefined }));
+    expect(saveEventEdit).not.toHaveBeenCalled();
+  });
+
+  it("explains what went wrong and keeps the days picked", async () => {
+    expect(await editEventAction("e1", null, form({ ...weekly, weekdays: "" }))).toMatchObject({ errors: {}, repeat: { errors: { weekdays: "Pick at least one day." } } });
+    expect(await editEventAction("e1", null, form({ ...weekly, title: "" }))).toMatchObject({ errors: { title: expect.any(String) }, repeat: { values: { repeats: "weekly", intervalWeeks: 2, weekdays: [4], ends: "after", maxDates: "1" }, errors: {} } });
+    expect(await editEventAction("e1", null, form({ ...weekly, title: "", weekdays: "" }))).toMatchObject({ errors: { title: expect.any(String) }, repeat: { errors: { weekdays: expect.any(String) } } });
+    expect(saveLaterDatesEdit).not.toHaveBeenCalled();
+    const repeat = { values: expect.objectContaining({ weekdays: [4] }) };
+    saveLaterDatesEdit.mockResolvedValue({ ok: false, reason: "no-dates" });
+    expect(await editEventAction("e1", null, form(weekly))).toMatchObject({ repeat: { ...repeat, errors: { endsOn: expect.stringMatching(/^No date fits/) } } });
+    saveLaterDatesEdit.mockResolvedValue({ ok: false, reason: "paused" });
+    expect(await editEventAction("e1", null, form(weekly))).toMatchObject({ repeat, formError: expect.stringMatching(/paused this account/) });
+    saveLaterDatesEdit.mockResolvedValue({ ok: false, errors: { priceEtb: "On Jan 5: no" } });
+    expect(await editEventAction("e1", null, form(weekly))).toMatchObject({ repeat, errors: { priceEtb: "On Jan 5: no" } });
+  });
+
+  it("cancels them once confirmed", async () => {
+    expect((await cancelEventAction("e1", idle, form({ scope: "later" }))).tone).toBe("error");
+    expect(cancelLaterEvents).not.toHaveBeenCalled();
+    cancelLaterEvents.mockResolvedValue({ ok: false, reason: "left-over" });
+    expect(await cancelEventAction("e1", idle, form({ scope: "later", confirm: "yes" }))).toEqual({ tone: "error", message: expect.stringMatching(/no longer follows its series/) });
+    cancelLaterEvents.mockResolvedValue({ ok: true });
+    expect((await cancelEventAction("e1", idle, form({ scope: "later", confirm: "yes" }))).tone).toBe("ok");
+    expect(cancelEvent).not.toHaveBeenCalled();
   });
 });
 

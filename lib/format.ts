@@ -56,6 +56,17 @@ export function formatWeekday(iso: string, locale: Locale = DEFAULT_LOCALE, time
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { weekday: "long", timeZone }).format(new Date(iso));
 }
 
+/** "Tuesday" for 2, counting from Monday as 1. */
+export function weekdayName(weekday: number, locale: Locale = DEFAULT_LOCALE, width: "long" | "short" = "long"): string {
+  // January 1, 2024 was a Monday.
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { weekday: width, timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, weekday)));
+}
+
+/** "Monday, Tuesday, and Friday". */
+export function formatList(words: string[], locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.ListFormat(INTL_LOCALES[locale], { type: "conjunction" }).format(words);
+}
+
 /** "Sat" in Addis Ababa time. */
 export function formatShortWeekday(iso: string, locale: Locale = DEFAULT_LOCALE, timeZone = ADDIS_ABABA_TIME_ZONE): string {
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { weekday: "short", timeZone }).format(new Date(iso));

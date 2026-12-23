@@ -3,9 +3,8 @@ import { readAppEnv } from "@/lib/app-env";
 /**
  * Where event and group pictures are kept (issue #78), chosen from the environment:
  *
- * - Neon object storage, the owner's choice: an S3-compatible bucket per Neon branch. Set
- *   `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`, `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY`
- *   and optionally `PICTURE_S3_REGION`, copied from Neon's storage keys (which Neon names AWS_*).
+ * - An S3-compatible bucket, for the deployed app. Set `PICTURE_BUCKET`, `PICTURE_S3_ENDPOINT`,
+ *   `PICTURE_S3_ACCESS_KEY_ID`, `PICTURE_S3_SECRET_ACCESS_KEY` and optionally `PICTURE_S3_REGION`.
  *   Meda's own names, so AWS keys set for something else never send pictures to the wrong place.
  *   The bucket's access must be `public_read`, so pages can link the files directly;
  *   `PICTURE_PUBLIC_URL` overrides where they are read from.
@@ -52,7 +51,7 @@ export function pictureStorageConfig(env: StorageEnv): PictureStorageConfig {
     return {
       driver: "s3",
       endpoint,
-      // Neon ignores the region but the S3 client needs one.
+      // The S3 client needs a region even when the storage ignores it.
       region: value("PICTURE_S3_REGION") || "us-east-1",
       bucket,
       accessKeyId: value("PICTURE_S3_ACCESS_KEY_ID"),
@@ -65,7 +64,7 @@ export function pictureStorageConfig(env: StorageEnv): PictureStorageConfig {
     throw new Error(`Picture storage is half set up: ${missing.join(", ")} missing (see docs/local-setup.md).`);
   }
   if (value("PICTURE_STORAGE") === "database") {
-    if (readAppEnv(env) === "production") throw new Error("PICTURE_STORAGE=database is for local work only; set up Neon object storage.");
+    if (readAppEnv(env) === "production") throw new Error("PICTURE_STORAGE=database is for local work only; set up a storage bucket.");
     return { driver: "database" };
   }
   return { driver: "off" };

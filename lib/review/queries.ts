@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, hostPayoutAccounts, users } from "@/lib/db/schema";
 import { normalizeAccountName, REVIEW_FLAGS, type ListingFacts, type ReviewFlag, type ReviewPolicy } from "@/lib/review/rules";
@@ -10,7 +10,7 @@ import { normalizeAccountName, REVIEW_FLAGS, type ListingFacts, type ReviewFlag,
  */
 export async function loadListingFacts(
   db: Database,
-  { hostId, exceptEventId, now, policy }: { hostId: string; exceptEventId?: string; now: Date; policy: ReviewPolicy },
+  { hostId, exceptEventIds = [], now, policy }: { hostId: string; exceptEventIds?: string[]; now: Date; policy: ReviewPolicy },
 ): Promise<ListingFacts> {
   const [profile] = await db.select({ createdAt: users.createdAt }).from(users).where(eq(users.id, hostId));
   const [account] = await db.select().from(hostPayoutAccounts).where(eq(hostPayoutAccounts.userId, hostId));
@@ -24,7 +24,7 @@ export async function loadListingFacts(
         gt(events.priceSantim, 0),
         eq(events.payment, "online"),
         gt(events.createdAt, since),
-        exceptEventId ? ne(events.id, exceptEventId) : undefined,
+        notInArray(events.id, exceptEventIds),
       ),
     );
   // Meda keeps only the last four digits, so look for the same bank and digits, then compare names.

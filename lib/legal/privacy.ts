@@ -3,7 +3,7 @@ import type { LegalDocument } from "@/lib/legal/types";
 /**
  * What Meda keeps about people, who sees it, who processes it and how to remove it. Keep it in step
  * with lib/db/schema.ts, deleteAccountData (lib/account/queries.ts), the cookies Meda sets and
- * the vendors in lib/ (Neon, Chapa, Resend, map tiles).
+ * the services Meda uses (AletCloud, Chapa, Resend, map tiles).
  */
 export const PRIVACY: LegalDocument = {
   slug: "privacy",
@@ -104,13 +104,12 @@ export const PRIVACY: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Neon stores Meda's database, which holds your account and password, and event and group pictures. Its servers are in the United States. Pictures are stored at public addresses, so anyone with a picture's address can open it.",
+            "AletCloud, a hosting company in Ethiopia, runs Meda and stores its database, which holds your account and password, and event and group pictures. Its servers are in Addis Ababa. Pictures are stored at public addresses, so anyone with a picture's address can open it.",
             "Chapa handles payments, refunds and host payouts.",
             "Resend sends Meda's emails.",
             "Maps, on the events map and on each event page, come from Geoapify, a map service built on OpenStreetMap data. Test copies of Meda that aren't set up with Geoapify use OpenStreetMap's own servers instead. When you open a map, your browser asks that service for it, so it sees your internet address and the place you're looking at. The Directions link opens Google Maps.",
           ],
         },
-        { kind: "pending", text: "Where Meda will be hosted when it launches (AletCloud, a hosting company in Ethiopia, is planned)." },
       ],
     },
     {
