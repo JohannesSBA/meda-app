@@ -93,11 +93,11 @@ export function repeatValues({ repeats, intervalWeeks, weekdays, monthWeek, ends
  * How a date and the later ones repeat, from their edit form (MED-54). No pattern when the form doesn't
  * say, because recurring events were off when it was shown. One date left is enough here.
  */
-export function parseLaterRepeat(formData: FormData, locale: Locale): { ok: true; repeats?: SeriesPattern } | { ok: false; repeat: RepeatState } {
+export function parseLaterRepeat(formData: FormData, locale: Locale): { ok: true; repeats?: SeriesPattern } | { ok: false; errors: RepeatState["errors"] } {
   const values = parseRepeat(formData);
   if (values.repeats === "no") return { ok: true };
   const errors = repeatErrors(values, locale, 1);
-  return Object.keys(errors).length > 0 ? { ok: false, repeat: { values, errors } } : { ok: true, repeats: toPattern(values, values.repeats, text(formData, "date")) };
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, repeats: toPattern(values, values.repeats, text(formData, "date")) };
 }
 
 export type RepeatingEventParse =

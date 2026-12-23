@@ -92,6 +92,8 @@ describe("later dates of a series (MED-54)", () => {
 
   it("explains what went wrong and keeps the days picked", async () => {
     expect(await editEventAction("e1", null, form({ ...weekly, weekdays: "" }))).toMatchObject({ errors: {}, repeat: { errors: { weekdays: "Pick at least one day." } } });
+    expect(await editEventAction("e1", null, form({ ...weekly, title: "" }))).toMatchObject({ errors: { title: expect.any(String) }, repeat: { values: { repeats: "weekly", intervalWeeks: 2, weekdays: [4], ends: "after", maxDates: "1" }, errors: {} } });
+    expect(await editEventAction("e1", null, form({ ...weekly, title: "", weekdays: "" }))).toMatchObject({ errors: { title: expect.any(String) }, repeat: { errors: { weekdays: expect.any(String) } } });
     expect(saveLaterDatesEdit).not.toHaveBeenCalled();
     const repeat = { values: expect.objectContaining({ weekdays: [4] }) };
     saveLaterDatesEdit.mockResolvedValue({ ok: false, reason: "no-dates" });
