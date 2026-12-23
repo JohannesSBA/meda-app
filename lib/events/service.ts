@@ -11,12 +11,12 @@ import { onlinePriceSantim } from "@/lib/events/payment";
 import type { EventVisibility } from "@/lib/events/visibility";
 import { logger, reportError, withErrorReporting } from "@/lib/errors";
 import { notifyOwner } from "@/lib/notify-owner";
-import { reviewNewEvent } from "@/lib/review/check";
+import { reviewNewEvents } from "@/lib/review/check";
 import type { ReviewFlag } from "@/lib/review/rules";
 import type { NewEventField, NewEventInput } from "@/lib/events/new-event";
 import { checkHostCanSell } from "@/lib/hosts/check";
 import { getHostCard, getPartnerHostCard } from "@/lib/hosts/card-queries";
-import { getEventDetails, insertEvent } from "@/lib/events/queries";
+import { getEventDetails, insertEvent, listOtherDates } from "@/lib/events/queries";
 import { appUrl } from "@/lib/app-url";
 import { appEmailSender } from "@/lib/email/app-sender";
 import type { EmailMessage } from "@/lib/email/send-email";
@@ -30,6 +30,12 @@ import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
 import { contactsFor } from "@/lib/people/queries";
 import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
+import { readFeatureFlag } from "@/lib/feature-flags/queries";
+import { cancelLaterDates, changeLaterDates, type CancelLaterResult, type ChangeLaterResult, type GuestDates } from "@/lib/series/change";
+import { extendSeries, listRunningSeries } from "@/lib/series/extend";
+import { findSeries, insertSeries, insertSeriesDates, seriesDetails } from "@/lib/series/queries";
+import { seriesDates, type SeriesPattern } from "@/lib/series/rules";
+import { addisAbabaDate } from "@/lib/time";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
@@ -80,12 +86,14 @@ export const loadHostCard = cache(
 /** What publishing an event did: the new event's id, or why it was refused. */
 export type HostEventResult =
   /** `inReview` lists the red flags that sent it to an admin before it goes live (issue #86). */
-  | { ok: true; eventId: string; /** The partner it belongs to, if any. */ organizationId: string | null; inReview: ReviewFlag[] }
+  | { ok: true; /** Of a series, its first date. */ eventId: string; /** The partner it belongs to, if any. */ organizationId: string | null; inReview: ReviewFlag[] }
   | { ok: false; reason: "not-organizer" }
   /** The host's partner is paused by an admin, or has no owner to host it (MED-18). */
   | { ok: false; reason: "paused" | "no-owner" }
   /** A partner's form was sent by someone who isn't in the partner any more. */
   | { ok: false; reason: "not-partner" }
+  /** Recurring events are switched off (MED-53). */
+  | { ok: false; reason: "feature-disabled" }
   /** The host can't sell this paid event yet (issue #83): errors per form field. */
   | { ok: false; reason: "cannot-sell"; errors: Partial<Record<NewEventField, string>> };
 
@@ -94,10 +102,11 @@ export type HostEventResult =
  * organizers may schedule one, and every other member is notified (issue #34).
  *
  * When `host` belongs to a partner (MED-18), the event is the partner's: everyone in it manages it,
- * and its owner is the organizer, because they are paid and hold the payout account.
+ * and its owner is the organizer, because they are paid and hold the payout account. With `repeats`, `input`
+ * is the first date of a series, and every date of the next 12 weeks is published with it (MED-53).
  */
 export const hostEvent = withErrorReporting(
-  ({ host, group }: { host: { id: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; asPartner?: boolean; visibility?: EventVisibility; locale?: Locale }) => ({
+  ({ host, group }: { host: { id: string }; input: NewEventInput; now: Date; group?: { id: string; membersOnly: boolean }; asPartner?: boolean; visibility?: EventVisibility; repeats?: SeriesPattern; locale?: Locale }) => ({
     operation: "events.create",
     userId: host.id,
     details: group ? { groupId: group.id } : undefined,
@@ -109,6 +118,7 @@ export const hostEvent = withErrorReporting(
     group,
     asPartner = false,
     visibility = "private",
+    repeats,
     locale,
   }: {
     host: { id: string };
@@ -119,13 +129,16 @@ export const hostEvent = withErrorReporting(
     asPartner?: boolean;
     /** Who a partner's event is shown to (MED-19). Everyone else's events are public. */
     visibility?: EventVisibility;
+    /** Partners only. */
+    repeats?: SeriesPattern;
     locale?: Locale;
   }): Promise<HostEventResult> => {
     const result = await getDb().transaction(async (tx): Promise<HostEventResult> => {
       const workspace = await lockWorkspace(tx, host.id);
-      if (asPartner && !workspace) return { ok: false, reason: "not-partner" };
+      if ((asPartner || repeats) && !workspace) return { ok: false, reason: "not-partner" };
       if (workspace?.pausedAt) return { ok: false, reason: "paused" };
       if (workspace && !workspace.ownerId) return { ok: false, reason: "no-owner" };
+      if (repeats && !(await readFeatureFlag(tx, "recurring_events"))) return { ok: false, reason: "feature-disabled" };
       // Groups are for regular accounts, so a partner's event never belongs to one.
       if (workspace && group) return { ok: false, reason: "not-organizer" };
       const members = group ? await listMembers(tx, group.id) : [];
@@ -136,10 +149,15 @@ export const hostEvent = withErrorReporting(
       if (input.payment === "direct" && !workspace) return { ok: false, reason: "cannot-sell", errors: { payment: EVENT_FORM_COPY[locale ?? DEFAULT_LOCALE].errors.directPartnersOnly } };
       // Paid straight to the partner (MED-35), nothing is sold on Meda: no terms, bank account, cap or red flags.
       const priceSantim = onlinePriceSantim(input);
-      const errors = await checkHostCanSell(tx, { hostId: organizerId, actorId: host.id, input: { capacity: input.capacity, priceSantim }, now, locale });
+      const dates = repeats ? seriesDates(repeats, addisAbabaDate(now)) : [];
+      const errors = await checkHostCanSell(tx, { hostId: organizerId, actorId: host.id, input: { capacity: input.capacity, priceSantim }, dates: Math.max(dates.length, 1), now, locale });
       if (errors) return { ok: false, reason: "cannot-sell", errors };
-      const eventId = await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, visibility: workspace ? visibility : "public", input, group });
-      const inReview = await reviewNewEvent(tx, { eventId, hostId: organizerId, priceSantim, now });
+      const eventIds =
+        repeats && workspace
+          ? await insertSeriesDates(tx, { series: await insertSeries(tx, { ...seriesDetails(input, visibility), ...repeats, organizationId: workspace.organizationId }), dates, organizerId })
+          : [await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, visibility: workspace ? visibility : "public", input, group })];
+      const [eventId] = eventIds;
+      const inReview = await reviewNewEvents(tx, { eventIds, hostId: organizerId, priceSantim, now });
       for (const member of members) {
         if (member.userId !== host.id) await notify(tx, { userId: member.userId, kind: "group_game", eventId });
       }
@@ -168,8 +186,13 @@ export const loadManageView = withErrorReporting(
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
     if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
-    const [attendees, paymentsWithoutBooking] = await Promise.all([listAttendees(db, eventId), listPaymentsWithoutBooking(db, eventId)]);
-    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking };
+    const { organizationId, seriesId } = details.event;
+    const [attendees, paymentsWithoutBooking, series] = await Promise.all([
+      listAttendees(db, eventId),
+      listPaymentsWithoutBooking(db, eventId),
+      organizationId && seriesId ? findSeries(db, { organizationId, seriesId }) : null,
+    ]);
+    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking, series };
   },
 );
 
@@ -201,11 +224,67 @@ export const saveEventEdit = withErrorReporting(
     const result = await editHostedEvent(getDb(), { eventId, hostId, input, visibility, now, locale });
     if (result.ok && result.inReview.length > 0) await alertOwnerOfReview({ eventId, title: input.title, flags: result.inReview });
     if (result.ok) {
-      await emailGuests(result.notifiedGuestIds, ({ name, email }) => eventChangedEmail({ to: email, name, event: input, link: appUrl(eventPath(eventId)) }), eventId);
+      await emailGuests(result.notifiedGuestIds, ({ name, email }) => eventChangedEmail({ to: email, name, events: [input], link: appUrl(eventPath(eventId)) }), eventId);
     }
     return result;
   },
 );
+
+type LaterEdit = { eventId: string; hostId: string; input: NewEventInput; visibility?: EventVisibility; repeats?: SeriesPattern; now: Date; locale?: Locale };
+
+/** Saves an edit over a date of a series and every later one (MED-54). Each guest gets one email, with all their dates that moved. */
+export const saveLaterDatesEdit = withErrorReporting(
+  ({ eventId, hostId }: LaterEdit) => ({ operation: "events.edit_later_dates", userId: hostId, details: { eventId } }),
+  async (request: LaterEdit): Promise<ChangeLaterResult> => {
+    const { eventId, input } = request;
+    const result = await changeLaterDates(getDb(), request);
+    if (!result.ok) return result;
+    if (result.inReview.length > 0) await alertOwnerOfReview({ eventId, title: input.title, flags: result.inReview });
+    const guests = new Map(result.guests.map((guest) => [guest.userId, guest]));
+    await emailGuests(
+      [...guests.keys()],
+      ({ userId, name, email }) => {
+        const { eventId: first, startsAt } = guests.get(userId) as GuestDates;
+        return eventChangedEmail({ to: email, name, events: onDates(input, startsAt), link: appUrl(eventPath(first)) });
+      },
+      eventId,
+    );
+    return result;
+  },
+);
+
+/** Fills every running series 12 weeks ahead (MED-55). One that fails is reported and doesn't stop the others. */
+export const extendRunningSeries = withErrorReporting(
+  { operation: "events.extend_series" },
+  async (now: Date): Promise<{ added: number; waiting: number; failed: number }> => {
+    const db = getDb();
+    const total = { added: 0, waiting: 0, failed: 0 };
+    for (const running of await listRunningSeries(db, now)) {
+      try {
+        const result = await extendSeries(db, { ...running, now });
+        if (!result) continue;
+        total.added += result.eventIds.length;
+        total.waiting += result.waiting;
+        if (result.inReview.length > 0) await alertOwnerOfReview({ eventId: result.eventIds[0], title: result.title, flags: result.inReview });
+      } catch (error) {
+        total.failed += 1;
+        await reportError(error, { operation: "events.extend_one_series", userId: running.ownerId, details: { seriesId: running.seriesId } });
+      }
+    }
+    return total;
+  },
+);
+
+/** The other dates of an event's series that anyone can book, for its page (MED-55): the lists only show the next one. */
+export const loadOtherDates = withErrorReporting(
+  ({ eventId }: { eventId: string; seriesId: string; now: Date }) => ({ operation: "events.other_dates", details: { eventId } }),
+  (request: { eventId: string; seriesId: string; now: Date }) => listOtherDates(getDb(), request),
+);
+
+/** The same event on each of a guest's dates. */
+function onDates<Event extends object>(event: Event, [first, ...others]: GuestDates["startsAt"]): [Event & { startsAt: Date }, ...(Event & { startsAt: Date })[]] {
+  return [{ ...event, startsAt: first }, ...others.map((startsAt) => ({ ...event, startsAt }))];
+}
 
 /** Cancels the host's event: guests are notified and emailed, and the owner is alerted about refunds. */
 export const cancelEvent = withErrorReporting(
@@ -213,6 +292,38 @@ export const cancelEvent = withErrorReporting(
   async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }): Promise<CancelEventResult> =>
     cancelAndTellGuests({ eventId, actorId: hostId, now, cancel: (db) => cancelHostedEvent(db, { eventId, hostId, now }) }),
 );
+
+/** Cancels a date of a series and every later one (MED-54), and tells each guest once. */
+export const cancelLaterEvents = withErrorReporting(
+  ({ eventId, hostId }: { eventId: string; hostId: string; now: Date }) => ({ operation: "events.cancel_later_dates", userId: hostId, details: { eventId } }),
+  async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }): Promise<CancelLaterResult> => {
+    const db = getDb();
+    const details = await getEventDetails(db, eventId, now);
+    const result = await cancelLaterDates(db, { eventId, hostId, now });
+    if (result.ok && details) await tellCancelledGuests({ ...result, eventId, actorId: hostId, event: details.event });
+    return result;
+  },
+);
+
+/** Alerts the owner about refunds owed, then emails each guest every date of `event` that was cancelled for them. */
+async function tellCancelledGuests({ eventId, actorId, event, guests, refundDue }: { eventId: string; actorId: string; event: EventRow; guests: (Pick<GuestDates, "userId" | "startsAt"> & { paid: boolean })[]; refundDue: string[] }): Promise<void> {
+  if (refundDue.length > 0) {
+    await reportError(new Error("An event with paid bookings was cancelled; refund them in Chapa"), {
+      operation: "payments.refund_due",
+      userId: actorId,
+      details: { eventId, txRefs: refundDue },
+    });
+  }
+  const byId = new Map(guests.map((guest) => [guest.userId, guest]));
+  await emailGuests(
+    [...byId.keys()],
+    ({ userId, name, email }) => {
+      const { startsAt, paid } = byId.get(userId) as (typeof guests)[number];
+      return eventCancelledEmail({ to: email, name, events: onDates(event, startsAt), paid, link: appUrl(EVENT_SEARCH_PATH) });
+    },
+    eventId,
+  );
+}
 
 /**
  * Runs `cancel`, then emails every guest it cancelled and alerts the owner about refunds owed.
@@ -231,23 +342,11 @@ export async function cancelAndTellGuests<Result extends { ok: false } | (Extrac
 }): Promise<Result> {
   const db = getDb();
   const details = await getEventDetails(db, eventId, now);
-  // Read before cancelling: afterwards their payments are refund_due, not paid.
-  const paidGuests = new Set((await listAttendees(db, eventId)).filter((row) => row.paid).map((row) => row.userId));
   const result = await cancel(db);
   if (!result.ok || !details) return result;
-  if (result.refundDue.length > 0) {
-    await reportError(new Error("An event with paid bookings was cancelled; refund them in Chapa"), {
-      operation: "payments.refund_due",
-      userId: actorId,
-      details: { eventId, txRefs: result.refundDue },
-    });
-  }
-  await emailGuests(
-    result.cancelledGuestIds,
-    ({ userId, name, email }) =>
-      eventCancelledEmail({ to: email, name, event: details.event, paid: paidGuests.has(userId), link: appUrl(EVENT_SEARCH_PATH) }),
-    eventId,
-  );
+  const { event } = details;
+  const guests = result.cancelledGuestIds.map((userId) => ({ userId, startsAt: [event.startsAt] satisfies [Date], paid: result.paidGuestIds.includes(userId) }));
+  await tellCancelledGuests({ eventId, actorId, event, guests, refundDue: result.refundDue });
   return result;
 }
 

@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, release]
   pull_request:
 
 concurrency:
@@ -32,6 +32,14 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: npm test
+
+  old-hosts:
+    name: No trace of the old hosts
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm run check:old-hosts
 
   packages:
     name: Packages have no serious known holes
