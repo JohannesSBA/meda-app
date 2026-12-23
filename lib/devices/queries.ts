@@ -38,7 +38,10 @@ export async function keepWithinDeviceLimit(db: Database, { token, now }: { toke
     const [current] = await tx.select({ id: sessions.id, userId: sessions.userId }).from(sessions).where(eq(sessions.token, token));
     if (!current) return [];
     await tx.select({ id: users.id }).from(users).where(eq(users.id, current.userId)).for("no key update");
-    const others = (await listDevices(tx, { userId: current.userId, now })).filter(({ id }) => id !== current.id);
+    const devices = await listDevices(tx, { userId: current.userId, now });
+    // While this one waited for the lock, another sign-in may have signed it out.
+    if (!devices.some(({ id }) => id === current.id)) return [];
+    const others = devices.filter(({ id }) => id !== current.id);
     const extra = others.slice((await deviceLimitFor(tx, current.userId)) - 1);
     if (extra.length > 0) await tx.delete(sessions).where(inArray(sessions.id, extra.map(({ id }) => id)));
     return extra;
