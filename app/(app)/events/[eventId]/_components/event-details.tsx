@@ -16,7 +16,7 @@ import { loadCanOpenEvent, loadEventDetails, loadHostCard, loadHostMessages } fr
 import { loadIsGroupMember } from "@/lib/groups/service";
 import { loadHasReported } from "@/lib/reports/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
-import { groupPath } from "@/lib/routes";
+import { groupPath, personPath } from "@/lib/routes";
 import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
 import { geoapifyApiKey, TILE_REFERRER_POLICY } from "@/lib/maps/tiles";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
@@ -108,7 +108,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
           />
         </div>
 
-        <HostCard host={host} group={group} locale={locale} />
+        <HostCard host={host} group={group} profileHref={host?.hasPublicProfile && event.organizerId ? personPath(event.organizerId) : null} locale={locale} />
         {canReport ? <ReportEventForm eventId={event.id} alreadyReported={reported} /> : null}
 
         {messages.length > 0 ? (

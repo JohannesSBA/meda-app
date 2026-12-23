@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Database } from "@/lib/db/client";
 import { bookings, events, groupMembers, groups, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 
 let db: Database;
 let close: () => Promise<void>;
@@ -34,6 +35,7 @@ function sampleEvent(overrides: Partial<NewEventRow> = {}): NewEventRow {
 describe("loadDashboard", () => {
   beforeAll(async () => {
     ({ db, close } = await createTestDb());
+    await addPeople(db, "me");
   });
 
   beforeEach(async () => {

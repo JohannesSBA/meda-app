@@ -3,9 +3,10 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { reserveSpots } from "@/lib/bookings/reserve";
 import type { Database } from "@/lib/db/client";
-import { accountBans, featureFlags, bookings, events, hostPayoutAccounts, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, featureFlags, bookings, events, hostPayoutAccounts, notifications, payments, users, type NewEventRow } from "@/lib/db/schema";
 import { savePayoutAccount } from "@/lib/payouts/queries";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { PaymentGateway } from "@/lib/payments/chapa";
 import { cancelHostedEvent } from "@/lib/events/manage";
 import { confirmPayment, startCheckout } from "@/lib/payments/checkout";
@@ -58,7 +59,8 @@ describe("startCheckout and confirmPayment", () => {
     await db.delete(notifications);
     await db.delete(bookings);
     await db.delete(events);
-    await db.delete(userProfiles);
+    await db.delete(users);
+    await addPeople(db, "guest", "host", "other");
   });
   afterAll(async () => {
     await close();
@@ -189,6 +191,17 @@ describe("startCheckout and confirmPayment", () => {
     expect(told).toHaveLength(2);
   });
 
+  it("still settles when the host deleted their account while the guest paid", async () => {
+    const eventId = await heldBooking();
+    const gateway = fakeGateway();
+    const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
+    if (!started.ok) throw new Error("expected a checkout");
+    await db.delete(users).where(eq(users.id, "host"));
+
+    expect(await confirmPayment(db, gateway, { txRef: started.txRef, now: later })).toMatchObject({ outcome: "paid", settledNow: true });
+    expect(await db.select({ userId: notifications.userId }).from(notifications)).toEqual([{ userId: "guest" }]);
+  });
+
   it("settles once when the webhook and the return page arrive together", async () => {
     const eventId = await heldBooking();
     const gateway = fakeGateway();
@@ -222,7 +235,7 @@ describe("startCheckout and confirmPayment", () => {
     const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     const afterHold = new Date(now.getTime() + 20 * 60_000);
-    await reserveSpots(db, { eventId, user: { id: "other", name: "Other" }, spots: 2, now: afterHold });
+    await reserveSpots(db, { eventId, user: { id: "other" }, spots: 2, now: afterHold });
 
     const result = await confirmPayment(db, gateway, { txRef: started.txRef, now: afterHold });
 
@@ -251,7 +264,7 @@ describe("startCheckout and confirmPayment", () => {
     const started = await startCheckout(db, gateway, { payer, eventId, now, urls, feeBasisPoints: 500 });
     if (!started.ok) throw new Error("expected a checkout");
     const afterHold = new Date(now.getTime() + 20 * 60_000);
-    expect(await reserveSpots(db, { eventId, user: { id: "other", name: "Other" }, spots: 2, now: afterHold })).toMatchObject({ ok: true });
+    expect(await reserveSpots(db, { eventId, user: { id: "other" }, spots: 2, now: afterHold })).toMatchObject({ ok: true });
 
     // Settlement read its clock before the hold ran out, so the hold still looks live to it.
     const result = await confirmPayment(db, gateway, { txRef: started.txRef, now });

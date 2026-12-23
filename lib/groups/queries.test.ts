@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { groupMembers, groups } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { Database } from "@/lib/db/client";
 import { createGroup, getGroupForMember, listMyGroups, startGroup } from "@/lib/groups/queries";
 import { PAGE_SIZE } from "@/lib/pagination";
@@ -15,6 +16,7 @@ describe("groups in the database", () => {
 
   beforeAll(async () => {
     ({ db, close } = await createTestDb());
+    await addPeople(db, "user-me", "user-someone");
   });
 
   beforeEach(async () => {

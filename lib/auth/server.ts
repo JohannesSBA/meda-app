@@ -7,7 +7,6 @@ import { readAuthConfig } from "@/lib/auth/config";
 import { COOKIE_PREFIX, createAuth, type Auth } from "@/lib/auth/create-auth";
 import type { SessionUser, SignedInSession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
-import { synchronizeAuthProfile } from "@/lib/people/service";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** Where signed-out visitors are sent when they open a page that needs an account. */
@@ -47,7 +46,6 @@ export async function getSignedInSession(): Promise<SignedInSession | null> {
   if (!found) return null;
   // Banning ends a person's sessions. This also stops one that began in the same moment.
   if (await isBanned(getDb(), found.user.id)) return null;
-  await synchronizeAuthProfile(found.user);
   return { user: found.user, impersonatedBy: found.session.impersonatedBy ?? null };
 }
 

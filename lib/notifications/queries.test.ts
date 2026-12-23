@@ -2,8 +2,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, notifications, organizationMembers, organizations, users, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, notifications, organizationMembers, organizations, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { canOpenEvent } from "@/lib/events/rules";
 import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { countUnread, listNotifications, markRead, notify } from "@/lib/notifications/queries";
@@ -32,6 +33,7 @@ let eventId: string;
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "staff", "user-me", "booked", "user-someone", "holding", "lapsed", "left", "stranger");
 });
 
 beforeEach(async () => {
@@ -47,7 +49,7 @@ afterAll(async () => {
 describe("notifications", () => {
   it("lists the person's own notifications newest first, with their event", async () => {
     await notify(db, { userId: ME, kind: "booking_confirmed", eventId });
-    const older = await notify(db, { userId: ME, kind: "event_changed", eventId });
+    const older = (await notify(db, { userId: ME, kind: "event_changed", eventId })) as string;
     await db.update(notifications).set({ createdAt: new Date("2026-12-01T09:00:00Z") }).where(eq(notifications.id, older));
     await notify(db, { userId: SOMEONE, kind: "event_cancelled", eventId });
 
@@ -75,9 +77,9 @@ describe("notifications", () => {
   });
 
   it("counts only unread ones, and marking some read changes only those", async () => {
-    const a = await notify(db, { userId: ME, kind: "booking_confirmed", eventId });
+    const a = (await notify(db, { userId: ME, kind: "booking_confirmed", eventId })) as string;
     await notify(db, { userId: ME, kind: "payment_received", eventId });
-    const theirs = await notify(db, { userId: SOMEONE, kind: "event_changed", eventId });
+    const theirs = (await notify(db, { userId: SOMEONE, kind: "event_changed", eventId })) as string;
     expect(await countUnread(db, { userId: ME, now: NOW })).toBe(2);
 
     // Someone else's id and junk are ignored.
@@ -91,7 +93,7 @@ describe("notifications", () => {
 
   it("marks every unread one read, and never moves an earlier read time", async () => {
     const earlier = new Date("2026-12-17T09:00:00Z");
-    const a = await notify(db, { userId: ME, kind: "booking_confirmed", eventId });
+    const a = (await notify(db, { userId: ME, kind: "booking_confirmed", eventId })) as string;
     await markRead(db, { userId: ME, ids: [a], now: earlier });
     await notify(db, { userId: ME, kind: "event_changed", eventId });
 
@@ -117,7 +119,7 @@ describe("notifications", () => {
   it("leaves out events the person can't open, by the same rule as the event page", async () => {
     const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Arena", dealAmountSantim: 500000, dealPeriod: "month" }).returning({ id: organizations.id });
     await db.insert(organizationMembers).values({ userId: "staff", organizationId, role: "staff" });
-    await db.insert(users).values({ id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
+    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
     await db.insert(bookings).values([
       { eventId, userId: "booked", spots: 1, status: "confirmed" },
       { eventId, userId: "holding", spots: 1, status: "pending", holdExpiresAt: new Date(NOW.getTime() + 60_000) },
@@ -147,6 +149,11 @@ describe("notifications", () => {
         }
       }
     }
+  });
+
+  it("skips someone who has no account any more", async () => {
+    expect(await notify(db, { userId: "deleted-host", kind: "payment_received", eventId })).toBeNull();
+    expect(await db.select().from(notifications)).toEqual([]);
   });
 
   it("refuses unknown kinds in the database", async () => {

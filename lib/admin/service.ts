@@ -115,7 +115,7 @@ export const deleteEventAsAdmin = withErrorReporting(
       cancel: (db) => cancelEventAsAdmin(db, { eventId, adminId, reason, confirms: (title) => confirmsName(confirm, title), now }),
     });
     if (!result.ok) return { ok: false, reason: result.reason };
-    await tellOwner(`Admin deleted the event ${result.title ?? eventId}`, `Admin ${adminId} deleted the event ${result.title ?? ""} (${eventId}). ${result.cancelledGuestIds.length} bookings cancelled.\nReason: ${reason}`);
+    await tellOwner(`Admin deleted the event ${result.title ?? eventId}`, `Admin ${adminId} deleted the event ${result.title ?? ""} (${eventId}). ${result.cancelledGuestIds.length} guests with an account told.\nReason: ${reason}`);
     return { ok: true, guests: result.cancelledGuestIds.length };
   },
 );

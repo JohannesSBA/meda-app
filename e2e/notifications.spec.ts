@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -32,6 +33,7 @@ test.describe("signed-in", () => {
         capacity: 10,
       })
       .returning({ id: events.id });
+    await addPeople(database.db, userId);
     await database.db.insert(notifications).values([
       { userId, kind: "event_changed", eventId, createdAt: new Date("2026-12-17T09:00:00Z") },
       { userId, kind: "booking_confirmed", eventId, createdAt: new Date("2026-12-18T09:00:00Z") },

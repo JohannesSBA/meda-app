@@ -2,7 +2,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { groupMembers, groups, userProfiles } from "@/lib/db/schema";
+import { groupMembers, groups, users } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { createGroup } from "@/lib/groups/queries";
 import {
@@ -31,16 +32,17 @@ describe("group membership", () => {
   });
   beforeEach(async () => {
     await db.delete(groups);
-    await db.delete(userProfiles);
+    await db.delete(users);
+    await addPeople(db, "org", "abebe", "someone", "derartu");
     groupId = await createGroup(db, { userId: ORG, input: { name: "Bole Tuesday futsal", kind: "pickup", area: "Bole" } });
-    await db.insert(userProfiles).values({ userId: ORG, name: "Organizer One", updatedAt: now });
+    await addPeople(db, person(ORG, "Organizer One"), person("abebe", "Abebe Bikila"));
     [{ code }] = await db.select({ code: groups.inviteCode }).from(groups).where(eq(groups.id, groupId));
   });
   afterAll(async () => {
     await close();
   });
 
-  const join = (id: string, name = id) => joinByInvite(db, { code, user: { id, name }, now });
+  const join = (id: string) => joinByInvite(db, { code, user: { id }, now });
 
   it("gives every group its own random invite code", async () => {
     const other = await createGroup(db, { userId: ORG, input: { name: "Another", kind: "team", area: "" } });
@@ -51,14 +53,14 @@ describe("group membership", () => {
     expect(other).toBeTruthy();
   });
 
-  it("previews the invite and joins once, remembering the person's name", async () => {
+  it("previews the invite and joins once", async () => {
     expect(await previewInvite(db, { code, userId: "abebe" })).toMatchObject({
       group: { id: groupId, name: "Bole Tuesday futsal" },
       memberCount: 1,
       isMember: false,
     });
-    expect(await join("abebe", "Abebe Bikila")).toEqual({ ok: true, groupId, joined: true });
-    expect(await join("abebe", "Abebe Bikila")).toEqual({ ok: true, groupId, joined: false });
+    expect(await join("abebe")).toEqual({ ok: true, groupId, joined: true });
+    expect(await join("abebe")).toEqual({ ok: true, groupId, joined: false });
     expect(await previewInvite(db, { code, userId: "abebe" })).toMatchObject({ memberCount: 2, isMember: true });
 
     const members = await listMembers(db, groupId);
@@ -69,8 +71,8 @@ describe("group membership", () => {
   });
 
   it("refuses unknown and malformed codes", async () => {
-    expect(await joinByInvite(db, { code: "0".repeat(32), user: { id: "x", name: "X" }, now })).toEqual({ ok: false });
-    expect(await joinByInvite(db, { code: "nope", user: { id: "x", name: "X" }, now })).toEqual({ ok: false });
+    expect(await joinByInvite(db, { code: "0".repeat(32), user: { id: "x" }, now })).toEqual({ ok: false });
+    expect(await joinByInvite(db, { code: "nope", user: { id: "x" }, now })).toEqual({ ok: false });
     expect(await previewInvite(db, { code: "nope", userId: "x" })).toBeNull();
   });
 

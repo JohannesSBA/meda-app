@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
+import { addPeople, person } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -29,13 +30,13 @@ test.describe("host manages an event", () => {
       })
       .returning({ id: database.schema.events.id });
     eventId = row.id;
+    await addPeople(database.db, person(guest, "Derartu Tulu"));
     await database.db.insert(database.schema.bookings).values({ eventId, userId: guest, spots: 3, status: "confirmed" });
-    await database.db.insert(database.schema.userProfiles).values({ userId: guest, name: "Derartu Tulu" });
   });
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.events).where(eq(database.schema.events.id, eventId));
-    await database.db.delete(database.schema.userProfiles).where(inArray(database.schema.userProfiles.userId, [guest, host]));
+    await database.db.delete(database.schema.users).where(inArray(database.schema.users.id, [guest, host]));
     await database.close();
   });
 

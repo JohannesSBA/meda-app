@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const synchronizeAuthProfile = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/people/service", () => ({ synchronizeAuthProfile }));
 const connection = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("next/server", () => ({ connection, after: vi.fn() }));
 const cookieJar = vi.hoisted(() => ({ getAll: vi.fn((): { name: string; value?: string }[] => []) }));
@@ -49,7 +47,6 @@ describe("getSignedInUser", () => {
     // From the cookie jar, which holds a cookie this same request just replaced.
     expect(headers.get("cookie")).toBe("__Secure-meda.session_token=token.sign%2B%2F%3D");
     expect(query).toEqual({ disableRefresh: true });
-    expect(synchronizeAuthProfile).toHaveBeenCalledWith(user);
     expect(connection.mock.invocationCallOrder[0]).toBeLessThan(getSession.mock.invocationCallOrder[0]);
   });
 
@@ -63,7 +60,6 @@ describe("getSignedInUser", () => {
     isBanned.mockResolvedValueOnce(true);
     await expect(getSignedInUser()).resolves.toBeNull();
     expect(isBanned).toHaveBeenCalledWith("db", "u1");
-    expect(synchronizeAuthProfile).not.toHaveBeenCalled();
   });
 
   it("passes on a failure to look the session up", async () => {

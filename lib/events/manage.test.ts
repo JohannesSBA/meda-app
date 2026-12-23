@@ -2,8 +2,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostMessages, hostPayoutAccounts, notifications, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
-import { HOST_TERMS_VERSION } from "@/lib/hosts/terms";
+import { bookings, events, hostMessages, hostPayoutAccounts, notifications, payments, users, type NewEventRow } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
+import { acceptHostTerms } from "@/lib/hosts/queries";
 import { createTestDb } from "@/lib/db/test-db";
 import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage } from "@/lib/events/manage";
 import type { NewEventInput } from "@/lib/events/new-event";
@@ -51,7 +52,8 @@ describe("host manage", () => {
     await db.delete(notifications);
     await db.delete(bookings);
     await db.delete(events);
-    await db.delete(userProfiles);
+    await db.delete(users);
+    await addPeople(db, "paid", "held", "gone", "host");
     await db.delete(hostPayoutAccounts);
     [{ id: eventId }] = await db.insert(events).values(game).returning({ id: events.id });
     const rows = await db
@@ -64,7 +66,7 @@ describe("host manage", () => {
       .returning({ id: bookings.id, userId: bookings.userId });
     paidBooking = rows.find((row) => row.userId === "paid")!.id;
     await db.insert(payments).values({ txRef: "meda-paid", bookingId: paidBooking, eventId, userId: "paid", amountSantim: 30000, spots: 2, status: "paid" });
-    await db.insert(userProfiles).values([{ userId: "paid", name: "Abebe" }, { userId: "held", name: "Tirunesh" }]);
+    await addPeople(db, person("paid", "Abebe"), person("held", "Tirunesh"));
   });
   afterAll(async () => {
     await close();
@@ -99,7 +101,8 @@ describe("host manage", () => {
       ok: false,
       errors: { priceEtb: expect.stringMatching(/accept Meda's host terms/) },
     });
-    await db.insert(userProfiles).values({ userId: "host", name: "Haile Gebrselassie", hostTermsVersion: HOST_TERMS_VERSION });
+    await addPeople(db, person("host", "Haile Gebrselassie"));
+    await acceptHostTerms(db, { userId: "host", now });
     await db.insert(hostPayoutAccounts).values({ userId: "host", chapaSubaccountId: "sub-1", bankCode: "946", bankName: "CBE", accountName: "HAILE GEBRSELASSIE", accountLast4: "1234" });
     // Its own 10 spots don't count twice: 50 in all is fine, 51 is over.
     expect(await editHostedEvent(db, { eventId, hostId: "host", input: input({ capacity: 50 }), now })).toMatchObject({ ok: true });
@@ -158,7 +161,7 @@ describe("host manage", () => {
     expect(list.map((row) => [row.name, row.status, row.paid])).toEqual([
       ["Abebe", "confirmed", true],
       ["Tirunesh", "pending", false],
-      [null, "cancelled", false],
+      ["gone", "cancelled", false],
     ]);
   });
 });

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
+import { addPeople, person } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -29,9 +30,7 @@ test.describe("event page", () => {
       })
       .returning({ id: database.schema.events.id });
     eventId = row.id;
-    await database.db
-      .insert(database.schema.userProfiles)
-      .values({ userId: host, name: "Tirunesh Dibaba", createdAt: new Date(Date.UTC(2025, 10, 20)) });
+    await addPeople(database.db, { ...person(host, "Tirunesh Dibaba"), createdAt: new Date(Date.UTC(2025, 10, 20)) }, `guest-${word}`);
     // An earlier event of theirs, with 4 guests checked in, for the host card (issue #84).
     const [past] = await database.db
       .insert(database.schema.events)
@@ -57,7 +56,7 @@ test.describe("event page", () => {
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.events).where(inArray(database.schema.events.id, [eventId, pastId]));
-    await database.db.delete(database.schema.userProfiles).where(eq(database.schema.userProfiles.userId, host));
+    await database.db.delete(database.schema.users).where(inArray(database.schema.users.id, [host, `guest-${word}`]));
     await database.close();
   });
 
@@ -73,6 +72,25 @@ test.describe("event page", () => {
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", `Friday ${word} 5-a-side`);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /Fri, Jan 9, 6:00 PM EAT · Bole community pitch, Bole/);
     await expect(page.getByRole("link", { name: "Sign in to book" })).toBeVisible();
+  });
+
+  test("the host card opens the host's public profile, with their upcoming and past events", async ({ page }) => {
+    await page.goto(`/events/${eventId}`);
+    // Anywhere on the card, not only the name.
+    await page.getByRole("region", { name: "Your host" }).click({ position: { x: 30, y: 180 } });
+
+    await expect(page).toHaveURL(new RegExp(`/people/${host}$`));
+    await expect(page).toHaveTitle("Tirunesh Dibaba · Meda");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tirunesh Dibaba");
+    const hosted = page.getByRole("region", { name: "Events" }).getByRole("listitem");
+    await expect(hosted).toHaveCount(1);
+    await expect(hosted.first()).toContainText(`Friday ${word} 5-a-side`);
+
+    await page.getByRole("link", { name: "Past", exact: true }).click();
+    await expect(hosted.first()).toContainText(`Past ${word} run`);
+
+    await page.goto("/people/nobody-here");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("We can't show this profile");
   });
 
   test("shows who hosts it and their record, in English and Amharic", async ({ context, page }) => {

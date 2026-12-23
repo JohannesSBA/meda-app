@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { inArray } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -104,6 +105,7 @@ test.describe("dashboard content", () => {
     const hosted = await addEvent({ title: `Dash ${tag} hosting`, startsAt: soon, organizerId: me });
     const booked = await addEvent({ title: `Dash ${tag} booked`, startsAt: soon, organizerId: "someone-else" });
     await addEvent({ title: `Dash ${tag} open`, startsAt: new Date(Date.now() + 5 * 60_000), organizerId: "someone-else" });
+    await addPeople(database.db, me);
     const [booking] = await database.db
       .insert(database.schema.bookings)
       .values({ eventId: booked, userId: me, spots: 2, status: "confirmed" })

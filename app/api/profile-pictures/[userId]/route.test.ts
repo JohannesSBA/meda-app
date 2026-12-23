@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import type { Database } from "@/lib/db/client";
 import { saveProfilePicture } from "@/lib/profile/picture-queries";
 
@@ -16,6 +17,7 @@ const get = (userId: string) => GET(new Request(`http://localhost/api/profile-pi
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, "guest", "user-1", "host");
 });
 
 afterAll(async () => {

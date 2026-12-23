@@ -57,8 +57,8 @@ export const loadInvite = withErrorReporting(
 );
 
 export const joinGroup = withErrorReporting(
-  ({ user }: { code: string; user: { id: string; name: string }; now: Date }) => ({ operation: "groups.join", userId: user.id }),
-  (input: { code: string; user: { id: string; name: string }; now: Date }) => joinByInvite(getDb(), input),
+  ({ user }: { code: string; user: { id: string }; now: Date }) => ({ operation: "groups.join", userId: user.id }),
+  (input: { code: string; user: { id: string }; now: Date }) => joinByInvite(getDb(), input),
 );
 
 type Change = { groupId: string; actorId: string; targetId: string };

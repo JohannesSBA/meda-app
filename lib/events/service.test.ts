@@ -5,7 +5,7 @@ import type { Database } from "@/lib/db/client";
 import { events, groupMembers, hostLimits, hostPayoutAccounts, hostPayouts, notifications, payments, userProfiles } from "@/lib/db/schema";
 import { createGroup } from "@/lib/groups/queries";
 import { createTestDb } from "@/lib/db/test-db";
-import { HOST_TERMS_VERSION } from "@/lib/hosts/terms";
+import { addPeople, person } from "@/lib/db/test-people";
 import { searchEvents } from "@/lib/events/queries";
 
 let db: Database;
@@ -33,7 +33,8 @@ const input = {
 
 /** A host who accepted the host terms (issue #87), as Meda first saw them at `since`. */
 async function hostWithTerms(userId: string, name: string, since = new Date("2026-11-01T00:00:00Z")) {
-  await db.insert(userProfiles).values({ userId, name, createdAt: since, hostTermsVersion: HOST_TERMS_VERSION, hostTermsAcceptedAt: since });
+  await addPeople(db, { ...person(userId, name), createdAt: since });
+  await acceptHostTerms({ userId, now: since });
 }
 
 function payoutAccount(accountName: string) {
@@ -42,6 +43,7 @@ function payoutAccount(accountName: string) {
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb({ enableChapa: true }));
+  await addPeople(db, "org", "seller-1", "terms-1", "member-1", "member-2");
 });
 
 afterAll(async () => {
@@ -52,7 +54,7 @@ describe("hostEvent", () => {
   it("stores the event with its host and remembers the host's name", async () => {
     await hostWithTerms("host-1", "Abebe Bikila");
     await db.insert(hostPayoutAccounts).values({ userId: "host-1", ...payoutAccount("ABEBE BIKILA DEMISSIE") });
-    const result = await hostEvent({ host: { id: "host-1", name: "Abebe Bikila" }, input, now: new Date("2026-12-18T09:00:00Z") });
+    const result = await hostEvent({ host: { id: "host-1" }, input, now: new Date("2026-12-18T09:00:00Z") });
     if (!result.ok) throw new Error("expected the event to be stored");
 
     const details = await loadEventDetails(result.eventId);
@@ -62,7 +64,7 @@ describe("hostEvent", () => {
 
   it("keeps nothing when the insert fails", async () => {
     await expect(
-      hostEvent({ host: { id: "host-2", name: "Tirunesh" }, input: { ...input, priceSantim: 0, capacity: 0 }, now: new Date() }),
+      hostEvent({ host: { id: "host-2" }, input: { ...input, priceSantim: 0, capacity: 0 }, now: new Date() }),
     ).rejects.toThrow();
     expect(await db.select().from(userProfiles).where(eq(userProfiles.userId, "host-2"))).toHaveLength(0);
     expect(await db.select().from(events)).toHaveLength(1);
@@ -77,12 +79,12 @@ describe("hostEvent", () => {
     const now = new Date("2026-12-18T09:00:00Z");
 
     const free = { ...input, priceSantim: 0 };
-    expect(await hostEvent({ host: { id: "member-1", name: "Member" }, input: free, now, group: { id: groupId, membersOnly: true } })).toEqual({
+    expect(await hostEvent({ host: { id: "member-1" }, input: free, now, group: { id: groupId, membersOnly: true } })).toEqual({
       ok: false,
       reason: "not-organizer",
     });
 
-    const result = await hostEvent({ host: { id: "org", name: "Organizer" }, input: free, now, group: { id: groupId, membersOnly: true } });
+    const result = await hostEvent({ host: { id: "org" }, input: free, now, group: { id: groupId, membersOnly: true } });
     if (!result.ok) throw new Error("expected the game to be stored");
     const [game] = await db.select().from(events).where(eq(events.id, result.eventId));
     expect(game).toMatchObject({ groupId, membersOnly: true });
@@ -100,15 +102,16 @@ describe("hostEvent selling checks (issue #83)", () => {
   const paid = { ...input, capacity: 30, priceSantim: 50000 };
 
   it("needs the host terms, then a payout account in the host's name, before a paid event, but not a free one", async () => {
-    expect(await hostEvent({ host: { id: "seller-1", name: "Almaz Ayana" }, input: paid, now })).toMatchObject({ ok: false, reason: "cannot-sell", errors: { priceEtb: expect.stringMatching(/accept Meda's host terms/) } });
-    expect(await hostEvent({ host: { id: "seller-1", name: "Almaz Ayana" }, input: { ...paid, priceSantim: 0 }, now })).toMatchObject({ ok: true });
-    await acceptHostTerms({ userId: "seller-1", name: "Almaz Ayana", now });
-    expect(await hostEvent({ host: { id: "seller-1", name: "Almaz Ayana" }, input: paid, now })).toMatchObject({ ok: false, reason: "cannot-sell", errors: { priceEtb: expect.stringMatching(/add the bank account/) } });
+    await addPeople(db, person("seller-1", "Almaz Ayana"));
+    expect(await hostEvent({ host: { id: "seller-1" }, input: paid, now })).toMatchObject({ ok: false, reason: "cannot-sell", errors: { priceEtb: expect.stringMatching(/accept Meda's host terms/) } });
+    expect(await hostEvent({ host: { id: "seller-1" }, input: { ...paid, priceSantim: 0 }, now })).toMatchObject({ ok: true });
+    await acceptHostTerms({ userId: "seller-1", now });
+    expect(await hostEvent({ host: { id: "seller-1" }, input: paid, now })).toMatchObject({ ok: false, reason: "cannot-sell", errors: { priceEtb: expect.stringMatching(/add the bank account/) } });
 
     await db.insert(hostPayoutAccounts).values({ userId: "seller-1", ...payoutAccount("Meseret Defar") });
-    expect(await hostEvent({ host: { id: "seller-1", name: "Almaz Ayana" }, input: paid, now })).toMatchObject({ ok: false, errors: { priceEtb: expect.stringMatching(/doesn't match/) } });
+    expect(await hostEvent({ host: { id: "seller-1" }, input: paid, now })).toMatchObject({ ok: false, errors: { priceEtb: expect.stringMatching(/doesn't match/) } });
     await db.update(hostPayoutAccounts).set({ accountName: "ALMAZ AYANA ESHETU" }).where(eq(hostPayoutAccounts.userId, "seller-1"));
-    expect(await hostEvent({ host: { id: "seller-1", name: "Almaz Ayana" }, input: paid, now })).toMatchObject({ ok: true });
+    expect(await hostEvent({ host: { id: "seller-1" }, input: paid, now })).toMatchObject({ ok: true });
   });
 
   it("caps a new host across open paid events, grows the cap after a paid-out event, and lifts it for admins' picks", async () => {
@@ -163,7 +166,7 @@ describe("hostEvent red-flag review (issue #86)", () => {
     expect(row).toMatchObject({ reviewHeldAt: now, reviewFlags: ["new-account-high-price"] });
     expect(await db.select({ kind: notifications.kind }).from(notifications).where(eq(notifications.userId, "flag-1"))).toEqual([{ kind: "event_in_review" }]);
     expect(notifyOwner).toHaveBeenCalledWith(expect.objectContaining({ subject: "Event held for review: Gala night" }), expect.anything());
-    const found = await searchEvents(db, { query: "Gala", page: 1, now });
+    const found = await searchEvents(db, { query: "Gala", now });
     expect(found.items).toEqual([]);
 
     // A cheaper event from the same host goes straight on sale.
@@ -173,16 +176,16 @@ describe("hostEvent red-flag review (issue #86)", () => {
   it("lets a host verified for split payouts skip the listing checks", async () => {
     await hostWithTerms("flag-2", "Haile Gebrselassie");
     await db.insert(hostPayoutAccounts).values({ userId: "flag-2", ...payoutAccount("Haile Gebrselassie"), splitApprovedAt: now, splitApprovedBy: "admin" });
-    expect(await hostEvent({ host: { id: "flag-2", name: "Haile Gebrselassie" }, input: { ...input, priceSantim: 150_000 }, now })).toMatchObject({ ok: true, inReview: [] });
+    expect(await hostEvent({ host: { id: "flag-2" }, input: { ...input, priceSantim: 150_000 }, now })).toMatchObject({ ok: true, inReview: [] });
   });
 });
 
 describe("host terms (issue #87)", () => {
-  it("records the first acceptance of the current version, even as the host's first act on Meda", async () => {
+  it("records the first acceptance of the current version", async () => {
     const first = new Date("2026-12-19T08:00:00Z");
     expect(await loadHostTermsAcceptedAt("terms-1")).toBeNull();
-    await acceptHostTerms({ userId: "terms-1", name: "Genzebe Dibaba", now: first });
-    await acceptHostTerms({ userId: "terms-1", name: "Genzebe Dibaba", now: new Date("2026-12-20T08:00:00Z") });
+    await acceptHostTerms({ userId: "terms-1", now: first });
+    await acceptHostTerms({ userId: "terms-1", now: new Date("2026-12-20T08:00:00Z") });
     expect(await loadHostTermsAcceptedAt("terms-1")).toEqual(first);
     // An older version no longer counts.
     await db.update(userProfiles).set({ hostTermsVersion: "2020-01-01" }).where(eq(userProfiles.userId, "terms-1"));

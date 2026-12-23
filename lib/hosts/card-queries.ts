@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, organizations, profilePictures, userProfiles } from "@/lib/db/schema";
-import { finishedSql } from "@/lib/events/queries";
+import { bookings, events, organizations, profilePictures, users } from "@/lib/db/schema";
+import { finishedSql, publiclyHostedSql } from "@/lib/events/queries";
 import { profilePictureUrl } from "@/lib/profile/picture-rules";
 
 /** What the host card on an event page shows about the person hosting it (issue #84). */
@@ -9,15 +9,17 @@ export type HostCard = {
   name: string;
   /** Their uploaded picture, or null to show initials. */
   image: string | null;
-  /** When Meda first saw them (user_profiles.created_at). */
+  /** When they signed up. */
   onMedaSince: Date;
   /** Their events that have ended and weren't cancelled. */
   eventsHosted: number;
-  /** Guests checked in across all their events (each spot of a checked-in booking counts). */
+  /** Guests checked in across all their events with an account (each spot of a checked-in booking counts). */
   guestsCheckedIn: number;
+  /** Whether they have a public profile: only people who host an event anyone can find do. */
+  hasPublicProfile: boolean;
 };
 
-/** Events that have ended and guests checked in, over the events `mine` picks. */
+/** Events that have ended and guests checked in, over the events `mine` picks. Guests a partner added by hand don't count: it could add any number (MED-34). */
 async function trackRecord(db: Database, mine: SQL, now: Date): Promise<Pick<HostCard, "eventsHosted" | "guestsCheckedIn">> {
   const [hosted] = await db
     .select({ count: sql<number>`count(*)::int` })
@@ -27,7 +29,7 @@ async function trackRecord(db: Database, mine: SQL, now: Date): Promise<Pick<Hos
     .select({ count: sql<number>`coalesce(sum(${bookings.spots}), 0)::int` })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
-    .where(and(mine, isNotNull(bookings.checkedInAt)));
+    .where(and(mine, isNotNull(bookings.userId), isNotNull(bookings.checkedInAt)));
   return { eventsHosted: hosted?.count ?? 0, guestsCheckedIn: guests?.count ?? 0 };
 }
 
@@ -35,17 +37,20 @@ async function trackRecord(db: Database, mine: SQL, now: Date): Promise<Pick<Hos
 export async function getHostCard(db: Database, hostId: string, now: Date): Promise<HostCard | null> {
   if (!hostId) return null;
   const [profile] = await db
-    .select({ name: userProfiles.name, createdAt: userProfiles.createdAt, pictureAt: profilePictures.updatedAt })
-    .from(userProfiles)
-    .leftJoin(profilePictures, eq(profilePictures.userId, userProfiles.userId))
-    .where(eq(userProfiles.userId, hostId));
+    .select({ name: users.name, createdAt: users.createdAt, pictureAt: profilePictures.updatedAt })
+    .from(users)
+    .leftJoin(profilePictures, eq(profilePictures.userId, users.id))
+    .where(eq(users.id, hostId));
   if (!profile) return null;
+  const [listed] = await db.select({ id: events.id }).from(events).where(publiclyHostedSql(hostId)).limit(1);
 
   return {
     name: profile.name,
     image: profile.pictureAt ? profilePictureUrl(hostId, profile.pictureAt.getTime()) : null,
     onMedaSince: profile.createdAt,
-    ...(await trackRecord(db, eq(events.organizerId, hostId), now)),
+    // A partner's events count for the partner's card, not for the person who owns it.
+    ...(await trackRecord(db, and(eq(events.organizerId, hostId), isNull(events.organizationId)) as SQL, now)),
+    hasPublicProfile: listed !== undefined,
   };
 }
 
@@ -56,5 +61,5 @@ export async function getPartnerHostCard(db: Database, organizationId: string, n
     .from(organizations)
     .where(eq(organizations.id, organizationId));
   if (!partner) return null;
-  return { name: partner.name, image: null, onMedaSince: partner.createdAt, ...(await trackRecord(db, eq(events.organizationId, organizationId), now)) };
+  return { name: partner.name, image: null, onMedaSince: partner.createdAt, ...(await trackRecord(db, eq(events.organizationId, organizationId), now)), hasPublicProfile: false };
 }

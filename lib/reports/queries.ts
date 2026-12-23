@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, eventReports, events, hostPayouts, userProfiles } from "@/lib/db/schema";
+import { bookings, eventReports, events, hostPayouts, users } from "@/lib/db/schema";
 import type { ReportInput, ReportReason } from "@/lib/reports/rules";
 
 /** Whether `userId` already reported the event (dismissed reports included: one report per person). */
@@ -131,11 +131,11 @@ export async function listReportedEvents(db: Database, { limit }: { limit: numbe
       cancelledAt: events.cancelledAt,
       salesPausedAt: events.salesPausedAt,
       hostId: events.organizerId,
-      hostName: userProfiles.name,
+      hostName: users.name,
     })
     .from(reported)
     .innerJoin(events, eq(events.id, reported.eventId))
-    .leftJoin(userProfiles, eq(userProfiles.userId, events.organizerId))
+    .leftJoin(users, eq(users.id, events.organizerId))
     .orderBy(sql`${events.salesPausedAt} is null`, desc(reported.latest), events.id)
     .limit(limit);
   if (rows.length === 0) return [];
@@ -144,12 +144,12 @@ export async function listReportedEvents(db: Database, { limit }: { limit: numbe
       eventId: eventReports.eventId,
       reason: eventReports.reason,
       note: eventReports.note,
-      reporterName: userProfiles.name,
+      reporterName: users.name,
       reporterBooked: eventReports.reporterBooked,
       createdAt: eventReports.createdAt,
     })
     .from(eventReports)
-    .leftJoin(userProfiles, eq(userProfiles.userId, eventReports.reporterId))
+    .leftJoin(users, eq(users.id, eventReports.reporterId))
     .where(and(isNull(eventReports.dismissedAt), inArray(eventReports.eventId, rows.map((row) => row.eventId))))
     .orderBy(desc(eventReports.createdAt));
   const byEvent = new Map<string, ReportView[]>();

@@ -14,10 +14,15 @@ export function liveBookingSql(alias: string, now: Date): SQL<boolean> {
   return sql<boolean>`(${a}.status = 'confirmed' or (${a}.status = 'pending' and (${a}.hold_expires_at is null or ${a}.hold_expires_at > ${now})))`;
 }
 
+/** The guests with a Meda account: the only ones Meda can notify or email. */
+export function accountIds(rows: readonly { userId: string | null }[]): string[] {
+  return rows.flatMap((row) => (row.userId === null ? [] : [row.userId]));
+}
+
 /** The fields of an event that booking decisions need. */
 export type BookableEvent = Pick<
   EventRow,
-  "id" | "organizerId" | "organizationId" | "startsAt" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "visibility" | "salesPausedAt" | "reviewHeldAt"
+  "id" | "organizerId" | "organizationId" | "startsAt" | "durationMinutes" | "priceSantim" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "visibility" | "salesPausedAt" | "reviewHeldAt"
 > & {
   /** An admin banned the host (issue #80): the event is hidden and can't be booked. */
   hostBanned?: boolean;
@@ -36,6 +41,7 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
       organizerId: events.organizerId,
       organizationId: events.organizationId,
       startsAt: events.startsAt,
+      durationMinutes: events.durationMinutes,
       priceSantim: events.priceSantim,
       capacity: events.capacity,
       title: events.title,
@@ -56,16 +62,16 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
   return row ?? null;
 }
 
-/** Spots held at `now` by live bookings for the event, leaving out `exceptUserId`'s own row. */
+/** Spots held at `now` by live bookings for the event, leaving out the booking being changed, if any. */
 export async function liveSpotsTaken(
   db: Database,
-  { eventId, exceptUserId, now }: { eventId: string; exceptUserId: string; now: Date },
+  { eventId, exceptBookingId, now }: { eventId: string; exceptBookingId?: string; now: Date },
 ): Promise<number> {
   // The table's own name works as the alias: Drizzle reads one table here without aliasing it.
   const [row] = await db
     .select({ taken: sql<number>`coalesce(sum(${bookings.spots}), 0)::int` })
     .from(bookings)
-    .where(and(eq(bookings.eventId, eventId), ne(bookings.userId, exceptUserId), liveBookingSql("bookings", now)));
+    .where(and(eq(bookings.eventId, eventId), exceptBookingId ? ne(bookings.id, exceptBookingId) : undefined, liveBookingSql("bookings", now)));
   return Number(row?.taken ?? 0);
 }
 
@@ -136,7 +142,7 @@ export async function markBookingCancelled(
   return updated.length > 0;
 }
 
-export type BookingRecord = MyBooking & { eventId: string; userId: string };
+export type BookingRecord = MyBooking & { eventId: string; /** Null when a partner added it by hand. */ userId: string | null; contactId: string | null };
 
 /** A booking by its id, or null. */
 export async function findBookingById(db: Database, bookingId: string): Promise<BookingRecord | null> {
@@ -145,6 +151,7 @@ export async function findBookingById(db: Database, bookingId: string): Promise<
       id: bookings.id,
       eventId: bookings.eventId,
       userId: bookings.userId,
+      contactId: bookings.contactId,
       spots: bookings.spots,
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
@@ -179,5 +186,5 @@ export async function releaseLapsedHolds(tx: Database, { eventId, now }: { event
     .set({ status: "cancelled", cancelledAt: sql`${bookings.holdExpiresAt}`, updatedAt: now })
     .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "pending"), isNotNull(bookings.holdExpiresAt), lte(bookings.holdExpiresAt, now)))
     .returning({ userId: bookings.userId });
-  return rows.map((row) => row.userId);
+  return accountIds(rows);
 }

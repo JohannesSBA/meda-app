@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Database } from "@/lib/db/client";
 import { events, galleryPictures, groupMembers, groups, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople } from "@/lib/db/test-people";
 import { deleteGroup } from "@/lib/groups/members";
 import { createGroup } from "@/lib/groups/queries";
 import {
@@ -66,6 +67,7 @@ describe("galleries", () => {
 
   beforeAll(async () => {
     ({ db, close } = await createTestDb());
+    await addPeople(db, "organizer", "member");
   });
   beforeEach(async () => {
     await db.delete(galleryPictures);

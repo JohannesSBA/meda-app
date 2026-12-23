@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, organizations, payments, userProfiles, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, organizations, payments, type NewEventRow } from "@/lib/db/schema";
+import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, listWorkspaceGuests } from "@/lib/organizations/workspace-queries";
 
@@ -18,6 +19,7 @@ const at = (time: string) => new Date(`2026-12-${time}:00Z`);
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
+  await addPeople(db, person("tirunesh", "Tirunesh"), "haile", "abebe", "stranger");
   const [bole, other] = await db.insert(organizations).values([{ ...DEAL, name: "Bole pitch" }, { ...DEAL, name: "Other" }]).returning({ id: organizations.id });
   organizationId = bole.id;
   const mine = (title: string, startsAt: Date, extra: Partial<NewEventRow> = {}): NewEventRow => ({ ...game, title, startsAt, organizationId, ...extra });
@@ -52,10 +54,6 @@ beforeAll(async () => {
     ])
     .returning({ id: bookings.id });
   await db.insert(payments).values({ txRef: "tx", bookingId: paid.id, eventId: ids.A, userId: "tirunesh", amountSantim: 100, spots: 2, status: "paid" });
-  await db.insert(userProfiles).values([
-    { userId: "tirunesh", name: "Tirunesh" },
-    { userId: "abebe", name: "abebe" },
-  ]);
 });
 afterAll(() => close());
 
@@ -84,8 +82,8 @@ describe("what a partner's workspace lists", () => {
     const list = async (view: "upcoming" | "past") => (await listWorkspaceBookings(db, { organizationId, view, page: 1, now: NOW })).items;
     expect((await list("upcoming")).map((row) => [row.event.title, row.guestName, row.status, row.paid])).toEqual([
       ["A", "Tirunesh", "confirmed", true],
-      ["A", null, "pending", false],
-      ["B", null, "cancelled", false],
+      ["A", "haile", "pending", false],
+      ["B", "haile", "cancelled", false],
     ]);
     const past = await list("past");
     expect(past.map((row) => row.event.title)).toEqual(["Recent", "Recent"]);
@@ -95,8 +93,8 @@ describe("what a partner's workspace lists", () => {
   it("counts each guest once, by name, leaving out lapsed and cancelled bookings and other partners' guests", async () => {
     const guests = await listWorkspaceGuests(db, { organizationId, page: 1, now: NOW });
     expect(guests.items).toEqual([
-      { userId: "abebe", name: "abebe", events: 1, spots: 1, arrived: 0, lastEventAt: at("21T09:00") },
-      { userId: "tirunesh", name: "Tirunesh", events: 2, spots: 3, arrived: 1, lastEventAt: at("24T06:00") },
+      { id: "abebe", name: "abebe", events: 1, spots: 1, arrived: 0, lastEventAt: at("21T09:00") },
+      { id: "tirunesh", name: "Tirunesh", events: 2, spots: 3, arrived: 1, lastEventAt: at("24T06:00") },
     ]);
   });
 });
