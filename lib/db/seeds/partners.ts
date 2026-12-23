@@ -1,5 +1,5 @@
 import { inArray } from "drizzle-orm";
-import { events, organizationContacts, organizationInvites, organizationMembers, organizations, type OrganizationRow } from "@/lib/db/schema";
+import { events, organizationContacts, organizationInvites, organizationMembers, organizations, organizationSpaces, type OrganizationRow } from "@/lib/db/schema";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
@@ -22,6 +22,8 @@ type SeedPartner = {
   /** `code` opens the invite at /partner-invite/<code>. */
   invite?: { email: string; role: OrganizationRole; code: string };
   contacts?: Record<string, SeedContact>;
+  /** Its pitches and rooms; `retired` ones are no longer used. */
+  spaces?: Record<string, { name: string; retired?: true }>;
 };
 
 export const PARTNERS = {
@@ -39,6 +41,7 @@ export const PARTNERS = {
       erased: { name: null, phone: null },
       walkIn: { name: "Dereje (walk-in)", phone: null },
     },
+    spaces: { near: { name: "Near pitch" }, far: { name: "Far pitch" }, gravel: { name: "Old gravel pitch", retired: true } },
   },
   paused: { name: "Sarbet Futsal Hall", deal: { dealAmountSantim: 4_800_000, dealPeriod: "year" }, paidUntil: -25, daysOnMeda: 390, paused: true, people: { owner: "bereket" } },
   invited: {
@@ -64,12 +67,19 @@ export function contactId(key: string): string {
   return seedId(`partner-contact:${key}`);
 }
 
+/** Bole Sports Arena's pitches. */
+export type SpaceKey = keyof (typeof PARTNERS)["arena"]["spaces"];
+
+export function spaceId(key: string): string {
+  return seedId(`partner-space:${key}`);
+}
+
 const INVITE_DAYS_LEFT = 12;
 
 export const partners: SeedArea = {
   name: "partners",
   async clear(db) {
-    // Events someone added to a seeded partner while testing would keep it from being deleted. Members and invites go with it.
+    // Events someone added to a seeded partner while testing would keep it from being deleted. Members, invites and pitches go with it.
     const seeded = db.select({ id: organizations.id }).from(organizations).where(isSeeded(organizations.id));
     await db.delete(events).where(inArray(events.organizationId, seeded));
     await db.delete(organizations).where(isSeeded(organizations.id));
@@ -107,6 +117,11 @@ export const partners: SeedArea = {
           const createdAt = daysFrom(now, -Math.min(daysOnMeda, 30));
           return { id: contactId(contact), organizationId: partnerId(key), ...details, createdAt, updatedAt: createdAt };
         }),
+      ),
+    );
+    await db.insert(organizationSpaces).values(
+      all.flatMap(([key, { spaces, daysOnMeda }]) =>
+        Object.entries(spaces ?? {}).map(([space, { name, retired }]) => ({ id: spaceId(space), organizationId: partnerId(key), name, retiredAt: retired ? daysFrom(now, -10) : null, createdAt: daysFrom(now, -daysOnMeda) })),
       ),
     );
     await db.insert(organizationInvites).values(
