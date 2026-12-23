@@ -311,6 +311,7 @@ test("a guessing attack is counted for admins without the email it was aimed at 
   await page.goto("/auth/sign-in");
   for (let tries = 0; tries < 12; tries += 1) {
     await signIn(page, person.email, `guess-number-${tries}`);
+    await expect(page.getByLabel("Password")).toHaveValue("");
     await expect(alert(page)).toHaveText(tries < 10 ? "That email and password don't match. Try again." : /Too many tries/);
   }
   await expect.poll(async () => (await refusals())[0]).toMatchObject({ kind: "refused", limit: "signIn", times: 2 });
