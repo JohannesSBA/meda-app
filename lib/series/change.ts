@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, eventReports, events, eventSeries, galleryPictures, payments, type EventRow, type EventSeriesRow } from "@/lib/db/schema";
+import { bookings, directPayments, eventNotes, eventReports, events, eventSeries, galleryPictures, payments, type EventRow, type EventSeriesRow } from "@/lib/db/schema";
 import { cancelLockedEvent, checkEdit } from "@/lib/events/manage";
 import { decideEventCancel } from "@/lib/events/manage-rules";
 import { NEW_EVENT_LIMITS, type NewEventField, type NewEventInput } from "@/lib/events/new-event";
@@ -74,13 +74,13 @@ async function bookedAmong(tx: Database, { dates, now }: { dates: SeriesDate[]; 
 
 /**
  * Removes unbooked dates a series no longer has. One that only had a booking or
- * payment in the past, a picture or a report is cancelled instead, so its history stays.
+ * payment in the past, a picture, a note or a report is cancelled instead, so its history stays.
  */
 async function clearDates(tx: Database, { dates, now }: { dates: SeriesDate[]; now: Date }): Promise<void> {
   if (dates.length === 0) return;
   const ids = dates.map((date) => date.id);
   const withHistory = new Set<string | null>();
-  for (const table of [bookings, payments, directPayments, galleryPictures, eventReports]) {
+  for (const table of [bookings, payments, directPayments, galleryPictures, eventNotes, eventReports]) {
     for (const { id } of await tx.selectDistinct({ id: table.eventId }).from(table).where(inArray(table.eventId, ids))) withHistory.add(id);
   }
   const empty = ids.filter((id) => !withHistory.has(id));

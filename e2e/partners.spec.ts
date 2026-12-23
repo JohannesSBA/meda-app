@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { addPeople, person } from "@/lib/db/test-people";
@@ -510,6 +511,64 @@ test.describe("partners", () => {
     await context.close();
     await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
     await db.delete(schema.eventSeries).where(eq(schema.eventSeries.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+  });
+
+  test("a partner finds, notes, downloads and copies its events (MED-57)", async ({ browser }) => {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, person(ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const game = { kind: "5-a-side", area: "Bole", latitude: 8.99, longitude: 38.78, durationMinutes: 60, priceSantim: 0, capacity: 10, organizerId: ownerId, organizationId, visibility: "link" } as const;
+    await db.insert(schema.events).values([
+      { ...game, title: "=1+1 cup", venue: "Near pitch", startsAt: new Date("2099-12-23T15:00:00Z") },
+      { ...game, title: "Training", venue: "Far pitch", startsAt: new Date("2099-12-24T15:00:00Z") },
+    ]);
+    const context = await browser.newContext();
+    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    await signInAs(context, { id: ownerId, name: "Sara Owner" });
+    const page = await context.newPage();
+
+    await page.goto("/partner/events");
+    await expect(page.getByRole("link", { name: "Training" })).toBeVisible();
+    await page.getByRole("searchbox", { name: "Search by name or place" }).fill("near");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByRole("link", { name: "=1+1 cup" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Training" })).toHaveCount(0);
+
+    await page.getByRole("link", { name: "=1+1 cup" }).click();
+    await page.getByRole("textbox", { name: "Notes about this event" }).fill("Bring bibs, and cones");
+    await page.getByRole("button", { name: "Save notes" }).click();
+    await expect(page.getByText("Notes saved.")).toBeVisible();
+    await expect(page.getByText(/Last saved by Sara Owner/)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Notes about this event" })).toHaveValue("Bring bibs, and cones");
+
+    await page.getByRole("link", { name: "Duplicate" }).click();
+    await expect(page.getByText(/^Copied from =1\+1 cup\./)).toBeVisible();
+    await expect(page.getByLabel("Venue", { exact: true })).toHaveValue("Near pitch");
+    await page.getByLabel("Date", { exact: true }).fill("2099-12-30");
+    await page.getByRole("button", { name: "Add event" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Manage event" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Notes about this event" })).toHaveValue("");
+
+    await page.goto("/partner/events?q=near&from=2099-12-23&to=2099-12-30");
+    await expect(page.getByRole("link", { name: "=1+1 cup" })).toHaveCount(2);
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download as a spreadsheet" }).click();
+    const file = await downloading;
+    expect(file.suggestedFilename()).toMatch(/^events-.*\.csv$/);
+    const rows = (await readFile(await file.path(), "utf8")).trimEnd().split("\r\n");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toMatch(/^'=1\+1 cup,5-a-side,2099-12-23,18:00,60,Near pitch,.*"Bring bibs, and cones"$/);
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });

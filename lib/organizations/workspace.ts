@@ -8,10 +8,12 @@ import { reportError, withErrorReporting } from "@/lib/errors";
 import { addDays, dayStart, monthWeeks, weekDays, type CalendarSpan } from "@/lib/organizations/calendar";
 import { editContact, eraseContact, type ContactInput } from "@/lib/organizations/contacts";
 import { findWorkspaceGuest, listGuestBookings, listWorkspaceGuests } from "@/lib/organizations/guest-queries";
+import { findEventNote, saveEventNote, type NoteInput } from "@/lib/organizations/event-notes";
+import type { EventsFilter, WorkspaceView } from "@/lib/organizations/event-filter";
 import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
 import { emailInvite } from "@/lib/organizations/service";
 import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
-import { CALENDAR_DAY_EVENTS, listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, type WorkspaceView } from "@/lib/organizations/workspace-queries";
+import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { findSeries, listLeftOverDates } from "@/lib/series/queries";
 import { isUuid } from "@/lib/uuid";
@@ -72,16 +74,39 @@ export const loadCalendar = withErrorReporting(
 
 type ListRequest = { organizationId: string; page: number; now: Date };
 
-type DayOrView = { view: WorkspaceView; seriesId?: string } | { day: string };
-
 export const loadWorkspaceEvents = withErrorReporting(
-  ({ organizationId, page }: ListRequest & { when: DayOrView }) => ({ operation: "organizations.events", details: { organizationId, page } }),
-  async ({ when, ...request }: ListRequest & { when: DayOrView }) => {
-    if ("view" in when) return listWorkspaceEvents(getDb(), { ...request, when });
-    const from = dayStart(when.day);
-    if (!from) throw new RangeError(`Expected a day like 2026-12-22, got ${when.day}`);
-    return listWorkspaceEvents(getDb(), { ...request, when: { from, to: new Date(from.getTime() + 24 * 60 * 60 * 1000) } });
-  },
+  ({ organizationId, page }: ListRequest & { filter: EventsFilter }) => ({ operation: "organizations.events", details: { organizationId, page } }),
+  (request: ListRequest & { filter: EventsFilter }) => listWorkspaceEvents(getDb(), request),
+);
+
+export const loadEventsToExport = withErrorReporting(
+  ({ organizationId }: Omit<ListRequest, "page"> & { filter: EventsFilter }) => ({ operation: "organizations.export_events", details: { organizationId } }),
+  (request: Omit<ListRequest, "page"> & { filter: EventsFilter }) => listAllWorkspaceEvents(getDb(), request),
+);
+
+export const loadFilterChoices = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.filter_choices", details: { organizationId } }),
+  (organizationId: string) => listFilterChoices(getDb(), organizationId),
+);
+
+type EventRequest = { organizationId: string; eventId: string };
+
+/** The event a new one is copied from (MED-57), or null when it isn't the partner's. */
+export const loadEventToCopy = withErrorReporting(
+  (details: EventRequest) => ({ operation: "organizations.event_to_copy", details }),
+  async (request: EventRequest) => (isUuid(request.eventId) ? findWorkspaceEvent(getDb(), request) : null),
+);
+
+/** The team's note about an event, or null when there is none or it isn't theirs. */
+export const loadEventNote = withErrorReporting(
+  (details: EventRequest) => ({ operation: "organizations.event_note", details }),
+  async (request: EventRequest) => (isUuid(request.eventId) ? findEventNote(getDb(), request) : null),
+);
+
+/** `actorId` is the signed-in person; the change itself checks they're in the partner. */
+export const changeEventNote = withErrorReporting(
+  ({ actorId, eventId }: NoteInput) => ({ operation: "organizations.change_event_note", userId: actorId, details: { eventId } }),
+  (request: NoteInput) => saveEventNote(getDb(), request),
 );
 
 /** One of the partner's recurring events (MED-53) with its dates to move or cancel (MED-54), or null when it isn't theirs. */

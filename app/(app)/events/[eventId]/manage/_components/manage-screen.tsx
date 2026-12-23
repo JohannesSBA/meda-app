@@ -1,6 +1,7 @@
 import { FeatureGate } from "@/components/feature-flags/provider";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { cancelEventAction, editEventAction, messageGuestsAction } from "@/app/(app)/events/[eventId]/manage/actions";
 import { AttendeeList } from "@/app/(app)/events/[eventId]/manage/_components/attendee-list";
 import { CancelEventForm } from "@/app/(app)/events/[eventId]/manage/_components/cancel-event-form";
@@ -57,6 +58,8 @@ export async function ManageScreen({
   backLabel,
   showsMoney = true,
   byHand,
+  extraAction,
+  notes,
 }: {
   params: Promise<{ eventId: string }>;
   paths?: ManagePaths;
@@ -64,6 +67,10 @@ export async function ManageScreen({
   showsMoney?: boolean;
   /** Set for a partner's team, who can make bookings by hand (MED-34). A paused partner can only change what's there. */
   byHand?: { canAdd: boolean };
+  /** Beside the title. */
+  extraAction?: ReactNode;
+  /** After who is coming. */
+  notes?: ReactNode;
 }) {
   const { eventId } = await params;
   const user = await getSignedInUser();
@@ -97,7 +104,10 @@ export async function ManageScreen({
         <Link href={paths.back(eventId)} className={BACK}>
           {backLabel ?? copy.back}
         </Link>
-        <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
+          {extraAction}
+        </div>
         <p className="text-lg text-muted">{event.title}</p>
         <p className="text-base text-muted tabular-nums">
           {formatShortDate(event.startsAt.toISOString(), locale)} · {formatTimeRange(event.startsAt.toISOString(), event.durationMinutes, locale)}
@@ -204,6 +214,8 @@ export async function ManageScreen({
           </div>
         ) : null}
       </section>
+
+      {notes}
 
       {showsMoney && (event.payment === "direct" || receivedSantim > 0 || toPaySantim > 0) ? (
         <section aria-labelledby="direct-title" className="grid gap-4">

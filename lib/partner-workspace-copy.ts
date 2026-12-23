@@ -1,5 +1,7 @@
 import type { HostEventResult } from "@/lib/events/service";
+import type { EventRow } from "@/lib/db/schema";
 import { defineCopies } from "@/lib/i18n/copy";
+import type { Locale } from "@/lib/i18n/locales";
 import type { DealPeriod, OrganizationRole } from "@/lib/organizations/rules";
 
 type EventRefusal = Exclude<Extract<HostEventResult, { ok: false }>["reason"], "not-organizer" | "cannot-sell">;
@@ -30,11 +32,9 @@ const en = {
     title: "Events",
     add: "Add event",
     onDay: (day: string) => `Events on ${day}`,
-    allEvents: "All events",
     empty: {
       upcoming: { title: "Nothing coming up", body: "Events you or your staff add show here." },
       past: { title: "No past events yet", body: "Events move here once they end." },
-      day: { title: "Nothing on this day", body: "Pick another day in the calendar." },
     },
   },
   event: { back: "All events", notFound: { title: "This event isn't yours", body: "It may belong to someone else, or it doesn't exist." } },
@@ -124,11 +124,9 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
     title: "ዝግጅቶች",
     add: "ዝግጅት ጨምር",
     onDay: (day) => `የ${day} ዝግጅቶች`,
-    allEvents: "ሁሉም ዝግጅቶች",
     empty: {
       upcoming: { title: "የሚመጣ ዝግጅት የለም", body: "እርስዎ ወይም ሠራተኞችዎ የሚጨምሯቸው ዝግጅቶች እዚህ ይታያሉ።" },
       past: { title: "እስካሁን ያለፈ ዝግጅት የለም", body: "ዝግጅቶች ሲያልቁ ወደዚህ ይመጣሉ።" },
-      day: { title: "በዚህ ቀን ምንም የለም", body: "በቀን መቁጠሪያው ላይ ሌላ ቀን ይምረጡ።" },
     },
   },
   event: { back: "ሁሉም ዝግጅቶች", notFound: { title: "ይህ ዝግጅት የእርስዎ አይደለም", body: "የሌላ ሰው ሊሆን ይችላል፣ ወይም የለም።" } },
@@ -191,3 +189,12 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   deleteNote: "መለያዎን ቢሰርዙ ዝግጅቶችዎ፣ የተያዙ ቦታዎችና ስምምነትዎ በMeda ይቆያሉ። መጀመሪያ Meda አዲስ ባለቤት እንዲጋብዝ ይጠይቁ።",
   error: { title: "ይህን መጫን አልቻልንም", body: "ምንም አልተቀየረም። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።", retry: "እንደገና ሞክር" },
 });
+
+/** What keeps an event from going ahead or being booked, or null when nothing does. */
+export function eventStatusText(event: Pick<EventRow, "cancelledAt" | "reviewHeldAt" | "salesPausedAt">, locale: Locale): string | null {
+  const copy = PARTNER_WORKSPACE_COPY[locale].eventStatus;
+  if (event.cancelledAt) return copy.cancelled;
+  if (event.reviewHeldAt) return copy.review;
+  if (event.salesPausedAt) return copy.salesPaused;
+  return null;
+}
