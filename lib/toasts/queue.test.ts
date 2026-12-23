@@ -55,6 +55,13 @@ describe("fieldErrorOf", () => {
     expect(fieldErrorOf(null, "email")).toBeNull();
   });
 
+  it("keeps a tone-shaped error about one input beside it", () => {
+    const state = { tone: "error", message: "Write a message.", field: "note" };
+    expect(toastFromState(state)).toBeNull();
+    expect(fieldErrorOf(state, "note")).toBe("Write a message.");
+    expect(fieldErrorOf({ tone: "ok", message: "Sent.", field: "note" }, "note")).toBeNull();
+  });
+
   it("reads several fields at once from fieldErrors, which never toast", () => {
     const state = { error: "Choose a bank. Enter the account number.", fieldErrors: { bankCode: "Choose a bank.", accountNumber: "Enter the account number." } };
     expect(fieldErrorOf(state, "bankCode")).toBe("Choose a bank.");

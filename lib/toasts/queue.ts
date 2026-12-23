@@ -32,10 +32,12 @@ export function removeToast(queue: readonly Toast[], id: number): Toast[] {
 export function toastFromState(state: unknown): ToastInput | null {
   if (!state || typeof state !== "object") return null;
   const record = state as Record<string, unknown>;
-  // Errors about inputs (`field`, or `fieldErrors` for several) stay beside them (fieldErrorOf), never in a toast.
+  // Errors about inputs (`field`, or `fieldErrors` for several) stay beside them (fieldErrorOf), never in a toast,
+  // in either shape.
   if (typeof record.error === "string") return typeof record.field === "string" || isRecord(record.fieldErrors) ? null : { kind: "error", text: record.error };
   if (typeof record.notice === "string") return { kind: "success", text: record.notice };
   if (typeof record.message === "string") {
+    if (typeof record.field === "string") return null;
     const tone = record.tone;
     if (tone === "error") return { kind: "error", text: record.message };
     if (tone === "warn") return { kind: "info", text: record.message };
@@ -50,7 +52,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * The error an action's state has about one input, by the input's `name`, or null: either
- * `{ error, field }` for one input, or `{ error, fieldErrors: { [name]: message } }` for several.
+ * `{ error, field }` (or `{ tone: "error", message, field }`) for one input, or
+ * `{ error, fieldErrors: { [name]: message } }` for several.
  */
 export function fieldErrorOf(state: unknown, field: string): string | null {
   if (!isRecord(state)) return null;
@@ -58,5 +61,7 @@ export function fieldErrorOf(state: unknown, field: string): string | null {
     const message = state.fieldErrors[field];
     return typeof message === "string" ? message : null;
   }
-  return state.field === field && typeof state.error === "string" ? state.error : null;
+  if (state.field !== field) return null;
+  if (typeof state.error === "string") return state.error;
+  return state.tone === "error" && typeof state.message === "string" ? state.message : null;
 }

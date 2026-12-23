@@ -20,6 +20,7 @@ vi.mock("@/lib/hosts/service", async (original) => ({ ...(await original<typeof 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("next/navigation", () => ({ redirect, notFound }));
+vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 
 const { banAccountAction, changeHostSellingAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } = await import("@/app/(app)/admin/actions");
 
@@ -40,32 +41,32 @@ beforeEach(() => {
 
 describe("admin page actions (issue #80)", () => {
   it("bans as the signed-in admin and returns to the same search", async () => {
-    await expect(banAccountAction(form({ userId: "host", reason: "Fake events", q: "dawit" }))).rejects.toThrow("redirected to /admin?notice=banned&q=dawit");
+    await expect(banAccountAction(null, form({ userId: "host", reason: "Fake events", q: "dawit" }))).rejects.toThrow("redirected to /admin?notice=banned&q=dawit");
     expect(service.banAccount).toHaveBeenCalledWith({ adminId: "admin-1", userId: "host", reason: "Fake events", now: expect.any(Date) });
   });
 
   it("shows why an action was refused", async () => {
     service.banAccount.mockResolvedValue({ ok: false, reason: "already-banned" });
-    await expect(banAccountAction(form({ userId: "host", reason: "x" }))).rejects.toThrow("redirected to /admin?notice=already-banned");
+    await expect(banAccountAction(null, form({ userId: "host", reason: "x" }))).rejects.toThrow("redirected to /admin?notice=already-banned");
     service.deleteEventAsAdmin.mockResolvedValue({ ok: false, reason: "not-host" });
-    await expect(deleteEventAction(form({ eventId: "e" }))).rejects.toThrow("redirected to /admin?notice=no-event");
+    await expect(deleteEventAction(null, form({ eventId: "e" }))).rejects.toThrow("redirected to /admin?notice=no-event");
   });
 
   it("passes the typed confirmation and reason through for deletions", async () => {
-    await expect(deleteAccountAction(form({ userId: "host", confirm: "Dawit Host", reason: "Fraud" }))).rejects.toThrow(
+    await expect(deleteAccountAction(null, form({ userId: "host", confirm: "Dawit Host", reason: "Fraud" }))).rejects.toThrow(
       "redirected to /admin?notice=account-deleted",
     );
     expect(service.deleteAccountAsAdmin).toHaveBeenCalledWith(expect.objectContaining({ userId: "host", confirm: "Dawit Host", reason: "Fraud" }));
-    await expect(deleteEventAction(form({ eventId: "e", confirm: "Run", reason: "Scam" }))).rejects.toThrow("redirected to /admin?notice=event-deleted");
+    await expect(deleteEventAction(null, form({ eventId: "e", confirm: "Run", reason: "Scam" }))).rejects.toThrow("redirected to /admin?notice=event-deleted");
     await expect(unbanAccountAction(form({ userId: "host" }))).rejects.toThrow("redirected to /admin?notice=unbanned");
   });
 
   it("is a 404 for everyone who isn't an admin, signed out included", async () => {
     signedInUser.mockResolvedValue({ id: "host" });
-    await expect(banAccountAction(form({ userId: "guest", reason: "x" }))).rejects.toThrow("not found");
+    await expect(banAccountAction(null, form({ userId: "guest", reason: "x" }))).rejects.toThrow("not found");
     signedInUser.mockResolvedValue(null);
-    await expect(deleteAccountAction(form({ userId: "guest" }))).rejects.toThrow("not found");
-    await expect(deleteEventAction(form({ eventId: "e" }))).rejects.toThrow("not found");
+    await expect(deleteAccountAction(null, form({ userId: "guest" }))).rejects.toThrow("not found");
+    await expect(deleteEventAction(null, form({ eventId: "e" }))).rejects.toThrow("not found");
     await expect(unbanAccountAction(form({ userId: "guest" }))).rejects.toThrow("not found");
     for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
   });
@@ -83,7 +84,7 @@ describe("admin page actions (issue #80)", () => {
 describe("steps that need the admin's password (MED-45)", () => {
   it("does nothing and asks for it when it wasn't typed recently", async () => {
     hasRecentPassword.mockResolvedValue(false);
-    await expect(deleteAccountAction(form({ userId: "host", confirm: "Dawit Host", reason: "Fraud", q: "dawit" }))).rejects.toThrow("redirected to /admin?notice=password&q=dawit");
+    await expect(deleteAccountAction(null, form({ userId: "host", confirm: "Dawit Host", reason: "Fraud", q: "dawit" }))).rejects.toThrow("redirected to /admin?notice=password&q=dawit");
     await expect(viewAsAction(form({ userId: "guest" }))).rejects.toThrow("redirected to /admin?notice=password");
     await expect(changeHostSellingAction(form({ userId: "host", change: "approve-split", subaccountId: "sub-1" }))).rejects.toThrow("redirected to /admin?notice=password");
     expect(service.deleteAccountAsAdmin).not.toHaveBeenCalled();
@@ -93,7 +94,7 @@ describe("steps that need the admin's password (MED-45)", () => {
 
   it("still bans and stops paying at checkout without it, because those protect people", async () => {
     hasRecentPassword.mockResolvedValue(false);
-    await expect(banAccountAction(form({ userId: "host", reason: "Fake events" }))).rejects.toThrow("notice=banned");
+    await expect(banAccountAction(null, form({ userId: "host", reason: "Fake events" }))).rejects.toThrow("notice=banned");
     await expect(changeHostSellingAction(form({ userId: "host", change: "revoke-split" }))).rejects.toThrow("notice=split-revoked");
   });
 });

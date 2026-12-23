@@ -86,13 +86,13 @@ test.describe("admin page", () => {
     await row.getByLabel("Reason").fill("Not a real event");
     await row.getByLabel(`Type “${title}” to confirm`).fill("Fake run");
     await row.getByRole("button", { name: "Delete event for good" }).click();
-    await expect(toast(page, "The name you typed doesn't match, so nothing was deleted.")).toBeVisible();
+    // A mistyped title stays beside the field, with what was typed, so the admin can fix it there.
+    const confirm = row.getByLabel(`Type “${title}” to confirm`);
+    await expect(confirm).toHaveAccessibleDescription("The name you typed doesn't match, so nothing was deleted.");
+    await expect(row.getByLabel("Reason")).toHaveValue("Not a real event");
 
-    const again = page.getByRole("article", { name: title });
-    await again.locator("summary").click();
-    await again.getByLabel("Reason").fill("Not a real event");
-    await again.getByLabel(`Type “${title}” to confirm`).fill(title.toUpperCase());
-    await again.getByRole("button", { name: "Delete event for good" }).click();
+    await confirm.fill(title.toUpperCase());
+    await row.getByRole("button", { name: "Delete event for good" }).click();
     await expect(toast(page, "Event deleted. Its guests have been told.")).toBeVisible();
     await expect(page.getByRole("article", { name: title })).toContainText("Cancelled");
     await expect(page.getByRole("region", { name: "Recent admin actions" })).toContainText(`Deleted the event ${title}`);
