@@ -180,11 +180,14 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - Never commit `.env*` files or secrets. Document new env vars in `.env.example`. [GUESS]
 - A setting reaches the browser only as a prop a server component passes on purpose (§17); never pass a secret.
 - Server-only modules import `server-only` so they can't be bundled into client code.
+- Every page is sent with the headers in `lib/security-headers.ts` (`docs/adr/0003-browser-protections.md`). A new outside script, frame, font or browser feature is blocked until it is added there; `e2e/security-headers.spec.ts` fails when a main screen asks for something blocked.
+- The repository is public. Describe a weakness that isn't fixed yet in Linear, not in a GitHub issue, pull request or commit message.
 
 ## 13. Dependencies
 
 - Ask before adding a dependency. Prefer the platform, React or Next built-ins first.
 - Pin exact versions for `next`, `react` and Tailwind (as now); don't upgrade them in a feature PR.
+- CI's "Packages" job fails when a package the live app uses has a high or critical known hole. Fix it by upgrading that package in a PR of its own; never lower the level or skip the job. `.github/dependabot.yml` lets Dependabot open PRs for security fixes only, not for every new version.
 
 ## 14. Testing
 
@@ -203,7 +206,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - **A feature that adds a table or a column adds test data for it in the same PR** (owner's rule, December 22, 2026), in the matching file of `lib/db/seeds/`, or a new file listed in its `index.ts`. `seeds.test.ts` fails when a table has no rows, a column has no value or only its default, or an allowed value never appears. A new state (a paused partner, a new payment status) gets a row someone can open and look at.
 - Server Actions and `route.ts` handlers get integration tests that call them directly; Chapa and other vendors are faked at the thin `lib/` module that wraps them (§3.2), never called for real in tests.
 - No skipped (`.skip`, `.only`) or flaky tests on `main`. If a test is flaky, fix it or remove it in the same PR and say why.
-- CI (`.github/workflows/ci.yml`) runs on every PR with **one job per concern** (owner's rule, December 22, 2026): lint, unit and integration tests, migrations and seeds against a real Postgres, the Docker image build, the image check, and the e2e tests against that image. A new kind of check gets its own job, not another step in an existing one. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
+- CI (`.github/workflows/ci.yml`) runs on every PR with **one job per concern** (owner's rule, December 22, 2026): lint, unit and integration tests, known holes in packages, migrations and seeds against a real Postgres, the Docker image build, the image check, and the e2e tests against that image. A new kind of check gets its own job, not another step in an existing one. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
 
 ## 15. Git and pull requests
 
@@ -298,11 +301,11 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - e2e global setup makes `E2E_ADMIN_ID` an admin.
 
 **Auth and routing**
-- Return-after-sign-in (`lib/auth/return-path.ts`): only `safeReturnPath` values are trusted. The proxy *sets* the return cookie from `?next=` and never clears it on plain visits (Link prefetches hit the auth pages); the sign-in action reads and deletes it.
+- Return-after-sign-in (`lib/auth/return-path.ts`): only `safeReturnPath` values are trusted. The page stays in `?next=` and the auth forms send it (`ReturnPathField`); only a sent form writes the return cookie, which carries it across the emailed code. Never write it in the proxy: Next loads links ahead of time, and the proxy can't tell that from a visit.
 - New signed-in paths go in `lib/routes.ts` and the proxy matcher; `proxy.test.ts` checks they agree.
 
 **Tests**
-- Vendors (Chapa, email) are faked at their `lib/` wrapper; e2e runs with `EMAIL_PROVIDER=none` and a fake Chapa.
+- Vendors (Chapa, email) are faked at their `lib/` wrapper; e2e runs with a fake Chapa and a fake mailbox. Read what the app emailed with `readEmail` (`e2e/fake-mailbox.ts`).
 - e2e: rebuild (`npm run build`) before running specs; each test uses its own user ids; Leaflet maps need `expect(...).toPass()` because tiles and markers load late.
 - Race fixes get a test that fails on the old code (PGlite interleaves `Promise.all` queries enough to show it).
 

@@ -1,4 +1,4 @@
-import { TextLink } from "@/app/auth/_components/text-link";
+import { ReturnPathLink } from "@/app/auth/_components/return-path";
 
 type SwitchLinkProps = { prompt: string; label: string; href: string };
 
@@ -6,7 +6,7 @@ type SwitchLinkProps = { prompt: string; label: string; href: string };
 export function SwitchLink({ prompt, label, href }: SwitchLinkProps) {
   return (
     <p>
-      <span className="text-muted">{prompt}</span> <TextLink href={href}>{label}</TextLink>
+      <span className="text-muted">{prompt}</span> <ReturnPathLink href={href}>{label}</ReturnPathLink>
     </p>
   );
 }
