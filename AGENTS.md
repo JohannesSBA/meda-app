@@ -294,7 +294,7 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - e2e global setup makes `E2E_ADMIN_ID` an admin.
 
 **Auth and routing**
-- Return-after-sign-in (`lib/auth/return-path.ts`): only `safeReturnPath` values are trusted. The proxy *sets* the return cookie from `?next=` and never clears it on plain visits (Link prefetches hit the auth pages); the sign-in action reads and deletes it.
+- Return-after-sign-in (`lib/auth/return-path.ts`): only `safeReturnPath` values are trusted. The page stays in `?next=` and the auth forms send it (`ReturnPathField`); only a sent form writes the return cookie, which carries it across the emailed code. Never write it in the proxy: Next loads links ahead of time, and the proxy can't tell that from a visit.
 - New signed-in paths go in `lib/routes.ts` and the proxy matcher; `proxy.test.ts` checks they agree.
 
 **Tests**
