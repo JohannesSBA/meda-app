@@ -10,6 +10,7 @@ import { DIRECT_PAYMENT_COPY } from "@/lib/direct-payment-copy";
 import { withErrorReporting } from "@/lib/errors";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { getLocale } from "@/lib/i18n/server";
+import { refusedByLimit } from "@/lib/limits/service";
 import { parseDirectPayment } from "@/lib/payments/direct-rules";
 
 /** What the form that adds a booking shows after a submit: what was typed stays when it was refused. */
@@ -39,6 +40,8 @@ export const addBookingAction = withErrorReporting(
     const copy = HAND_BOOKING_COPY[await getLocale()];
     const parsed = parseHandBooking(formData);
     if (!parsed.ok) return { error: copy.checkFields, errors: parsed.errors, values };
+    const limited = await refusedByLimit("bookByHand", { account: actorId });
+    if (limited) return { error: limited, errors: {}, values };
     const result = await bookByHand({ eventId, actorId, contact: parsed.contact, spots: parsed.spots, now: new Date() });
     if (!result.ok) return { error: refusalMessage(result, copy), errors: {}, values };
     refresh();

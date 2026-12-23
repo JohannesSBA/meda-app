@@ -8,6 +8,7 @@ import { addPeople } from "@/lib/db/test-people";
 import { PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
 import { endLapsedHolds } from "@/lib/bookings/expire";
 import { reserveSpots } from "@/lib/bookings/reserve";
+import { countHold } from "@/lib/limits/test-limits";
 
 const NOW = new Date("2026-12-18T10:00:00Z");
 const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000);
@@ -72,7 +73,7 @@ describe("endLapsedHolds", () => {
     expect(await endLapsedHolds(db, { now: minutes(1) })).toEqual({ events: 0, holds: 0 });
     expect(await db.select().from(notifications)).toHaveLength(1);
 
-    const again = await reserveSpots(db, { eventId, user: { id: "lapsed" }, spots: 1, now: minutes(2) });
+    const again = await reserveSpots(db, { countHold, eventId, user: { id: "lapsed" }, spots: 1, now: minutes(2) });
     expect(again).toMatchObject({ ok: true, status: "pending", holdExpiresAt: minutes(2 + PENDING_HOLD_MINUTES) });
   });
 

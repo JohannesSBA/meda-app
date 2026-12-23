@@ -1,0 +1,63 @@
+/**
+ * What a limit can count by. `account` is a person's id. `accountEvent` is a person at one event
+ * (`accountEvent()` below), never the event alone, or anyone could use up its host's tries.
+ */
+export type LimitSubject = "email" | "account" | "address" | "accountEvent";
+
+/**
+ * At most this many tries for each named subject within `minutes`, counted from the first try.
+ * `partner` replaces the number per account, or per account and event, for people in a partner.
+ */
+type LimitRule = { minutes: number; partner?: number } & Partial<Record<LimitSubject, number>>;
+
+const HOUR = 60;
+const DAY = 24 * HOUR;
+
+/** Paid bookings one person can hold without paying, over all events. Each hold lasts 15 minutes. */
+export const MAX_UNPAID_HOLDS = 3;
+
+/**
+ * Every limit Meda has on how often something can be tried, in one place (MED-39). A limit per
+ * email or account stops one target or person; one per network address stops trying many of them,
+ * and is high because in Ethiopia many phones share one address.
+ */
+export const LIMITS = {
+  signIn: { minutes: 15, email: 10, address: 100 },
+  signUp: { minutes: 60, email: 5, address: 50 },
+  /** Typing an emailed code. Each code also stops working after three wrong tries. */
+  useCode: { minutes: 15, email: 15, address: 100 },
+  /** Asking for a code, which sends an email. */
+  sendCode: { minutes: 15, email: 5, address: 50 },
+  /** Typing the current password while signed in. */
+  confirmPassword: { minutes: 15, email: 10, address: 100 },
+
+  /** Booking spots, free or paid (MED-40, like the rest below). */
+  book: { minutes: HOUR, account: 20 },
+  /** Holding spots at one paid event without paying, so nobody keeps it looking sold out. */
+  holdSpots: { minutes: DAY, accountEvent: 3 },
+  /** Opening Chapa to pay. */
+  startPayment: { minutes: 15, account: 10 },
+  newEvent: { minutes: DAY, account: 10, partner: 100 },
+  newGroup: { minutes: DAY, account: 5 },
+  joinGroup: { minutes: HOUR, account: 20 },
+  /** A host's message to an event's guests, which notifies every one of them. */
+  messageGuests: { minutes: DAY, accountEvent: 5, partner: 10 },
+  /** `email` is the person invited, whoever invites them. */
+  inviteStaff: { minutes: DAY, account: 20, email: 3 },
+  changeBankAccount: { minutes: DAY, account: 3 },
+  uploadPicture: { minutes: HOUR, account: 30, partner: 60 },
+  /** High, because a host scans a queue at the door. */
+  checkIn: { minutes: 1, account: 120 },
+  /** Bookings a partner's team types in. */
+  bookByHand: { minutes: HOUR, account: 300 },
+} as const satisfies Record<string, LimitRule>;
+
+export type LimitName = keyof typeof LIMITS;
+
+/** The `accountEvent` subject for this person at this event. */
+export function accountEvent(accountId: string, eventId: string): string {
+  return `${accountId}:${eventId}`;
+}
+
+/** Whether a try may go ahead, and if not, how long until it may. */
+export type LimitAnswer = { ok: true } | { ok: false; waitMinutes: number };

@@ -8,6 +8,8 @@ import { BOOKING_COPY } from "@/lib/booking-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { bookSpots, cancelMyBooking } from "@/lib/bookings/service";
 import { withErrorReporting } from "@/lib/errors";
+import { tooManyTriesMessage } from "@/lib/limits/answer";
+import { refusedByLimit } from "@/lib/limits/service";
 import { payForBooking } from "@/lib/payments/service";
 import { REPORT_COPY } from "@/lib/report-copy";
 import { reportEvent } from "@/lib/reports/service";
@@ -29,6 +31,8 @@ export const bookSpotsAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
 
+    const limited = await refusedByLimit("book", { account: user.id });
+    if (limited) return { error: limited };
     const spots = Number(formData.get("spots"));
     const result = await bookSpots({
       guest: { id: user.id, name: user.name, email: user.email },
@@ -37,7 +41,9 @@ export const bookSpotsAction = withErrorReporting(
       now: new Date(),
     });
     if (!result.ok) {
-      const copy = BOOKING_COPY[await getLocale()];
+      const locale = await getLocale();
+      if (result.reason === "too-many-tries") return { error: tooManyTriesMessage(result.waitMinutes, locale) };
+      const copy = BOOKING_COPY[locale];
       const reason = copy.refusals[result.reason];
       return { error: result.spotsLeft === undefined ? reason : `${reason} ${copy.spotsLeftNow(result.spotsLeft)}` };
     }
@@ -61,6 +67,11 @@ export const payBookingAction = withErrorReporting(
 );
 
 async function goToCheckout(user: { id: string; name: string; email: string }, eventId: string): Promise<BookingFormState> {
+  const limited = await refusedByLimit("startPayment", { account: user.id });
+  if (limited) {
+    refresh();
+    return { error: limited };
+  }
   const result = await payForBooking({ payer: { id: user.id, name: user.name, email: user.email }, eventId, now: new Date() });
   if (!result.ok) {
     refresh();

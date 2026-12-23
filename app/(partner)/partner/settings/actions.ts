@@ -6,8 +6,9 @@ import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
+import { refusedByLimit } from "@/lib/limits/service";
 import { parseEmailField } from "@/lib/organizations/partner-form";
-import { inviteToTeam, removeFromTeam, withdrawInvite } from "@/lib/organizations/workspace";
+import { inviteToTeam, loadMembership, removeFromTeam, withdrawInvite } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 
 /** What a staff form shows after a submit. `email` keeps what was typed. */
@@ -30,6 +31,10 @@ export const inviteStaffAction = withErrorReporting(
     const copy = PARTNER_WORKSPACE_COPY[await getLocale()].team;
     const parsed = parseEmailField(formData);
     if (!parsed.ok) return { error: parsed.errors.email === "required" ? copy.errors.required : copy.errors.email, email: typed };
+    // Asked first, so only an owner can use up the tries for that address.
+    if ((await loadMembership(ownerId))?.role !== "owner") return { error: copy.errors["not-owner"], email: typed };
+    const limited = await refusedByLimit("inviteStaff", { account: ownerId, email: parsed.input });
+    if (limited) return { error: limited, email: typed };
     const result = await inviteToTeam({ ownerId, email: parsed.input, now: new Date() });
     if (!result.ok) return { error: copy.errors[result.reason], email: typed };
     refresh();

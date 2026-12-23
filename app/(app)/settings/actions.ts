@@ -12,6 +12,7 @@ import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDel
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import type { SessionUser } from "@/lib/auth/session";
+import { tooManyTriesMessage } from "@/lib/limits/answer";
 import { BANK_CHANGE_HOLD_HOURS } from "@/lib/payouts/release";
 import { addPayoutAccount } from "@/lib/payouts/service";
 import { acceptHostTerms } from "@/lib/hosts/service";
@@ -32,11 +33,12 @@ async function requireUser(): Promise<SessionUser> {
 }
 
 /** Words for a refused change; failures the person didn't cause are reported. */
-async function explainFailure({ code, status }: Extract<AuthCall, { ok: false }>, operation: string, userId: string): Promise<string> {
-  if (!isExpectedAuthError(code)) {
+async function explainFailure(refusal: Extract<AuthCall, { ok: false }>, operation: string, userId: string): Promise<string> {
+  if (!isExpectedAuthError(refusal)) {
+    const { code, status } = refusal;
     await reportError(new Error(`Better Auth ${operation} failed: ${code ?? "no code"}`), { operation: `settings.${operation}`, userId, details: { code, status } });
   }
-  return messageForAuthError(code, await getLocale());
+  return messageForAuthError(refusal, await getLocale());
 }
 
 function typed(formData: FormData, key: string): string {
@@ -135,6 +137,7 @@ export const addPayoutAccountAction = withErrorReporting(
       refresh();
       return { notice: result.replaced ? copy.replaced(BANK_CHANGE_HOLD_HOURS) : copy.saved };
     }
+    if (result.reason === "too-many-tries") return { error: tooManyTriesMessage(result.waitMinutes, locale) };
     const error = result.reason === "invalid" ? result.fields.map((field) => copy.errors[field]).join(" ") : copy.errors[result.reason];
     return { error };
   },

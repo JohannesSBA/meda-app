@@ -11,6 +11,8 @@ let close: () => Promise<void>;
 const reportError = vi.hoisted(() => vi.fn());
 const chapa = vi.hoisted(() => ({ listBanks: vi.fn<PayoutGateway["listBanks"]>(), createSubaccount: vi.fn<PayoutGateway["createSubaccount"]>() }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+const checkLimit = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/limits/service", () => ({ checkLimit }));
 const notifyOwner = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError, logger: { info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/notify-owner", () => ({ notifyOwner }));
@@ -38,6 +40,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   vi.stubEnv("CHAPA_SECRET_KEY", "CHASECK_TEST-x");
   vi.stubEnv("MEDA_FEE_PERCENT", "5");
+  checkLimit.mockResolvedValue({ ok: true });
   await db.delete(hostPayoutAccounts);
   chapa.listBanks.mockResolvedValue([{ code: "128", name: "Commercial Bank of Ethiopia" }]);
   chapa.createSubaccount.mockResolvedValue({ subaccountId: "sub-1" });
@@ -62,6 +65,15 @@ describe("addPayoutAccount", () => {
 
   it("refuses wrong details before asking Chapa", async () => {
     expect(await addPayoutAccount({ host, raw: { ...raw, bankCode: "999" }, now: NOW })).toEqual({ ok: false, reason: "invalid", fields: ["bankCode"] });
+    // A typo doesn't use up one of the day's changes.
+    expect(checkLimit).not.toHaveBeenCalled();
+    expect(chapa.createSubaccount).not.toHaveBeenCalled();
+  });
+
+  it("asks Chapa nothing after too many changes in a day", async () => {
+    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 600 });
+    expect(await addPayoutAccount({ host, raw, now: NOW })).toEqual({ ok: false, reason: "too-many-tries", waitMinutes: 600 });
+    expect(checkLimit).toHaveBeenCalledWith("changeBankAccount", { account: "host-1" });
     expect(chapa.createSubaccount).not.toHaveBeenCalled();
   });
 

@@ -28,7 +28,7 @@ export const PRIVACY: LegalDocument = {
             "Reports you send about an event: the reason, your note, whether you had booked it, and when.",
             "If you host paid events: which version of the host terms you accepted, and when.",
             "If you run a partner account: which partner, your role and when you joined. For an invite to a partner, as owner or staff: the invited email address, until the invite is accepted, withdrawn or replaced.",
-            "When you signed in, for as long as that sign-in lasts, and how many times someone recently tried to sign in or asked for a code. The email and internet address behind each try are stored only as a scrambled form.",
+            "When you signed in, for as long as that sign-in lasts, and how many times someone recently tried to sign in, asked for a code, or did something else Meda limits, such as booking or adding an event. The account, email and internet address behind each try are stored only as a scrambled form.",
             "If a partner, such as a pitch, books you by hand because you called or walked in: your name, your phone number and email if you gave them, the partner's notes, and which of its events you were booked for and came to. You don't need a Meda account for this, and Meda never contacts you.",
             "Your language choice.",
           ],

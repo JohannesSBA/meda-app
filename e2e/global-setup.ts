@@ -23,7 +23,7 @@ export default async function globalSetup() {
     await client.query(`INSERT INTO users (id, name, email, email_verified, role) VALUES ($1, 'E2E admin', $2, true, 'admin')
       ON CONFLICT (id) DO UPDATE SET role = 'admin'`, [E2E_ADMIN_ID, `${E2E_ADMIN_ID}@example.com`]);
     // Sign-ups and codes are limited per address, and every run comes from this one.
-    await client.query("DELETE FROM auth_attempts");
+    await client.query("DELETE FROM limit_counts");
   } finally {
     await client.end();
   }
