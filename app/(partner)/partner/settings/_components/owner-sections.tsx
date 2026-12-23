@@ -32,7 +32,7 @@ function Team({ members, invites, now, locale }: { members: TeamMember[]; invite
       <p className="text-base text-muted">{copy.intro}</p>
       <ul className="divide-y divide-rule border-y border-rule">
         {members.map((member) => (
-          <li key={member.userId} className="grid gap-1 py-3">
+          <li key={member.userId} className="grid gap-2 py-3">
             <p className="text-lg font-medium break-words">{member.name}</p>
             <p className="text-base break-words text-muted">
               {copy.roles[member.role]} · {member.email}
