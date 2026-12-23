@@ -5,7 +5,7 @@ import { FormStatus } from "@/app/(app)/settings/_components/form-status";
 import type { TeamFormState } from "@/app/(partner)/partner/settings/actions";
 import { ActionButton } from "@/components/ui/action-button";
 
-/** One change to the staff: withdraw an invite, or remove someone. The row goes once it's done. */
+/** One change to the staff or the pitches without anything to type, such as removing someone or retiring a pitch. */
 export function TeamButton({ action, label, name }: { action: () => Promise<TeamFormState>; label: string; /** Says who it is about, for screen readers. */ name?: string }) {
   const [state, formAction, isPending] = useActionState(action, null);
   return (

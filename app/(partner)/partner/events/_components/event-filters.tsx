@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
-import type { EventSeriesRow } from "@/lib/db/schema";
+import type { EventSeriesRow, OrganizationSpaceRow } from "@/lib/db/schema";
 import { kindName } from "@/lib/events/categories";
 import { MAX_SEARCH_LENGTH } from "@/lib/events/search";
 import type { Locale } from "@/lib/i18n/locales";
 import { EVENT_STATES, hasChoices, type EventsFilter } from "@/lib/organizations/event-filter";
 import { PARTNER_EVENTS_COPY } from "@/lib/partner-events-copy";
+import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { describePattern } from "@/lib/series-copy";
 
@@ -25,11 +26,12 @@ function Choice({ label, name, value, any, children }: { label: string; name: st
   );
 }
 
-type EventFiltersProps = { filter: EventsFilter; choices: { kinds: string[]; series: EventSeriesRow[] }; locale: Locale };
+type EventFiltersProps = { filter: EventsFilter; choices: { kinds: string[]; series: EventSeriesRow[]; spaces: OrganizationSpaceRow[] }; locale: Locale };
 
 /** Narrows the event list. A plain GET form, so it works before JavaScript loads and the address can be shared. */
 export function EventFilters({ filter, choices, locale }: EventFiltersProps) {
   const copy = PARTNER_EVENTS_COPY[locale];
+  const pitch = PARTNER_SPACES_COPY[locale].filter;
   return (
     <form role="search" action={PARTNER_ROUTES.events} className="grid gap-3">
       {filter.view === "past" ? <input type="hidden" name="view" value="past" /> : null}
@@ -73,6 +75,15 @@ export function EventFilters({ filter, choices, locale }: EventFiltersProps) {
                 {choices.series.map((series) => (
                   <option key={series.id} value={series.id}>
                     {series.title} · {describePattern(series, locale)}
+                  </option>
+                ))}
+              </Choice>
+            ) : null}
+            {choices.spaces.length > 0 ? (
+              <Choice label={pitch.label} name="pitch" value={filter.spaceId} any={pitch.any}>
+                {choices.spaces.map(({ id, name, retiredAt }) => (
+                  <option key={id} value={id}>
+                    {retiredAt ? pitch.retired(name) : name}
                   </option>
                 ))}
               </Choice>

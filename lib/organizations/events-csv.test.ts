@@ -19,6 +19,7 @@ const EVENT: ListedEvent = {
   visibility: "link",
   seriesId: null,
   spotsTaken: 4,
+  spaceName: "Pitch 1",
   arrived: 3,
   collectedSantim: 45_000,
   note: "Far pitch, near the gate",
@@ -27,8 +28,8 @@ const lines = (showsMoney: boolean, locale: "en" | "am" = "en", event = EVENT) =
 
 it("has a row for each event, with times in Addis Ababa and money in birr", () => {
   expect(lines(true)).toEqual([
-    "Event,Type,Date,Start,Minutes,Venue,Area,Status,Who can see it,Price (ETB),Spots,Booked,Arrived,Collected (ETB),Notes",
-    `'=Cup,5-a-side,2026-12-25,01:00,90,Bole pitch,Bole,Going ahead,Link only,150.5,10,4,3,450,"Far pitch, near the gate"`,
+    "Event,Type,Date,Start,Minutes,Venue,Pitch or room,Area,Status,Who can see it,Price (ETB),Spots,Booked,Arrived,Collected (ETB),Notes",
+    `'=Cup,5-a-side,2026-12-25,01:00,90,Bole pitch,Pitch 1,Bole,Going ahead,Link only,150.5,10,4,3,450,"Far pitch, near the gate"`,
   ]);
 });
 

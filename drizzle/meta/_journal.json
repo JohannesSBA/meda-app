@@ -288,6 +288,13 @@
       "when": 1798062542769,
       "tag": "0040_event_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798063735039,
+      "tag": "0041_organization_spaces",
+      "breakpoints": true
     }
   ]
 }

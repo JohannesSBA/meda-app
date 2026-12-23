@@ -30,7 +30,7 @@ export const addPartnerEventAction = withErrorReporting(
     if (!parsed.ok) return { ...parsed.state, visibility };
     const result = await hostEvent({ host: { id: user.id }, input: parsed.input, now, asPartner: true, visibility, repeats: parsed.repeats, locale });
     if (result.ok) redirect(partnerEventPath(result.eventId));
-    if (result.reason === "cannot-sell") return { errors: result.errors, ...kept };
+    if ("errors" in result) return { errors: result.errors, ...kept };
     // A partner's event never has a group, so only a rule change could bring this answer here.
     if (result.reason === "not-organizer") return { errors: {}, ...kept, formError: EVENT_FORM_COPY[locale].group.notOrganizer };
     return { errors: {}, ...kept, formError: PARTNER_WORKSPACE_COPY[locale].newEvent.refusals[result.reason] };

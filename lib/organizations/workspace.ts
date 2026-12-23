@@ -12,9 +12,11 @@ import { findEventNote, saveEventNote, type NoteInput } from "@/lib/organization
 import type { EventsFilter, WorkspaceView } from "@/lib/organizations/event-filter";
 import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
 import { emailInvite } from "@/lib/organizations/service";
+import { addSpace, listSpaces, renameSpace, restoreSpace, retireSpace } from "@/lib/organizations/spaces";
 import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
 import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
+import { listBlockedDates } from "@/lib/series/extend";
 import { findSeries, listLeftOverDates } from "@/lib/series/queries";
 import { isUuid } from "@/lib/uuid";
 
@@ -56,19 +58,21 @@ export async function sendPartnersToWorkspace(path: string = PARTNER_ROUTES.cale
   if (isPartner) redirect(path);
 }
 
-type CalendarRequest = { organizationId: string; span: CalendarSpan; now: Date };
+type CalendarRequest = { organizationId: string; spaceId: string | null; span: CalendarSpan; now: Date };
 
-/** The weeks of a month, or one week, with each day's events, for the calendar. */
+/** The weeks of a month, or one week, with each day's events, and the pitches to narrow them to, for the calendar. */
 export const loadCalendar = withErrorReporting(
   ({ organizationId, span }: CalendarRequest) => ({ operation: "organizations.calendar", details: { organizationId, ...span } }),
-  async ({ organizationId, span, now }: CalendarRequest) => {
+  async ({ organizationId, spaceId, span, now }: CalendarRequest) => {
     const isWeek = "monday" in span;
     const weeks = isWeek ? [weekDays(span.monday)] : monthWeeks(span.month);
     const lastWeek = weeks[weeks.length - 1];
     const from = dayStart(weeks[0][0]);
     const to = dayStart(addDays(lastWeek[lastWeek.length - 1], 1));
     if (!from || !to) throw new RangeError(`Expected a month or a Monday, got ${JSON.stringify(span)}`);
-    return { weeks, days: await listCalendarDays(getDb(), { organizationId, from, to, perDay: CALENDAR_DAY_EVENTS[isWeek ? "week" : "month"], now }) };
+    const db = getDb();
+    const [days, spaces] = await Promise.all([listCalendarDays(db, { organizationId, spaceId, from, to, perDay: CALENDAR_DAY_EVENTS[isWeek ? "week" : "month"], now }), listSpaces(db, organizationId)]);
+    return { weeks, days, spaces };
   },
 );
 
@@ -114,8 +118,11 @@ export const loadWorkspaceSeries = withErrorReporting(
   ({ organizationId, seriesId }: { organizationId: string; seriesId: string; now: Date }) => ({ operation: "organizations.series", details: { organizationId, seriesId } }),
   async (request: { organizationId: string; seriesId: string; now: Date }) => {
     if (!isUuid(request.seriesId)) return null;
-    const [series, leftOver] = await Promise.all([findSeries(getDb(), request), listLeftOverDates(getDb(), request)]);
-    return series && { ...series, leftOver };
+    const db = getDb();
+    const series = await findSeries(db, request);
+    if (!series) return null;
+    const [leftOver, blocked] = await Promise.all([listLeftOverDates(db, request), listBlockedDates(db, { series, now: request.now })]);
+    return { ...series, leftOver, blocked };
   },
 );
 
@@ -153,13 +160,42 @@ export const eraseGuest = withErrorReporting(
   (request: GuestChange) => eraseContact(getDb(), request),
 );
 
-/** The deal and the staff, for the owner's settings. */
+/** The pitches and rooms an event can go on (MED-58). */
+export const loadSpacesInUse = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.spaces", details: { organizationId } }),
+  async (organizationId: string) => (await listSpaces(getDb(), organizationId)).filter((space) => !space.retiredAt),
+);
+
+type SpaceRequest = { ownerId: string; spaceId: string };
+
+/** `ownerId` is the signed-in person; each change checks they own a partner, and that the pitch is its own. */
+export const addPitch = withErrorReporting(
+  ({ ownerId }: { ownerId: string; name: string }) => ({ operation: "organizations.add_space", userId: ownerId }),
+  (request: { ownerId: string; name: string }) => addSpace(getDb(), request),
+);
+
+export const renamePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { name: string }) => ({ operation: "organizations.rename_space", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { name: string }) => renameSpace(getDb(), request),
+);
+
+export const retirePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { now: Date }) => ({ operation: "organizations.retire_space", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { now: Date }) => retireSpace(getDb(), request),
+);
+
+export const restorePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest) => ({ operation: "organizations.restore_space", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest) => restoreSpace(getDb(), request),
+);
+
+/** The deal, the staff and the pitches, for the owner's settings. */
 export const loadOwnerSettings = withErrorReporting(
   (organizationId: string) => ({ operation: "organizations.owner_settings", details: { organizationId } }),
   async (organizationId: string) => {
     const db = getDb();
-    const [deal, team] = await Promise.all([findDeal(db, organizationId), listTeam(db, organizationId)]);
-    return { deal, team };
+    const [deal, team, spaces] = await Promise.all([findDeal(db, organizationId), listTeam(db, organizationId), listSpaces(db, organizationId)]);
+    return { deal, team, spaces };
   },
 );
 

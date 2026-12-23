@@ -35,6 +35,8 @@ type NewEventFormProps = {
   group?: { id: string; name: string };
   /** Who the event is shown to, for a partner's events only (MED-19): without it, neither this nor how guests pay (MED-35) is offered. */
   visibility?: EventVisibility;
+  /** The pitches and rooms a partner can put it on (MED-58). Not asked when there are none. */
+  spaces?: readonly { id: string; name: string }[];
   /** Whether it can repeat (MED-53): a partner's new event, while recurring events are on. */
   canRepeat?: boolean;
   /** When editing a date of a series: later dates can change with it (MED-54). `repeat` is missing while recurring events are off, and then their days can't change. */
@@ -136,7 +138,7 @@ function PaymentChoice({ chosen, onChoose, state }: { chosen: EventPayment; onCh
  * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
  * server. Also the host's edit form, started from `initial`.
  */
-export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility, canRepeat = false, series }: NewEventFormProps) {
+export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility, spaces = [], canRepeat = false, series }: NewEventFormProps) {
   const locale = useLocale();
   const copy = EVENT_FORM_COPY[locale];
   const [state, formAction, isPending] = useActionState(action, null);
@@ -219,6 +221,22 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
             <FieldMessage field="area" state={state} hint={fields.area.hint} />
           </div>
         </div>
+        {spaces.length > 0 ? (
+          <div className="grid gap-2">
+            <label htmlFor="spaceId" className={LABEL}>
+              {fields.spaceId.label}
+            </label>
+            <select key={`space-${value("spaceId") ?? ""}`} id="spaceId" name="spaceId" defaultValue={value("spaceId") ?? ""} className={FIELD} {...described("spaceId", state, true)}>
+              <option value="">{fields.spaceId.none}</option>
+              {spaces.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <FieldMessage field="spaceId" state={state} hint={fields.spaceId.hint} />
+          </div>
+        ) : null}
         <LocationPicker
           tiles={tiles}
           // A failed submit remounts the picker with what was typed.

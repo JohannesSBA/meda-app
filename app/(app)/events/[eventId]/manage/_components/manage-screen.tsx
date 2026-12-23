@@ -79,7 +79,8 @@ export async function ManageScreen({
   const view = await loadManageView({ eventId, hostId: user.id, now });
   if (!view) notFound();
 
-  const { event, attendees, spotsTaken, paymentsWithoutBooking, series } = view;
+  const { event, attendees, spotsTaken, paymentsWithoutBooking, series, spaces } = view;
+  const space = spaces.find(({ id }) => id === event.spaceId);
   const owner: PictureOwner = { kind: "event", id: event.id };
   const [locale, money, pictures, canRepeat] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner), featureEnabled("recurring_events")]);
   /** How the series goes on from this date, when the later ones can change with it (MED-54). */
@@ -111,6 +112,7 @@ export async function ManageScreen({
         <p className="text-lg text-muted">{event.title}</p>
         <p className="text-base text-muted tabular-nums">
           {formatShortDate(event.startsAt.toISOString(), locale)} · {formatTimeRange(event.startsAt.toISOString(), event.durationMinutes, locale)}
+          {space ? ` · ${space.name}` : null}
         </p>
         {event.cancelledAt ? (
           <p role="status" className="mt-2 rounded-lg bg-clay/10 px-4 py-3 text-lg font-medium">
@@ -311,6 +313,7 @@ export async function ManageScreen({
             initial={eventFormValues(event)}
             submitLabels={copy.save}
             visibility={event.organizationId ? event.visibility : undefined}
+            spaces={spaces.filter(({ retiredAt }) => !retiredAt)}
             series={followed ? { repeat: canRepeat ? repeatValues(followed) : undefined } : undefined}
           />
         </section>

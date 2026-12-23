@@ -9,18 +9,25 @@ import { formatDayRange, formatEthiopianMonths, formatMonthYear } from "@/lib/fo
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { addDays, addMonths, mondayOf, monthOfWeek, parseSpan, weekOfMonth, type CalendarSpan } from "@/lib/organizations/calendar";
+import { parsePitch } from "@/lib/organizations/event-filter";
 import { loadCalendar, requireWorkspace } from "@/lib/organizations/workspace";
+import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 
 const STEP = "grid size-11 place-items-center rounded-lg hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
-const monthHref = (month: string) => `${PARTNER_ROUTES.calendar}?month=${month}`;
-const weekHref = (monday: string) => `${PARTNER_ROUTES.calendar}?week=${monday}`;
+/** The calendar's address for a month or a week, or this month when neither is given, on one pitch or all of them. */
+function calendarHref(shown: { month?: string; week?: string }, spaceId: string | null): string {
+  const params = new URLSearchParams({ ...shown, ...(spaceId ? { pitch: spaceId } : {}) });
+  return params.size > 0 ? `${PARTNER_ROUTES.calendar}?${params}` : PARTNER_ROUTES.calendar;
+}
 
 /** What the toolbar says and links to for the month or week on screen. */
-function describeSpan(span: CalendarSpan, today: string, locale: Locale) {
+function describeSpan(span: CalendarSpan, { today, spaceId, locale }: { today: string; spaceId: string | null; locale: Locale }) {
+  const monthHref = (month: string) => calendarHref({ month }, spaceId);
+  const weekHref = (week: string) => calendarHref({ week }, spaceId);
   if ("monday" in span) {
     const { monday } = span;
     const sunday = addDays(monday, 6);
@@ -42,7 +49,7 @@ function describeSpan(span: CalendarSpan, today: string, locale: Locale) {
     ethiopian: formatEthiopianMonths(`${month}-01`, addDays(`${addMonths(month, 1)}-01`, -1), locale),
     previous: monthHref(addMonths(month, -1)),
     next: monthHref(addMonths(month, 1)),
-    now: today.startsWith(month) ? null : PARTNER_ROUTES.calendar,
+    now: today.startsWith(month) ? null : calendarHref({}, spaceId),
     month: monthHref(month),
     week: weekHref(weekOfMonth(month, today)),
   };
@@ -55,8 +62,12 @@ export async function Calendar({ searchParams }: { searchParams: PageProps<"/par
   const now = new Date();
   const today = addisAbabaDate(now);
   const span = parseSpan(params, now);
-  const { weeks, days } = await loadCalendar({ organizationId: workspace.organizationId, span, now });
-  const shown = describeSpan(span, today, locale);
+  const spaceId = parsePitch(params);
+  const { weeks, days, spaces } = await loadCalendar({ organizationId: workspace.organizationId, spaceId, span, now });
+  const shown = describeSpan(span, { today, spaceId, locale });
+  const pitch = PARTNER_SPACES_COPY[locale].filter;
+  // A retired pitch shows only while it is the one picked, from an older link.
+  const offered = spaces.filter((space) => !space.retiredAt || space.id === spaceId);
   const words = copy.calendar[shown.kind];
   const isEmpty = ![...days.keys()].some((day) => "monday" in span || day.startsWith(span.month));
 
@@ -94,11 +105,17 @@ export async function Calendar({ searchParams }: { searchParams: PageProps<"/par
           )}
         </div>
       </div>
+      {offered.length > 0 ? (
+        <ViewLinks
+          label={pitch.label}
+          links={[{ id: null, name: pitch.all }, ...offered].map(({ id, name }) => ({ href: calendarHref("monday" in span ? { week: span.monday } : { month: span.month }, id), text: name, isCurrent: id === spaceId }))}
+        />
+      ) : null}
       {isEmpty ? <p className="text-lg text-muted">{words.empty}</p> : null}
       {"monday" in span ? (
-        <WeekGrid weekDays={weeks[0]} days={days} today={today} locale={locale} />
+        <WeekGrid weekDays={weeks[0]} days={days} today={today} spaceId={spaceId} locale={locale} />
       ) : (
-        <MonthGrid month={span.month} weeks={weeks} days={days} today={today} locale={locale} />
+        <MonthGrid month={span.month} weeks={weeks} days={days} today={today} spaceId={spaceId} locale={locale} />
       )}
     </section>
   );

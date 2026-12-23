@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, lt, not, or, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, eventNotes, events, eventSeries, organizationContacts, payments, users, type BookingStatus, type EventRow, type EventSeriesRow } from "@/lib/db/schema";
+import { bookings, directPayments, eventNotes, events, eventSeries, organizationContacts, organizationSpaces, payments, users, type BookingStatus, type EventRow, type EventSeriesRow, type OrganizationSpaceRow } from "@/lib/db/schema";
 import { finishedSql, spotsTakenSql } from "@/lib/events/queries";
 import { escapeLike, searchWords } from "@/lib/events/search";
 import { ADDIS_ABABA_TIME_ZONE } from "@/lib/format";
 import { addDays, dayStart } from "@/lib/organizations/calendar";
 import { hasDates, type EventsFilter, type EventState, type WorkspaceView } from "@/lib/organizations/event-filter";
+import { listSpaces } from "@/lib/organizations/spaces";
 import { guestNameSql } from "@/lib/people/queries";
 import { bookingPaidSql, standingPayment } from "@/lib/payments/direct";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
@@ -15,7 +16,9 @@ import { pageWindow, toPage, type Page } from "@/lib/pagination";
 export type WorkspaceEvent = Pick<
   EventRow,
   "id" | "title" | "venue" | "startsAt" | "durationMinutes" | "capacity" | "priceSantim" | "cancelledAt" | "salesPausedAt" | "reviewHeldAt" | "visibility" | "seriesId"
-> & { spotsTaken: number };
+> & { spotsTaken: number; /** The pitch or room it is on. */ spaceName: string | null };
+
+const spaceNameSql = sql<string | null>`(select s.name from ${organizationSpaces} as s where s.id = ${events}.space_id)`;
 
 const eventFields = (now: Date) => ({
   id: events.id,
@@ -31,6 +34,7 @@ const eventFields = (now: Date) => ({
   visibility: events.visibility,
   seriesId: events.seriesId,
   spotsTaken: spotsTakenSql(now),
+  spaceName: spaceNameSql,
 });
 
 function inView(view: WorkspaceView, now: Date): SQL {
@@ -66,7 +70,7 @@ function startOf(day: string): Date {
 }
 
 function matching(filter: EventsFilter, now: Date): (SQL | undefined)[] {
-  const { view, query, from, to, kind, seriesId, state } = filter;
+  const { view, query, from, to, kind, seriesId, spaceId, state } = filter;
   return [
     hasDates(filter) ? undefined : inView(view, now),
     ...searchWords(query).map((word) => {
@@ -77,6 +81,7 @@ function matching(filter: EventsFilter, now: Date): (SQL | undefined)[] {
     to ? lt(events.startsAt, startOf(addDays(to, 1))) : undefined,
     kind ? eq(events.kind, kind) : undefined,
     seriesId ? eq(events.seriesId, seriesId) : undefined,
+    spaceId ? eq(events.spaceId, spaceId) : undefined,
     state ? inState(state) : undefined,
   ];
 }
@@ -105,11 +110,11 @@ export async function listAllWorkspaceEvents(db: Database, request: FilteredEven
   return filteredEvents(db, request);
 }
 
-/** What the list can be narrowed to: the types of event the partner has had, and its recurring events. */
-export async function listFilterChoices(db: Database, organizationId: string): Promise<{ kinds: string[]; series: EventSeriesRow[] }> {
+/** What the list can be narrowed to: the types of event the partner has had, its recurring events and its pitches. */
+export async function listFilterChoices(db: Database, organizationId: string): Promise<{ kinds: string[]; series: EventSeriesRow[]; spaces: OrganizationSpaceRow[] }> {
   const kinds = await db.selectDistinct({ kind: events.kind }).from(events).where(eq(events.organizationId, organizationId)).orderBy(events.kind);
   const series = await db.select().from(eventSeries).where(eq(eventSeries.organizationId, organizationId)).orderBy(asc(eventSeries.title), desc(eventSeries.startsOn), eventSeries.id);
-  return { kinds: kinds.map(({ kind }) => kind), series };
+  return { kinds: kinds.map(({ kind }) => kind), series, spaces: await listSpaces(db, organizationId) };
 }
 
 /** One of the partner's events, or null when it isn't theirs. */
@@ -129,7 +134,7 @@ export type CalendarDay = { events: WorkspaceEvent[]; total: number };
  */
 export async function listCalendarDays(
   db: Database,
-  { organizationId, from, to, perDay, now }: { organizationId: string; from: Date; to: Date; perDay: number; now: Date },
+  { organizationId, spaceId, from, to, perDay, now }: { organizationId: string; /** Only events on this pitch, when set. */ spaceId: string | null; from: Date; to: Date; perDay: number; now: Date },
 ): Promise<Map<string, CalendarDay>> {
   const day = sql`(${events.startsAt} at time zone ${sql.raw(`'${ADDIS_ABABA_TIME_ZONE}'`)})::date`;
   const ranked = db.$with("ranked").as(
@@ -141,7 +146,7 @@ export async function listCalendarDays(
         total: sql<number>`count(*) over (partition by ${day})::int`.as("total"),
       })
       .from(events)
-      .where(and(eq(events.organizationId, organizationId), gte(events.startsAt, from), lt(events.startsAt, to), isNull(events.cancelledAt))),
+      .where(and(eq(events.organizationId, organizationId), gte(events.startsAt, from), lt(events.startsAt, to), isNull(events.cancelledAt), spaceId ? eq(events.spaceId, spaceId) : undefined)),
   );
   const rows = await db
     .with(ranked)

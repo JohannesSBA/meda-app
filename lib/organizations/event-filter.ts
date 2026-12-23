@@ -21,6 +21,8 @@ export type EventsFilter = {
   to: string | null;
   kind: string | null;
   seriesId: string | null;
+  /** The pitch or room (MED-58). */
+  spaceId: string | null;
   state: EventState | null;
 };
 
@@ -29,6 +31,13 @@ export type SearchParams = Record<string, string | string[] | undefined>;
 /** `?view=past`, or upcoming for anything else. */
 export function parseView(value: string | string[] | undefined): WorkspaceView {
   return value === "past" ? "past" : "upcoming";
+}
+
+const parseId = (value: string | string[] | undefined) => (typeof value === "string" && isUuid(value) ? value : null);
+
+/** `?pitch=`, for the calendar too. */
+export function parsePitch(params: SearchParams): string | null {
+  return parseId(params.pitch);
 }
 
 /** Anything that can't be a choice is left out, so a hand-edited address shows more events, never an error. */
@@ -42,7 +51,8 @@ export function parseEventsFilter(params: SearchParams): EventsFilter {
     from,
     to,
     kind: typeof kind === "string" && isEventKind(kind) ? kind : null,
-    seriesId: typeof series === "string" && isUuid(series) ? series : null,
+    seriesId: parseId(series),
+    spaceId: parsePitch(params),
     state: EVENT_STATES.find((state) => state === status) ?? null,
   };
 }
@@ -52,13 +62,13 @@ export function hasDates({ from, to }: Pick<EventsFilter, "from" | "to">): boole
 }
 
 /** Whether anything but the search box and the view narrows the list. */
-export function hasChoices({ kind, seriesId, state, ...filter }: EventsFilter): boolean {
-  return hasDates(filter) || [kind, seriesId, state].some((choice) => choice !== null);
+export function hasChoices({ kind, seriesId, spaceId, state, ...filter }: EventsFilter): boolean {
+  return hasDates(filter) || [kind, seriesId, spaceId, state].some((choice) => choice !== null);
 }
 
 /** The address of `path` with the same events, leaving out what is already the default. */
-export function eventsHref(path: string, { view, query, from, to, kind, seriesId, state, page = 1 }: Partial<EventsFilter> & { page?: number }): string {
-  const values = { view: view === "past" ? view : null, q: query, from, to, kind, series: seriesId, status: state, page: page > 1 ? String(page) : null };
+export function eventsHref(path: string, { view, query, from, to, kind, seriesId, spaceId, state, page = 1 }: Partial<EventsFilter> & { page?: number }): string {
+  const values = { view: view === "past" ? view : null, q: query, from, to, kind, series: seriesId, pitch: spaceId, status: state, page: page > 1 ? String(page) : null };
   const params = new URLSearchParams(Object.entries(values).flatMap(([name, value]) => (value ? [[name, value]] : [])));
   return params.size > 0 ? `${path}?${params}` : path;
 }
