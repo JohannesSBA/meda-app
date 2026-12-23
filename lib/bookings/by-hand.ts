@@ -1,11 +1,10 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { decideHandBooking, decideHandCancel, type HandBookingRefusal, type HandCancelRefusal } from "@/lib/bookings/hand-rules";
-import { findBookingById, liveSpotsTaken, lockEventForBooking, type BookableEvent, type BookingRecord } from "@/lib/bookings/queries";
+import { lockPartnerEvent } from "@/lib/bookings/partner-event";
+import { findBookingById, liveSpotsTaken, type BookingRecord } from "@/lib/bookings/queries";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import type { Database } from "@/lib/db/client";
 import { bookings } from "@/lib/db/schema";
-import { lockEventActor } from "@/lib/events/access";
-import { runsEvent } from "@/lib/events/rules";
 import { saveContact, type ContactInput } from "@/lib/organizations/contacts";
 import { isUuid } from "@/lib/uuid";
 
@@ -15,17 +14,7 @@ import { isUuid } from "@/lib/uuid";
  * hand and one on Meda can't both take the last spot.
  */
 
-type PartnerEvent = BookableEvent & { organizationId: string };
 type Refusal<Reason> = { ok: false; reason: Reason; spotsLeft?: number };
-
-/** The event, locked, when it belongs to the partner `actorId` works for. */
-async function lockPartnerEvent(tx: Database, { eventId, actorId }: { eventId: string; actorId: string }): Promise<PartnerEvent | null> {
-  if (!isUuid(eventId)) return null;
-  const actor = await lockEventActor(tx, actorId);
-  const event = await lockEventForBooking(tx, eventId);
-  if (!event || event.organizationId === null || !runsEvent(event, actor)) return null;
-  return { ...event, organizationId: event.organizationId };
-}
 
 /** The event's booking, when it was made by hand: guests' own bookings are theirs to change. */
 async function findHandBooking(tx: Database, { eventId, bookingId }: { eventId: string; bookingId: string }): Promise<BookingRecord | null> {

@@ -1,7 +1,7 @@
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import type { EventRow } from "@/lib/db/schema";
 import { hasStarted } from "@/lib/events/rules";
-import { NEW_EVENT_LIMITS, type NewEventField, type NewEventInput } from "@/lib/events/new-event";
+import { NEW_EVENT_LIMITS, santimToEtb, type NewEventField, type NewEventInput } from "@/lib/events/new-event";
 import { addisAbabaDate, addisAbabaTime } from "@/lib/time";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
@@ -12,12 +12,11 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 type Editable = Pick<
   EventRow,
-  "title" | "kind" | "venue" | "area" | "latitude" | "longitude" | "startsAt" | "durationMinutes" | "priceSantim" | "capacity" | "cancelledAt"
+  "title" | "kind" | "venue" | "area" | "latitude" | "longitude" | "startsAt" | "durationMinutes" | "priceSantim" | "payment" | "capacity" | "cancelledAt"
 >;
 
 /** The event as the edit form's starting values (the same fields the "Host an event" form has). */
 export function eventFormValues(event: Editable): Record<NewEventField, string> {
-  const price = event.priceSantim % 100 === 0 ? String(event.priceSantim / 100) : (event.priceSantim / 100).toFixed(2);
   return {
     title: event.title,
     kind: event.kind,
@@ -28,7 +27,8 @@ export function eventFormValues(event: Editable): Record<NewEventField, string> 
     date: addisAbabaDate(event.startsAt),
     time: addisAbabaTime(event.startsAt),
     durationMinutes: String(event.durationMinutes),
-    priceEtb: price,
+    priceEtb: santimToEtb(event.priceSantim),
+    payment: event.payment,
     capacity: String(event.capacity),
   };
 }
@@ -42,14 +42,17 @@ export type EditDecision =
 
 /**
  * Whether the host may save `input` over `current`. Once people have booked: capacity can't drop
- * below the spots they hold, and the price can't change (they agreed to, and may have paid, the
- * old one). Guests are told when the time or the place changes. Errors are worded in `locale`.
+ * below the spots they hold, and neither the price nor how it is paid can change (they agreed to,
+ * and may have paid, the old one). How it is paid is also kept once anyone went to pay on Meda, because Chapa
+ * can still confirm a payment after its hold ran out, and while a payment to the partner stands, because it
+ * counts again when the guest books again. Guests are told when the time or the place changes. Errors are worded in `locale`.
  */
 export function decideEventEdit({
   current,
   input,
   heldSpots,
   hasBookings,
+  hasPayments,
   now,
   locale = DEFAULT_LOCALE,
 }: {
@@ -58,6 +61,8 @@ export function decideEventEdit({
   input: NewEventInput;
   heldSpots: number;
   hasBookings: boolean;
+  /** Whether anyone ever went to pay on Meda for this event, or the partner still has money a guest paid directly. */
+  hasPayments: boolean;
   now: Date;
 }): EditDecision {
   if (current.cancelledAt) return { ok: false, reason: "cancelled" };
@@ -71,6 +76,7 @@ export function decideEventEdit({
   }
   if (input.capacity < heldSpots) errors.capacity = say.belowBooked(heldSpots);
   if (hasBookings && input.priceSantim !== current.priceSantim) errors.priceEtb = say.priceLocked;
+  else if ((hasBookings || hasPayments) && (input.payment ?? current.payment) !== current.payment) errors.payment = say.paymentLocked;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const moved =

@@ -21,12 +21,12 @@ export function parseSpots(typed: FormDataEntryValue | null): number | null {
   return /^[1-9]\d{0,5}$/.test(text) ? Number(text) : null;
 }
 
-export function parseHandBooking(formData: FormData): { ok: true; contact: ContactInput; spots: number } | { ok: false; errors: HandBookingErrors } {
+/** Who the guest is. The guest's own page uses it too (MED-36). */
+export function parseContact(formData: FormData): { ok: true; contact: ContactInput } | { ok: false; errors: HandBookingErrors } {
   const values = handBookingValues(formData);
   const name = values.name.trim();
   const notes = values.notes.trim();
   const phone = values.phone.trim() ? parsePhone(values.phone) : null;
-  const spots = parseSpots(values.spots);
   const email = values.email.trim() ? parseEmailField(formData) : null;
 
   const errors: HandBookingErrors = {};
@@ -34,7 +34,13 @@ export function parseHandBooking(formData: FormData): { ok: true; contact: Conta
   if (values.phone.trim() && !phone) errors.phone = true;
   if (email && !email.ok) errors.email = true;
   if (notes.length > HAND_BOOKING_LIMITS.notesMax) errors.notes = true;
-  if (spots === null) errors.spots = true;
-  if (spots === null || Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, spots, contact: { name, phone, email: email?.ok ? email.input : null, notes: notes || null } };
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, contact: { name, phone, email: email?.ok ? email.input : null, notes: notes || null } };
+}
+
+export function parseHandBooking(formData: FormData): { ok: true; contact: ContactInput; spots: number } | { ok: false; errors: HandBookingErrors } {
+  const contact = parseContact(formData);
+  const spots = parseSpots(formData.get("spots"));
+  if (contact.ok && spots !== null) return { ok: true, contact: contact.contact, spots };
+  return { ok: false, errors: { ...(contact.ok ? {} : contact.errors), ...(spots === null ? { spots: true } : {}) } };
 }

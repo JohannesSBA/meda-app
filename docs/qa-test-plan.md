@@ -192,6 +192,17 @@ As the partner's owner and staff:
 - [ ] On an event, open "Add a booking" and book a guest with a name, a phone number like 0911 23 45 67 and 2 spots. They show under "Who's coming", on Bookings, Guests and the check-in list, and the calendar count goes up.
 - [ ] Asking for more spots than are left is refused and keeps what you typed. "Change" sets the spots or cancels; a guest who is checked in can't be cancelled.
 - [ ] While paused, "Add a booking" is gone and existing ones can still be cancelled.
+- [ ] With "Chapa payments" off, add an event with a price of 150. "They pay you directly" is picked and "Online on Meda" can't be. It publishes without a bank account.
+- [ ] As a guest, book it from its link. The booking is confirmed at once and the page says "Pay the organizer 150 ETB" and that the buyer guarantee doesn't cover it. The email says the same.
+- [ ] As staff, "Mark as paid" with an amount and a method. The row says so, and the guest's page says "You've paid". More than the price is refused; less shows what is still to pay. "Undo payment" brings it back to unpaid.
+- [ ] Once someone has booked, changing how guests pay is refused. It stays refused after they cancel, until their recorded payment is undone.
+- [ ] Only the owner sees "Paid to you directly" with the totals. Cancelling an event with money recorded tells the team to give it back.
+- [ ] A guest who paid directly deletes their account: the money still counts in "Received", and "Undo payment" is offered for it under the guests.
+- [ ] A regular account's form never asks how guests pay.
+- [ ] On Guests, search by part of a name and by part of a phone number (0911, +251 911). Each guest shows bookings, check-ins, no-shows and what they paid.
+- [ ] Open a guest: every event they booked is there, cancelled ones too, with what they paid. Nobody is a no-show at an event where the team checked nobody in.
+- [ ] Change a hand-added guest's details. Another guest's phone number is refused. A guest with a Meda account has no "Change details".
+- [ ] "Erase their details" asks first. After it the guest reads "Details erased" on Guests and "Guest without a name" on the event, their bookings and payments still count, and booking the same phone number again makes a new guest.
 
 ## 13. Everywhere
 

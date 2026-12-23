@@ -5,10 +5,12 @@ import { redirect } from "next/navigation";
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { handBookingValues, parseHandBooking, parseSpots, type HandBookingErrors, type HandBookingValues } from "@/lib/bookings/hand-form";
-import { bookByHand, cancelByHand, changeByHand } from "@/lib/bookings/service";
+import { bookByHand, cancelByHand, changeByHand, markPaid, undoPaid } from "@/lib/bookings/service";
+import { DIRECT_PAYMENT_COPY } from "@/lib/direct-payment-copy";
 import { withErrorReporting } from "@/lib/errors";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { getLocale } from "@/lib/i18n/server";
+import { parseDirectPayment } from "@/lib/payments/direct-rules";
 
 /** What the form that adds a booking shows after a submit: what was typed stays when it was refused. */
 export type AddBookingState = { notice: string } | { error: string; errors: HandBookingErrors; values: HandBookingValues } | null;
@@ -69,6 +71,36 @@ export const cancelBookingAction = withErrorReporting(
     const result = await cancelByHand({ eventId, bookingId, actorId, now: new Date() });
     if (!result.ok) return { error: refusalMessage(result, HAND_BOOKING_COPY[await getLocale()]) };
     // The row now reads "Cancelled" and loses these buttons, which says it better than a notice.
+    refresh();
+    return null;
+  },
+);
+
+/** Records that a guest paid the partner directly (MED-35). The row then says so, so there is no notice. */
+export const markPaidAction = withErrorReporting(
+  (...[eventId, bookingId]: [string, string, ChangeBookingState, FormData]) => ({ operation: "payments.mark_paid_directly_action", details: { eventId, bookingId } }),
+  async (eventId: string, bookingId: string, _previous: ChangeBookingState, formData: FormData): Promise<ChangeBookingState> => {
+    const actorId = await requireUserId();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    const copy = DIRECT_PAYMENT_COPY[await getLocale()];
+    const payment = parseDirectPayment(formData);
+    if (!payment) return { error: copy.invalid };
+    const result = await markPaid({ eventId, bookingId, actorId, payment, now: new Date() });
+    if (!result.ok) return { error: copy.refusals[result.reason] };
+    refresh();
+    return null;
+  },
+);
+
+export const undoPaidAction = withErrorReporting(
+  (...[eventId, paymentId]: [string, string]) => ({ operation: "payments.undo_paid_directly_action", details: { eventId, paymentId } }),
+  async (eventId: string, paymentId: string): Promise<ChangeBookingState> => {
+    const actorId = await requireUserId();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    const result = await undoPaid({ eventId, paymentId, actorId, now: new Date() });
+    if (!result.ok) return { error: DIRECT_PAYMENT_COPY[await getLocale()].refusals[result.reason] };
     refresh();
     return null;
   },
