@@ -66,7 +66,7 @@ export function WeekGrid({ weekDays, days, today, locale }: WeekGridProps) {
               <span aria-hidden="true" className="hidden text-xs font-semibold text-muted lg:block">
                 {copy.weekdays[index]}
               </span>
-              <DayLabel day={day} isToday={day === today} locale={locale} />
+              <DayLabel day={day} calendar="week" isToday={day === today} locale={locale} />
             </div>
             {entry ? null : <p className="text-base text-muted lg:sr-only">{copy.freeDay}</p>}
             <ul className="grid gap-2 lg:relative lg:block lg:h-(--day) lg:border-t lg:border-rule lg:bg-[repeating-linear-gradient(to_bottom,transparent_0_calc(var(--hour)-1px),var(--rule)_calc(var(--hour)-1px)_var(--hour))]">
