@@ -4,7 +4,7 @@ import { readAuthConfig } from "@/lib/auth/config";
 import { getDb, type Database } from "@/lib/db/client";
 import { getLocale } from "@/lib/i18n/server";
 import { tooManyTriesMessage } from "@/lib/limits/answer";
-import { countTry, type LimitTry } from "@/lib/limits/count";
+import { countTry, uncountTry, type LimitTry } from "@/lib/limits/count";
 import { accountEvent, type LimitAnswer, type LimitName } from "@/lib/limits/rules";
 
 /**
@@ -21,6 +21,12 @@ type Who<Name extends LimitName> = Omit<LimitTry<Name>["who"], "address">;
 export async function checkLimit<Name extends LimitName>(limit: Name, who: Who<Name>, { isPartner }: { isPartner?: boolean } = {}): Promise<LimitAnswer> {
   const everyone = { ...who, address: clientAddress(await headers()) } as LimitTry<Name>["who"];
   return countTry(getDb(), { limit, who: everyone, isPartner, secret: readAuthConfig().secret, now: new Date() });
+}
+
+/** Uncounts a try `checkLimit` just counted. */
+export async function giveBackTry<Name extends LimitName>(limit: Name, who: Who<Name>): Promise<void> {
+  const everyone = { ...who, address: clientAddress(await headers()) } as LimitTry<Name>["who"];
+  await uncountTry(getDb(), { limit, who: everyone, secret: readAuthConfig().secret });
 }
 
 /** The same, answered as what to tell the visitor, or null when they may go ahead. */

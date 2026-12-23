@@ -1,8 +1,9 @@
 /**
- * What a limit can count by. `account` is a person's id. `accountEvent` is a person at one event
+ * What a limit can count by. `account` is a person's id. `browser` is one the account was signed in
+ * from before (lib/auth/known-browser.ts). `accountEvent` is a person at one event
  * (`accountEvent()` below), never the event alone, or anyone could use up its host's tries.
  */
-export type LimitSubject = "email" | "account" | "address" | "accountEvent";
+export type LimitSubject = "email" | "account" | "address" | "accountEvent" | "browser";
 
 /**
  * At most this many tries for each named subject within `minutes`, counted from the first try.
@@ -28,6 +29,10 @@ export const LIMITS = {
   useCode: { minutes: 15, email: 15, address: 100 },
   /** Asking for a code, which sends an email. */
   sendCode: { minutes: 15, email: 5, address: 50 },
+  /** The same three from a browser the account was signed in from before, so a stranger can't use them up (MED-42). */
+  signInKnownBrowser: { minutes: 15, browser: 10 },
+  useCodeKnownBrowser: { minutes: 15, browser: 15 },
+  sendCodeKnownBrowser: { minutes: 15, browser: 5 },
   /** Typing the current password while signed in. */
   confirmPassword: { minutes: 15, email: 10, address: 100 },
 

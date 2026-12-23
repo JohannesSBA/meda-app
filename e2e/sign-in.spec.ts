@@ -63,8 +63,15 @@ test("sends someone who never confirmed their email to the code screen", async (
   await expect(alert(page)).toHaveText("That code is wrong or has expired. Check the latest email or send a new code.");
 });
 
-test("stops guessing at one account, even with the right password", async ({ page }) => {
+test("stops guessing at one account, except for a browser its owner signed in from before", async ({ browser, page }) => {
   const person = await addAccount();
+  const ownPhone = await browser.newContext();
+  const ownPage = await ownPhone.newPage();
+  await ownPage.goto("/auth/sign-in");
+  await signIn(ownPage, person.email);
+  await expect(ownPage).toHaveURL(/\/dashboard$/);
+  await ownPhone.clearCookies({ name: /session/ });
+
   await page.goto("/auth/sign-in");
   for (let tries = 0; tries < 10; tries += 1) {
     await signIn(page, person.email, `guess-number-${tries}`);
@@ -73,6 +80,11 @@ test("stops guessing at one account, even with the right password", async ({ pag
   }
   await signIn(page, person.email);
   await expect(alert(page)).toHaveText(/^Too many tries\. Wait \d+ minutes, then try again\.$/);
+
+  await ownPage.goto("/auth/sign-in");
+  await signIn(ownPage, person.email);
+  await expect(ownPage).toHaveURL(/\/dashboard$/);
+  await ownPhone.close();
 });
 
 test("a new password signs out the person's other devices", async ({ browser, page }) => {
