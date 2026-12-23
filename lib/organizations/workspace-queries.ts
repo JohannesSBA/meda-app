@@ -1,5 +1,4 @@
 import { and, asc, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
-import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
 import { bookings, directPayments, events, organizationContacts, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import { finishedSql, spotsTakenSql } from "@/lib/events/queries";
@@ -131,35 +130,6 @@ export async function listWorkspaceBookings(
     .leftJoin(directPayments, standingPayment)
     .where(and(eq(events.organizationId, organizationId), inView(view, now)))
     .orderBy(sql`${events.startsAt} ${view === "past" ? sql`desc` : sql`asc`}`, events.id, sql`${bookings.status} = 'cancelled'`, asc(bookings.createdAt), bookings.id)
-    .limit(limit)
-    .offset(offset);
-  return toPage(rows, page);
-}
-
-export type WorkspaceGuest = { /** Their account, or the partner's own record of them. */ id: string; name: string | null; events: number; spots: number; arrived: number; lastEventAt: Date };
-
-/** People who have booked with the partner, by name: only bookings that hold or held a place count. */
-export async function listWorkspaceGuests(
-  db: Database,
-  { organizationId, page, now }: { organizationId: string; page: number; now: Date },
-): Promise<Page<WorkspaceGuest>> {
-  const { limit, offset } = pageWindow(page);
-  const rows = await db
-    .select({
-      id: sql<string>`coalesce(${bookings.userId}, ${bookings.contactId}::text)`,
-      name: guestNameSql,
-      events: sql<number>`count(*)::int`,
-      spots: sql<number>`sum(${bookings.spots})::int`,
-      arrived: sql<number>`count(${bookings.checkedInAt})::int`,
-      lastEventAt: sql<Date>`max(${events.startsAt})`.mapWith(events.startsAt),
-    })
-    .from(bookings)
-    .innerJoin(events, eq(events.id, bookings.eventId))
-    .leftJoin(users, eq(users.id, bookings.userId))
-    .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
-    .where(and(eq(events.organizationId, organizationId), liveBookingSql("bookings", now)))
-    .groupBy(bookings.userId, users.name, bookings.contactId, organizationContacts.name)
-    .orderBy(sql`lower(${guestNameSql}) asc nulls last`, bookings.userId, bookings.contactId)
     .limit(limit)
     .offset(offset);
   return toPage(rows, page);

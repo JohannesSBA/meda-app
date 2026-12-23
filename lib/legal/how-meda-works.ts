@@ -300,6 +300,8 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "When guests pay directly, and for guests the partner added by hand, its team records who paid, how much and how, and can undo it. Meda keeps undone records too. If a paid booking or event is cancelled, giving the money back is up to the partner.",
             "Guests who booked before an event turned private keep their spots and can still open it, pay for spots they hold, or cancel.",
             "Only the owner sees the deal with Meda, sets up the bank account and is paid for tickets. Staff don't see earnings.",
+            "The guest list can be searched by name or phone number. Opening a guest shows every event they booked with the partner, whether they came and what they paid. A no-show is a guest who wasn't checked in, at an event where the team checked in someone else.",
+            "The team can correct what it saved about guests it added by hand, and erase it for good when a guest asks. The bookings and payments still count, under no name. It can't change the details of guests with their own account.",
             "Event pages name the partner as the host, not the person who added the event.",
             "The owner can remove staff at any time. They lose access right away and their account becomes a regular one. The events they added stay with the partner.",
             "If the owner deletes their account, the partner can't add events until Meda invites a new owner, who takes over its events.",

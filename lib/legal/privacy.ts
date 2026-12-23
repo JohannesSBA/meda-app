@@ -86,7 +86,7 @@ export const PRIVACY: LegalDocument = {
             "Each event page shows a card about its host: their name and picture, the month they signed up, how many of their events have finished, and how many guests were checked in at their events in total. It doesn't show who those guests were.",
             "If you host an event anyone can find, you also have a public profile anyone can open from that card. It shows the same details and your upcoming and past public events, never your email address, your bookings or your groups. We ask search engines not to list it. It goes away when you delete your account.",
             "A host sees the names of people who booked their event, how many spots each booked, whether they paid and whether they were checked in. Hosts don't see guests' email addresses.",
-            "When a partner runs the event, its owner and all its staff see the same, for every event the partner has, and a list of everyone who has booked with it: how often, how many spots and how often they came. The owner also sees the names and email addresses of the staff.",
+            "When a partner runs the event, its owner and all its staff see the same, for every event the partner has, and a list of everyone who has booked with it. For each guest it shows every event they booked with that partner, how many spots, whether they came and what they paid. The owner also sees the names and email addresses of the staff.",
             "What you paid a partner directly is seen by you and by that partner's owner and staff.",
             "The details a partner adds about a guest by hand are seen only by that partner's owner and staff. Other partners, hosts and guests never see them.",
             "Group members see the group's other members.",
@@ -151,7 +151,7 @@ export const PRIVACY: LegalDocument = {
         },
         {
           kind: "p",
-          text: "What a partner wrote down about a guest it booked by hand stays with the partner, also after the person who added it leaves. If that's you, ask the partner or write to us through the Contact page to have your name, phone number, email and notes removed.",
+          text: "What a partner wrote down about a guest it booked by hand stays with the partner, also after the person who added it leaves. If that's you, ask the partner to correct it or to erase your name, phone number, email and the notes, or write to us through the Contact page. Once erased it can't be brought back. Your bookings with that partner and what you paid stay, without anything that says who you are.",
         },
         { kind: "pending", text: "How long payment records and error reports are kept." },
       ],

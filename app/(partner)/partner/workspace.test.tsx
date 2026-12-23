@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceEvent } from "@/lib/organizations/workspace-queries";
 
 const requireWorkspace = vi.fn();
-const load = { loadCalendar: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceBookings: vi.fn(), loadWorkspaceGuests: vi.fn() };
+const load = { loadCalendar: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceBookings: vi.fn() };
 const pathname = vi.fn(() => "/partner");
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, ...load }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -17,7 +17,6 @@ const { Calendar } = await import("@/app/(partner)/partner/_components/calendar"
 const { WorkspaceNav } = await import("@/app/(partner)/partner/_components/workspace-nav");
 const { EventsList } = await import("@/app/(partner)/partner/events/_components/events-list");
 const { BookingsList } = await import("@/app/(partner)/partner/bookings/_components/bookings-list");
-const { GuestsList } = await import("@/app/(partner)/partner/guests/_components/guests-list");
 const { OwnerSections } = await import("@/app/(partner)/partner/settings/_components/owner-sections");
 const { monthWeeks } = await import("@/lib/organizations/calendar");
 
@@ -99,15 +98,6 @@ describe("the lists", () => {
     const [first, second] = screen.getAllByRole("listitem");
     expect(first).toHaveTextContent(/Tirunesh.*2 spots.*Friday 5-a-side.*Paid/);
     expect(second).toHaveTextContent("Cancelled");
-  });
-
-  it("shows guests, and what to do past the last page", async () => {
-    load.loadWorkspaceGuests.mockResolvedValueOnce(page([{ userId: "g", name: "Haile", events: 2, spots: 3, arrived: 1, lastEventAt: EVENT.startsAt }])).mockResolvedValueOnce(page([], 9));
-    const { unmount } = render(await GuestsList(params()));
-    expect(screen.getByRole("listitem")).toHaveTextContent(/Haile.*2 bookings.*3 spots.*Checked in once/);
-    unmount();
-    render(await GuestsList(params({ page: "9" })));
-    expect(screen.getByRole("link", { name: "Go to the first page" })).toHaveAttribute("href", "/partner/guests");
   });
 });
 
