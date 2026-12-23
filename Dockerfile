@@ -9,6 +9,8 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 # Not `npm run build`, which also emails the owner about the build.
 RUN BUILD_STANDALONE=1 npx next build
+# Git keeps no empty folders, and the copy below needs this one even when Meda has no files in it.
+RUN mkdir -p public
 
 FROM node:22-slim
 WORKDIR /app

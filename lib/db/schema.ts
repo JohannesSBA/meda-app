@@ -400,7 +400,7 @@ const bytes = customType<{ data: Uint8Array; driverData: Uint8Array | Buffer | s
   dataType: () => "bytea",
   toDriver: (value) => Buffer.from(value),
   fromDriver: (value) => {
-    // Some drivers (Neon's HTTP one, PGlite in places) return bytea as "\x…" hex text; node drivers return a Buffer.
+    // PGlite can return bytea as "\x…" hex text; node-postgres returns a Buffer.
     if (typeof value === "string") return Uint8Array.from(Buffer.from(value.replace(/^\\x/, ""), "hex"));
     return Uint8Array.from(value);
   },
@@ -475,7 +475,7 @@ export type GalleryPictureRow = typeof galleryPictures.$inferSelect;
 
 /**
  * Picture files kept in Postgres, for local development and tests only (PICTURE_STORAGE=database,
- * lib/pictures/store.ts). Deployed apps keep them in Neon object storage instead.
+ * lib/pictures/store.ts). Deployed apps keep them in a storage bucket instead.
  */
 export const storedPictureFiles = pgTable(
   "stored_picture_files",
