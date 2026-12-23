@@ -388,6 +388,9 @@ test.describe("partners", () => {
       expect(far.y).toBeCloseTo(near.y, 0);
       expect(far.x).toBeGreaterThanOrEqual(near.x + near.width);
       expect(late.y).toBeGreaterThanOrEqual(near.y + near.height);
+      // A tablet lists the days, so each one is written out.
+      await page.setViewportSize({ width: 800, height: 900 });
+      expect((await page.getByText("Wed, Dec 23", { exact: true }).boundingBox())?.width).toBeGreaterThan(50);
     }
     await page.getByRole("link", { name: "Late game" }).click();
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Late game");

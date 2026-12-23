@@ -16,7 +16,7 @@ function Day({ day, month, today, entry, locale }: DayProps) {
     <li
       className={`${entry && !isOutside ? "grid" : "hidden"} content-start gap-2 border-b border-rule py-4 md:grid md:min-h-32 md:gap-1 md:border-r md:p-2 ${isOutside ? "md:bg-ink/3" : ""}`}
     >
-      <DayLabel day={day} isToday={day === today} isOutside={isOutside} locale={locale} />
+      <DayLabel day={day} calendar="month" isToday={day === today} isOutside={isOutside} locale={locale} />
       {entry ? (
         <>
           <ul className="grid gap-2 md:gap-1">
