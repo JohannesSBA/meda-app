@@ -9,6 +9,9 @@ vi.mock("@/lib/auth/server", () => ({
   SIGN_IN_PATH: "/auth/sign-in",
 }));
 
+const featureEnabled = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/lib/feature-flags/service", () => ({ featureEnabled }));
+
 const { config, default: proxy } = await import("@/proxy");
 import { ADMIN_ROUTES, checkInPath, eventPath, LEGAL_PATHS, managePath, paymentReturnPath, PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 
@@ -33,6 +36,19 @@ describe("proxy matcher", () => {
   it.each([...Object.values(PUBLIC_ROUTES), ...LEGAL_PATHS, "/events?q=bole", eventPath("3f2b8c1e-9d4a-4b6e-8f00-1234567890ab"), "/people/abc", "/auth/sign-in", "/auth/sign-up"])("leaves %s public", async (path) => {
     if (matches(path)) expect((await proxy(new NextRequest(`https://meda.test${path}`))).headers.get("location")).toBeNull();
     expect(getSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("the landing page while the public side is off (MED-59)", () => {
+  it("sends everyone to sign in, and stays limited", async () => {
+    expect(matches("/")).toBe(true);
+    featureEnabled.mockResolvedValue(false);
+    const response = await proxy(new NextRequest("https://meda.test/"));
+    expect(featureEnabled).toHaveBeenCalledWith("public_marketplace");
+    expect(response.headers.get("location")).toBe("https://meda.test/auth/sign-in");
+    // Only the landing page: the others answer for themselves.
+    expect((await proxy(new NextRequest("https://meda.test/events"))).headers.get("location")).toBeNull();
+    featureEnabled.mockResolvedValue(true);
   });
 });
 

@@ -8,7 +8,8 @@ import { GROUP_SHORTCUT_LIMIT, HAPPENING_SOON_LIMIT, pickNextUp } from "@/lib/da
 
 export type DashboardView = {
   nextUp: MyEvent[];
-  soon: OpenEvent[];
+  /** Null when the person can't browse, because the public side is off (MED-59). */
+  soon: OpenEvent[] | null;
   groups: MyGroup[];
   /** True when the person is in more groups than `groups` lists. */
   moreGroups: boolean;
@@ -19,12 +20,12 @@ export type DashboardView = {
  * first page of the person's upcoming, not-cancelled events, soonest first.
  */
 export const loadDashboard = withErrorReporting(
-  ({ userId }: { userId: string; now: Date }) => ({ operation: "dashboard.load", userId }),
-  async ({ userId, now }: { userId: string; now: Date }): Promise<DashboardView> => {
+  ({ userId }: { userId: string; now: Date; canBrowse: boolean }) => ({ operation: "dashboard.load", userId }),
+  async ({ userId, now, canBrowse }: { userId: string; now: Date; canBrowse: boolean }): Promise<DashboardView> => {
     const db = getDb();
     const [mine, soon, groups] = await Promise.all([
       listMyEvents(db, { userId, page: 1, now, upcomingOnly: true }),
-      listHappeningSoon(db, { userId, now, limit: HAPPENING_SOON_LIMIT }),
+      canBrowse ? listHappeningSoon(db, { userId, now, limit: HAPPENING_SOON_LIMIT }) : null,
       listMyGroups(db, { userId, page: 1 }),
     ]);
     return {

@@ -11,6 +11,7 @@ import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import type { MyEvent } from "@/lib/events/rules";
 import { listMyEvents } from "@/lib/events/queries";
 import { parsePage } from "@/lib/pagination";
+import { canUsePublicSide } from "@/lib/public-side";
 import { EVENT_SEARCH_PATH, eventPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
@@ -70,15 +71,16 @@ export async function MyEventsList({ searchParams }: { searchParams: PageProps<"
       <div className="grid max-w-prose gap-3 border-t border-rule pt-6">
         <h2 className="text-xl font-semibold">{copy.empty.title}</h2>
         <p className="text-base text-muted">{copy.empty.body}</p>
-        <Link
-          href={EVENT_SEARCH_PATH}
-          className={actionClassName("primary", "justify-self-start")}
-        >
-          {copy.empty.browse}
-        </Link>
-        <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet", "justify-self-start")}>
-          {copy.empty.host}
-        </Link>
+        {(await canUsePublicSide()) ? (
+          <>
+            <Link href={EVENT_SEARCH_PATH} className={actionClassName("primary", "justify-self-start")}>
+              {copy.empty.browse}
+            </Link>
+            <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet", "justify-self-start")}>
+              {copy.empty.host}
+            </Link>
+          </>
+        ) : null}
       </div>
     );
   }

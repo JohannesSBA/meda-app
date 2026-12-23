@@ -36,7 +36,7 @@ vi.mock("@/app/(app)/my-groups/[groupId]/actions", () => ({
 const { GroupDetails } = await import("@/app/(app)/my-groups/[groupId]/_components/group-details");
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ openPublicSide: true }));
   await addPeople(db, "boss", "org", "someone", "user-me", "abebe", "member-me");
 });
 

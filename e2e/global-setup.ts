@@ -18,8 +18,8 @@ export default async function globalSetup() {
   await client.connect();
   try {
     await migrate(drizzle({ client }), { migrationsFolder: "./drizzle" });
-    // Existing product specs model enabled payments. Production migration defaults remain off.
-    await client.query("UPDATE feature_flags SET enabled = true WHERE key = 'chapa_payments'");
+    // Existing product specs model enabled payments and an open public side. Production migration defaults remain off.
+    await client.query("UPDATE feature_flags SET enabled = true WHERE key IN ('chapa_payments', 'public_marketplace')");
     await client.query(`INSERT INTO users (id, name, email, email_verified, role) VALUES ($1, 'E2E admin', $2, true, 'admin')
       ON CONFLICT (id) DO UPDATE SET role = 'admin'`, [E2E_ADMIN_ID, `${E2E_ADMIN_ID}@example.com`]);
     // Sign-ups and codes are limited per address, and every run comes from this one.

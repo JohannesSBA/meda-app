@@ -53,7 +53,7 @@ async function renderList(params: Record<string, string> = {}) {
 }
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ openPublicSide: true }));
   await addPeople(db, "user-me", "someone-else");
 });
 

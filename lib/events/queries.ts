@@ -38,12 +38,13 @@ function publiclyListedSql(): SQL {
 
 /**
  * SQL twin of `canOpenEvent` (lib/events/rules.ts) for lists that show a person events by some other
- * link, such as their notifications. Private events always belong to a partner (a database check holds
- * it), so running one means being in that partner. lib/notifications/queries.test.ts checks the two agree.
+ * link, such as their notifications. lib/notifications/queries.test.ts checks the two agree.
  */
 export function canOpenEventSql(userId: string, now: Date): SQL {
   return or(
-    ne(events.visibility, "private"),
+    and(ne(events.visibility, "private"), sql`exists (select 1 from feature_flags flag where flag.key = 'public_marketplace' and flag.enabled)`),
+    // Everyone else's events are never private, but count as private while the public side is off (MED-59).
+    and(isNull(events.organizationId), eq(events.organizerId, userId)),
     sql`exists (select 1 from organization_members m where m.organization_id = ${events.organizationId} and m.user_id = ${userId})`,
     sql`exists (select 1 from users viewer where viewer.id = ${userId} and viewer.role = 'admin')`,
     sql`exists (

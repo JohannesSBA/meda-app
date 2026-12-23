@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { organizationInvites, organizationMembers, organizations, users, type OrganizationInviteRow, type OrganizationRow } from "@/lib/db/schema";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
@@ -97,6 +97,15 @@ export async function findInvite(db: Database, code: string): Promise<InviteWith
     .innerJoin(organizations, eq(organizations.id, organizationInvites.organizationId))
     .where(eq(organizationInvites.codeHash, hashInviteCode(code)));
   return row ?? null;
+}
+
+/** Whether an invite that still works is waiting for this address, from any partner. */
+export async function hasWaitingInvite(db: Database, { email, now }: { email: string; now: Date }): Promise<boolean> {
+  const [invite] = await db
+    .select({ email: organizationInvites.email })
+    .from(organizationInvites)
+    .where(and(eq(organizationInvites.email, email.toLowerCase()), gt(organizationInvites.expiresAt, now)));
+  return invite !== undefined;
 }
 
 export type Membership = { organizationId: string; organizationName: string; role: OrganizationRole; pausedAt: Date | null };

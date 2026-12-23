@@ -23,7 +23,8 @@ export function eventChangedEmail({ to, name, events, link }: { to: string; name
 }
 
 /** To a guest when the host cancelled an event they booked, or several dates of a recurring one. */
-export function eventCancelledEmail({ to, name, events, paid, link }: { to: string; name: string; events: readonly [EventSummary, ...EventSummary[]]; paid: boolean; link: string }): EmailMessage {
+/** `link` is where to look for another event, or null while there is nothing public to browse. */
+export function eventCancelledEmail({ to, name, events, paid, link }: { to: string; name: string; events: readonly [EventSummary, ...EventSummary[]]; paid: boolean; link: string | null }): EmailMessage {
   const [event] = events;
   return {
     to,
@@ -34,8 +35,7 @@ export function eventCancelledEmail({ to, name, events, paid, link }: { to: stri
       `The host cancelled ${event.title} (${events.map(when).join("; ")}). ${events.length > 1 ? "Your bookings are" : "Your booking is"} cancelled.`,
       ...(paid ? ["You paid for it, so you'll be refunded. The Meda team has been told."] : []),
       "",
-      `Find another event: ${link}`,
-      "",
+      ...(link ? [`Find another event: ${link}`, ""] : []),
       "Meda",
     ].join("\n"),
   };

@@ -8,6 +8,7 @@ const featureEnabled = vi.fn();
 const form = vi.fn();
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, loadEventToCopy, loadSpacesInUse }));
 vi.mock("@/lib/feature-flags/service", () => ({ featureEnabled }));
+vi.mock("@/lib/public-side", () => ({ isPublicSideOpen: async () => true }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/app/(partner)/partner/events/new/actions", () => ({ addPartnerEventAction: vi.fn() }));
 vi.mock("@/app/(app)/events/new/_components/new-event-form", () => ({
