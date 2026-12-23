@@ -205,11 +205,12 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - **A feature that adds a table or a column adds test data for it in the same PR** (owner's rule, December 22, 2026), in the matching file of `lib/db/seeds/`, or a new file listed in its `index.ts`. `seeds.test.ts` fails when a table has no rows, a column has no value or only its default, or an allowed value never appears. A new state (a paused partner, a new payment status) gets a row someone can open and look at.
 - Server Actions and `route.ts` handlers get integration tests that call them directly; Chapa and other vendors are faked at the thin `lib/` module that wraps them (§3.2), never called for real in tests.
 - No skipped (`.skip`, `.only`) or flaky tests on `main`. If a test is flaky, fix it or remove it in the same PR and say why.
-- CI (`.github/workflows/ci.yml`) runs on every PR with **one job per concern** (owner's rule, December 22, 2026): lint, unit and integration tests, names of the old hosts, known holes in packages, migrations and seeds against a real Postgres, the Docker image build, the image check, and the e2e tests against that image. A new kind of check gets its own job, not another step in an existing one. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
+- CI (`.github/workflows/ci.yml`) runs on every PR, `main` and `release` with **one job per concern** (owner's rule, December 22, 2026): lint, unit and integration tests, names of the old hosts, known holes in packages, migrations and seeds against a real Postgres, the Docker image build, the image check, and the e2e tests against that image. A new kind of check gets its own job, not another step in an existing one. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
 
 ## 15. Git and pull requests
 
 - Branch from `main`; never push to `main` directly.
+- Users see the `release` branch, not `main`. It changes only through a release, an urgent fix or an undo, and each needs the owner's yes: follow `docs/releasing.md`.
 - Use the exact `gitBranchName` returned by Linear for the issue being implemented. This replaces the former ENG numbering scheme (owner instruction, December 22, 2026).
 - PR titles begin with the Linear issue identifier, e.g. `MED-6: Persist admin identity`.
 - Assign all new issues to Johannes Bekele (Linear user `dff1645e-70ae-4ccd-89bd-ae510bf0c223`) and set him as project lead. Keep issue statuses current: In Progress when work starts, In Review when a verified PR is open, Done after accepted/merged delivery. Record validation gaps in Linear.
