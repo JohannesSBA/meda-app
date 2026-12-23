@@ -17,7 +17,7 @@ export const SECURITY: LegalDocument = {
             "Passwords are stored only in a scrambled form that can't be turned back into the password.",
             "New accounts confirm their email with a code before they work. Password resets also need a code sent to your email.",
             "Changing your password signs you out of your other sessions. Deleting your account needs your password.",
-            "Sign-in pages can't be shown inside another website, which blocks a common trick for stealing clicks.",
+            "Meda's pages can't be shown inside another website, which blocks a common trick for stealing clicks.",
           ],
         },
       ],
