@@ -137,10 +137,10 @@ test.describe("event and group pictures", () => {
     await memberContext.close();
   });
 
-  test("lists show the type's letters for events without pictures", async ({ page }) => {
+  test("lists show the type for events without pictures", async ({ page }) => {
     await page.goto(`/events?q=${encodeURIComponent(`Plain ${tag}`)}`);
     const row = page.getByRole("listitem").filter({ hasText: `Plain ${tag} run` });
-    await expect(row.getByTestId("cover-fallback")).toHaveText("GR");
+    await expect(row.getByTestId("cover-fallback")).toHaveText("Group run");
   });
 
   test("the picture sweep needs the scheduler's secret", async ({ request }) => {

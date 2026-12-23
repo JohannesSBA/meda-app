@@ -39,18 +39,21 @@ Legend: **Expect** is what should happen. Anything else is a bug.
 | 2.1 | Change your name | Header, menu and profile update without a reload. |
 | 2.2 | Upload a picture: a JPEG, a PNG, a 10 MB file, a `.txt` renamed to `.png` | Real images work; too big and fake images are refused with a message. |
 | 2.3 | Name of only spaces, or 500 characters | Refused with a clear message. |
+| 2.4 | `/profile`, as a new person and as a host | What you attended and hosted, what's coming up, your groups, and what others see. A new person sees how to start. |
 
 ## 3. Browsing events (signed out and signed in)
 
 | # | Try | Expect |
 |---|---|---|
-| 3.1 | `/events` signed out | List works, paginated 20 per page, "Sign in" in the header. |
+| 3.1 | `/events` signed out | A grid of cards; more load as you scroll, "Sign in" in the header. Pressing anywhere on a card opens the event, and going back keeps your place. |
 | 3.2 | Search `bole`, `BOLE`, `5-a-side bole`, `%`, `_`, `'`, a 300-character string | Sensible results or "no matches", never an error page. `%` and `_` match literally. |
-| 3.3 | `?page=0`, `?page=-1`, `?page=abc`, `?page=999999` | First page, or a friendly "nothing on page N". |
+| 3.3 | `?after=abc`, `?after=`, an `after` past the last event | The first events, or a friendly note that there are no more. Never an error page. |
 | 3.4 | Map view, pan and zoom | Pins load for the visible area only. Zoomed far out: "Zoom in to see events". |
 | 3.5 | Open a pin's card, then zoom in | The card stays open. |
 | 3.6 | Cancelled events, finished events, members-only group games | Never shown in search, the map or "Happening soon". |
 | 3.7 | `/events/not-a-uuid`, a random UUID | Not-found page. |
+| 3.8 | Press the host card on an event page | The host's public profile opens with their upcoming and past public events. No email, bookings or groups. A partner's host card is not a link. |
+| 3.9 | `/people/not-an-id`, someone who only hosts members-only or link-only events | Not-found page. |
 
 ## 4. Hosting an event
 

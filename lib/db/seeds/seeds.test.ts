@@ -8,6 +8,8 @@ import { eventId } from "@/lib/db/seeds/events";
 import { partnerId } from "@/lib/db/seeds/partners";
 import { createTestDb } from "@/lib/db/test-db";
 import { isLiveBooking } from "@/lib/bookings/rules";
+import type { EventRow } from "@/lib/db/schema";
+import type { EventBatch, EventCursor } from "@/lib/events/cursor";
 import { searchEvents } from "@/lib/events/queries";
 import { detectPictureType } from "@/lib/profile/picture-rules";
 
@@ -87,11 +89,12 @@ describe("test data makes sense", () => {
 
   it("shows open events in search, and hides private, link-only, held, members-only, banned and cancelled ones", async () => {
     const found = new Set<string>();
-    for (let page = 1, more = true; more; page += 1) {
-      const result = await searchEvents(test.db, { query: "", page, now: NOW });
-      result.items.forEach((event) => found.add(event.id));
-      more = result.hasNextPage;
-    }
+    let after: EventCursor | null = null;
+    do {
+      const batch: EventBatch<EventRow> = await searchEvents(test.db, { query: "", after, now: NOW });
+      batch.items.forEach((event) => found.add(event.id));
+      after = batch.next;
+    } while (after);
     expect(found).toContain(eventId("parkYoga"));
     for (const hidden of ["arenaLeague", "arenaTraining", "heldConference", "membersGame", "bannedRace", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
   });
