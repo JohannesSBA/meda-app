@@ -11,6 +11,7 @@ import type { AuthConfig } from "@/lib/auth/config";
 import { CODE_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/forms";
 import { viewAs } from "@/lib/auth/view-as-plugin";
 import type { Database } from "@/lib/db/client";
+import { deviceFrom } from "@/lib/devices/names";
 import { accounts, sessions, users, verifications } from "@/lib/db/schema";
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -56,6 +57,9 @@ export function createAuth({ db, config, sendCode, runAfterResponse }: AuthDeps)
       additionalFields: {
         impersonatedBy: { type: "string", required: false, input: false },
         passwordConfirmedAt: { type: "date", required: false, input: false },
+        device: { type: "string", required: false, input: false },
+        // Filled by the database when a session starts, then by noteSeen (lib/devices/queries.ts).
+        lastSeenAt: { type: "date", required: false, input: false },
       },
     },
     advanced: {
@@ -71,8 +75,8 @@ export function createAuth({ db, config, sendCode, runAfterResponse }: AuthDeps)
             // A password change starts a new session inside its own transaction, where waiting for a
             // second connection could block. That person is signed in, so they aren't banned.
             if (context?.path !== "/change-password" && (await isBanned(db, session.userId))) throw new APIError("FORBIDDEN", { code: "BANNED_USER", message: "This account is banned" });
-            // Meda has no use for where someone signed in from, so it doesn't keep it.
-            return { data: { ...session, ipAddress: undefined, userAgent: undefined } };
+            // Only a rough name for the device is kept (MED-43), not where someone signed in from.
+            return { data: { ...session, device: deviceFrom(session.userAgent), ipAddress: undefined, userAgent: undefined } };
           },
         },
         update: {

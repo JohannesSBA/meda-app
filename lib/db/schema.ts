@@ -613,6 +613,10 @@ export const sessions = pgTable(
     impersonatedBy: text("impersonated_by").references(() => users.id, { onDelete: "cascade" }),
     /** When the person last typed their password in this session, after signing in (MED-45, lib/auth/recent-password.ts). */
     passwordConfirmedAt: timestamp("password_confirmed_at", { withTimezone: true, mode: "date" }),
+    /** A rough name for the device, such as "phone-chrome" (MED-43, lib/devices/names.ts). */
+    device: text("device"),
+    /** When it was last used, to within some minutes (lib/devices/queries.ts). */
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
