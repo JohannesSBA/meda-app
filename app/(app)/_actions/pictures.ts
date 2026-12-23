@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
@@ -35,6 +36,8 @@ export const uploadPictureAction = withErrorReporting(
   { operation: "pictures.upload_action" },
   async (bound: PictureOwner, _previous: GalleryFormState, formData: FormData): Promise<GalleryFormState> => {
     const user = await requireUser();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
     const copy = PICTURES_COPY[await getLocale()];
     const owner = parseOwner(bound);
     if (!owner) return { error: copy.errors["not-allowed"] };
@@ -52,6 +55,8 @@ export const removePictureAction = withErrorReporting(
   { operation: "pictures.remove_action" },
   async (bound: PictureOwner, _previous: GalleryFormState, formData: FormData): Promise<GalleryFormState> => {
     const user = await requireUser();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
     const copy = PICTURES_COPY[await getLocale()];
     const owner = parseOwner(bound);
     if (!owner) return { error: copy.errors["not-allowed"] };
@@ -66,6 +71,8 @@ export const makeCoverAction = withErrorReporting(
   { operation: "pictures.cover_action" },
   async (bound: PictureOwner, _previous: GalleryFormState, formData: FormData): Promise<GalleryFormState> => {
     const user = await requireUser();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
     const copy = PICTURES_COPY[await getLocale()];
     const owner = parseOwner(bound);
     if (!owner) return { error: copy.errors["not-allowed"] };

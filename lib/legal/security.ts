@@ -85,7 +85,7 @@ export const SECURITY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "To help with a support request, an admin can view Meda as you see it. A banner shows it on every screen, it ends by itself within an hour, and it is recorded. While it lasts, the admin can't pay, book, cancel bookings, add a payout account, change, message or cancel an event you host, change your password or delete your account; Meda's server refuses those.",
+          text: "To help with a support request, an admin can view Meda as you see it. A banner shows it on every screen, it ends by itself within an hour, and it is recorded. While it lasts, the admin can look but can't change anything: they can't pay, book, check guests in, change your events, groups or account, or delete anything. Meda's server refuses those.",
         },
       ],
     },

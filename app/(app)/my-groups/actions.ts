@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
@@ -31,6 +32,8 @@ export const createGroupAction = withErrorReporting(
   async (_previous: NewGroupFormState, formData: FormData): Promise<NewGroupFormState> => {
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked, values: { name: typed(formData, "name"), kind: typed(formData, "kind"), area: typed(formData, "area") } };
 
     const parsed = parseNewGroup(formData, await getLocale());
     if (!parsed.ok) {

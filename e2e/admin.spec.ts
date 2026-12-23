@@ -178,6 +178,10 @@ test.describe("admin page", () => {
     expect(booked).toEqual([]);
 
     await page.goto("/settings");
+    await page.getByLabel("Your name").fill("Someone Else");
+    await page.getByRole("button", { name: "Save name" }).click();
+    await expect(page.getByText("That's off while a Meda admin is viewing Meda as this person.")).toBeVisible();
+    await page.reload();
     await page.getByLabel("Current password").fill("old-secret-1");
     await page.getByLabel("New password").fill("new-secret-1");
     await page.getByRole("button", { name: "Change password" }).click();

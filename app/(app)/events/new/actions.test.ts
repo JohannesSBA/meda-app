@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signedInUser = vi.fn();
 const hostEvent = vi.fn();
+/** Set to act as an admin viewing Meda as this person (issue #80). */
+const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/events/service", () => ({ hostEvent }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
@@ -41,6 +44,12 @@ beforeEach(() => {
 });
 
 describe("createEventAction", () => {
+  it("publishes nothing while an admin views Meda as the person, and keeps what was typed (MED-50)", async () => {
+    blockedWhileViewingAs.mockResolvedValueOnce("Viewing");
+    expect(await createEventAction(null, form())).toMatchObject({ formError: "Viewing", values: { title: "Friday night 5-a-side" } });
+    expect(hostEvent).not.toHaveBeenCalled();
+  });
+
   it("publishes the event as the signed-in host and opens its page", async () => {
     await expect(createEventAction(null, form())).rejects.toThrow("redirect:/events/3f2b8c1e-9d4a-4b6e-8f00-1234567890ab");
     expect(hostEvent).toHaveBeenCalledWith({

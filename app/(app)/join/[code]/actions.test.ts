@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signedInUser = vi.fn();
 const joinGroup = vi.fn();
+/** Set to act as an admin viewing Meda as this person (issue #80). */
+const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/groups/service", () => ({ joinGroup }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
@@ -21,6 +24,12 @@ beforeEach(() => {
 });
 
 describe("joinGroupAction", () => {
+  it("joins nothing while an admin views Meda as the person (MED-50)", async () => {
+    blockedWhileViewingAs.mockResolvedValueOnce("Viewing");
+    expect(await joinGroupAction(CODE)).toEqual({ error: "Viewing" });
+    expect(joinGroup).not.toHaveBeenCalled();
+  });
+
   it("joins the group as the signed-in person and opens it", async () => {
     joinGroup.mockResolvedValue({ ok: true, groupId: "g1" });
     await expect(joinGroupAction(CODE)).rejects.toThrow("redirect:/my-groups/g1");

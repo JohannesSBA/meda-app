@@ -203,12 +203,14 @@ describe("addPayoutAccountAction", () => {
 });
 
 describe("while a Meda admin views Meda as the person (issue #80)", () => {
-  it("refuses the password, account deletion and payout account, but still lets the name change", async () => {
+  it("refuses the password, account deletion and payout account and name", async () => {
     viewing.by = "admin-1";
     const blocked = { error: "That's off while a Meda admin is viewing Meda as this person." };
     expect(await changePasswordAction(null, form({ currentPassword: "old-secret", newPassword: "new-secret" }))).toEqual(blocked);
     expect(await deleteAccountAction(null, form({ confirm: "yes", password: "secret" }))).toEqual(blocked);
     expect(await addPayoutAccountAction(null, form({ bankCode: "1", accountName: "A", accountNumber: "1000" }))).toEqual(blocked);
+    expect(await updateNameAction(null, form({ name: "Someone Else" }))).toMatchObject(blocked);
+    expect(account.renameAccount).not.toHaveBeenCalled();
     expect(account.changeAccountPassword).not.toHaveBeenCalled();
     expect(account.confirmPassword).not.toHaveBeenCalled();
     expect(addPayoutAccount).not.toHaveBeenCalled();

@@ -93,7 +93,7 @@ describe("test data makes sense", () => {
       after = batch.next;
     } while (after);
     expect(found).toContain(eventId("parkYoga"));
-    for (const hidden of ["arenaLeague", "arenaTraining", "heldConference", "membersGame", "bannedRace", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
+    for (const hidden of ["arenaLeague", "arenaTraining", "heldConference", "membersGame", "bannedRace", "bannedHostLeft", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
   });
 });
 
