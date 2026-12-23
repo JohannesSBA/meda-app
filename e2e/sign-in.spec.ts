@@ -260,7 +260,8 @@ test("an admin with only a password reaches no admin screen until the second ste
   await typeCode(laptop, backupCode);
   await expect(alert(laptop)).toBeVisible();
   await typeCode(laptop, totpCode(key));
-  await expect(laptop).toHaveURL(/\/my-groups$/);
+  // An admin's third device signs out the quietest one (MED-43).
+  await expect(laptop).toHaveURL(/\/auth\/device-limit\?/);
   await phone.context().close();
   await laptop.context().close();
 });
