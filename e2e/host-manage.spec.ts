@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { addPeople, person } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
+import { readEmail } from "./fake-mailbox";
 import { signInAs } from "./session";
 
 test.describe("host manages an event", () => {
@@ -49,11 +50,11 @@ test.describe("host manages an event", () => {
     await expect(page.getByText("3 of 10 spots taken")).toBeVisible();
     await expect(page.getByRole("main").getByText("Derartu Tulu")).toBeVisible();
 
-    // Message everyone booked. E2E runs with email off (EMAIL_PROVIDER=none), so nobody is emailed,
-    // but the guest still gets it in the app (issue #60).
+    // Message everyone booked: the guest gets it by email and in the app (issue #60).
     await page.getByLabel("Message", { exact: true }).fill("Bring water and studs. See you at 6.");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("Sent to 1 person.")).toBeVisible();
+    expect(await readEmail(`${guest}@example.com`, new RegExp(`^Message about ${title}$`))).toContain("Bring water and studs. See you at 6.");
 
     const guestContext = await browser.newContext();
     await signInAs(guestContext, { id: guest, name: "Derartu Tulu" });
