@@ -46,6 +46,7 @@ const en = {
       paused: "Meda has paused this account, so you can't add events.",
       "no-owner": "This account has no owner right now. Ask Meda to invite one, then add events.",
       "not-partner": "You're no longer part of this account, so the event wasn't added.",
+      "feature-disabled": "Recurring events are turned off right now. Add this one without repeating it, or try again later.",
     } satisfies Record<EventRefusal, string>,
   },
   bookings: {
@@ -139,6 +140,7 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
       paused: "Meda ይህን መለያ ለጊዜው ስላቆመው ዝግጅቶችን መጨመር አይችሉም።",
       "no-owner": "ይህ መለያ አሁን ባለቤት የለውም። Meda አንድ እንዲጋብዝ ይጠይቁ፣ ከዚያ ዝግጅቶችን ይጨምሩ።",
       "not-partner": "ከእንግዲህ የዚህ መለያ አባል ስላልሆኑ ዝግጅቱ አልተጨመረም።",
+      "feature-disabled": "ተደጋጋሚ ዝግጅቶች አሁን ጠፍተዋል። ሳይደጋገም ይጨምሩት፣ ወይም በኋላ እንደገና ይሞክሩ።",
     },
   },
   bookings: {

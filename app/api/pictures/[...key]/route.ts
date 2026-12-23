@@ -10,7 +10,7 @@ const NOT_FOUND = () => new Response(null, { status: 404, headers: { "Cache-Cont
 
 /**
  * Serves event and group pictures kept in Postgres (PICTURE_STORAGE=database, local work and
- * tests only). With Neon object storage, pages link the bucket directly and this answers 404.
+ * tests only). With a storage bucket, pages link the bucket directly and this answers 404.
  */
 export const GET = withErrorReporting(
   { operation: "pictures.serve" },

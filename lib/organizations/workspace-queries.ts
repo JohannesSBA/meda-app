@@ -14,7 +14,7 @@ export type WorkspaceView = (typeof WORKSPACE_VIEWS)[number];
 
 export type WorkspaceEvent = Pick<
   EventRow,
-  "id" | "title" | "venue" | "startsAt" | "durationMinutes" | "capacity" | "priceSantim" | "cancelledAt" | "salesPausedAt" | "reviewHeldAt" | "visibility"
+  "id" | "title" | "venue" | "startsAt" | "durationMinutes" | "capacity" | "priceSantim" | "cancelledAt" | "salesPausedAt" | "reviewHeldAt" | "visibility" | "seriesId"
 > & { spotsTaken: number };
 
 const eventFields = (now: Date) => ({
@@ -29,6 +29,7 @@ const eventFields = (now: Date) => ({
   salesPausedAt: events.salesPausedAt,
   reviewHeldAt: events.reviewHeldAt,
   visibility: events.visibility,
+  seriesId: events.seriesId,
   spotsTaken: spotsTakenSql(now),
 });
 
@@ -36,13 +37,16 @@ function inView(view: WorkspaceView, now: Date): SQL {
   return view === "past" ? finishedSql(now) : sql`not ${finishedSql(now)}`;
 }
 
+/** Which events a list shows: upcoming or past ones, all or a series' (MED-53), or everything in a stretch of time. */
+export type EventsChosen = { view: WorkspaceView; seriesId?: string } | { from: Date; to: Date };
+
 /** Upcoming events soonest first (one still running counts as upcoming), past ones latest first; or everything on one day. */
 export async function listWorkspaceEvents(
   db: Database,
-  { organizationId, when, page, now }: { organizationId: string; when: { view: WorkspaceView } | { from: Date; to: Date }; page: number; now: Date },
+  { organizationId, when, page, now }: { organizationId: string; when: EventsChosen; page: number; now: Date },
 ): Promise<Page<WorkspaceEvent>> {
   const { limit, offset } = pageWindow(page);
-  const chosen = "view" in when ? inView(when.view, now) : and(gte(events.startsAt, when.from), lt(events.startsAt, when.to));
+  const chosen = "view" in when ? and(inView(when.view, now), when.seriesId ? eq(events.seriesId, when.seriesId) : undefined) : and(gte(events.startsAt, when.from), lt(events.startsAt, when.to));
   const direction = "view" in when && when.view === "past" ? sql`desc` : sql`asc`;
   const rows = await db
     .select(eventFields(now))

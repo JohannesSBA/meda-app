@@ -173,7 +173,7 @@ describe("admin data (issue #80)", () => {
 
     it("cancels like the host would: bookings cancelled, guests notified, paid ones owed a refund, and logs it", async () => {
       const result = await cancel((title) => title === "Bole morning run");
-      expect(result).toEqual({ ok: true, cancelledGuestIds: ["guest-1"], refundDue: ["meda-1"], title: "Bole morning run" });
+      expect(result).toEqual({ ok: true, cancelledGuestIds: ["guest-1"], paidGuestIds: ["guest-1"], refundDue: ["meda-1"], title: "Bole morning run" });
       expect((await db.select().from(events).where(eq(events.id, eventId)))[0].cancelledAt).toEqual(NOW);
       expect((await db.select().from(bookings).where(eq(bookings.id, paidBooking)))[0].status).toBe("cancelled");
       expect((await db.select().from(payments))[0].status).toBe("refund_due");

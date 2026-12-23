@@ -11,7 +11,7 @@ import type { LegalDocument, LegalSlug } from "@/lib/legal/types";
  * lib/legal/, so readers can see the pages are current. One date for all of them: they describe
  * the same features and usually change together.
  */
-export const LEGAL_UPDATED = "2026-12-22";
+export const LEGAL_UPDATED = "2026-12-23";
 
 /** Every policy page, in the order the footer lists them. */
 export const LEGAL_DOCUMENTS: Readonly<Record<LegalSlug, LegalDocument>> = {

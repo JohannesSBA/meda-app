@@ -1,28 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { pictureStorageConfig } from "@/lib/pictures/store-config";
 
-const NEON = {
-  PICTURE_S3_ENDPOINT: "https://ep-example.storage.c-4.us-east-1.aws.neon.tech/",
+const BUCKET = {
+  PICTURE_S3_ENDPOINT: "https://storage.example.com/",
   PICTURE_S3_ACCESS_KEY_ID: "key",
   PICTURE_S3_SECRET_ACCESS_KEY: "secret",
   PICTURE_BUCKET: "meda-pictures",
 };
 
 describe("pictureStorageConfig", () => {
-  it("uses Neon object storage when its keys and the bucket are set", () => {
-    expect(pictureStorageConfig(NEON)).toEqual({
+  it("uses the bucket when its keys and the bucket are set", () => {
+    expect(pictureStorageConfig(BUCKET)).toEqual({
       driver: "s3",
-      endpoint: "https://ep-example.storage.c-4.us-east-1.aws.neon.tech",
+      endpoint: "https://storage.example.com",
       region: "us-east-1",
       bucket: "meda-pictures",
       accessKeyId: "key",
       secretAccessKey: "secret",
-      publicUrl: "https://ep-example.storage.c-4.us-east-1.aws.neon.tech/meda-pictures",
+      publicUrl: "https://storage.example.com/meda-pictures",
     });
   });
 
   it("reads files from PICTURE_PUBLIC_URL when it is set", () => {
-    const config = pictureStorageConfig({ ...NEON, PICTURE_PUBLIC_URL: "https://pictures.meda.example/" });
+    const config = pictureStorageConfig({ ...BUCKET, PICTURE_PUBLIC_URL: "https://pictures.meda.example/" });
     expect(config).toMatchObject({ driver: "s3", publicUrl: "https://pictures.meda.example" });
   });
 

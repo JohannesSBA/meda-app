@@ -3,6 +3,7 @@ import { isEventKind, type EventKindName } from "@/lib/events/categories";
 import { EVENT_PAYMENTS, type EventPayment } from "@/lib/events/payment";
 import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibility";
 import { addisAbabaToUtc } from "@/lib/time";
+import type { RepeatState } from "@/lib/series/form";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
@@ -71,6 +72,8 @@ export type NewEventFormState = {
   membersOnly?: boolean;
   /** Who a partner chose to show the event to, kept after a refused submit (MED-19). */
   visibility?: EventVisibility;
+  /** How a partner's event repeats, kept after a refused submit (MED-53). */
+  repeat?: RepeatState;
 } | null;
 
 export type NewEventParse = { ok: true; input: NewEventInput } | { ok: false; state: NonNullable<NewEventFormState> };

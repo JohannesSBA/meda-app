@@ -15,10 +15,9 @@ export const E2E_ADMIN_ID = "e2e-admin";
 /** The e2e server's CRON_SECRET, so specs can call scheduled-job routes (playwright.config.ts). */
 export const E2E_CRON_SECRET = "e2e-cron-secret-0123456789abcdefghij";
 
-/** Refuses anything that looks like a real database, so a stray variable can't point the tests at Neon. */
+/** Refuses a database whose name doesn't say "e2e", so a stray variable can't point the tests at a real one. */
 export function assertTestDatabase(url: string): void {
-  const { hostname, pathname } = new URL(url);
-  if (hostname.endsWith(".neon.tech")) throw new Error(`E2E_DATABASE_URL points at Neon (${hostname}); use a local Postgres`);
+  const { pathname } = new URL(url);
   if (!pathname.slice(1).includes("e2e")) {
     throw new Error(`E2E_DATABASE_URL's database name must contain "e2e" so tests never write to a real one (got ${pathname.slice(1)})`);
   }

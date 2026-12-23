@@ -25,11 +25,15 @@ import { eventFormValues } from "@/lib/events/manage-rules";
 import { hasFinished, hasStarted } from "@/lib/events/rules";
 import type { Attendee } from "@/lib/events/manage";
 import { loadManageView } from "@/lib/events/service";
+import { featureEnabled } from "@/lib/feature-flags/service";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
-import { checkInPath, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
-import { formatEtb } from "@/lib/format";
+import { checkInPath, eventPath, partnerSeriesPath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { describePattern, SERIES_COPY } from "@/lib/series-copy";
+import { repeatValues } from "@/lib/series/form";
+import { isLeftOver, patternFrom } from "@/lib/series/rules";
+import { formatEtb, formatShortDate, formatTimeRange } from "@/lib/format";
 import { dueToPartnerSantim } from "@/lib/payments/direct-rules";
 import { loadHostEarnings } from "@/lib/payouts/service";
 import { addisAbabaDate } from "@/lib/time";
@@ -68,9 +72,11 @@ export async function ManageScreen({
   const view = await loadManageView({ eventId, hostId: user.id, now });
   if (!view) notFound();
 
-  const { event, attendees, spotsTaken, paymentsWithoutBooking } = view;
+  const { event, attendees, spotsTaken, paymentsWithoutBooking, series } = view;
   const owner: PictureOwner = { kind: "event", id: event.id };
-  const [locale, money, pictures] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner)]);
+  const [locale, money, pictures, canRepeat] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner), featureEnabled("recurring_events")]);
+  /** How the series goes on from this date, when the later ones can change with it (MED-54). */
+  const followed = series && event.seriesDate && !isLeftOver(series, event.seriesDate) ? patternFrom(series, event.seriesDate) : null;
   const copy = MANAGE_COPY[locale];
   const editable = !event.cancelledAt && !hasStarted(event, now);
   const canChangeBookings = byHand !== undefined && !event.cancelledAt && !hasFinished(event, now);
@@ -93,6 +99,9 @@ export async function ManageScreen({
         </Link>
         <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
         <p className="text-lg text-muted">{event.title}</p>
+        <p className="text-base text-muted tabular-nums">
+          {formatShortDate(event.startsAt.toISOString(), locale)} · {formatTimeRange(event.startsAt.toISOString(), event.durationMinutes, locale)}
+        </p>
         {event.cancelledAt ? (
           <p role="status" className="mt-2 rounded-lg bg-clay/10 px-4 py-3 text-lg font-medium">
             {copy.cancelledNotice}
@@ -100,6 +109,19 @@ export async function ManageScreen({
         ) : null}
         {event.cancelledAt ? handNote : null}
       </div>
+
+      {series ? (
+        <section aria-labelledby="series-title" className="grid gap-1">
+          <h2 id="series-title" className="text-2xl font-semibold">
+            {SERIES_COPY[locale].event.title}
+          </h2>
+          <p className="text-base">{describePattern(series, locale)}</p>
+          {editable && !followed ? <p className="max-w-prose text-base font-medium">{SERIES_COPY[locale].event.leftOver}</p> : null}
+          <Link href={partnerSeriesPath(series.id)} className={BACK}>
+            {SERIES_COPY[locale].event.seeAll}
+          </Link>
+        </section>
+      ) : null}
 
       {/* Partners never see the public page, so this is where they get its link (MED-19). */}
       {event.organizationId && editable ? (
@@ -277,6 +299,7 @@ export async function ManageScreen({
             initial={eventFormValues(event)}
             submitLabels={copy.save}
             visibility={event.organizationId ? event.visibility : undefined}
+            series={followed ? { repeat: canRepeat ? repeatValues(followed) : undefined } : undefined}
           />
         </section>
       ) : null}
@@ -289,7 +312,7 @@ export async function ManageScreen({
           <p className="max-w-prose text-base text-muted">{event.payment === "direct" ? directWords.cancelBody : copy.cancelBody}</p>
           {receivedSantim > 0 ? <p className="max-w-prose text-base font-medium">{directWords.cancelGiveBack}</p> : null}
           {handNote}
-          <CancelEventForm action={cancelEventAction.bind(null, eventId)} />
+          <CancelEventForm action={cancelEventAction.bind(null, eventId)} inSeries={followed !== null} />
         </section>
       ) : null}
     </>

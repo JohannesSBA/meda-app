@@ -1,0 +1,38 @@
+# Adds the next dates of partners' recurring events (MED-55), by calling the deployed app's
+# /api/cron/extend-series once a day, so there are always 12 weeks of them. A missed run is made
+# up by the next one.
+#
+# Needs the same two repository secrets as end-lapsed-holds.yml:
+#   APP_URL      the production address, e.g. https://meda.example (no trailing slash)
+#   CRON_SECRET  the same value as CRON_SECRET in the app's settings
+# Until both are set (Meda isn't deployed yet), each run skips quietly instead of failing.
+name: Extend recurring events
+
+on:
+  schedule:
+    - cron: "23 1 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: extend-series
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call the job
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL or CRON_SECRET isn't set yet; skipping."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${APP_URL%/}/api/cron/extend-series"

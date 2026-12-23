@@ -1,22 +1,29 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { ManageNotice } from "@/app/(app)/events/[eventId]/manage/actions";
+import { ScopeChoice } from "@/app/(partner)/partner/events/_components/scope-choice";
 import { ActionButton } from "@/components/ui/action-button";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { MANAGE_COPY } from "@/lib/manage-copy";
+import { SERIES_COPY } from "@/lib/series-copy";
+import type { SeriesScope } from "@/lib/series/rules";
 
 const idle: ManageNotice = { tone: "idle", message: null };
 
 /** Cancels the event for everyone, once the host ticks the box to say they mean it. */
-export function CancelEventForm({ action }: { action: (previous: ManageNotice, formData: FormData) => Promise<ManageNotice> }) {
-  const copy = MANAGE_COPY[useLocale()];
+export function CancelEventForm({ action, inSeries }: { action: (previous: ManageNotice, formData: FormData) => Promise<ManageNotice>; /** Later dates can be cancelled with it (MED-54). */ inSeries: boolean }) {
+  const locale = useLocale();
+  const copy = MANAGE_COPY[locale];
+  const series = SERIES_COPY[locale].change;
+  const [scope, setScope] = useState<SeriesScope>("one");
   const [state, formAction, pending] = useActionState(action, idle);
   return (
     <form action={formAction} className="grid gap-3">
+      {inSeries ? <ScopeChoice id="cancel" legend={series.cancelLegend} hints={series.cancelHints} chosen={scope} onChoose={setScope} /> : null}
       <label className="flex items-start gap-3 text-base">
         <input type="checkbox" name="confirm" value="yes" required className="mt-1 size-5 accent-clay" />
-        {copy.cancelConfirm}
+        {scope === "later" ? series.cancelConfirm : copy.cancelConfirm}
       </label>
       <ActionButton type="submit" disabled={pending} className="justify-self-start">
         {pending ? copy.cancelling : copy.cancelButton}

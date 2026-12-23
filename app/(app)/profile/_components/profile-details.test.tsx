@@ -11,7 +11,7 @@ const signedInUser = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
-// The picture actions talk to the database and Neon; they have their own tests.
+// The picture actions talk to the database; they have their own tests.
 vi.mock("@/app/(app)/profile/actions", () => ({
   uploadProfilePictureAction: vi.fn(),
   removeProfilePictureAction: vi.fn(),

@@ -119,7 +119,7 @@ describe("host manage", () => {
 
   it("cancels the event and its live bookings, notifies guests and flags paid ones for refund", async () => {
     const result = await cancelHostedEvent(db, { eventId, hostId: "host", now });
-    expect(result).toEqual({ ok: true, cancelledGuestIds: expect.arrayContaining(["paid", "held"]), refundDue: ["meda-paid"] });
+    expect(result).toEqual({ ok: true, cancelledGuestIds: expect.arrayContaining(["paid", "held"]), paidGuestIds: ["paid"], refundDue: ["meda-paid"] });
     expect((await db.select().from(events))[0].cancelledAt).toEqual(now);
     expect((await db.select({ status: bookings.status }).from(bookings)).every((row) => row.status === "cancelled")).toBe(true);
     expect((await db.select().from(payments).where(eq(payments.txRef, "meda-paid")))[0].status).toBe("refund_due");

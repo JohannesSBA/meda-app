@@ -12,24 +12,26 @@ function greet(name: string): string {
   return `Hi ${name.trim() || "there"},`;
 }
 
-/** To a guest when the host moved the time or the place of an event they booked. */
-export function eventChangedEmail({ to, name, event, link }: { to: string; name: string; event: EventSummary; link: string }): EmailMessage {
+/** To a guest when the host moved the time or the place of an event they booked, or of several dates of a recurring one. */
+export function eventChangedEmail({ to, name, events, link }: { to: string; name: string; events: readonly [EventSummary, ...EventSummary[]]; link: string }): EmailMessage {
+  const [event] = events;
   return {
     to,
     subject: `Changed: ${event.title}`,
-    text: [greet(name), "", `The host changed ${event.title}. It's now:`, `When: ${when(event)}`, `Where: ${event.venue}, ${event.area}`, "", `If you can't make it, cancel here: ${link}`, "", "Meda"].join("\n"),
+    text: [greet(name), "", `The host changed ${event.title}. It's now:`, `When: ${events.map(when).join("; ")}`, `Where: ${event.venue}, ${event.area}`, "", `If you can't make it, cancel here: ${link}`, "", "Meda"].join("\n"),
   };
 }
 
-/** To a guest when the host cancelled an event they booked. */
-export function eventCancelledEmail({ to, name, event, paid, link }: { to: string; name: string; event: EventSummary; paid: boolean; link: string }): EmailMessage {
+/** To a guest when the host cancelled an event they booked, or several dates of a recurring one. */
+export function eventCancelledEmail({ to, name, events, paid, link }: { to: string; name: string; events: readonly [EventSummary, ...EventSummary[]]; paid: boolean; link: string }): EmailMessage {
+  const [event] = events;
   return {
     to,
     subject: `Cancelled: ${event.title}`,
     text: [
       greet(name),
       "",
-      `The host cancelled ${event.title} (${when(event)}). Your booking is cancelled.`,
+      `The host cancelled ${event.title} (${events.map(when).join("; ")}). ${events.length > 1 ? "Your bookings are" : "Your booking is"} cancelled.`,
       ...(paid ? ["You paid for it, so you'll be refunded. The Meda team has been told."] : []),
       "",
       `Find another event: ${link}`,
