@@ -60,6 +60,11 @@ vi.mock("@/lib/auth/pending-email", () => ({
 const returnTo = vi.hoisted(() => ({ path: null as string | null }));
 const finishSignIn = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/devices/service", () => ({ finishSignIn }));
+vi.mock("@/lib/auth/return-cookie", () => ({
+  rememberReturnPath: vi.fn(async (formData: FormData) => {
+    returnTo.path = (formData.get("next") as string | null) ?? returnTo.path;
+  }),
+}));
 
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/errors", async () => {
@@ -168,8 +173,7 @@ describe("signInAction", () => {
   });
 
   it("goes back to the page the person was trying to open", async () => {
-    returnTo.path = "/my-events";
-    await expect(signInAction(null, form(input))).rejects.toMatchObject(redirectTo("/my-events"));
+    await expect(signInAction(null, form({ ...input, next: "/my-events" }))).rejects.toMatchObject(redirectTo("/my-events"));
   });
 
   it("asks for a real email before trying anything", async () => {
