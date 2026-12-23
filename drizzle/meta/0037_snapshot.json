@@ -1,5 +1,5 @@
 {
-  "id": "9e83c7b6-ea54-4b7b-9cdf-12135803dd59",
+  "id": "486333e6-0154-44ca-a428-4c6ea2b59660",
   "prevId": "20fdb54c-3e2b-4400-86e1-1cc4c8aa029f",
   "version": "7",
   "dialect": "postgresql",
@@ -1211,6 +1211,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "series_edited_at": {
+          "name": "series_edited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1406,6 +1412,10 @@
         "events_series_whole": {
           "name": "events_series_whole",
           "value": "(\"events\".\"series_id\" is null) = (\"events\".\"series_date\" is null)"
+        },
+        "events_series_edited_needs_series": {
+          "name": "events_series_edited_needs_series",
+          "value": "\"events\".\"series_edited_at\" is null or \"events\".\"series_id\" is not null"
         },
         "events_series_needs_partner": {
           "name": "events_series_needs_partner",
@@ -2201,12 +2211,6 @@
         "split_approved_by": {
           "name": "split_approved_by",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "replaced_at": {
-          "name": "replaced_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -3330,12 +3334,6 @@
         "impersonated_by": {
           "name": "impersonated_by",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "password_confirmed_at": {
-          "name": "password_confirmed_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

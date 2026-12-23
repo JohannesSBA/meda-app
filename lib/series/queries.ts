@@ -1,7 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { events, eventSeries, type EventSeriesRow, type NewEventRow } from "@/lib/db/schema";
 import type { NewEventInput } from "@/lib/events/new-event";
+import { spotsTakenSql } from "@/lib/events/queries";
 import type { EventVisibility } from "@/lib/events/visibility";
 import type { SeriesPattern } from "@/lib/series/rules";
 import { addisAbabaTime, addisAbabaToUtc } from "@/lib/time";
@@ -14,22 +15,22 @@ export function seriesEvent(series: EventSeriesRow, date: string, organizerId: s
   return { organizationId, title, kind, venue, area, latitude, longitude, durationMinutes, priceSantim, capacity, visibility, payment, startsAt, organizerId, seriesId: series.id, seriesDate: date };
 }
 
-/** Saves a series and an event for each of `dates`, and returns the events' ids in that order. `input` is the first date. */
-export async function insertSeries(
-  tx: Database,
-  {
-    organizationId,
-    organizerId,
-    visibility,
-    input: { startsAt, payment = "online", ...details },
-    pattern,
-    dates,
-  }: { organizationId: string; organizerId: string; visibility: EventVisibility; input: NewEventInput; pattern: SeriesPattern; dates: string[] },
-): Promise<string[]> {
-  const [series] = await tx
-    .insert(eventSeries)
-    .values({ ...details, ...pattern, organizationId, visibility, payment, startTime: addisAbabaTime(startsAt) })
-    .returning();
+/** What each new date of a series starts out as. */
+export type SeriesDetails = Omit<EventSeriesRow, "id" | "organizationId" | "createdAt" | keyof SeriesPattern>;
+
+/** The series' own details from the form: the time of day of `input`, and no date. */
+export function seriesDetails({ startsAt, payment = "online", ...details }: NewEventInput, visibility: EventVisibility): SeriesDetails {
+  return { ...details, payment, visibility, startTime: addisAbabaTime(startsAt) };
+}
+
+export async function insertSeries(tx: Database, series: SeriesDetails & SeriesPattern & { organizationId: string }): Promise<EventSeriesRow> {
+  const [row] = await tx.insert(eventSeries).values(series).returning();
+  return row;
+}
+
+/** Makes an event for each of `dates`, and returns their ids in that order. */
+export async function insertSeriesDates(tx: Database, { series, dates, organizerId }: { series: EventSeriesRow; dates: string[]; organizerId: string }): Promise<string[]> {
+  if (dates.length === 0) return [];
   const rows = await tx
     .insert(events)
     .values(dates.map((date) => seriesEvent(series, date, organizerId)))
@@ -45,4 +46,14 @@ export async function findSeries(db: Database, { organizationId, seriesId }: { o
     .from(eventSeries)
     .where(and(eq(eventSeries.id, seriesId), eq(eventSeries.organizationId, organizationId)));
   return series ?? null;
+}
+
+/** Upcoming dates that stayed when their series ended or changed days, because someone booked them or they were changed on their own (MED-54). */
+export async function listLeftOverDates(db: Database, { organizationId, seriesId, now }: { organizationId: string; seriesId: string; now: Date }) {
+  return db
+    .select({ id: events.id, startsAt: events.startsAt, capacity: events.capacity, spotsTaken: spotsTakenSql(now) })
+    .from(events)
+    .innerJoin(eventSeries, eq(eventSeries.id, events.seriesId))
+    .where(and(eq(eventSeries.id, seriesId), eq(eventSeries.organizationId, organizationId), gt(events.seriesDate, eventSeries.endsOn), isNull(events.cancelledAt), gt(events.startsAt, now)))
+    .orderBy(asc(events.startsAt));
 }

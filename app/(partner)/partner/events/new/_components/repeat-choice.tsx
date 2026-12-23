@@ -5,8 +5,8 @@ import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { weekdayName } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { SERIES_COPY } from "@/lib/series-copy";
-import { ENDINGS, REPEAT_CHOICES, type RepeatField, type RepeatState } from "@/lib/series/form";
-import { MONTH_WEEKS, SERIES_LIMITS, WEEKDAYS } from "@/lib/series/rules";
+import { ENDINGS, REPEAT_CHOICES, type RepeatField, type RepeatState, type RepeatValues } from "@/lib/series/form";
+import { MONTH_WEEKS, SERIES_LIMITS, SERIES_REPEATS, WEEKDAYS } from "@/lib/series/rules";
 
 function Choice({ id, label, options, initial, onChange, describedBy }: { id: string; label: string; options: (readonly [value: string | number, words: string])[]; initial?: string | number; onChange?: (value: string) => void; describedBy?: string }) {
   return (
@@ -26,13 +26,13 @@ function Choice({ id, label, options, initial, onChange, describedBy }: { id: st
 }
 
 /**
- * How a partner's new event repeats (MED-53). Keyed by what was last sent where it's used, so React's
+ * How a partner's new event, or the later dates of a series, repeats (MED-53). Keyed by what was last sent where it's used, so React's
  * form reset after a refused submit lands on those choices.
  */
-export function RepeatChoice({ state }: { state?: RepeatState }) {
+export function RepeatChoice({ state, initial }: { state?: RepeatState; /** How a series repeats now, when changing its later dates (MED-54). It can't stop repeating there. */ initial?: RepeatValues }) {
   const locale = useLocale();
   const copy = SERIES_COPY[locale].form;
-  const sent = state?.values;
+  const sent = state?.values ?? initial;
   const [repeats, setRepeats] = useState<string>(sent?.repeats ?? "no");
   const [ends, setEnds] = useState<string>(sent?.ends ?? "never");
   const errorProps = (field: RepeatField) => (state?.errors[field] ? { "aria-invalid": true, "aria-describedby": `${field}-error` } : {});
@@ -45,7 +45,7 @@ export function RepeatChoice({ state }: { state?: RepeatState }) {
 
   return (
     <section className="grid gap-5 md:grid-cols-3">
-      <Choice id="repeats" label={copy.repeats.label} options={REPEAT_CHOICES.map((choice) => [choice, copy.repeats.options[choice]])} initial={sent?.repeats} onChange={setRepeats} describedBy={repeats === "no" ? undefined : "repeats-hint"} />
+      <Choice id="repeats" label={copy.repeats.label} options={(initial ? SERIES_REPEATS : REPEAT_CHOICES).map((choice) => [choice, copy.repeats.options[choice]])} initial={sent?.repeats} onChange={setRepeats} describedBy={repeats === "no" ? undefined : "repeats-hint"} />
       {repeats === "weekly" ? (
         <>
           <Choice
@@ -99,7 +99,7 @@ export function RepeatChoice({ state }: { state?: RepeatState }) {
                 name="maxDates"
                 type="number"
                 inputMode="numeric"
-                min={SERIES_LIMITS.datesMin}
+                min={initial ? 1 : SERIES_LIMITS.datesMin}
                 max={SERIES_LIMITS.datesMax}
                 defaultValue={sent?.maxDates || "10"}
                 className={`${FIELD} tabular-nums`}
@@ -109,7 +109,7 @@ export function RepeatChoice({ state }: { state?: RepeatState }) {
             </div>
           ) : null}
           <p id="repeats-hint" className="max-w-prose text-sm text-muted md:col-span-3">
-            {copy.hint}
+            {initial ? SERIES_COPY[locale].change.daysHint : copy.hint}
           </p>
         </>
       )}

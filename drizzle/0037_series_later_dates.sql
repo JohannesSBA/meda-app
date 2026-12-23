@@ -1,0 +1,2 @@
+ALTER TABLE "events" ADD COLUMN "series_edited_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_series_edited_needs_series" CHECK ("events"."series_edited_at" is null or "events"."series_id" is not null);

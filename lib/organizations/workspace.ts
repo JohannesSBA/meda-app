@@ -13,7 +13,7 @@ import { emailInvite } from "@/lib/organizations/service";
 import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
 import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, type WorkspaceView } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
-import { findSeries } from "@/lib/series/queries";
+import { findSeries, listLeftOverDates } from "@/lib/series/queries";
 import { isUuid } from "@/lib/uuid";
 
 /** The partner workspace for its screens and actions (MED-18). */
@@ -81,10 +81,14 @@ export const loadWorkspaceEvents = withErrorReporting(
   },
 );
 
-/** One of the partner's recurring events (MED-53), or null when it isn't theirs. */
+/** One of the partner's recurring events (MED-53) with its dates to move or cancel (MED-54), or null when it isn't theirs. */
 export const loadWorkspaceSeries = withErrorReporting(
-  ({ organizationId, seriesId }: { organizationId: string; seriesId: string }) => ({ operation: "organizations.series", details: { organizationId, seriesId } }),
-  async (request: { organizationId: string; seriesId: string }) => (isUuid(request.seriesId) ? findSeries(getDb(), request) : null),
+  ({ organizationId, seriesId }: { organizationId: string; seriesId: string; now: Date }) => ({ operation: "organizations.series", details: { organizationId, seriesId } }),
+  async (request: { organizationId: string; seriesId: string; now: Date }) => {
+    if (!isUuid(request.seriesId)) return null;
+    const [series, leftOver] = await Promise.all([findSeries(getDb(), request), listLeftOverDates(getDb(), request)]);
+    return series && { ...series, leftOver };
+  },
 );
 
 export const loadWorkspaceBookings = withErrorReporting(
