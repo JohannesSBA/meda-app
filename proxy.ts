@@ -48,12 +48,13 @@ const publicRequests = new AddressCounts();
 
 /** Lets a public request through, or answers 429 when its address asked for too much. */
 function limitPublicRequest(request: NextRequest, limit: PublicLimitName): Response {
-  const isPrefetch = limit === "browse" && request.headers.has("next-router-prefetch");
-  const answer = publicRequests.count(isPrefetch ? "prefetch" : limit, clientAddress(request.headers), Date.now());
+  const isApi = request.nextUrl.pathname.startsWith("/api/");
+  const isInApp = limit === "browse" && !isApi && request.headers.get("sec-fetch-dest") === "empty";
+  const answer = publicRequests.count(isInApp ? "inApp" : limit, clientAddress(request.headers), Date.now());
   if (answer.ok) return NextResponse.next();
   const chosen = request.cookies.get(LOCALE_COOKIE)?.value;
   const locale = isLocale(chosen) ? chosen : localeFromAcceptLanguage(request.headers.get("accept-language"));
-  const respond = request.nextUrl.pathname.startsWith("/api/") ? tooManyTriesResponse : tooManyTriesPage;
+  const respond = isApi ? tooManyTriesResponse : tooManyTriesPage;
   return respond(answer.waitMinutes, locale);
 }
 

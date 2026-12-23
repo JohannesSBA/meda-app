@@ -114,9 +114,13 @@ describe("limits on public pages (MED-41)", () => {
     expect(await page.text()).toContain("ደቂቃ");
   });
 
-  it("counts pages loaded ahead on their own, so they don't use up the visitor's", async () => {
-    expect(await allowed(400, "/people/abc", "10.1.1.2", { "next-router-prefetch": "1" })).toBe(400);
+  it("counts pages loaded by an open page on their own, so they don't use up the visitor's", async () => {
+    expect(await allowed(400, "/people/abc", "10.1.1.2", { "sec-fetch-dest": "empty" })).toBe(400);
     expect((await ask("/people/abc", "10.1.1.2")).status).toBe(200);
+  });
+
+  it("counts a search as the visitor's, though a page asks for it", async () => {
+    expect(await allowed(400, "/api/events/search?q=run", "10.1.1.4", { "sec-fetch-dest": "empty" })).toBe(300);
   });
 
   it("never sees Chapa's signed webhook or the scheduled jobs", () => {
