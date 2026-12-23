@@ -26,21 +26,21 @@ it("shows what's wrong beside each field and keeps what was typed", async () => 
   expect(screen.getByLabelText("Guest's name")).toHaveValue("");
 });
 
-it("offers to change only live bookings made by hand, with a number to call", () => {
-  const row: Attendee = { bookingId: "b1", userId: null, name: "Kebede", contact: { id: "c1", phone: "+251911234567", email: "k@example.com", notes: "Far pitch" }, spots: 2, status: "confirmed", holdExpiresAt: null, paid: false, checkedInAt: null };
+it("names guests added by hand, with a number to call, and gives each row its controls", () => {
+  const row: Attendee = { bookingId: "b1", userId: null, name: "Kebede", contact: { id: "c1", phone: "+251911234567", email: "k@example.com", notes: "Far pitch" }, spots: 2, status: "confirmed", holdExpiresAt: null, paid: false, direct: null, checkedInAt: null };
   const attendees: Attendee[] = [row, { ...row, bookingId: "b2", name: "Almaz", status: "cancelled" }, { ...row, bookingId: "b3", name: "Zeritu", userId: "guest", contact: null }];
   render(
     <AttendeeList
       attendees={attendees}
       now={NOW}
-      renderControls={({ bookingId, name, spots }) => <ChangeBooking bookingId={bookingId} name={name ?? ""} spots={spots} canCancel changeAction={vi.fn()} cancelAction={vi.fn()} />}
+      renderControls={({ bookingId, name, spots, contact }) => contact && <ChangeBooking bookingId={bookingId} name={name ?? ""} spots={spots} canCancel changeAction={vi.fn()} cancelAction={vi.fn()} />}
     />,
   );
   const [byHand, cancelled, online] = screen.getAllByRole("listitem");
   expect(within(byHand).getByRole("link", { name: "0911 234 567" })).toHaveAttribute("href", "tel:+251911234567");
   expect(byHand).toHaveTextContent(/Far pitch.*Added by hand.*Confirmed/);
   expect(within(byHand).getByLabelText("Change Kebede's booking")).toBeInTheDocument();
-  expect(within(cancelled).queryByText("Change")).not.toBeInTheDocument();
+  expect(cancelled).toHaveTextContent("Cancelled");
   expect(online).not.toHaveTextContent("Added by hand");
   expect(within(online).queryByText("Change")).not.toBeInTheDocument();
 });

@@ -10,7 +10,8 @@ import { HoldCountdown } from "@/app/(app)/events/[eventId]/_components/hold-cou
 import { BOOKING_COPY } from "@/lib/booking-copy";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import type { MyBooking } from "@/lib/bookings/queries";
-import { formatTime } from "@/lib/format";
+import { onlinePriceSantim, type EventPayment } from "@/lib/events/payment";
+import { formatEtb, formatTime } from "@/lib/format";
 
 /**
  * A guest's booking on the event page: their live booking with a way to cancel it, or the form
@@ -20,6 +21,7 @@ import { formatTime } from "@/lib/format";
  * `hostBanned` when an admin banned the host (issue #80): a held booking can be cancelled, not paid.
  * `salesPaused` when guests reported the event (issue #85): no new bookings, and a hold can't be paid.
  * `inReview` when a red flag sent the event to Meda (issue #86): the same, with its own note.
+ * `payment` is `direct` when guests pay the partner (MED-35): booking confirms at once and the panel says what to pay.
  * `partnerPaused` when an admin paused the partner running it (MED-18): no new bookings, but a hold can still be paid.
  */
 const GUARANTEE_LINK =
@@ -28,6 +30,7 @@ const GUARANTEE_LINK =
 export function BookingPanel({
   eventId,
   priceSantim,
+  payment = "online",
   spotsLeft,
   booking,
   locked,
@@ -39,6 +42,7 @@ export function BookingPanel({
 }: {
   eventId: string;
   priceSantim: number;
+  payment?: EventPayment;
   spotsLeft: number;
   booking: MyBooking | null;
   locked: boolean;
@@ -50,11 +54,12 @@ export function BookingPanel({
 }) {
   const copy = BOOKING_COPY[locale];
   const pausedNote = salesPaused ? copy.salesPausedNote : inReview ? copy.inReviewNote : null;
-  // Next to every way to pay (issue #87): what Meda promises if the event doesn't happen.
+  // Next to every way to pay (issue #87): what Meda promises if the event doesn't happen, or that it can't (MED-35).
+  const isDirect = payment === "direct";
   const guarantee =
     priceSantim > 0 ? (
       <p className="text-sm text-muted">
-        {copy.guarantee}{" "}
+        {isDirect ? copy.direct.notCovered : copy.guarantee}{" "}
         <Link href={legalPath("buyer-guarantee")} className={GUARANTEE_LINK}>
           {copy.guaranteeLink}
         </Link>
@@ -65,14 +70,16 @@ export function BookingPanel({
     if (partnerPaused) return <p className="text-base text-muted">{copy.refusals["partner-paused"]}</p>;
     const content = (
       <div className="grid gap-3">
-        <BookForm eventId={eventId} priceSantim={priceSantim} spotsLeft={spotsLeft} />
+        <BookForm eventId={eventId} priceSantim={priceSantim} payment={payment} spotsLeft={spotsLeft} />
         {guarantee}
       </div>
     );
-    return priceSantim > 0 ? <FeatureGate feature="chapa_payments" fallback={<p className="text-base text-muted">{copy.paymentsUnavailable}</p>}>{content}</FeatureGate> : content;
+    return onlinePriceSantim({ priceSantim, payment }) > 0 ? <FeatureGate feature="chapa_payments" fallback={<p className="text-base text-muted">{copy.paymentsUnavailable}</p>}>{content}</FeatureGate> : content;
   }
   const confirmed = booking.status === "confirmed";
   const checkedInAt = booking.checkedInAt;
+  const paidSantim = booking.paidToPartnerSantim;
+  const leftToPay = isDirect ? priceSantim * booking.spots - paidSantim : 0;
   return (
     <div className="grid gap-4">
       {checkedInAt ? (
@@ -91,6 +98,13 @@ export function BookingPanel({
           {!confirmed && !locked && booking.holdExpiresAt ? <HoldCountdown until={booking.holdExpiresAt.toISOString()} /> : null}
         </div>
       )}
+      {confirmed && isDirect ? (
+        <div className="grid gap-1">
+          {paidSantim > 0 ? <p className="text-lg font-medium tabular-nums">{copy.direct.paid(formatEtb(paidSantim, locale))}</p> : null}
+          {leftToPay > 0 ? <p className="text-lg font-medium tabular-nums">{copy.direct.due(formatEtb(leftToPay, locale))}</p> : null}
+          {guarantee}
+        </div>
+      ) : null}
       {confirmed ? (
         <Link href={ticketPath(booking.id)} className={actionClassName("primary", "justify-self-start")}>
           {TICKET_COPY[locale].showTicket}

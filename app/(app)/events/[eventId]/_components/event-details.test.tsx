@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, events, groupMembers, groups, hostMessages, organizations, users, type NewEventRow } from "@/lib/db/schema";
+import { accountBans, bookings, directPayments, eventReports, events, groupMembers, groups, hostMessages, organizations, users, type NewEventRow } from "@/lib/db/schema";
 import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 
@@ -387,4 +387,25 @@ describe("EventDetails", () => {
     await expect(show("00000000-0000-4000-8000-000000000000")).rejects.toThrow("NOT_FOUND");
     await expect(show("nope")).rejects.toThrow("NOT_FOUND");
   });
+});
+
+it("tells a guest what to pay the partner, and that Meda doesn't cover it (MED-35)", async () => {
+  const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
+  const [{ id: eventId }] = await db.insert(events).values({ ...game, organizationId, payment: "direct" }).returning({ id: events.id });
+  signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "g@example.com" });
+  await show(eventId);
+  expect(screen.getByText(/You pay the organizer directly/)).toBeInTheDocument();
+  expect(screen.queryByText(/Covered by Meda's buyer guarantee/)).toBeNull();
+  cleanup();
+  const [{ id: bookingId }] = await db.insert(bookings).values({ eventId, userId: "guest", spots: 2, status: "confirmed" }).returning({ id: bookings.id });
+  await show(eventId);
+  expect(screen.getByText("Pay the organizer 300 ETB.")).toBeInTheDocument();
+  expect(screen.getByText(/the buyer guarantee doesn't cover it/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Show ticket" })).toBeInTheDocument();
+  cleanup();
+  await db.insert(directPayments).values({ eventId, bookingId, amountSantim: 10_000, method: "cash" });
+  await show(eventId);
+  expect(screen.getByText("You've paid the organizer 100 ETB.")).toBeInTheDocument();
+  expect(screen.getByText("Pay the organizer 200 ETB.")).toBeInTheDocument();
+  await db.delete(directPayments);
 });

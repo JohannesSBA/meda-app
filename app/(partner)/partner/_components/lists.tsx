@@ -12,10 +12,11 @@ export function parseView(value: string | string[] | undefined): WorkspaceView {
 }
 
 /** A list's address, leaving out what is already the default. */
-export function listHref(path: string, { view = "upcoming", page = 1, day }: { view?: WorkspaceView; page?: number; day?: string }): string {
+export function listHref(path: string, { view = "upcoming", page = 1, day, q }: { view?: WorkspaceView; page?: number; day?: string; q?: string }): string {
   const params = new URLSearchParams();
   if (view === "past") params.set("view", view);
   if (day) params.set("day", day);
+  if (q) params.set("q", q);
   if (page > 1) params.set("page", String(page));
   return params.size > 0 ? `${path}?${params}` : path;
 }
