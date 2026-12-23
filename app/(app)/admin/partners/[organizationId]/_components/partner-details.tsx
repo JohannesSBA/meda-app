@@ -19,6 +19,7 @@ import { loadPartner } from "@/lib/organizations/service";
 import { ADMIN_ROUTES } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 import { UrlToast } from "@/components/ui/toaster";
+import { PARTNER_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 type Copy = (typeof ADMIN_PARTNERS_COPY)[Locale];
 type SectionProps = { partner: Partner; copy: Copy; locale: Locale; now: Date };
@@ -125,7 +126,7 @@ export async function PartnerDetails({ params, searchParams }: PageProps<"/admin
           {copy.back}
         </Link>
         <h1 className="font-title text-4xl break-words md:text-5xl">{partner.name}</h1>
-        {notice ? <UrlToast kind="success" text={copy.notices[notice]} param="notice" /> : null}
+        {notice ? <UrlToast kind={PARTNER_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
       </div>
       <DealSection partner={partner} copy={copy} locale={locale} now={now} />
       <OwnerSection partner={partner} copy={copy} locale={locale} now={now} />

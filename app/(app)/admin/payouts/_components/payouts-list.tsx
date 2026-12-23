@@ -13,6 +13,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { loadPayoutsForReview } from "@/lib/payouts/service";
 import { eventPath } from "@/lib/routes";
 import { UrlToast } from "@/components/ui/toaster";
+import { PAYOUT_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 const LINK =
   "rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -30,7 +31,7 @@ export async function PayoutsList({ searchParams }: { searchParams: Promise<Reco
 
   return (
     <section aria-label={copy.listLabel} className="grid gap-5">
-      {notice ? <UrlToast kind="success" text={copy.notices[notice]} param="notice" /> : null}
+      {notice ? <UrlToast kind={PAYOUT_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
 
       {payouts.length > 0 || passwordAsked ? <ConfirmPasswordForm needed={passwordNeeded} asked={passwordAsked} minutes={RECENT_PASSWORD_MINUTES} hasNotice={notice !== null} /> : null}
 

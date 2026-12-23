@@ -151,6 +151,8 @@ describe("RefundsList", () => {
     window.history.replaceState(null, "", "/admin/refunds?notice=chapa-refused");
     await show({ notice: "chapa-refused" });
     expect(await findToast("Chapa refused that refund.")).toBeInTheDocument();
+    // A failed refund is an error, announced as an alert (issue #102).
+    expect(screen.getByRole("alert")).toHaveTextContent("Chapa refused that refund.");
     expect(window.location.search).toBe("");
     document.body.innerHTML = "";
     window.history.replaceState(null, "", "/admin/refunds?notice=%3Cb%3Ehi%3C%2Fb%3E");

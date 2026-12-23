@@ -11,6 +11,7 @@ import { parseReviewNotice, REVIEW_COPY } from "@/lib/review-copy";
 import { loadEventsInReview } from "@/lib/review/service";
 import { ADMIN_ROUTES, eventPath } from "@/lib/routes";
 import { UrlToast } from "@/components/ui/toaster";
+import { REVIEW_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 const LINK =
   "rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -28,7 +29,7 @@ export async function ReviewsList({ searchParams }: { searchParams: Promise<Reco
 
   return (
     <section aria-label={copy.title} className="grid gap-5">
-      {notice ? <UrlToast kind="success" text={copy.notices[notice]} param="notice" /> : null}
+      {notice ? <UrlToast kind={REVIEW_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
 
       {held.length === 0 ? (
         <p className="max-w-prose border-t border-rule pt-6 text-base text-muted">{copy.empty}</p>
