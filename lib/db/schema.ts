@@ -259,7 +259,8 @@ export const directPayments = pgTable(
       .references(() => events.id, { onDelete: "restrict" }),
     /** Null once the guest's account and its bookings are deleted: the amount stays as the partner's money record. */
     bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
-    amountSantim: integer("amount_santim").notNull(),
+    /** One booking by hand can hold a whole large event, whose price passes integer's 2^31 santim. */
+    amountSantim: bigint("amount_santim", { mode: "number" }).notNull(),
     method: text("method", { enum: DIRECT_PAYMENT_METHODS }).notNull(),
     /** User id of who recorded it; null once their account is deleted. */
     recordedBy: text("recorded_by"),

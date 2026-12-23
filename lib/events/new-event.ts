@@ -87,7 +87,7 @@ export function parseVisibility(formData: FormData): EventVisibility | undefined
 
 /** "150", "150.5" or "150.50" ETB to santim; null for anything else (negative, 3 decimals, text). */
 export function etbToSantim(value: string): number | null {
-  const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(value);
+  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value);
   if (!match) return null;
   return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
 }
