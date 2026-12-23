@@ -62,23 +62,31 @@ async function endBefore(tx: Database, { series, date }: { series: EventSeriesRo
   else await tx.delete(eventSeries).where(eq(eventSeries.id, series.id));
 }
 
+/** Which of `dates` someone holds spots at. */
+async function bookedAmong(tx: Database, { dates, now }: { dates: SeriesDate[]; now: Date }): Promise<Set<string>> {
+  if (dates.length === 0) return new Set();
+  const rows = await tx
+    .selectDistinct({ id: bookings.eventId })
+    .from(bookings)
+    .where(and(inArray(bookings.eventId, dates.map((date) => date.id)), liveBookingSql("bookings", now)));
+  return new Set(rows.map(({ id }) => id));
+}
+
 /**
- * Removes the dates a series no longer has, except those someone has booked. One that only had a booking or
+ * Removes unbooked dates a series no longer has. One that only had a booking or
  * payment in the past, a picture or a report is cancelled instead, so its history stays.
  */
 async function clearDates(tx: Database, { dates, now }: { dates: SeriesDate[]; now: Date }): Promise<void> {
   if (dates.length === 0) return;
   const ids = dates.map((date) => date.id);
-  const booked = await tx.selectDistinct({ id: bookings.eventId }).from(bookings).where(and(inArray(bookings.eventId, ids), liveBookingSql("bookings", now)));
   const withHistory = new Set<string | null>();
   for (const table of [bookings, payments, directPayments, galleryPictures, eventReports]) {
     for (const { id } of await tx.selectDistinct({ id: table.eventId }).from(table).where(inArray(table.eventId, ids))) withHistory.add(id);
   }
   const empty = ids.filter((id) => !withHistory.has(id));
   if (empty.length > 0) await tx.delete(events).where(inArray(events.id, empty));
-  const isBooked = new Set(booked.map(({ id }) => id));
   for (const date of dates) {
-    if (withHistory.has(date.id) && !isBooked.has(date.id)) await cancelLockedEvent(tx, date, now);
+    if (withHistory.has(date.id)) await cancelLockedEvent(tx, date, now);
   }
 }
 
@@ -136,7 +144,10 @@ export async function changeLaterDates(
 
     const staying = dates.filter((date) => fitting.has(date.seriesDate));
     const changing = staying.filter((date) => isUpcoming(date, now) && (date.id === current.id || !date.seriesEditedAt));
-    const leaving = dates.filter((date) => !fitting.has(date.seriesDate) && isUpcoming(date, now) && !date.seriesEditedAt);
+    const unfit = dates.filter((date) => !fitting.has(date.seriesDate) && isUpcoming(date, now) && !date.seriesEditedAt);
+    const booked = await bookedAmong(tx, { dates: unfit, now });
+    // Booked ones stay on sale, so they keep counting against the seller's caps.
+    const leaving = unfit.filter((date) => !booked.has(date.id));
     const existing = new Set(dates.map((date) => date.seriesDate));
     const earliest = now.getTime() + NEW_EVENT_LIMITS.earliestStartMinutes * 60_000;
     const added = [...fitting].filter((date) => !existing.has(date) && startOf(date).getTime() >= earliest);
