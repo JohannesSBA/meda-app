@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import { addPeople } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
 
@@ -22,6 +23,7 @@ test.describe("browser protections", () => {
   let eventId = "";
 
   test.beforeAll(async () => {
+    await addPeople(database.db, host);
     const [row] = await database.db
       .insert(database.schema.events)
       .values({
@@ -43,11 +45,12 @@ test.describe("browser protections", () => {
 
   test.afterAll(async () => {
     await database.db.delete(database.schema.events).where(eq(database.schema.events.id, eventId));
+    await database.db.delete(database.schema.users).where(eq(database.schema.users.id, host));
     await database.close();
   });
 
   test("sends them on public, signed-in and admin pages and on api answers", async ({ context, page }) => {
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Admin", email: "admin@example.com" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Admin" });
     for (const path of ["/", "/events", `/events/${eventId}`, "/terms", "/dashboard", "/admin", "/api/feature-flags"]) {
       const headers = (await page.request.get(path)).headers();
       expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
@@ -60,7 +63,7 @@ test.describe("browser protections", () => {
   });
 
   test("keeps the stricter rules on screens with account details", async ({ context, page }) => {
-    await signInAs(context, { id: host, name: "Tirunesh Dibaba", email: "tirunesh@example.com" });
+    await signInAs(context, { id: host, name: "Tirunesh Dibaba" });
     const account = (await page.request.get("/settings")).headers();
     expect(account["referrer-policy"]).toBe("no-referrer");
     expect(account["cache-control"]).toContain("no-store");
@@ -69,7 +72,7 @@ test.describe("browser protections", () => {
 
   test("blocks nothing the main screens need", async ({ context, page }) => {
     const blocked = await watchBlocked(page);
-    await signInAs(context, { id: host, name: "Tirunesh Dibaba", email: "tirunesh@example.com" });
+    await signInAs(context, { id: host, name: "Tirunesh Dibaba" });
     for (const path of ["/events", "/events?view=map", `/events/${eventId}`, `/events/${eventId}/check-in`, "/events/new", "/dashboard", "/settings"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
