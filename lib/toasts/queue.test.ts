@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { addToast, removeToast, TOAST_DURATION_MS, TOAST_LIMIT, toastFromState } from "@/lib/toasts/queue";
+
+describe("toast queue", () => {
+  it("puts the newest first and keeps at most three", () => {
+    let queue = addToast([], { id: 1, kind: "success", text: "One" });
+    queue = addToast(queue, { id: 2, kind: "error", text: "Two" });
+    queue = addToast(queue, { id: 3, kind: "info", text: "Three" });
+    queue = addToast(queue, { id: 4, kind: "success", text: "Four" });
+    expect(TOAST_LIMIT).toBe(3);
+    expect(queue.map((toast) => toast.id)).toEqual([4, 3, 2]);
+  });
+
+  it("ignores a blank message and removes by id", () => {
+    const queue = addToast([{ id: 1, kind: "success", text: "Saved" }], { id: 2, kind: "error", text: "  " });
+    expect(queue).toHaveLength(1);
+    expect(removeToast(queue, 1)).toEqual([]);
+  });
+
+  it("keeps errors longer than other messages", () => {
+    expect(TOAST_DURATION_MS.error).toBeGreaterThan(TOAST_DURATION_MS.success);
+    expect(TOAST_DURATION_MS.info).toBe(TOAST_DURATION_MS.success);
+  });
+});
+
+describe("toastFromState", () => {
+  it("reads { error } and { notice }", () => {
+    expect(toastFromState({ error: "That name is taken." })).toEqual({ kind: "error", text: "That name is taken." });
+    expect(toastFromState({ notice: "Saved." })).toEqual({ kind: "success", text: "Saved." });
+  });
+
+  it("reads { tone, message }", () => {
+    expect(toastFromState({ tone: "error", message: "No." })).toEqual({ kind: "error", text: "No." });
+    expect(toastFromState({ tone: "warn", message: "Already in." })).toEqual({ kind: "info", text: "Already in." });
+    expect(toastFromState({ tone: "ok", message: "Checked in." })).toEqual({ kind: "success", text: "Checked in." });
+  });
+
+  it("shows nothing for a form that hasn't been sent", () => {
+    expect(toastFromState(null)).toBeNull();
+    expect(toastFromState({ tone: "idle", message: null })).toBeNull();
+    expect(toastFromState(undefined)).toBeNull();
+  });
+});
