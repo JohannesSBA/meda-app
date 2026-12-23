@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, eventNotes, events, eventSeries, organizations, payments, type NewEventRow } from "@/lib/db/schema";
+import { bookings, directPayments, eventNotes, events, eventSeries, organizationSpaces, organizations, payments, type NewEventRow } from "@/lib/db/schema";
 import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 import { parseEventsFilter } from "@/lib/organizations/event-filter";
@@ -89,7 +89,17 @@ describe("what a partner's workspace lists", () => {
     expect(await titles({ series: series.id })).toEqual(["D"]);
     expect(await titles({ kind: "Training" })).toEqual(["D"]);
     expect(await titles({ status: "stopped" })).toEqual(["D"]);
-    expect(await listFilterChoices(db, organizationId)).toEqual({ kinds: ["5-a-side", "Training"], series: [series] });
+    expect(await listFilterChoices(db, organizationId)).toEqual({ kinds: ["5-a-side", "Training"], series: [series], spaces: [] });
+  });
+
+  it("narrows the list and the calendar to one pitch, and names it (MED-58)", async () => {
+    const [far] = await db.insert(organizationSpaces).values({ organizationId, name: "Far pitch", retiredAt: NOW }).returning();
+    await db.update(events).set({ spaceId: far.id }).where(eq(events.id, ids.B));
+    const listed = await listAllWorkspaceEvents(db, { organizationId, filter: parseEventsFilter({ pitch: far.id }), now: NOW });
+    expect(listed.map(({ title, spaceName }) => [title, spaceName])).toEqual([["B", "Far pitch"]]);
+    const days = await listCalendarDays(db, { organizationId, spaceId: far.id, from: at("20T21:00"), to: at("27T21:00"), perDay: 3, now: NOW });
+    expect([...days.values()].map(({ events: shown, total }) => [shown.map((event) => event.spaceName), total])).toEqual([[["Far pitch"], 1]]);
+    expect((await listFilterChoices(db, organizationId)).spaces).toEqual([far]);
   });
 
   it("totals who booked, who came and what was paid, also by guests who deleted their account (MED-57)", async () => {
@@ -115,7 +125,7 @@ describe("what a partner's workspace lists", () => {
   });
 
   it("gives each calendar day its first three events and how many it has, without cancelled ones", async () => {
-    const days = await listCalendarDays(db, { organizationId, from: at("20T21:00"), to: at("27T21:00"), perDay: 3, now: NOW });
+    const days = await listCalendarDays(db, { organizationId, spaceId: null, from: at("20T21:00"), to: at("27T21:00"), perDay: 3, now: NOW });
     expect([...days].map(([day, { events: shown, total }]) => [day, shown.map((event) => event.title), total])).toEqual([
       ["2026-12-21", ["Recent"], 1],
       ["2026-12-22", ["Running"], 1],
@@ -124,7 +134,7 @@ describe("what a partner's workspace lists", () => {
     ]);
     expect(days.get("2026-12-24")?.events[0].spotsTaken).toBe(2);
 
-    const roomier = await listCalendarDays(db, { organizationId, from: at("20T21:00"), to: at("27T21:00"), perDay: 40, now: NOW });
+    const roomier = await listCalendarDays(db, { organizationId, spaceId: null, from: at("20T21:00"), to: at("27T21:00"), perDay: 40, now: NOW });
     expect(roomier.get("2026-12-24")?.events.map((event) => event.title)).toEqual(["A", "B", "C", "D"]);
   });
 

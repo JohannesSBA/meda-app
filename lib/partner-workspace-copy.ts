@@ -4,7 +4,7 @@ import { defineCopies } from "@/lib/i18n/copy";
 import type { Locale } from "@/lib/i18n/locales";
 import type { DealPeriod, OrganizationRole } from "@/lib/organizations/rules";
 
-type EventRefusal = Exclude<Extract<HostEventResult, { ok: false }>["reason"], "not-organizer" | "cannot-sell">;
+type EventRefusal = Exclude<Extract<HostEventResult, { ok: false }>["reason"], "not-organizer" | "cannot-sell" | "space-taken">;
 
 /** Words in the partner workspace (MED-18). */
 const en = {

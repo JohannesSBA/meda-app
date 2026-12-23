@@ -13,6 +13,7 @@ import { loadFilterChoices, loadWorkspaceEvents, loadWorkspaceSeries, requireWor
 import type { ListedEvent } from "@/lib/organizations/workspace-queries";
 import { parsePage } from "@/lib/pagination";
 import { PARTNER_EVENTS_COPY } from "@/lib/partner-events-copy";
+import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { eventStatusText, PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PARTNER_ROUTES, partnerEventPath } from "@/lib/routes";
 import { describePattern, SERIES_COPY } from "@/lib/series-copy";
@@ -37,7 +38,8 @@ function EventItem({ event, showsMoney, locale }: { event: ListedEvent; showsMon
           {event.title}
         </Link>
         <p className="text-base break-words text-muted">
-          {event.venue} · {formatEtb(event.priceSantim, locale)} · {EVENT_FORM_COPY[locale].visibility.options[event.visibility].label}
+          {event.venue}
+          {event.spaceName ? ` · ${event.spaceName}` : null} · {formatEtb(event.priceSantim, locale)} · {EVENT_FORM_COPY[locale].visibility.options[event.visibility].label}
           {event.seriesId ? ` · ${SERIES_COPY[locale].mark}` : null}
         </p>
         {status ? <p className="text-base font-semibold text-clay">{status}</p> : null}
@@ -57,6 +59,7 @@ export async function EventsList({ searchParams }: Pick<PageProps<"/partner/even
   const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace(), getLocale()]);
   const copy = PARTNER_WORKSPACE_COPY[locale];
   const words = PARTNER_EVENTS_COPY[locale];
+  const pitchWords = PARTNER_SPACES_COPY[locale].blocked;
   const { organizationId } = workspace;
   const path = PARTNER_ROUTES.events;
   const filter = parseEventsFilter(params);
@@ -109,6 +112,21 @@ export async function EventsList({ searchParams }: Pick<PageProps<"/partner/even
                   {formatShortDate(startsAt.toISOString(), locale)}, {formatTime(startsAt.toISOString(), locale)}
                 </Link>
                 <span className="text-base tabular-nums">{copy.spotsBooked(spotsTaken, capacity)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {series && series.blocked.length > 0 ? (
+        <section aria-labelledby="blocked-title" className="grid gap-2 rounded-lg bg-clay/10 px-4 py-4">
+          <h3 id="blocked-title" className="text-lg font-semibold">
+            {pitchWords.title}
+          </h3>
+          <p className="max-w-prose text-base">{pitchWords.body}</p>
+          <ul className="grid gap-1">
+            {series.blocked.map(({ slot, with: other }) => (
+              <li key={slot.startsAt.toISOString()} className="text-base tabular-nums">
+                {formatShortDate(slot.startsAt.toISOString(), locale)}, {formatTime(slot.startsAt.toISOString(), locale)}: {pitchWords.by(other.title)}
               </li>
             ))}
           </ul>

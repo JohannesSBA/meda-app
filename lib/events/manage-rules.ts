@@ -12,7 +12,7 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 type Editable = Pick<
   EventRow,
-  "title" | "kind" | "venue" | "area" | "latitude" | "longitude" | "startsAt" | "durationMinutes" | "priceSantim" | "payment" | "capacity" | "cancelledAt"
+  "title" | "kind" | "venue" | "area" | "latitude" | "longitude" | "startsAt" | "durationMinutes" | "priceSantim" | "payment" | "capacity" | "cancelledAt" | "spaceId"
 >;
 
 /** The event as the edit form's starting values (the same fields the "Host an event" form has). */
@@ -30,6 +30,7 @@ export function eventFormValues(event: Editable): Record<NewEventField, string> 
     priceEtb: santimToEtb(event.priceSantim),
     payment: event.payment,
     capacity: String(event.capacity),
+    spaceId: event.spaceId ?? "",
   };
 }
 

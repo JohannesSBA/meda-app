@@ -15,12 +15,13 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { notify } from "@/lib/notifications/queries";
 import { addDays } from "@/lib/organizations/calendar";
 import { lockWorkspace, type LockedWorkspace } from "@/lib/organizations/queries";
+import { checkSpaceFree } from "@/lib/organizations/spaces";
 import { reviewEventEdits, reviewNewEvents, type ReviewedEdit } from "@/lib/review/check";
 import type { ReviewFlag } from "@/lib/review/rules";
 import { SERIES_COPY } from "@/lib/series-copy";
-import { insertSeries, insertSeriesDates, listLeftOverDates, seriesDetails } from "@/lib/series/queries";
+import { insertSeries, insertSeriesDates, listLeftOverDates, seriesDetails, seriesStart } from "@/lib/series/queries";
 import { isLeftOver, isSamePattern, patternFrom, seriesDates, type LaterRefusal, type SeriesPattern } from "@/lib/series/rules";
-import { addisAbabaDate, addisAbabaToUtc } from "@/lib/time";
+import { addisAbabaDate } from "@/lib/time";
 import { isUuid } from "@/lib/uuid";
 
 /**
@@ -122,12 +123,9 @@ export async function changeLaterDates(
     if (!locked.ok) return locked;
     const { workspace, series, current, dates } = locked;
     const payment = input.payment ?? current.payment;
-    const details = seriesDetails({ ...input, payment }, visibility ?? current.visibility);
-    const startOf = (date: string): Date => {
-      const startsAt = addisAbabaToUtc(date, details.startTime.slice(0, 5));
-      if (!startsAt) throw new RangeError(`Expected a day and time, got ${date} ${details.startTime}`);
-      return startsAt;
-    };
+    const spaceId = input.spaceId === undefined ? current.spaceId : input.spaceId;
+    const details = seriesDetails({ ...input, payment, spaceId }, visibility ?? current.visibility);
+    const startOf = (date: string) => seriesStart(details, date);
 
     const rest = patternFrom(series, current.seriesDate);
     const next = repeats && { ...repeats, startsOn: current.seriesDate };
@@ -155,7 +153,7 @@ export async function changeLaterDates(
     const guests = new Map<string, GuestDates>();
     const edits: (ReviewedEdit & { current: SeriesDate })[] = [];
     for (const date of changing) {
-      const edit = { ...input, payment, startsAt: date.id === current.id ? input.startsAt : startOf(date.seriesDate) };
+      const edit = { ...input, payment, spaceId, startsAt: date.id === current.id ? input.startsAt : startOf(date.seriesDate) };
       const { decision, guestIds } = await checkEdit(tx, { current: date, input: edit, now, locale });
       if (!decision.ok) {
         if ("reason" in decision) return decision;
@@ -170,12 +168,17 @@ export async function changeLaterDates(
       for (const userId of guestIds) addGuestDate(guests, userId, { id: date.id, startsAt: edit.startsAt });
     }
 
+    // Dates this change moves or takes away make room; every other event on the pitch is in the way.
+    const exceptEventIds = [...changing, ...leaving].map((date) => date.id);
     const priceSantim = onlinePriceSantim({ ...input, payment });
     if (added.length > 0 || changing.some((date) => input.capacity > date.capacity || priceSantim > onlinePriceSantim(date))) {
-      const exceptEventIds = [...changing, ...leaving].map((date) => date.id);
       const errors = await checkHostCanSell(tx, { hostId: sellerId, actorId: hostId, input: { capacity: input.capacity, priceSantim }, dates: changing.length + added.length, exceptEventIds, now, locale });
       if (errors) return { ok: false, errors };
     }
+
+    const slots = [...edits.map((edit) => edit.input), ...added.map((date) => ({ ...input, startsAt: startOf(date) }))];
+    const taken = await checkSpaceFree(tx, { organizationId: workspace.organizationId, spaceId, slots, exceptEventIds, locale });
+    if (taken) return { ok: false, errors: taken };
 
     const kept = pattern
       ? await insertSeries(tx, { ...details, ...pattern, organizationId: workspace.organizationId })

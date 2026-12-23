@@ -16,6 +16,7 @@ const current = {
   payment: "online" as const,
   capacity: 10,
   cancelledAt: null,
+  spaceId: null,
 };
 const same: NewEventInput = { ...current, kind: "5-a-side" };
 

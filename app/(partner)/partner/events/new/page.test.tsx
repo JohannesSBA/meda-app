@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireWorkspace = vi.fn();
 const loadEventToCopy = vi.fn();
+const loadSpacesInUse = vi.fn();
 const featureEnabled = vi.fn();
 const form = vi.fn();
-vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, loadEventToCopy }));
+vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, loadEventToCopy, loadSpacesInUse }));
 vi.mock("@/lib/feature-flags/service", () => ({ featureEnabled }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/app/(partner)/partner/events/new/actions", () => ({ addPartnerEventAction: vi.fn() }));
@@ -31,6 +32,7 @@ const ORIGINAL = {
   payment: "online",
   capacity: 20,
   visibility: "link",
+  spaceId: "p1",
 };
 
 /** Renders the page's async part, the way its Suspense boundary would. */
@@ -44,13 +46,14 @@ beforeEach(() => {
   vi.resetAllMocks();
   requireWorkspace.mockResolvedValue({ organizationId: "o1", pausedAt: null });
   featureEnabled.mockResolvedValue(true);
+  loadSpacesInUse.mockResolvedValue([{ id: "p1", name: "Near pitch" }]);
 });
 
 describe("adding an event to a partner's calendar", () => {
   it("starts empty and private", async () => {
     await renderPage();
     expect(loadEventToCopy).not.toHaveBeenCalled();
-    expect(form).toHaveBeenCalledWith(expect.objectContaining({ initial: undefined, visibility: "private" }));
+    expect(form).toHaveBeenCalledWith(expect.objectContaining({ initial: undefined, visibility: "private", spaces: [{ id: "p1", name: "Near pitch" }] }));
   });
 
   it("starts from a copy of one of its events, without the date (MED-57)", async () => {
@@ -58,7 +61,7 @@ describe("adding an event to a partner's calendar", () => {
     await renderPage({ copy: "e1" });
     expect(loadEventToCopy).toHaveBeenCalledWith({ organizationId: "o1", eventId: "e1" });
     expect(screen.getByText(/^Copied from Friday pickup\./)).toBeInTheDocument();
-    expect(form).toHaveBeenCalledWith(expect.objectContaining({ visibility: "link", initial: expect.objectContaining({ title: "Friday pickup", date: "", time: "17:00", priceEtb: "150", payment: "online", capacity: "20" }) }));
+    expect(form).toHaveBeenCalledWith(expect.objectContaining({ visibility: "link", initial: expect.objectContaining({ title: "Friday pickup", date: "", time: "17:00", priceEtb: "150", payment: "online", capacity: "20", spaceId: "p1" }) }));
   });
 
   it("copies a price as paid directly while online payments are off", async () => {

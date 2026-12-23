@@ -35,16 +35,19 @@ function EventBox({ box, hours, locale }: { box: PlacedEvent<WorkspaceEvent>; ho
       >
         <span className={`row-span-2 tabular-nums lg:order-2 ${detail}`}>{formatTimeRange(event.startsAt.toISOString(), event.durationMinutes, locale)}</span>
         <span className={`line-clamp-2 min-w-0 shrink-0 font-semibold break-words lg:order-1 ${minutes <= 60 ? "lg:line-clamp-1 lg:break-all" : ""}`}>{event.title}</span>
-        <span className={`col-start-2 text-sm text-muted tabular-nums lg:order-3 lg:text-xs lg:text-ink ${detail}`}>{PARTNER_WORKSPACE_COPY[locale].spotsBooked(event.spotsTaken, event.capacity)}</span>
+        <span className={`col-start-2 text-sm text-muted tabular-nums lg:order-3 lg:text-xs lg:text-ink ${detail}`}>
+          {event.spaceName ? `${event.spaceName} · ` : null}
+          {PARTNER_WORKSPACE_COPY[locale].spotsBooked(event.spotsTaken, event.capacity)}
+        </span>
       </Link>
     </li>
   );
 }
 
-type WeekGridProps = { weekDays: string[]; days: ReadonlyMap<string, CalendarDay>; today: string; locale: Locale };
+type WeekGridProps = { weekDays: string[]; days: ReadonlyMap<string, CalendarDay>; today: string; spaceId: string | null; locale: Locale };
 
 /** A week as a grid of days and hours, or on phones and tablets a list of its days. */
-export function WeekGrid({ weekDays, days, today, locale }: WeekGridProps) {
+export function WeekGrid({ weekDays, days, today, spaceId, locale }: WeekGridProps) {
   const copy = PARTNER_WORKSPACE_COPY[locale].calendar;
   const week = weekDays.map((day) => ({ day, entry: days.get(day), boxes: placeDay(days.get(day)?.events ?? []) }));
   const hours = hoursShown(week.flatMap(({ boxes }) => boxes));
@@ -74,7 +77,7 @@ export function WeekGrid({ weekDays, days, today, locale }: WeekGridProps) {
                 <EventBox key={box.event.id} box={box} hours={hours} locale={locale} />
               ))}
             </ul>
-            {entry ? <MoreEvents day={day} entry={entry} locale={locale} /> : null}
+            {entry ? <MoreEvents day={day} entry={entry} spaceId={spaceId} locale={locale} /> : null}
           </li>
         ))}
       </ol>

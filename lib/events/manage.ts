@@ -17,6 +17,7 @@ import { isUuid } from "@/lib/uuid";
 import { checkHostCanSell } from "@/lib/hosts/check";
 import { reviewEventEdits } from "@/lib/review/check";
 import type { ReviewFlag } from "@/lib/review/rules";
+import { checkSpaceFree } from "@/lib/organizations/spaces";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
@@ -81,8 +82,12 @@ export async function editHostedEvent(
       if (errors) return { ok: false, errors };
     }
 
+    const spaceId = input.spaceId === undefined ? current.spaceId : input.spaceId;
+    const taken = await checkSpaceFree(tx, { organizationId: current.organizationId, spaceId, slots: [input], exceptEventIds: [eventId], locale });
+    if (taken) return { ok: false, errors: taken };
+
     // Only a partner can hide its events; everyone else's stay public.
-    const change = { ...input, payment, visibility: (current.organizationId && visibility) || current.visibility };
+    const change = { ...input, payment, spaceId, visibility: (current.organizationId && visibility) || current.visibility };
     // A date changed on its own keeps that when its series changes (MED-54); saving the same again isn't a change.
     const isChanged = (Object.keys(change) as (keyof typeof change)[]).some((key) => String(change[key]) !== String(current[key]));
     await tx.update(events).set({ ...change, seriesEditedAt: current.seriesId && isChanged ? now : current.seriesEditedAt }).where(eq(events.id, eventId));

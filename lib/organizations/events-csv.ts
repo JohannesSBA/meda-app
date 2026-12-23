@@ -20,6 +20,7 @@ export function eventsCsv(events: readonly ListedEvent[], { showsMoney, locale }
     start: (event) => addisAbabaTime(event.startsAt),
     minutes: (event) => event.durationMinutes,
     venue: (event) => event.venue,
+    space: (event) => event.spaceName ?? "",
     area: (event) => event.area,
     status: (event) => eventStatusText(event, locale) ?? copy.state.options.on,
     visibility: (event) => EVENT_FORM_COPY[locale].visibility.options[event.visibility].label,

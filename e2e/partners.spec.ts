@@ -572,4 +572,73 @@ test.describe("partners", () => {
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
+
+  test("a partner lists its pitches, and one never takes two events at once (MED-58)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, person(ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const context = await browser.newContext();
+    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    await signInAs(context, { id: ownerId, name: "Sara Owner" });
+    const page = await context.newPage();
+
+    await page.goto("/partner/settings");
+    const pitches = page.getByRole("region", { name: "Pitches and rooms" });
+    for (const name of ["Near pitch", "Far pitch"]) {
+      await pitches.getByLabel("Name of a pitch or room").fill(name);
+      await pitches.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(pitches.getByText(`${name} added.`)).toBeVisible();
+    }
+    await pitches.getByLabel("Name of a pitch or room").fill("near PITCH");
+    await pitches.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(pitches.getByText(/already have one with that name/)).toBeVisible();
+
+    const spaces = await db.select().from(schema.organizationSpaces).where(eq(schema.organizationSpaces.organizationId, organizationId));
+    const near = spaces.find((space) => space.name === "Near pitch")!.id;
+    const [{ id: rentalId }] = await db
+      .insert(schema.events)
+      .values({ title: "Whole pitch rental", kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.99, longitude: 38.78, startsAt: new Date("2099-12-23T15:00:00Z"), durationMinutes: 90, priceSantim: 0, capacity: 14, organizerId: ownerId, organizationId, visibility: "private", spaceId: near })
+      .returning({ id: schema.events.id });
+
+    // Two people copy it to the same evening and save at the same moment.
+    const other = await context.newPage();
+    for (const screen of [page, other]) {
+      await screen.goto(`/partner/events/new?copy=${rentalId}`);
+      await expect(screen.getByLabel("Pitch or room")).toHaveValue(near);
+      await screen.getByLabel("Date", { exact: true }).fill("2099-12-30");
+    }
+    await Promise.all([page, other].map((screen) => screen.getByRole("button", { name: "Add event" }).click()));
+    const added = (screen: typeof page) => screen.getByRole("heading", { level: 1, name: "Manage event" });
+    const refused = (screen: typeof page) => screen.getByText(/^Near pitch is taken by Whole pitch rental: /);
+    for (const screen of [page, other]) await expect(added(screen).or(refused(screen))).toBeVisible();
+    expect((await added(page).count()) + (await added(other).count())).toBe(1);
+
+    const loser = (await refused(page).count()) > 0 ? page : other;
+    await loser.getByLabel("Pitch or room").selectOption("Far pitch");
+    await loser.getByRole("button", { name: "Add event" }).click();
+    await expect(added(loser)).toBeVisible();
+    await expect(loser.getByText(/· Far pitch$/)).toBeVisible();
+
+    await page.goto("/partner?week=2099-12-30");
+    await expect(page.getByRole("link", { name: /Whole pitch rental/ })).toHaveCount(2);
+    await page.getByRole("navigation", { name: "Pitch or room" }).getByRole("link", { name: "Far pitch" }).click();
+    await expect(page.getByRole("link", { name: /Whole pitch rental/ })).toHaveCount(1);
+
+    await page.goto("/partner/settings");
+    await pitches.getByText("Rename or retire").last().click();
+    await pitches.getByRole("button", { name: "Retire Near pitch" }).click();
+    await expect(pitches.getByText(/2 events are still coming up there/)).toBeVisible();
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+  });
 });

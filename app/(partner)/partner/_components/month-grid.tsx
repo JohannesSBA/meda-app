@@ -7,10 +7,10 @@ import type { CalendarDay } from "@/lib/organizations/workspace-queries";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { partnerEventPath } from "@/lib/routes";
 
-type DayProps = { day: string; month: string; today: string; entry: CalendarDay | undefined; locale: Locale };
+type DayProps = { day: string; month: string; today: string; entry: CalendarDay | undefined; spaceId: string | null; locale: Locale };
 
 /** One day: a box in the month's grid, or on phones a heading with its events. Days without any are left out there. */
-function Day({ day, month, today, entry, locale }: DayProps) {
+function Day({ day, month, today, entry, spaceId, locale }: DayProps) {
   const isOutside = !day.startsWith(month);
   return (
     <li
@@ -33,17 +33,17 @@ function Day({ day, month, today, entry, locale }: DayProps) {
               </li>
             ))}
           </ul>
-          <MoreEvents day={day} entry={entry} locale={locale} />
+          <MoreEvents day={day} entry={entry} spaceId={spaceId} locale={locale} />
         </>
       ) : null}
     </li>
   );
 }
 
-type MonthGridProps = { month: string; weeks: string[][]; days: ReadonlyMap<string, CalendarDay>; today: string; locale: Locale };
+type MonthGridProps = { month: string; weeks: string[][]; days: ReadonlyMap<string, CalendarDay>; today: string; spaceId: string | null; locale: Locale };
 
 /** A month as a grid of weeks, or on phones the days that have something. */
-export function MonthGrid({ month, weeks, days, today, locale }: MonthGridProps) {
+export function MonthGrid({ month, weeks, days, today, spaceId, locale }: MonthGridProps) {
   return (
     <div>
       <div aria-hidden="true" className="hidden grid-cols-7 border border-rule md:grid">
@@ -55,7 +55,7 @@ export function MonthGrid({ month, weeks, days, today, locale }: MonthGridProps)
       </div>
       <ol className="grid grid-cols-1 md:grid-cols-[repeat(7,minmax(0,1fr))] md:border-l md:border-rule">
         {weeks.flat().map((day) => (
-          <Day key={day} day={day} month={month} today={today} entry={days.get(day)} locale={locale} />
+          <Day key={day} day={day} month={month} today={today} entry={days.get(day)} spaceId={spaceId} locale={locale} />
         ))}
       </ol>
     </div>

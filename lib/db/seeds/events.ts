@@ -1,6 +1,6 @@
 import { eventNotes, events as eventsTable } from "@/lib/db/schema";
 import { GROUPS, type GroupKey } from "@/lib/db/seeds/groups";
-import { partnerId, type PartnerKey } from "@/lib/db/seeds/partners";
+import { partnerId, spaceId, type PartnerKey, type SpaceKey } from "@/lib/db/seeds/partners";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, minutesFrom, onDay, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { EVENT_KINDS, type EventKindName } from "@/lib/events/categories";
@@ -25,6 +25,8 @@ type SeedEvent = {
   /** For a partner's event, its owner. */
   host: PersonKey;
   partner?: PartnerKey;
+  /** Which of the partner's pitches it is on. */
+  space?: SpaceKey;
   /** Public unless a partner hides it. */
   visibility?: EventVisibility;
   /** Paid online unless a partner takes the money itself. */
@@ -58,10 +60,10 @@ export const EVENTS = {
   bannedHostLeft: { title: "Rooftop meetup", kind: "Meetup", place: "bole", host: "robel", when: [12, 18], minutes: 240, priceSantim: 0, capacity: 90, bannedHostLeft: true },
   bannedRace: { title: "City night race", kind: "Race", place: "meskel", host: "robel", when: [9, 17], minutes: 120, priceSantim: 50_000, capacity: 200 },
   // Run by partners (partners.ts), in their calendars
-  arenaLeague: { title: "Office league night", kind: "5-a-side", place: "bole", host: "tigist", partner: "arena", visibility: "private", when: [1, 16], minutes: 90, priceSantim: 0, capacity: 14 },
-  arenaTraining: { title: "Under-15 training", kind: "Training", place: "bole", host: "tigist", partner: "arena", visibility: "link", when: [2, 13], minutes: 90, priceSantim: 0, capacity: 24 },
-  arenaPickup: { title: "Friday pickup night", kind: "Pickup game", place: "bole", host: "tigist", partner: "arena", visibility: "link", payment: "direct", when: [4, 17], minutes: 90, priceSantim: 15_000, capacity: 20 },
-  arenaPast: { title: "Weekend futsal cup", kind: "Tournament", place: "bole", host: "tigist", partner: "arena", when: [-3, 8], minutes: 240, priceSantim: 0, capacity: 40 },
+  arenaLeague: { title: "Office league night", kind: "5-a-side", place: "bole", host: "tigist", partner: "arena", space: "far", visibility: "private", when: [1, 16], minutes: 90, priceSantim: 0, capacity: 14 },
+  arenaTraining: { title: "Under-15 training", kind: "Training", place: "bole", host: "tigist", partner: "arena", space: "near", visibility: "link", when: [2, 13], minutes: 90, priceSantim: 0, capacity: 24 },
+  arenaPickup: { title: "Friday pickup night", kind: "Pickup game", place: "bole", host: "tigist", partner: "arena", space: "far", visibility: "link", payment: "direct", when: [4, 17], minutes: 90, priceSantim: 15_000, capacity: 20 },
+  arenaPast: { title: "Weekend futsal cup", kind: "Tournament", place: "bole", host: "tigist", partner: "arena", space: "near", when: [-3, 8], minutes: 240, priceSantim: 0, capacity: 40 },
   pausedFutsal: { title: "Evening futsal", kind: "5-a-side", place: "sarbet", host: "bereket", partner: "paused", when: [3, 17], minutes: 60, priceSantim: 0, capacity: 12 },
   // On right now, for checking guests in
   liveTournament: { title: "5-a-side tournament", kind: "Tournament", place: "bole", host: "selam", when: "now", minutes: 180, priceSantim: 15_000, capacity: 40 },
@@ -102,6 +104,7 @@ function storyRow(key: EventKey, now: Date) {
     capacity: event.capacity,
     organizerId: event.bannedHostLeft ? "seed-deleted-host" : PEOPLE[event.host].id,
     organizationId: event.partner ? partnerId(event.partner) : null,
+    spaceId: event.space ? spaceId(event.space) : null,
     visibility: event.visibility ?? "public",
     payment: event.payment ?? "online",
     createdAt: daysFrom(startsAt, -20),

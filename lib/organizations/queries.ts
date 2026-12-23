@@ -115,3 +115,10 @@ export async function findMembership(db: Database, userId: string): Promise<Memb
     .where(eq(organizationMembers.userId, userId));
   return row ?? null;
 }
+
+/** The partner `userId` owns, locked, or null when they don't own one. */
+export async function lockOwned(tx: Database, userId: string): Promise<OrganizationRow | null> {
+  const membership = await findMembership(tx, userId);
+  if (membership?.role !== "owner") return null;
+  return lockOrganization(tx, membership.organizationId);
+}

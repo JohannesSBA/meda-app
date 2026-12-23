@@ -209,6 +209,10 @@ As the partner's owner and staff:
 - [ ] Open a guest: every event they booked is there, cancelled ones too, with what they paid. Nobody is a no-show at an event where the team checked nobody in.
 - [ ] Change a hand-added guest's details. Another guest's phone number is refused. A guest with a Meda account has no "Change details".
 - [ ] "Erase their details" asks first. After it the guest reads "Details erased" on Guests and "Guest without a name" on the event, their bookings and payments still count, and booking the same phone number again makes a new guest.
+- [ ] In Settings, the owner adds two pitches, renames one, and can't use a name twice. Staff don't see the list. A pitch with an upcoming event can't be retired; once it's free it can, and "Use again" brings it back.
+- [ ] Put an event on a pitch, then try a second one there at an overlapping time: by adding, by changing the time or pitch of another event, and with a recurring event. Each is refused and says what is in the way. Straight after, on another pitch, or once the first is cancelled, it works.
+- [ ] Put an event in the way of a recurring event's next new date and run the daily job: the date isn't added, and the series' list says why. Cancel what's in the way and run it again: the date appears.
+- [ ] The calendar and Events narrow to one pitch, and moving between weeks and pages keeps it.
 
 Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 
