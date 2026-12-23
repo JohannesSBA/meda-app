@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { tooManyTriesMessage } from "@/lib/limits/answer";
 
 const resend = vi.hoisted(() => vi.fn());
 vi.mock("@/app/auth/actions", () => ({ resendVerificationCodeAction: resend }));
@@ -19,11 +20,11 @@ describe("ResendCodeForm", () => {
   });
 
   it("says when sending failed", async () => {
-    resend.mockResolvedValue({ error: AUTH_COPY.en.errors.tooManyTries });
+    resend.mockResolvedValue({ error: tooManyTriesMessage(15) });
     render(<ResendCodeForm />);
 
     await userEvent.click(screen.getByRole("button", { name: AUTH_COPY.en.verifyEmail.resend }));
 
-    expect(await screen.findByText(AUTH_COPY.en.errors.tooManyTries)).toBeInTheDocument();
+    expect(await screen.findByText(tooManyTriesMessage(15))).toBeInTheDocument();
   });
 });

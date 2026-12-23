@@ -32,11 +32,12 @@ async function requireUser(): Promise<SessionUser> {
 }
 
 /** Words for a refused change; failures the person didn't cause are reported. */
-async function explainFailure({ code, status }: Extract<AuthCall, { ok: false }>, operation: string, userId: string): Promise<string> {
-  if (!isExpectedAuthError(code)) {
+async function explainFailure(refusal: Extract<AuthCall, { ok: false }>, operation: string, userId: string): Promise<string> {
+  if (!isExpectedAuthError(refusal)) {
+    const { code, status } = refusal;
     await reportError(new Error(`Better Auth ${operation} failed: ${code ?? "no code"}`), { operation: `settings.${operation}`, userId, details: { code, status } });
   }
-  return messageForAuthError(code, await getLocale());
+  return messageForAuthError(refusal, await getLocale());
 }
 
 function typed(formData: FormData, key: string): string {

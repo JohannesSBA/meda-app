@@ -24,11 +24,11 @@ export const confirmPasswordAction = withErrorReporting(
 
     const confirmed = await confirmRecentPassword(session, password, new Date());
     if (!confirmed.ok) {
-      const { code, status } = confirmed;
-      if (!isExpectedAuthError(code)) {
+      if (!isExpectedAuthError(confirmed)) {
+        const { code, status } = confirmed;
         await reportError(new Error(`Better Auth confirm_password failed: ${code ?? "no code"}`), { operation: "admin.confirm_password", userId: session.user.id, details: { code, status } });
       }
-      return { error: messageForAuthError(code, locale) };
+      return { error: messageForAuthError(confirmed, locale) };
     }
     refresh();
     return { confirmed: true };

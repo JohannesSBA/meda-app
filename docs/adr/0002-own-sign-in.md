@@ -11,11 +11,11 @@ accounts to move.
 ## Decision
 
 Better Auth runs inside the app (`lib/auth/create-auth.ts`) on five tables in our database: `users`, `accounts`,
-`sessions`, `verifications` and `auth_attempts`.
+`sessions`, `verifications` and `limit_counts`.
 
 - **Server only.** Server Actions call `auth.api`. There is no public `/api/auth` route, so the screens Meda has are the
   only way in.
-- **Our own limits.** Better Auth's rate limits cover only its HTTP route, so `lib/auth/attempt-limits.ts` counts tries per
+- **Our own limits.** Better Auth's rate limits cover only its HTTP route, so `lib/limits` counts tries per
   email and per network address in Postgres. It stores keyed hashes, not the email or address.
 - **Codes.** Six digits, 5 minutes, three wrong tries, stored as a keyed hash.
 - **Sessions.** Rows in our database, checked on every request, so a ban, a new password or a deleted account ends them

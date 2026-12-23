@@ -230,7 +230,7 @@ E2E_IMAGE=meda-app npm run test:e2e
 | `connect ECONNREFUSED 127.0.0.1:5432` | `npm run db:up` |
 | `relation "payments" does not exist` (or any table) | `npm run db:migrate` |
 | "BETTER_AUTH_SECRET is not set" | Step 2, then restart |
-| "Too many tries" when signing in | Wait 15 minutes, or empty the `auth_attempts` table |
+| "Too many tries" when signing in | Wait as long as it says, or empty the `limit_counts` table |
 | "Payments are off" on a paid event | Set `CHAPA_SECRET_KEY` and restart `npm run dev` |
 | No emails in Mailpit | Is `mailpit` running? Is `EMAIL_PROVIDER` empty or `mailpit`? |
 

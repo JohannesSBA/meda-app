@@ -2,6 +2,7 @@
 import { APIError } from "better-auth/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { tooManyTriesMessage } from "@/lib/limits/answer";
 
 // Sign-in is faked at our thin wrapper (AGENTS.md §14); lib/auth/create-auth.test.ts runs the real one.
 
@@ -19,8 +20,8 @@ vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 const isPersonKnown = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/people/queries", () => ({ isPersonKnown }));
-const isAttemptAllowed = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/auth/attempts", () => ({ isAttemptAllowed }));
+const checkLimit = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/limits/service", () => ({ checkLimit }));
 const tellAboutAccountChange = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -77,6 +78,7 @@ function form(fields: Record<string, string>): FormData {
 }
 
 const errors = AUTH_COPY.en.errors;
+const TOO_MANY = tooManyTriesMessage(12);
 
 // Next's real redirect() ends an action by throwing an error whose digest names the target.
 function redirectTo(path: string) {
@@ -91,7 +93,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   pending.clear();
   returnTo.path = null;
-  isAttemptAllowed.mockResolvedValue(true);
+  checkLimit.mockResolvedValue({ ok: true });
   isPersonKnown.mockResolvedValue(true);
   for (const call of Object.values(api)) call.mockResolvedValue({});
 });
@@ -111,7 +113,7 @@ describe("signInAction", () => {
 
   it("asks for a real email before trying anything", async () => {
     expect(await signInAction(null, form({ email: "a.b.et", password: "secret" }))).toEqual({ error: errors.emailInvalid, values: { email: "a.b.et" } });
-    expect(isAttemptAllowed).not.toHaveBeenCalled();
+    expect(checkLimit).not.toHaveBeenCalled();
     expect(api.signInEmail).not.toHaveBeenCalled();
   });
 
@@ -136,9 +138,9 @@ describe("signInAction", () => {
   });
 
   it("checks no password once there were too many tries", async () => {
-    isAttemptAllowed.mockResolvedValue(false);
-    expect((await signInAction(null, form(input)))?.error).toBe(errors.tooManyTries);
-    expect(isAttemptAllowed).toHaveBeenCalledWith("signIn", "a@b.et");
+    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    expect((await signInAction(null, form(input)))?.error).toBe(TOO_MANY);
+    expect(checkLimit).toHaveBeenCalledWith("signIn", { email: "a@b.et" });
     expect(api.signInEmail).not.toHaveBeenCalled();
   });
 
@@ -177,8 +179,8 @@ describe("signUpAction", () => {
   });
 
   it("creates nothing once there were too many tries", async () => {
-    isAttemptAllowed.mockResolvedValue(false);
-    expect((await signUpAction(null, form(valid)))?.error).toBe(errors.tooManyTries);
+    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    expect((await signUpAction(null, form(valid)))?.error).toBe(TOO_MANY);
     expect(api.signUpEmail).not.toHaveBeenCalled();
   });
 });
@@ -213,8 +215,8 @@ describe("verifyEmailAction", () => {
 
   it("checks no code once there were too many tries", async () => {
     pending.set("verify-email", "abebe@example.com");
-    isAttemptAllowed.mockResolvedValue(false);
-    expect((await verifyEmailAction(null, form({ code: "123456" })))?.error).toBe(errors.tooManyTries);
+    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    expect((await verifyEmailAction(null, form({ code: "123456" })))?.error).toBe(TOO_MANY);
     expect(api.verifyEmailOTP).not.toHaveBeenCalled();
   });
 });
@@ -228,9 +230,9 @@ describe("resendVerificationCodeAction", () => {
   });
 
   it("stops filling an inbox", async () => {
-    isAttemptAllowed.mockResolvedValue(false);
-    expect(await resendVerificationCodeAction()).toEqual({ error: errors.tooManyTries });
-    expect(isAttemptAllowed).toHaveBeenCalledWith("sendCode", "abebe@example.com");
+    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    expect(await resendVerificationCodeAction()).toEqual({ error: TOO_MANY });
+    expect(checkLimit).toHaveBeenCalledWith("sendCode", { email: "abebe@example.com" });
     expect(api.sendVerificationOTP).not.toHaveBeenCalled();
   });
 });
@@ -244,8 +246,8 @@ describe("requestPasswordResetAction", () => {
 
   it("checks the email first, and stops after too many requests", async () => {
     expect((await requestPasswordResetAction(null, form({ email: "nope" })))?.error).toBe(errors.emailInvalid);
-    isAttemptAllowed.mockResolvedValue(false);
-    expect((await requestPasswordResetAction(null, form({ email: "abebe@example.com" })))?.error).toBe(errors.tooManyTries);
+    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    expect((await requestPasswordResetAction(null, form({ email: "abebe@example.com" })))?.error).toBe(TOO_MANY);
     expect(api.sendVerificationOTP).not.toHaveBeenCalled();
   });
 });
@@ -268,8 +270,8 @@ describe("resetPasswordAction", () => {
   it("checks the new password first, and stops after too many tries", async () => {
     pending.set("reset-password", "abebe@example.com");
     expect((await resetPasswordAction(null, form({ ...filled, password: "short" })))?.error).toBe(errors.passwordTooShort);
-    isAttemptAllowed.mockResolvedValue(false);
-    expect((await resetPasswordAction(null, form(filled)))?.error).toBe(errors.tooManyTries);
+    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    expect((await resetPasswordAction(null, form(filled)))?.error).toBe(TOO_MANY);
     expect(api.resetPasswordEmailOTP).not.toHaveBeenCalled();
   });
 

@@ -72,7 +72,7 @@ test("stops guessing at one account, even with the right password", async ({ pag
     await expect(alert(page)).toHaveText("That email and password don't match. Try again.");
   }
   await signIn(page, person.email);
-  await expect(alert(page)).toHaveText("Too many tries. Wait a while, then try again.");
+  await expect(alert(page)).toHaveText(/^Too many tries\. Wait \d+ minutes, then try again\.$/);
 });
 
 test("a new password signs out the person's other devices", async ({ browser, page }) => {
