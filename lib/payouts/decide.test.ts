@@ -2,11 +2,11 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { accountBans, bookings, eventReports, events, hostPayouts, organizationContacts, organizations, payments } from "@/lib/db/schema";
+import { accountBans, bookings, eventReports, events, hostPayoutAccounts, hostPayouts, organizationContacts, organizations, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
 import { decideHeldPayouts } from "@/lib/payouts/decide";
-import { eventsAwaitingPayoutDecision, findHostPayout, listPayoutsForReview, reviewPayout } from "@/lib/payouts/queries";
+import { eventsAwaitingPayoutDecision, findHostPayout, listPayoutsForReview, reviewPayout, savePayoutAccount } from "@/lib/payouts/queries";
 
 const policy = { delayHours: 72, minCheckInPercent: 30 };
 const STARTS = new Date("2026-12-20T04:00:00Z");
@@ -25,6 +25,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await db.delete(hostPayouts);
+  await db.delete(hostPayoutAccounts);
   await db.delete(payments);
   await db.delete(bookings);
   await db.delete(accountBans);
@@ -141,6 +142,46 @@ describe("decideHeldPayouts", () => {
     const eventId = await paidEvent({ split: true });
     expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 0, cancelled: 0 });
     expect(await findHostPayout(db, eventId)).toBeNull();
+  });
+});
+
+describe("after a host changes their bank account (MED-45)", () => {
+  const HOUR = 60 * 60 * 1000;
+  const account = { userId: "host", chapaSubaccountId: "sub-1", bankCode: "128", bankName: "CBE", accountName: "Host", accountLast4: "6789" };
+  const later = (hours: number) => new Date(DUE.getTime() + hours * HOUR);
+
+  it("waits 72 hours before deciding a payout, but not after a first account", async () => {
+    await savePayoutAccount(db, { ...account, now: later(-1) });
+    const first = await paidEvent();
+    expect(await eventsAwaitingPayoutDecision(db, { now: DUE, delayHours: 72, limit: 5 })).toEqual([first]);
+
+    await savePayoutAccount(db, { ...account, chapaSubaccountId: "sub-2", now: later(-1) });
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 0, cancelled: 0 });
+    expect(await decideHeldPayouts(db, { now: new Date(later(71).getTime() - 1000), policy })).toEqual({ due: 0, review: 0, cancelled: 0 });
+    expect(await decideHeldPayouts(db, { now: later(71), policy })).toEqual({ due: 1, review: 0, cancelled: 0 });
+    expect(await findHostPayout(db, first)).toMatchObject({ status: "due", dueAt: later(71) });
+  });
+
+  it("still sends a cancelled event's money to refunds at once", async () => {
+    await savePayoutAccount(db, { ...account, now: STARTS });
+    await savePayoutAccount(db, { ...account, now: DUE });
+    await paidEvent();
+    await db.update(events).set({ cancelledAt: DUE });
+    expect(await decideHeldPayouts(db, { now: DUE, policy })).toEqual({ due: 0, review: 0, cancelled: 1 });
+  });
+
+  it("pushes back the host's payouts not yet sent, and nobody else's or a paid one", async () => {
+    await savePayoutAccount(db, { ...account, now: STARTS });
+    const mine = await paidEvent();
+    const paid = await paidEvent();
+    const theirs = await paidEvent({ host: "host-2" });
+    await decideHeldPayouts(db, { now: DUE, policy });
+    await db.update(hostPayouts).set({ status: "paid", paidAt: DUE }).where(eq(hostPayouts.eventId, paid));
+
+    expect(await savePayoutAccount(db, { ...account, chapaSubaccountId: "sub-2", now: later(1) })).toEqual({ replaced: true });
+    expect(await findHostPayout(db, mine)).toMatchObject({ status: "due", dueAt: later(73) });
+    expect(await findHostPayout(db, paid)).toMatchObject({ dueAt: DUE });
+    expect(await findHostPayout(db, theirs)).toMatchObject({ dueAt: DUE });
   });
 });
 

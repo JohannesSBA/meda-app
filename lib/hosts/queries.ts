@@ -3,6 +3,7 @@ import type { Database } from "@/lib/db/client";
 import { events, hostLimits, hostPayoutAccounts, hostPayouts, payments, userProfiles, users } from "@/lib/db/schema";
 import { hostCaps, type HostCapPolicy, type SellingFacts } from "@/lib/hosts/selling";
 import { HOST_TERMS_VERSION, hasAcceptedHostTerms } from "@/lib/hosts/terms";
+import { BANK_CHANGE_HOLD_HOURS } from "@/lib/payouts/release";
 
 /** Payout outcomes that count as a paid event that ran: the cap grows with each one (issue #83). */
 const PAID_OUT = ["due", "sending", "paid"] as const;
@@ -81,7 +82,8 @@ export async function setHostCapsLifted(db: Database, { hostId, adminId, lifted,
 
 /**
  * Approves (or revokes) split payouts for the host's payout account. Approval names the account the
- * admin looked at (`subaccountId`): if the host has since replaced it, nothing is approved.
+ * admin looked at (`subaccountId`): if the host has since replaced it, nothing is approved. Nor is
+ * an account that replaced another in the last BANK_CHANGE_HOLD_HOURS (MED-45).
  * False when they have none or nothing changed.
  */
 export async function setSplitApproved(
@@ -95,7 +97,11 @@ export async function setSplitApproved(
     .where(
       and(
         eq(hostPayoutAccounts.userId, hostId),
-        approved ? and(isNull(hostPayoutAccounts.splitApprovedAt), eq(hostPayoutAccounts.chapaSubaccountId, subaccountId as string)) : sql`${hostPayoutAccounts.splitApprovedAt} is not null`,
+        approved ? and(
+              isNull(hostPayoutAccounts.splitApprovedAt),
+              eq(hostPayoutAccounts.chapaSubaccountId, subaccountId as string),
+              sql`(${hostPayoutAccounts.replacedAt} is null or ${hostPayoutAccounts.replacedAt} + make_interval(hours => ${BANK_CHANGE_HOLD_HOURS}) <= ${now})`,
+            ) : sql`${hostPayoutAccounts.splitApprovedAt} is not null`,
       ),
     )
     .returning({ userId: hostPayoutAccounts.userId });

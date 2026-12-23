@@ -6,7 +6,7 @@ import { ChapaError, createChapaGateway, readChapaConfig, type ChapaBank, type P
 import { recordAdminAction } from "@/lib/admin/queries";
 import { notifyOwner } from "@/lib/notify-owner";
 import { eventEarnings, findHostPayout, findPayoutAccount, listPayoutsForReview, reviewPayout, savePayoutAccount, type PayoutForReview } from "@/lib/payouts/queries";
-import { hostPayoutStage, readPayoutPolicy, type HostPayoutStage } from "@/lib/payouts/release";
+import { bankHoldUntil, hostPayoutStage, readPayoutPolicy, type HostPayoutStage } from "@/lib/payouts/release";
 import { chapaSplitValue, lastFour, parsePayoutAccount, readFeeBasisPoints, type Earnings, type PayoutAccountField } from "@/lib/payouts/rules";
 import type { HostPayoutAccountRow } from "@/lib/db/schema";
 
@@ -44,7 +44,7 @@ export const loadPayoutSettings = withErrorReporting(
 );
 
 export type AddPayoutAccountResult =
-  | { ok: true }
+  | { ok: true; replaced: boolean }
   | { ok: false; reason: "invalid"; fields: PayoutAccountField[] }
   | { ok: false; reason: "payments-off" | "banks-unavailable" | "chapa-refused" };
 
@@ -80,7 +80,7 @@ export const addPayoutAccount = withErrorReporting(
       return { ok: false, reason: "chapa-refused" };
     }
     const bankName = banks.find((bank) => bank.code === bankCode)?.name ?? bankCode;
-    await savePayoutAccount(getDb(), {
+    const { replaced } = await savePayoutAccount(getDb(), {
       userId: host.id,
       chapaSubaccountId: subaccountId,
       bankCode,
@@ -89,11 +89,11 @@ export const addPayoutAccount = withErrorReporting(
       accountLast4: lastFour(accountNumber),
       now,
     });
-    return { ok: true };
+    return { ok: true, replaced };
   },
 );
 
-type HostEarningsInput = { event: { id: string; startsAt: Date; durationMinutes: number; cancelledAt: Date | null }; hostId: string };
+type HostEarningsInput = { now: Date; event: { id: string; startsAt: Date; durationMinutes: number; cancelledAt: Date | null }; hostId: string };
 
 /**
  * An event's earnings for its host's manage screen, and where the money Meda holds for them
@@ -101,10 +101,10 @@ type HostEarningsInput = { event: { id: string; startsAt: Date; durationMinutes:
  */
 export const loadHostEarnings = withErrorReporting(
   ({ event, hostId }: HostEarningsInput) => ({ operation: "payouts.earnings", userId: hostId, details: { eventId: event.id } }),
-  async ({ event, hostId }: HostEarningsInput): Promise<{ earnings: Earnings; hasPayoutAccount: boolean; payout: HostPayoutStage | null }> => {
+  async ({ event, hostId, now }: HostEarningsInput): Promise<{ earnings: Earnings; hasPayoutAccount: boolean; payout: HostPayoutStage | null }> => {
     const db = getDb();
     const [earnings, account, recorded] = await Promise.all([eventEarnings(db, event.id), findPayoutAccount(db, hostId), findHostPayout(db, event.id)]);
-    const payout = hostPayoutStage(recorded, event, earnings.owedByMedaSantim, readPayoutPolicy());
+    const payout = hostPayoutStage(recorded, event, earnings.owedByMedaSantim, readPayoutPolicy(), { holdUntil: bankHoldUntil(account?.replacedAt ?? null), now });
     return { earnings, hasPayoutAccount: account !== null, payout };
   },
 );

@@ -38,13 +38,19 @@ test.describe("admin payouts", () => {
   test("an admin releases a payout under review, and it leaves the list", async ({ context, page }, testInfo) => {
     const title = `Quiet run ${tag} ${testInfo.project.name}`;
     const eventId = await heldPayout(title);
-    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
+    await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner", password: "admin-password", hoursAgo: 1 });
     await page.goto("/admin");
     await page.getByRole("link", { name: "Payouts to check" }).click();
 
     const row = page.getByRole("article", { name: title });
     await expect(row).toContainText("Few tickets scanned at the door (0 / 0)");
     await expect(row).toContainText("380 ETB to the host (Meda's fee 20 ETB)");
+    // They signed in an hour ago, so nothing moves until they type their password again (MED-45).
+    await row.getByRole("button", { name: `Release the payout for ${title}` }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("Nothing was done yet.");
+    await page.getByLabel("Your password").fill("admin-password");
+    await page.getByRole("button", { name: "Confirm password" }).click();
+    await expect(page.getByRole("status")).toHaveText("Password confirmed. You can go ahead.");
     await row.getByRole("button", { name: `Release the payout for ${title}` }).click();
     await expect(page.getByRole("status")).toHaveText("Payout released. It goes out with the next payout run.");
     await expect(page.getByRole("article", { name: title })).toHaveCount(0);

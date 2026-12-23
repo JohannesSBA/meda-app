@@ -256,6 +256,11 @@ export const hostPayoutAccounts = pgTable("host_payout_accounts", {
    */
   splitApprovedAt: timestamp("split_approved_at", { withTimezone: true, mode: "date" }),
   splitApprovedBy: text("split_approved_by"),
+  /**
+   * When the host last swapped this in for another account (MED-45); null for their first. Money
+   * waits BANK_CHANGE_HOLD_HOURS after it (lib/payouts/release.ts).
+   */
+  replacedAt: timestamp("replaced_at", { withTimezone: true, mode: "date" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
@@ -557,6 +562,8 @@ export const sessions = pgTable(
     userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     /** The admin's id while a Meda admin views Meda as this person (issue #80). */
     impersonatedBy: text("impersonated_by").references(() => users.id, { onDelete: "cascade" }),
+    /** When the person last typed their password in this session, after signing in (MED-45, lib/auth/recent-password.ts). */
+    passwordConfirmedAt: timestamp("password_confirmed_at", { withTimezone: true, mode: "date" }),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),

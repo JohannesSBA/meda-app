@@ -193,6 +193,14 @@ describe("sessions", () => {
     expect(await whoIs(browser)).toBeNull();
   });
 
+  it("reads back when the password was last confirmed (MED-45)", async () => {
+    const { browser } = await join();
+    expect((await auth.api.getSession({ headers: browser }))?.session.passwordConfirmedAt ?? null).toBeNull();
+    const confirmedAt = new Date("2026-12-23T09:00:00Z");
+    await test.db.update(sessions).set({ passwordConfirmedAt: confirmedAt });
+    expect((await auth.api.getSession({ headers: browser }))?.session.passwordConfirmedAt).toEqual(confirmedAt);
+  });
+
   it("doesn't let a banned person sign in", async () => {
     const { id } = await join();
     await test.db.insert(accountBans).values({ userId: id, reason: "Fake events", bannedBy: "admin", bannedAt: new Date() });

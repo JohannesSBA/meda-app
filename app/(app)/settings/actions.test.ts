@@ -8,6 +8,8 @@ const refresh = vi.fn();
 const deleteAccountData = vi.fn();
 const addPayoutAccount = vi.fn();
 const acceptHostTerms = vi.fn();
+const tellAboutAccountChange = vi.fn();
+vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/hosts/service", () => ({ acceptHostTerms }));
 vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
 vi.mock("server-only", () => ({}));
@@ -81,6 +83,7 @@ describe("changePasswordAction", () => {
     expect(await changePasswordAction(null, form({ currentPassword: "old-secret", newPassword: "new-secret" }))).toEqual({
       notice: "Password changed. Your other devices are signed out.",
     });
+    expect(tellAboutAccountChange).toHaveBeenCalledWith(expect.objectContaining({ id: "user-me", email: "abebe@example.com" }), "password");
   });
 
   it("says when the current password is wrong, without reporting it", async () => {
@@ -88,6 +91,7 @@ describe("changePasswordAction", () => {
     expect(await changePasswordAction(null, form({ currentPassword: "nope-nope", newPassword: "new-secret" }))).toEqual({
       error: "That's not your current password.",
     });
+    expect(tellAboutAccountChange).not.toHaveBeenCalled();
     expect(reportError).not.toHaveBeenCalled();
   });
 });
@@ -143,26 +147,44 @@ describe("deleteAccountAction", () => {
 
 describe("addPayoutAccountAction", () => {
   const details = { bankCode: "128", accountName: "Abebe Bikila", accountNumber: "1000123456789" };
+  const typed = { ...details, password: "secret" };
 
   it("registers the host's bank account and refreshes", async () => {
-    addPayoutAccount.mockResolvedValue({ ok: true });
-    expect(await addPayoutAccountAction(null, form(details))).toEqual({ notice: "Bank account saved. Your share of new payments goes there." });
+    addPayoutAccount.mockResolvedValue({ ok: true, replaced: false });
+    expect(await addPayoutAccountAction(null, form(typed))).toEqual({ notice: "Bank account saved. Your share of new payments goes there." });
+    expect(account.confirmPassword).toHaveBeenCalledWith(expect.objectContaining({ id: "user-me" }), "secret");
+    expect(tellAboutAccountChange).toHaveBeenCalledWith(expect.objectContaining({ email: "abebe@example.com" }), "bank-added");
     expect(addPayoutAccount).toHaveBeenCalledWith({ host: { id: "user-me", name: "Abebe" }, raw: details, now: expect.any(Date) });
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("says how long the money waits after a change, and emails about it (MED-45)", async () => {
+    addPayoutAccount.mockResolvedValue({ ok: true, replaced: true });
+    expect(await addPayoutAccountAction(null, form(typed))).toEqual({ notice: expect.stringContaining("nothing is sent to it for 72 hours") });
+    expect(tellAboutAccountChange).toHaveBeenCalledWith(expect.anything(), "bank-replaced");
+  });
+
+  it("saves nothing without the right password (MED-45)", async () => {
+    expect(await addPayoutAccountAction(null, form(details))).toEqual({ error: "Enter your password." });
+    expect(account.confirmPassword).not.toHaveBeenCalled();
+    account.confirmPassword.mockResolvedValue({ ok: false, code: "INVALID_PASSWORD", status: 400 });
+    expect(await addPayoutAccountAction(null, form(typed))).toEqual({ error: "That's not your current password." });
+    expect(addPayoutAccount).not.toHaveBeenCalled();
+    expect(tellAboutAccountChange).not.toHaveBeenCalled();
+  });
+
   it("refuses a partner's staff, because only its owner is paid", async () => {
     loadMembership.mockResolvedValue({ role: "staff" });
-    expect(await addPayoutAccountAction(null, form(details))).toEqual({ error: expect.stringContaining("owner") });
+    expect(await addPayoutAccountAction(null, form(typed))).toEqual({ error: expect.stringContaining("owner") });
     expect(addPayoutAccount).not.toHaveBeenCalled();
     loadMembership.mockResolvedValue({ role: "owner" });
-    addPayoutAccount.mockResolvedValue({ ok: true });
-    expect(await addPayoutAccountAction(null, form(details))).toMatchObject({ notice: expect.any(String) });
+    addPayoutAccount.mockResolvedValue({ ok: true, replaced: false });
+    expect(await addPayoutAccountAction(null, form(typed))).toMatchObject({ notice: expect.any(String) });
   });
 
   it("explains each wrong field and never echoes the account number", async () => {
     addPayoutAccount.mockResolvedValue({ ok: false, reason: "invalid", fields: ["bankCode", "accountNumber"] });
-    const state = await addPayoutAccountAction(null, form(details));
+    const state = await addPayoutAccountAction(null, form(typed));
     expect(state).toEqual({ error: "Choose your bank from the list. Enter the account number: 6 to 20 digits." });
     expect(JSON.stringify(state)).not.toContain("1000123456789");
     expect(refresh).not.toHaveBeenCalled();
@@ -170,7 +192,7 @@ describe("addPayoutAccountAction", () => {
 
   it("says when Chapa refused the account", async () => {
     addPayoutAccount.mockResolvedValue({ ok: false, reason: "chapa-refused" });
-    expect(await addPayoutAccountAction(null, form(details))).toMatchObject({ error: expect.stringContaining("Chapa didn't accept that account") });
+    expect(await addPayoutAccountAction(null, form(typed))).toMatchObject({ error: expect.stringContaining("Chapa didn't accept that account") });
   });
 
   it("sends a signed-out visitor to sign in", async () => {

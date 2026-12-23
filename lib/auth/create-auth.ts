@@ -53,7 +53,10 @@ export function createAuth({ db, config, sendCode, runAfterResponse }: AuthDeps)
       expiresIn: SESSION_SECONDS,
       // Someone who keeps using Meda stays signed in: proxy.ts renews the session once a day.
       updateAge: DAY_SECONDS,
-      additionalFields: { impersonatedBy: { type: "string", required: false, input: false } },
+      additionalFields: {
+        impersonatedBy: { type: "string", required: false, input: false },
+        passwordConfirmedAt: { type: "date", required: false, input: false },
+      },
     },
     advanced: {
       cookiePrefix: COOKIE_PREFIX,

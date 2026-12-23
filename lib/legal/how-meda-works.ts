@@ -123,9 +123,10 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Hosts of paid events add a bank or mobile money account in Settings. Chapa checks the account. Meda keeps only the bank's name, the account name and the last four digits.",
+            "Hosts of paid events add a bank or mobile money account in Settings, with their password. Chapa checks the account. Meda keeps only the bank's name, the account name and the last four digits.",
             "Meda takes a fee from each paid booking. Hosts see what guests paid, Meda's fee, their share and any money owed back to guests, per event.",
             "Hosts Meda has approved are paid their share at checkout, through Chapa. For other hosts, Meda holds the money.",
+            "When a host changes their account, Meda emails them and sends nothing to the new one for 72 hours. Until Meda approves the new account, what guests pay stays with Meda.",
             "If a refund is owed on a payment that already went to a host, Meda refunds the guest from its own balance.",
           ],
         },

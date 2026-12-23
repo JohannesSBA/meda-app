@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ConfirmPasswordForm } from "@/app/(app)/admin/_components/confirm-password-form";
 import { releasePayoutAction, stopPayoutAction } from "@/app/(app)/admin/payouts/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_PAYOUTS_COPY, parsePayoutReviewNotice } from "@/lib/admin-payouts-copy";
+import { PASSWORD_NEEDED } from "@/lib/admin-password-copy";
+import { hasRecentPassword, RECENT_PASSWORD_MINUTES } from "@/lib/auth/recent-password";
 import { getSignedInUser } from "@/lib/auth/server";
 import { formatEtb, formatShortDate } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
@@ -20,6 +23,8 @@ export async function PayoutsList({ searchParams }: { searchParams: Promise<Reco
   if (!user || !(await isAdmin(user.id))) notFound();
   const copy = ADMIN_PAYOUTS_COPY[locale];
   const notice = parsePayoutReviewNotice(params.notice);
+  const passwordNeeded = !(await hasRecentPassword(new Date()));
+  const passwordAsked = params.notice === PASSWORD_NEEDED;
   const payouts = await loadPayoutsForReview();
 
   return (
@@ -29,6 +34,8 @@ export async function PayoutsList({ searchParams }: { searchParams: Promise<Reco
           {copy.notices[notice]}
         </p>
       ) : null}
+
+      {payouts.length > 0 || passwordAsked ? <ConfirmPasswordForm needed={passwordNeeded} asked={passwordAsked} minutes={RECENT_PASSWORD_MINUTES} hasNotice={notice !== null} /> : null}
 
       {payouts.length === 0 ? (
         <p className="max-w-prose border-t border-rule pt-6 text-base text-muted">{copy.empty}</p>

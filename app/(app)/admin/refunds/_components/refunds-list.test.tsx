@@ -11,6 +11,9 @@ let close: () => Promise<void>;
 const signedInUser = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+const hasRecentPassword = vi.fn();
+vi.mock("@/lib/auth/recent-password", () => ({ hasRecentPassword, RECENT_PASSWORD_MINUTES: 15 }));
+vi.mock("@/app/(app)/admin/confirm-password-action", () => ({ confirmPasswordAction: vi.fn() }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("next/navigation", () => ({
   redirect: () => {
@@ -39,6 +42,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  hasRecentPassword.mockResolvedValue(true);
   document.body.innerHTML = "";
   await db.delete(payments);
   await db.delete(events);
@@ -160,5 +164,19 @@ describe("RefundsList", () => {
     await expect(show()).rejects.toThrow("NOT_FOUND");
     signedInUser.mockResolvedValue(null);
     await expect(show()).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("asks for the admin's password up front when it wasn't typed recently (MED-45)", async () => {
+    await seed();
+    await show();
+    expect(screen.queryByLabelText("Your password")).toBeNull();
+    document.body.innerHTML = "";
+    hasRecentPassword.mockResolvedValue(false);
+    await show();
+    expect(screen.getByLabelText("Your password")).toHaveAttribute("autocomplete", "current-password");
+    expect(screen.queryByRole("alert")).toBeNull();
+    document.body.innerHTML = "";
+    await show({ notice: "password" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Nothing was done yet.");
   });
 });

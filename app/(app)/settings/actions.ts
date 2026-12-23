@@ -4,12 +4,15 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteAccountData } from "@/lib/account/queries";
 import { reportRefundsOwed } from "@/lib/account/refunds";
+import { AUTH_COPY } from "@/lib/auth/copy";
 import { changeAccountPassword, confirmPassword, renameAccount, signOut } from "@/lib/auth/account-settings";
+import { tellAboutAccountChange } from "@/lib/auth/change-emails";
 import type { AuthCall } from "@/lib/auth/call";
 import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDeleteAccount, parseName } from "@/lib/auth/forms";
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import type { SessionUser } from "@/lib/auth/session";
+import { BANK_CHANGE_HOLD_HOURS } from "@/lib/payouts/release";
 import { addPayoutAccount } from "@/lib/payouts/service";
 import { acceptHostTerms } from "@/lib/hosts/service";
 import { getDb } from "@/lib/db/client";
@@ -70,6 +73,7 @@ export const changePasswordAction = withErrorReporting(
 
     const change = await changeAccountPassword(user, parsed.input);
     if (!change.ok) return { error: await explainFailure(change, "change_password", user.id) };
+    await tellAboutAccountChange(user, "password");
     return { notice: SETTINGS_COPY[locale].password.saved };
   },
 );
@@ -105,7 +109,7 @@ export const deleteAccountAction = withErrorReporting(
 /** What the bank account form shows after a submit. The form keeps what was typed; the account number is never sent back. */
 export type PayoutFormState = { notice: string } | { error: string } | null;
 
-/** Registers the host's bank account with Chapa for their share of paid events (issue #59). */
+/** Registers the host's bank account with Chapa for their share of paid events (issue #59), once they typed their password (MED-45). */
 export const addPayoutAccountAction = withErrorReporting(
   { operation: "settings.add_payout_account" },
   async (_previous: PayoutFormState, formData: FormData): Promise<PayoutFormState> => {
@@ -116,12 +120,18 @@ export const addPayoutAccountAction = withErrorReporting(
     const locale = await getLocale();
     // Only a partner's owner is paid (MED-18), so its staff have no payout account to set up.
     if ((await loadMembership(user.id))?.role === "staff") return { error: PARTNER_WORKSPACE_COPY[locale].team.errors["not-owner"] };
+    const password = typed(formData, "password");
+    if (!password) return { error: AUTH_COPY[locale].errors.passwordRequired };
+    const confirmed = await confirmPassword(user, password);
+    if (!confirmed.ok) return { error: await explainFailure(confirmed, "add_payout_account", user.id) };
+
     const copy = SETTINGS_COPY[locale].payouts;
     const raw = { bankCode: formData.get("bankCode"), accountName: formData.get("accountName"), accountNumber: formData.get("accountNumber") };
     const result = await addPayoutAccount({ host: { id: user.id, name: user.name }, raw, now: new Date() });
     if (result.ok) {
+      await tellAboutAccountChange(user, result.replaced ? "bank-replaced" : "bank-added");
       refresh();
-      return { notice: copy.saved };
+      return { notice: result.replaced ? copy.replaced(BANK_CHANGE_HOLD_HOURS) : copy.saved };
     }
     const error = result.reason === "invalid" ? result.fields.map((field) => copy.errors[field]).join(" ") : copy.errors[result.reason];
     return { error };

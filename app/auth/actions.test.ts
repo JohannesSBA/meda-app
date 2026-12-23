@@ -21,6 +21,8 @@ const isPersonKnown = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/people/queries", () => ({ isPersonKnown }));
 const isAttemptAllowed = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/attempts", () => ({ isAttemptAllowed }));
+const tellAboutAccountChange = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 
 vi.mock("@/lib/auth/server", () => ({
@@ -260,6 +262,7 @@ describe("resetPasswordAction", () => {
     await expect(resetPasswordAction(null, form(filled))).rejects.toMatchObject(redirectTo("/auth/sign-in?password=changed"));
     expect(api.resetPasswordEmailOTP).toHaveBeenCalledWith({ body: { email: "abebe@example.com", otp: "123456", password: "new-password" } });
     expect(pending.has("reset-password")).toBe(false);
+    expect(tellAboutAccountChange).toHaveBeenCalledWith({ email: "abebe@example.com" }, "password");
   });
 
   it("checks the new password first, and stops after too many tries", async () => {
