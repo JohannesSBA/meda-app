@@ -9,6 +9,7 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
 ## 1. Before you start
 
 - [ ] Every PR you want live is merged into `main`, and CI on `main` is green.
+- [ ] `release` is protected: GitHub → Settings → Rules lists a rule for it (pull requests only, green CI, no deletion).
 - [ ] Pick the production domain and point it at the app on AletCloud.
 - [ ] **Rotate the keys that were pasted into chat** (owner): the Resend API key and the old picture
       storage key. Use only new ones below, and delete the old ones where they were made.
@@ -90,7 +91,8 @@ itself, and the app doesn't start without `APP_URL`.
 
 Leave `EMAIL_PROVIDER`, `MAILPIT_URL`, `PICTURE_STORAGE` and `CHAPA_API_URL` unset.
 
-- [ ] All of the above set, then deploy. The "App started" email names the commit that is live.
+- [ ] Connect AletCloud to the `release` branch, never `main`.
+- [ ] All of the above set, then cut the first release ([Releasing](releasing.md)). The "App started" email names the commit that is live.
 
 ## 8. Scheduled job (owner, once #64 is merged)
 
@@ -122,5 +124,4 @@ Use two accounts (two browsers) and Chapa's test key first.
 ## If something goes wrong
 
 - Error alerts go to `ERROR_ALERT_EMAIL_TO` with an incident id; the app's log has the same entry.
-- Roll back by deploying the previous image again. Migrations are additive, so the previous version
-  keeps working against the migrated database.
+- Go back to the version before with [Undo a release](releasing.md#undo-a-release).
