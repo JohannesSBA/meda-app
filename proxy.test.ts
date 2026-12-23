@@ -53,6 +53,13 @@ describe("proxy return path", () => {
     expect(response.headers.getSetCookie()).toEqual(["meda.session_token=; Max-Age=0"]);
   });
 
+  it("leaves the cookie alone when a link loaded in the background still had an ended session", async () => {
+    getSession.mockResolvedValue({ response: null, headers: new Headers({ "set-cookie": "meda.session_token=; Max-Age=0" }) });
+    const response = await proxy(new NextRequest(`${origin}/events/new`, { headers: { "sec-fetch-dest": "empty" } }));
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe("/auth/sign-in");
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
   it("lets signed-in visitors through, with their renewed cookie", async () => {
     getSession.mockResolvedValue({ response: { user: {} }, headers: new Headers({ "set-cookie": "meda.session_token=abc; Max-Age=604800" }) });
     const incoming = request("/my-events", "meda.session_token=abc");
