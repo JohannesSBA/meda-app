@@ -10,7 +10,9 @@ import { isExpectedAuthError, messageForAuthError, PASSWORD_MIN_LENGTH, parseCod
 import { countSignedOutTry, rememberBrowser } from "@/lib/auth/known-browser";
 import { findPasswordOwner, passwordProblem } from "@/lib/auth/password-rules";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
-import { FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
+import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, getSignedInUser, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SECOND_STEP_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
+import { passSecondStep } from "@/lib/auth/second-step";
+import { readSecondStepCode } from "@/lib/auth/second-step-codes";
 import type { CodePurpose } from "@/lib/auth/codes";
 import { getDb } from "@/lib/db/client";
 import { finishSignIn } from "@/lib/devices/service";
@@ -58,6 +60,8 @@ export const signInAction = withErrorReporting(
     const signedIn = await callAuth(getAuth().api.signInEmail({ body: parsed.input, headers: await headers() }));
     if (signedIn.ok) {
       await limit.giveBack();
+      // Not signed in yet: the code comes first, and the page to return to waits with it.
+      if ("twoFactorRedirect" in signedIn.data) redirect(SECOND_STEP_PATH);
       await rememberBrowser(email);
       redirect(await finishSignIn(signedIn.data.token));
     }
@@ -69,6 +73,21 @@ export const signInAction = withErrorReporting(
     if (!sent.ok) return { error: await explain("sign_in", sent, locale), values };
     await rememberPendingEmail("verify-email", email);
     redirect(VERIFY_EMAIL_PATH);
+  },
+);
+
+/** The code after a right password, from the person's app or one of their backup codes (MED-44). */
+export const secondStepAction = withErrorReporting(
+  { operation: "auth.second_step" },
+  async (_previous: AuthFormState, formData: FormData): Promise<AuthFormState> => {
+    const locale = await getLocale();
+    if (await getSignedInUser()) redirect(AFTER_SIGN_IN_PATH);
+    const code = readSecondStepCode(formData.get("code"));
+    if (!code) return { error: AUTH_COPY[locale].errors.secondStepInvalid, values: {} };
+    const passed = await passSecondStep(code);
+    if (!passed.ok) return { error: await explain("second_step", passed, locale), values: {} };
+    await rememberBrowser(passed.data.user.email);
+    redirect(await finishSignIn(passed.data.token));
   },
 );
 

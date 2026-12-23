@@ -5,14 +5,17 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { twoFactor } from "better-auth/plugins/two-factor";
+import { eq } from "drizzle-orm";
 import { isBanned } from "@/lib/admin/queries";
 import { CODE_PURPOSES, type CodePurpose } from "@/lib/auth/codes";
 import type { AuthConfig } from "@/lib/auth/config";
 import { CODE_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/forms";
+import { makeBackupCodes } from "@/lib/auth/second-step-codes";
 import { viewAs } from "@/lib/auth/view-as-plugin";
 import type { Database } from "@/lib/db/client";
 import { deviceFrom } from "@/lib/devices/names";
-import { accounts, sessions, users, verifications } from "@/lib/db/schema";
+import { accounts, sessions, twoFactors, users, verifications } from "@/lib/db/schema";
 
 const DAY_SECONDS = 24 * 60 * 60;
 const SESSION_SECONDS = 7 * DAY_SECONDS;
@@ -20,6 +23,13 @@ export const CODE_MINUTES = 5;
 const WRONG_CODES_ALLOWED = 3;
 
 export const COOKIE_PREFIX = "meda";
+
+/**
+ * The only calls that may start a session for someone who turned the second step on (MED-44). The
+ * plugin ends the password's own session at once and waits for the code; the rest follow a session
+ * that already passed it. An emailed code must never be a way around the second step.
+ */
+const PASSES_SECOND_STEP = new Set(["/sign-in/email", "/two-factor/verify-totp", "/two-factor/verify-backup-code", "/two-factor/disable", "/change-password"]);
 
 export type AuthDeps = {
   db: Database;
@@ -40,7 +50,7 @@ export function createAuth({ db, config, sendCode, runAfterResponse }: AuthDeps)
     appName: "Meda",
     baseURL: config.appUrl,
     secret: config.secret,
-    database: drizzleAdapter(db, { provider: "pg", transaction: true, schema: { user: users, session: sessions, account: accounts, verification: verifications } }),
+    database: drizzleAdapter(db, { provider: "pg", transaction: true, schema: { user: users, session: sessions, account: accounts, verification: verifications, twoFactor: twoFactors } }),
     telemetry: { enabled: false },
     emailAndPassword: {
       enabled: true,
@@ -75,8 +85,12 @@ export function createAuth({ db, config, sendCode, runAfterResponse }: AuthDeps)
             // A password change starts a new session inside its own transaction, where waiting for a
             // second connection could block. That person is signed in, so they aren't banned.
             if (context?.path !== "/change-password" && (await isBanned(db, session.userId))) throw new APIError("FORBIDDEN", { code: "BANNED_USER", message: "This account is banned" });
+            if (!session.impersonatedBy && !PASSES_SECOND_STEP.has(context?.path ?? "")) {
+              const [person] = await db.select({ secondStep: users.twoFactorEnabled }).from(users).where(eq(users.id, session.userId));
+              if (person?.secondStep) throw new APIError("FORBIDDEN", { code: "SECOND_STEP_NEEDED", message: "This account needs its second step" });
+            }
             // Only a rough name for the device is kept (MED-43), not where someone signed in from.
-            return { data: { ...session, device: deviceFrom(session.userAgent), ipAddress: undefined, userAgent: undefined } };
+            return { data: { ...session, device: deviceFrom(session.userAgent) ?? session.device, ipAddress: undefined, userAgent: undefined } };
           },
         },
         update: {
@@ -98,6 +112,7 @@ export function createAuth({ db, config, sendCode, runAfterResponse }: AuthDeps)
           await sendCode({ email, code: otp, purpose });
         },
       }),
+      twoFactor({ issuer: "Meda", backupCodeOptions: { customBackupCodesGenerate: makeBackupCodes } }),
       viewAs(),
       // Last: writes the cookies the calls above set, in Server Actions.
       nextCookies(),

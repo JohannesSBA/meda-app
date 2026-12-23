@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const isAdmin = vi.hoisted(() => vi.fn(async () => false));
-vi.mock("@/lib/admin/access", () => ({ isAdmin }));
+vi.mock("@/lib/admin/access", () => ({ isAdminAccount: isAdmin }));
 
 const loadMembership = vi.hoisted(() => vi.fn(async (): Promise<object | null> => null));
 vi.mock("@/lib/organizations/workspace", () => ({ loadMembership }));

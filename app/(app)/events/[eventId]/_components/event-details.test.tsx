@@ -349,7 +349,7 @@ describe("EventDetails", () => {
   it("hides a private event from everyone but guests who booked and admins, in its metadata too (MED-19)", async () => {
     const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
     const [{ id }] = await db.insert(events).values({ ...game, organizationId, visibility: "private" }).returning({ id: events.id });
-    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
+    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin", twoFactorEnabled: true });
     await db.insert(bookings).values({ eventId: id, userId: "guest", spots: 1, status: "confirmed" });
     const metadata = () => generateMetadata({ params: Promise.resolve({ eventId: id }), searchParams: Promise.resolve({}) });
 

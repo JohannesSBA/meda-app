@@ -148,6 +148,12 @@ const EXPECTED_ERRORS: ReadonlyMap<string, AuthErrorWord> = new Map([
   ["INVALID_OTP", "codeWrong"],
   ["OTP_EXPIRED", "codeWrong"],
   ["TOO_MANY_ATTEMPTS", "codeWrong"],
+  ["INVALID_CODE", "secondStepWrong"],
+  ["INVALID_BACKUP_CODE", "secondStepWrong"],
+  ["INVALID_TWO_FACTOR_COOKIE", "secondStepOver"],
+  ["TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE", "secondStepOver"],
+  ["SECOND_STEP_NEEDED", "secondStepOver"],
+  ["ACCOUNT_TEMPORARILY_LOCKED", "secondStepLocked"],
 ]);
 
 /** Words a person can act on for a refused sign-in or account call. */

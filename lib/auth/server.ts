@@ -18,6 +18,10 @@ export const SIGN_UP_PATH = "/auth/sign-up";
 export const VERIFY_EMAIL_PATH = "/auth/verify-email";
 export const FORGOT_PASSWORD_PATH = "/auth/forgot-password";
 export const RESET_PASSWORD_PATH = "/auth/reset-password";
+/** The code after the password, for people who turned the second step on (MED-44). */
+export const SECOND_STEP_PATH = "/auth/second-step";
+/** Where a signed-in person turns the second step on, or changes it. */
+export const SECOND_STEP_SETUP_PATH = "/auth/second-step/set-up";
 /** Sign-in with a "password changed" note. */
 export const PASSWORD_CHANGED_PATH = "/auth/sign-in?password=changed";
 

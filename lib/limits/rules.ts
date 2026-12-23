@@ -41,6 +41,13 @@ export const LIMITS = {
   sendCodeKnownBrowser: { minutes: 15, browser: 5 },
   /** Typing the current password while signed in. */
   confirmPassword: { minutes: 15, email: 10, address: 100 },
+  /**
+   * The code after the password (MED-44). Better Auth also ends a sign-in after five wrong codes,
+   * and checks none for an account for 15 minutes after ten in a row.
+   */
+  secondStep: { minutes: 15, address: 100 },
+  /** The first code from a new app, while signed in. */
+  setUpSecondStep: { minutes: 15, account: 10 },
 
   /** Booking spots, free or paid (MED-40, like the rest below). */
   book: { minutes: HOUR, account: 20 },

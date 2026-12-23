@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const isAdmin = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/admin/access", () => ({ isAdmin }));
+vi.mock("@/lib/admin/access", () => ({ isAdmin, isAdminAccount: isAdmin }));
 const hasRecentPassword = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/recent-password", () => ({ hasRecentPassword }));
 const signedInUser = vi.fn();

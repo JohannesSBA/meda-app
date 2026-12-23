@@ -281,6 +281,13 @@
       "when": 1797988499180,
       "tag": "0039_signed_in_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797989119736,
+      "tag": "0040_second_step",
+      "breakpoints": true
     }
   ]
 }

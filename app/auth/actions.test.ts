@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   signOut: vi.fn(),
   sendVerificationOTP: vi.fn(),
   verifyEmailOTP: vi.fn(),
+  verifyTOTP: vi.fn(),
+  verifyBackupCode: vi.fn(),
   resetPasswordEmailOTP: vi.fn(),
   checkVerificationOTP: vi.fn(),
 }));
@@ -33,7 +35,11 @@ const tellAboutAccountChange = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 
+const getSignedInUser = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/server", () => ({
+  AFTER_SIGN_IN_PATH: "/dashboard",
+  SECOND_STEP_PATH: "/auth/second-step",
+  getSignedInUser,
   SIGN_UP_PATH: "/auth/sign-up",
   VERIFY_EMAIL_PATH: "/auth/verify-email",
   FORGOT_PASSWORD_PATH: "/auth/forgot-password",
@@ -66,6 +72,7 @@ const {
   requestPasswordResetAction,
   resendVerificationCodeAction,
   resetPasswordAction,
+  secondStepAction,
   signInAction,
   signOutAction,
   signUpAction,
@@ -104,6 +111,37 @@ beforeEach(() => {
 
 const input = { email: "a@b.et", password: "secret" };
 
+describe("secondStepAction (MED-44)", () => {
+  it("signs in with the app's code or a backup code", async () => {
+    const passed = { token: "token-2", user: { email: "a@b.et" } };
+    api.verifyTOTP.mockResolvedValue(passed);
+    api.verifyBackupCode.mockResolvedValue(passed);
+    await expect(secondStepAction(null, form({ code: "123 456" }))).rejects.toMatchObject(redirectTo("/dashboard"));
+    expect(api.verifyTOTP).toHaveBeenCalledWith({ body: { code: "123456" }, headers: requestHeaders });
+    await expect(secondStepAction(null, form({ code: "K7M2P-X9QRT" }))).rejects.toMatchObject(redirectTo("/dashboard"));
+    expect(api.verifyBackupCode).toHaveBeenCalledWith({ body: { code: "k7m2p-x9qrt" }, headers: requestHeaders });
+    expect(rememberBrowser).toHaveBeenCalledWith("a@b.et");
+    expect(finishSignIn).toHaveBeenCalledWith("token-2");
+  });
+
+  it("explains a wrong code, and checks none that can't be one or once there were too many", async () => {
+    api.verifyTOTP.mockRejectedValue(refuse("INVALID_CODE", "UNAUTHORIZED"));
+    expect((await secondStepAction(null, form({ code: "123456" })))?.error).toBe(errors.secondStepWrong);
+    api.verifyTOTP.mockClear();
+    expect((await secondStepAction(null, form({ code: "12" })))?.error).toBe(errors.secondStepInvalid);
+    checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
+    expect((await secondStepAction(null, form({ code: "123456" })))?.error).toBe(TOO_MANY);
+    expect(api.verifyTOTP).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("has nothing to check for someone already signed in", async () => {
+    getSignedInUser.mockResolvedValueOnce({ id: "u1" });
+    await expect(secondStepAction(null, form({ code: "123456" }))).rejects.toMatchObject(redirectTo("/dashboard"));
+    expect(api.verifyTOTP).not.toHaveBeenCalled();
+  });
+});
+
 describe("signInAction", () => {
   it("signs in and goes to the dashboard", async () => {
     await expect(signInAction(null, form({ ...input, email: "A@B.et" }))).rejects.toMatchObject(redirectTo("/dashboard"));
@@ -119,6 +157,14 @@ describe("signInAction", () => {
     await signInAction(null, form(input));
     expect(rememberBrowser).toHaveBeenCalledOnce();
     expect(giveBack).toHaveBeenCalledOnce();
+  });
+
+  it("asks for the second step after a right password, and signs nobody in before it (MED-44)", async () => {
+    api.signInEmail.mockResolvedValue({ twoFactorRedirect: true });
+    await expect(signInAction(null, form(input))).rejects.toMatchObject(redirectTo("/auth/second-step"));
+    expect(giveBack).toHaveBeenCalledOnce();
+    expect(rememberBrowser).not.toHaveBeenCalled();
+    expect(finishSignIn).not.toHaveBeenCalled();
   });
 
   it("goes back to the page the person was trying to open", async () => {

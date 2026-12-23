@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
+import { totpCode } from "@/lib/auth/test-totp";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { countSessions, signInAs } from "./session";
 
@@ -210,4 +211,52 @@ test("an admin views Meda as someone and gets their own account back, and a ban 
   await signIn(theirPage, person.email);
   await expect(alert(theirPage)).toContainText("This account has been banned from Meda.");
   await theirs.close();
+});
+
+test("an admin with only a password reaches no admin screen until the second step is on, and a backup code works once (MED-44)", async ({ browser, page }) => {
+  const admin = await addAccount();
+  const { users } = database.schema;
+  await database.db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+  await page.goto("/admin/people");
+  await signIn(page, admin.email);
+  await expect(page).toHaveURL(/\/auth\/second-step\/set-up$/);
+
+  await page.getByLabel("Your password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Start" }).click();
+  const key = await page.getByLabel("Or type this key into the app").inputValue();
+  await page.getByLabel("6-digit code the app shows").fill(totpCode(key));
+  await page.getByRole("button", { name: "Turn on" }).click();
+  const backupCode = await page.getByRole("listitem").filter({ hasText: /^[a-z2-9]{5}-[a-z2-9]{5}$/ }).first().innerText();
+  await page.getByRole("link", { name: "I've saved them" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  /** A fresh browser with the right password, waiting for the code. */
+  async function atSecondStep() {
+    const fresh = await (await browser.newContext()).newPage();
+    await fresh.goto("/admin");
+    await signIn(fresh, admin.email);
+    await expect(fresh).toHaveURL(/\/auth\/second-step$/);
+    return fresh;
+  }
+  const typeCode = async (on: Page, code: string) => {
+    await on.getByLabel("Code").fill(code);
+    await on.getByRole("button", { name: "Sign in" }).click();
+  };
+
+  const phone = await atSecondStep();
+  await phone.goto("/admin");
+  await expect(phone).toHaveURL(/\/auth\/sign-in/);
+  await phone.goto("/auth/second-step");
+  await typeCode(phone, "zzzzz-zzzzz");
+  await expect(alert(phone)).toBeVisible();
+  await typeCode(phone, backupCode);
+  await expect(phone).toHaveURL(/\/admin$/);
+
+  const laptop = await atSecondStep();
+  await typeCode(laptop, backupCode);
+  await expect(alert(laptop)).toBeVisible();
+  await typeCode(laptop, totpCode(key));
+  await expect(laptop).toHaveURL(/\/admin$/);
+  await phone.context().close();
+  await laptop.context().close();
 });

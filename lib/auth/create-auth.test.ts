@@ -5,7 +5,8 @@ import { deleteAccountData } from "@/lib/account/queries";
 import { callAuth } from "@/lib/auth/call";
 import { codeIdentifier, type CodePurpose } from "@/lib/auth/codes";
 import { createAuth } from "@/lib/auth/create-auth";
-import { accounts, accountBans, sessions, users, verifications } from "@/lib/db/schema";
+import { accounts, accountBans, sessions, twoFactors, users, verifications } from "@/lib/db/schema";
+import { totpCode } from "@/lib/auth/test-totp";
 import { createTestDb } from "@/lib/db/test-db";
 
 vi.mock("server-only", () => ({}));
@@ -278,6 +279,105 @@ describe("viewing as someone", () => {
     await callAuth(auth.api.getSession({ headers: new Headers({ cookie: token }) }));
     const [session] = await test.db.select().from(sessions).where(eq(sessions.impersonatedBy, admin.id));
     expect(session.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 60 * 60 * 1000);
+  });
+});
+
+describe("the second step (MED-44)", () => {
+  const signInFrom = (headers?: Headers) => auth.api.signInEmail({ body: { email: person.email, password: person.password }, headers, returnHeaders: true });
+
+  /** Joins and turns the second step on. */
+  async function joinWithSecondStep() {
+    const joined = await join();
+    const started = await auth.api.enableTwoFactor({ body: { password: person.password, method: "totp" }, headers: joined.browser });
+    if (started.method !== "totp") throw new Error("Expected an app's secret");
+    const key = new URL(started.totpURI).searchParams.get("secret") ?? "";
+    const { headers, response } = await auth.api.verifyTOTP({ body: { code: totpCode(key) }, headers: joined.browser, returnHeaders: true });
+    return { ...joined, key, backupCodes: started.backupCodes, token: response.token, browser: cookieFrom(headers, joined.browser.get("cookie") ?? "") };
+  }
+  /** The browser after a right password: it holds only the cookie that waits for the code. */
+  async function afterPassword(): Promise<Headers> {
+    return cookieFrom((await signInFrom()).headers);
+  }
+  const wrong = (key: string) => (totpCode(key) === "000000" ? "111111" : "000000");
+  const type = (browser: Headers, code: string) => callAuth(auth.api.verifyTOTP({ body: { code }, headers: browser, returnHeaders: true }));
+
+  it("isn't on until a code from the app is right", async () => {
+    const { browser } = await join();
+    await auth.api.enableTwoFactor({ body: { password: person.password, method: "totp" }, headers: browser });
+    expect(await callAuth(auth.api.verifyTOTP({ body: { code: "12345" }, headers: browser }))).toMatchObject({ ok: false, code: "INVALID_CODE" });
+    expect(cookieFrom((await signInFrom()).headers).get("cookie")).toContain("session_token");
+  });
+
+  it("leaves a right password with no session, then a right code signs in", async () => {
+    const { key } = await joinWithSecondStep();
+    await test.db.delete(sessions);
+    const answer = await signInFrom();
+    expect(answer.response).toMatchObject({ twoFactorRedirect: true });
+    expect(JSON.stringify(answer.response)).not.toContain("token");
+    expect(await test.db.select().from(sessions)).toEqual([]);
+    const waiting = cookieFrom(answer.headers);
+    expect(await whoIs(waiting)).toBeNull();
+
+    expect(await type(waiting, wrong(key))).toMatchObject({ ok: false, code: "INVALID_CODE" });
+    const passed = await type(waiting, totpCode(key));
+    if (!passed.ok) throw new Error("Expected the right code to work");
+    expect(await whoIs(cookieFrom(passed.data.headers))).toBe(person.email);
+    // The waiting cookie is used up.
+    expect(await type(waiting, totpCode(key))).toMatchObject({ ok: false, code: "INVALID_TWO_FACTOR_COOKIE" });
+  });
+
+  it("ends a sign-in after five wrong codes, and checks none for the account after ten", async () => {
+    const { key } = await joinWithSecondStep();
+    const first = await afterPassword();
+    for (let tries = 0; tries < 5; tries += 1) expect(await type(first, wrong(key))).toMatchObject({ code: "INVALID_CODE" });
+    expect(await type(first, totpCode(key))).toMatchObject({ ok: false, code: "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE" });
+    const second = await afterPassword();
+    for (let tries = 0; tries < 5; tries += 1) await type(second, wrong(key));
+    expect(await type(await afterPassword(), totpCode(key))).toMatchObject({ ok: false, code: "ACCOUNT_TEMPORARILY_LOCKED" });
+  });
+
+  it("takes each backup code exactly once, even twice at the same moment", async () => {
+    const { backupCodes } = await joinWithSecondStep();
+    expect(backupCodes).toHaveLength(10);
+    const use = async (code: string) => callAuth(auth.api.verifyBackupCode({ body: { code }, headers: await afterPassword() }));
+    expect(await use(backupCodes[0])).toMatchObject({ ok: true });
+    expect(await use(backupCodes[0])).toMatchObject({ ok: false, code: "INVALID_BACKUP_CODE" });
+    const both = await Promise.all([use(backupCodes[1]), use(backupCodes[1])]);
+    expect(both.filter(({ ok }) => ok)).toHaveLength(1);
+  });
+
+  it("stores neither the secret nor the backup codes readable", async () => {
+    const { key, backupCodes } = await joinWithSecondStep();
+    const [stored] = await test.db.select().from(twoFactors);
+    for (const secret of [key, ...backupCodes]) expect(JSON.stringify(stored)).not.toContain(secret);
+  });
+
+  it("can't be walked around with an emailed code, and survives a password reset", async () => {
+    await joinWithSecondStep();
+    const code = await sendCode("email-verification");
+    expect(await callAuth(auth.api.verifyEmailOTP({ body: { email: person.email, otp: code } }))).toMatchObject({ ok: false, code: "SECOND_STEP_NEEDED" });
+    const reset = await sendCode("forget-password");
+    await auth.api.resetPasswordEmailOTP({ body: { email: person.email, otp: reset, password: "new-password" } });
+    expect(await test.db.select().from(sessions)).toEqual([]);
+    expect(await auth.api.signInEmail({ body: { email: person.email, password: "new-password" } })).toMatchObject({ twoFactorRedirect: true });
+  });
+
+  it("stays on when the password changes, and turning it off needs the password", async () => {
+    const { browser } = await joinWithSecondStep();
+    const changed = await auth.api.changePassword({ body: { currentPassword: person.password, newPassword: "new-password", revokeOtherSessions: true }, headers: browser, returnHeaders: true });
+    const now = cookieFrom(changed.headers, browser.get("cookie") ?? "");
+    expect(await whoIs(now)).toBe(person.email);
+    expect(await callAuth(auth.api.disableTwoFactor({ body: { password: "wrong" }, headers: now }))).toMatchObject({ ok: false, code: "INVALID_PASSWORD" });
+    expect(await auth.api.signInEmail({ body: { email: person.email, password: "new-password" } })).toMatchObject({ twoFactorRedirect: true });
+    expect(await callAuth(auth.api.disableTwoFactor({ body: { password: "new-password" }, headers: now }))).toMatchObject({ ok: true });
+    expect(await signIn("new-password")).toMatchObject({ ok: true, data: { user: { email: person.email } } });
+  });
+
+  it("doesn't stop an admin from viewing someone who has it", async () => {
+    const guest = await joinWithSecondStep();
+    const admin = await join({ name: "Hana", email: "hana@example.com", password: "hana-password" });
+    const { headers } = await auth.api.startViewingAs({ body: { userId: guest.id }, headers: admin.browser, returnHeaders: true });
+    expect(await whoIs(cookieFrom(headers, admin.browser.get("cookie") ?? ""))).toBe(person.email);
   });
 });
 

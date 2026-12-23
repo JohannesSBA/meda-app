@@ -24,10 +24,13 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
       It applies whatever in `drizzle/` hasn't run yet and is safe to run again.
 - [ ] After signing up on the production app and entering the emailed code, make yourself an admin:
       `DATABASE_URL='<connection string>' npm run admin -- grant <your email>`.
+      Open `/admin` straight away and set up the second step, then keep the backup codes somewhere safe.
+      Until you do, your password alone could set it up for someone else.
 
 ## 3. Sign-in (owner)
 
-- [ ] Generate a **new** `BETTER_AUTH_SECRET` for production: `openssl rand -base64 32`. Changing it later signs everyone out.
+- [ ] Generate a **new** `BETTER_AUTH_SECRET` for production: `openssl rand -base64 32`. Changing it later signs everyone out and
+      breaks every second step: each needs `npm run admin -- reset-second-step <email>`.
 - [ ] Sign-in limits count tries per network address, read from the last entry of `X-Forwarded-For`. Check on AletCloud that
       this entry is the visitor's address: if it's the platform's own, everyone shares one limit.
 
