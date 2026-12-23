@@ -16,6 +16,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { DeleteAccountForm } from "@/app/(app)/settings/_components/delete-account-form";
 import { NameForm } from "@/app/(app)/settings/_components/name-form";
 import { PasswordForm } from "@/app/(app)/settings/_components/password-form";
+import { findPasswordOwner } from "@/lib/auth/password-rules";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { getLocale } from "@/lib/i18n/server";
@@ -107,6 +108,7 @@ export async function SettingsSections({ first, isPaid = true, deleteNote }: { f
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
   const paid = isPaid ? await Promise.all([loadPayoutSettings(user.id), loadHostTermsAcceptedAt(user.id)]) : null;
+  const passwordOwner = await findPasswordOwner(user.email);
   const copy = SETTINGS_COPY[locale];
 
   return (
@@ -120,7 +122,7 @@ export async function SettingsSections({ first, isPaid = true, deleteNote }: { f
         <p className="text-base text-muted">{copy.email.body}</p>
       </Section>
       <Section id="settings-password-title" title={copy.password.title}>
-        <PasswordForm action={changePasswordAction} />
+        <PasswordForm action={changePasswordAction} minLength={passwordOwner?.minLength} />
       </Section>
       <Section id="settings-language-title" title={copy.language.title}>
         <LanguageChoice locale={locale} label={copy.language.label} />

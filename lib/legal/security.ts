@@ -15,6 +15,7 @@ export const SECURITY: LegalDocument = {
           kind: "list",
           items: [
             "Passwords are stored only in a scrambled form that can't be turned back into the password.",
+            "Meda refuses passwords that are easy to guess: common ones, and your own name or email. Admins and partner accounts need at least 12 characters. The check runs on Meda's own server.",
             "New accounts confirm their email with a code before they work. Password resets also need a code sent to your email.",
             "Too many wrong passwords or codes, and Meda makes you wait before trying again. A code works for 5 minutes and stops after three wrong tries.",
             "Someone guessing your password can't keep you out: a browser you signed in from before gets its own tries.",

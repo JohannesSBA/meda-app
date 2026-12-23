@@ -19,6 +19,7 @@ import { acceptHostTerms } from "@/lib/hosts/service";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { rememberBrowser } from "@/lib/auth/known-browser";
+import { findPasswordOwner, passwordProblem } from "@/lib/auth/password-rules";
 import { loadMembership } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
@@ -75,6 +76,10 @@ export const changePasswordAction = withErrorReporting(
     if (blocked) return { error: blocked };
     const parsed = parseChangePassword(formData, locale);
     if (!parsed.ok) return { error: parsed.error };
+
+    const owner = await findPasswordOwner(user.email);
+    const problem = owner && passwordProblem(parsed.input.newPassword, owner, locale);
+    if (problem) return { error: problem };
 
     const change = await changeAccountPassword(user, parsed.input);
     if (!change.ok) return { error: await explainFailure(change, "change_password", user.id) };
