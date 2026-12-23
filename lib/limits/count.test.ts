@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { limitCounts } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { countTry } from "@/lib/limits/count";
-import type { LimitName } from "@/lib/limits/rules";
+import { accountEvent, type LimitName } from "@/lib/limits/rules";
 
 const NOW = new Date("2027-01-15T09:00:00Z");
 const minutesLater = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
@@ -13,7 +13,7 @@ beforeAll(async () => void (test = await createTestDb()));
 afterAll(() => test.close());
 beforeEach(() => test.db.delete(limitCounts));
 
-type Change = { limit?: LimitName; email?: string; address?: string; now?: Date };
+type Change = { limit?: Extract<LimitName, "signIn" | "useCode">; email?: string; address?: string; now?: Date };
 
 function answer({ limit = "signIn", email = "abebe@example.com", address = "196.188.1.1", now = NOW }: Change = {}) {
   return countTry(test.db, { limit, who: { email, address }, secret: "secret", now });
@@ -83,5 +83,20 @@ describe("countTry", () => {
     const rows = await test.db.select().from(limitCounts);
     expect(rows).toHaveLength(2);
     expect(JSON.stringify(rows)).not.toMatch(/example|196\.188/);
+  });
+
+  it("gives people in a partner their own number, and counts each event on its own", async () => {
+    const send = async (event: string, isPartner: boolean) => (await countTry(test.db, { limit: "messageGuests", who: { accountEvent: accountEvent("host", event) }, isPartner, secret: "secret", now: NOW })).ok;
+    const sent = async (event: string, isPartner: boolean) => {
+      let count = 0;
+      for (let index = 0; index < 12; index += 1) if (await send(event, isPartner)) count += 1;
+      return count;
+    };
+    expect([await sent("one", false), await sent("two", true)]).toEqual([5, 10]);
+  });
+
+  it("limits an invited address for partners too", async () => {
+    const invite = async (account: string) => (await countTry(test.db, { limit: "inviteStaff", who: { account, email: "sara@example.com" }, isPartner: true, secret: "secret", now: NOW })).ok;
+    expect([await invite("a"), await invite("b"), await invite("c"), await invite("d")]).toEqual([true, true, true, false]);
   });
 });

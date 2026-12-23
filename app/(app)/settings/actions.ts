@@ -12,6 +12,7 @@ import { isExpectedAuthError, messageForAuthError, parseChangePassword, parseDel
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import type { SessionUser } from "@/lib/auth/session";
+import { tooManyTriesMessage } from "@/lib/limits/answer";
 import { BANK_CHANGE_HOLD_HOURS } from "@/lib/payouts/release";
 import { addPayoutAccount } from "@/lib/payouts/service";
 import { acceptHostTerms } from "@/lib/hosts/service";
@@ -136,6 +137,7 @@ export const addPayoutAccountAction = withErrorReporting(
       refresh();
       return { notice: result.replaced ? copy.replaced(BANK_CHANGE_HOLD_HOURS) : copy.saved };
     }
+    if (result.reason === "too-many-tries") return { error: tooManyTriesMessage(result.waitMinutes, locale) };
     const error = result.reason === "invalid" ? result.fields.map((field) => copy.errors[field]).join(" ") : copy.errors[result.reason];
     return { error };
   },

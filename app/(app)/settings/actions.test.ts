@@ -146,6 +146,12 @@ describe("deleteAccountAction", () => {
 });
 
 describe("addPayoutAccountAction", () => {
+  it("says how long to wait after too many bank account changes", async () => {
+    addPayoutAccount.mockResolvedValue({ ok: false, reason: "too-many-tries", waitMinutes: 1440 });
+    expect(await addPayoutAccountAction(null, form({ password: "secret", bankCode: "946", accountName: "Abebe", accountNumber: "1000" }))).toEqual({ error: "Too many tries. Wait 24 hours, then try again." });
+    expect(tellAboutAccountChange).not.toHaveBeenCalled();
+  });
+
   const details = { bankCode: "128", accountName: "Abebe Bikila", accountNumber: "1000123456789" };
   const typed = { ...details, password: "secret" };
 

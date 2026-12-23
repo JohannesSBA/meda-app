@@ -9,6 +9,12 @@ describe("the answer to too many tries", () => {
     expect(tooManyTriesMessage(12, "am")).toContain("12 ደቂቃ");
   });
 
+  it("says a long wait in hours, never shorter than it is", () => {
+    expect(tooManyTriesMessage(60)).toContain("60 minutes");
+    expect(tooManyTriesMessage(61)).toBe("Too many tries. Wait 2 hours, then try again.");
+    expect(tooManyTriesMessage(1440, "am")).toContain("24 ሰዓት");
+  });
+
   it("is a 429 that says when to come back, from a route", async () => {
     const response = tooManyTriesResponse(2);
     expect(response.status).toBe(429);

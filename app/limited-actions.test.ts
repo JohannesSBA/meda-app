@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readActions } from "@/lib/test-actions";
 
 /** Calls that count a try themselves (lib/limits/service.ts, or a helper that asks it first). */
-const LIMITED = /\b(checkLimit|sendCode|confirmPassword|confirmRecentPassword|changeAccountPassword)\(/;
+const LIMITED = /\b(checkLimit|refusedByLimit|goToCheckout|sendCode|confirmPassword|confirmRecentPassword|changeAccountPassword)\(/;
 
 /** Why each of these has no limit. "MED-n" is the Linear issue that gives it one. */
 const UNLIMITED: [reason: string, names: string[]][] = [
@@ -14,7 +14,6 @@ const UNLIMITED: [reason: string, names: string[]][] = [
   ["works once for each member, guest, invite, picture or event they already run", ["removeMemberAction", "promoteMemberAction", "leaveGroupAction", "deleteGroupAction", "resetInviteAction", "editGroupAction", "removePictureAction", "makeCoverAction", "cancelEventAction", "editEventAction", "withdrawInviteAction", "removeStaffAction", "editGuestAction", "eraseGuestAction", "changeSpotsAction", "markPaidAction", "undoPaidAction", "app/(app)/events/[eventId]/actions.ts cancelBookingAction", "app/(partner)/partner/events/[eventId]/actions.ts cancelBookingAction"]],
   ["needs a one-time code made for that person's email", ["acceptPartnerInviteAction"]],
   ["one report per person and event", ["reportEventAction"]],
-  ["MED-40, limits per person", ["bookSpotsAction", "payBookingAction", "createEventAction", "addPartnerEventAction", "createGroupAction", "joinGroupAction", "messageGuestsAction", "inviteStaffAction", "uploadProfilePictureAction", "uploadPictureAction", "checkInAction", "addBookingAction"]],
   ["MED-41, limits on public pages", ["app/api/events/", "app/api/people/", "app/api/pictures/", "app/api/profile-pictures/", "app/api/payments/chapa/callback/", "app/api/feature-flags/"]],
 ];
 

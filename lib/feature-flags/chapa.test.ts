@@ -5,6 +5,7 @@ import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
 import { bookings, events, featureFlags, organizations, payments } from "@/lib/db/schema";
 import { reserveSpots } from "@/lib/bookings/reserve";
+import { countHold } from "@/lib/limits/test-limits";
 import { startCheckout } from "@/lib/payments/checkout";
 import type { PaymentGateway } from "@/lib/payments/chapa";
 import { checkHostCanSell } from "@/lib/hosts/check";
@@ -27,7 +28,7 @@ beforeEach(async () => {
 it("refuses direct new-payment and payout setup operations before gateway creation or database effects", async () => {
   const { db } = database;
   const [event] = await db.insert(events).values({ title: "Paid event", kind: "running", venue: "Park", area: "Bole", latitude: 9, longitude: 38, startsAt: new Date("2099-01-02T00:00:00Z"), durationMinutes: 60, priceSantim: 10000, capacity: 10, organizerId: "host" }).returning();
-  expect(await reserveSpots(db, { eventId: event.id, user, spots: 1, now })).toEqual({ ok: false, reason: "payments-off" });
+  expect(await reserveSpots(db, { countHold, eventId: event.id, user, spots: 1, now })).toEqual({ ok: false, reason: "payments-off" });
   const gateway = { startCheckout: vi.fn<PaymentGateway["startCheckout"]>(), verify: vi.fn<PaymentGateway["verify"]>() };
   expect(await startCheckout(db, gateway, { payer: user, eventId: event.id, now, urls: () => ({ returnUrl: "x", callbackUrl: "x" }), feeBasisPoints: 500 })).toEqual({ ok: false, reason: "payments-off" });
   expect(await payForBooking({ payer: user, eventId: event.id, now })).toEqual({ ok: false, reason: "payments-off" });
@@ -39,12 +40,12 @@ it("refuses direct new-payment and payout setup operations before gateway creati
   expect(await db.select().from(bookings)).toHaveLength(0);
   expect(await db.select().from(payments)).toHaveLength(0);
   await db.update(events).set({ priceSantim: 0 }).where(eq(events.id, event.id));
-  expect(await reserveSpots(db, { eventId: event.id, user, spots: 1, now })).toMatchObject({ ok: true, status: "confirmed" });
+  expect(await reserveSpots(db, { countHold, eventId: event.id, user, spots: 1, now })).toMatchObject({ ok: true, status: "confirmed" });
 });
 
 it("doesn't tell an outsider that a private paid event exists", async () => {
   const { db } = database;
   const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Arena", dealAmountSantim: 500000, dealPeriod: "month" }).returning({ id: organizations.id });
   const [event] = await db.insert(events).values({ title: "Private paid event", kind: "running", venue: "Park", area: "Bole", latitude: 9, longitude: 38, startsAt: new Date("2099-01-02T00:00:00Z"), durationMinutes: 60, priceSantim: 10000, capacity: 10, organizerId: "owner", organizationId, visibility: "private" }).returning();
-  expect(await reserveSpots(db, { eventId: event.id, user, spots: 1, now })).toEqual({ ok: false, reason: "not-found" });
+  expect(await reserveSpots(db, { countHold, eventId: event.id, user, spots: 1, now })).toEqual({ ok: false, reason: "not-found" });
 });

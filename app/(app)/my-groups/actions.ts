@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { startGroup as insertGroup } from "@/lib/groups/queries";
 import { parseNewGroup, type NewGroupFormState } from "@/lib/groups/rules";
+import { refusedByLimit } from "@/lib/limits/service";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
 import { GROUPS_COPY } from "@/lib/groups-copy";
@@ -40,6 +41,8 @@ export const createGroupAction = withErrorReporting(
       return { error: parsed.error, values: { name: typed(formData, "name"), kind: typed(formData, "kind"), area: typed(formData, "area") } };
     }
 
+    const limited = await refusedByLimit("newGroup", { account: user.id });
+    if (limited) return { error: limited, values: { name: typed(formData, "name"), kind: typed(formData, "kind"), area: typed(formData, "area") } };
     const started = await createGroup(getDb(), { userId: user.id, input: parsed.input });
     if (!started.ok) {
       const errors = GROUPS_COPY[await getLocale()].form.errors;

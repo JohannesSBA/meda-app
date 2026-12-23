@@ -1,4 +1,5 @@
 import type { LegalDocument } from "@/lib/legal/types";
+import { LIMITS, MAX_UNPAID_HOLDS } from "@/lib/limits/rules";
 
 /**
  * Every rule Meda runs on, in one place: what happens when you book, pay, cancel, host, run a
@@ -222,6 +223,25 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           kind: "list",
           items: [
             "A verified phone number before a host can sell paid tickets.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "limits",
+      heading: "Limits on how often",
+      status: "live",
+      blocks: [
+        { kind: "p", text: "To stop spam and people blocking spots they won't buy, Meda limits how often one account can do some things. When you reach a limit, Meda says how long to wait." },
+        {
+          kind: "list",
+          items: [
+            `You can hold unpaid spots at up to ${MAX_UNPAID_HOLDS} events at once, and start a hold on the same event up to ${LIMITS.holdSpots.accountEvent} times a day.`,
+            `You can book up to ${LIMITS.book.account} times an hour, and open the payment page up to ${LIMITS.startPayment.account} times in ${LIMITS.startPayment.minutes} minutes.`,
+            `You can publish up to ${LIMITS.newEvent.account} events and start up to ${LIMITS.newGroup.account} groups a day, and join up to ${LIMITS.joinGroup.account} groups an hour.`,
+            `A host can message an event's guests up to ${LIMITS.messageGuests.accountEvent} times a day.`,
+            `You can change your bank account up to ${LIMITS.changeBankAccount.account} times a day, and upload up to ${LIMITS.uploadPicture.account} pictures an hour.`,
+            `Partners get more room: ${LIMITS.newEvent.partner} events a day, ${LIMITS.messageGuests.partner} messages a day for each event and ${LIMITS.uploadPicture.partner} pictures an hour. Their owner can send up to ${LIMITS.inviteStaff.account} staff invites a day, up to ${LIMITS.inviteStaff.email} to the same address.`,
           ],
         },
       ],

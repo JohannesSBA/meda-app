@@ -1,6 +1,7 @@
 import type { BookingStatus, EventRow } from "@/lib/db/schema";
 import { onlinePriceSantim } from "@/lib/events/payment";
 import { hasStarted, MAX_SPOTS_PER_BOOKING, runsEvent } from "@/lib/events/rules";
+import { MAX_UNPAID_HOLDS } from "@/lib/limits/rules";
 
 /**
  * Booking rules (issue #29). Pure: the transaction in lib/bookings/reserve.ts feeds them what it
@@ -40,7 +41,8 @@ export type BookingRefusal =
   | "not-enough-spots"
   | "sales-paused"
   | "partner-paused"
-  | "in-review";
+  | "in-review"
+  | "too-many-holds";
 
 export type BookingDecision =
   | { ok: true; status: "confirmed" | "pending"; holdExpiresAt: Date | null }
@@ -59,6 +61,7 @@ export function decideBooking({
   organizationId = null,
   isGroupMember = false,
   paymentsOff = false,
+  unpaidHolds = 0,
   spots,
   now,
 }: {
@@ -72,6 +75,8 @@ export function decideBooking({
   isGroupMember?: boolean;
   /** Whether the event is paid online while paying on Meda is turned off (`chapa_payments`). */
   paymentsOff?: boolean;
+  /** Paid bookings the person holds at other events without having paid (MED-40). */
+  unpaidHolds?: number;
   spots: number;
   now: Date;
 }): BookingDecision {
@@ -97,6 +102,7 @@ export function decideBooking({
   const left = Math.max(0, event.capacity - taken);
   if (spots > left) return { ok: false, reason: "not-enough-spots", spotsLeft: left };
   if (onlinePriceSantim(event) === 0) return { ok: true, status: "confirmed", holdExpiresAt: null };
+  if (unpaidHolds >= MAX_UNPAID_HOLDS) return { ok: false, reason: "too-many-holds" };
   return { ok: true, status: "pending", holdExpiresAt: new Date(now.getTime() + PENDING_HOLD_MINUTES * 60_000) };
 }
 
