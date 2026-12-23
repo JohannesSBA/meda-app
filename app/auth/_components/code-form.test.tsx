@@ -7,6 +7,8 @@ import { AUTH_COPY } from "@/lib/auth/copy";
 import { tooManyTriesMessage } from "@/lib/limits/answer";
 import type { AuthFormState } from "@/lib/auth/forms";
 
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+
 type Action = (previous: AuthFormState, formData: FormData) => Promise<AuthFormState>;
 
 describe("CodeForm", () => {

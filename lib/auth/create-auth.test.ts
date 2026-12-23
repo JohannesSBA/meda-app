@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { BetterAuthPlugin } from "better-auth";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
@@ -276,4 +277,10 @@ describe("requests at the same moment", () => {
     expect(await test.db.select().from(users)).toHaveLength(1);
     expect(await test.db.select().from(accounts)).toHaveLength(1);
   });
+});
+
+it("leaves the cookies of a session it only read to proxy.ts", () => {
+  const plugin = (auth.options.plugins as BetterAuthPlugin[]).find(({ id }) => id === "next-cookies");
+  const writesCookies = (path: string) => plugin?.hooks?.after?.some(({ matcher }) => matcher({ path } as Parameters<typeof matcher>[0]));
+  expect([writesCookies("/get-session"), writesCookies("/sign-in/email")]).toEqual([false, true]);
 });
