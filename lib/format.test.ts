@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   dayKey,
-    formatDay,
-formatEtb,
+  formatDay,
+  formatDayRange,
+  formatEthiopianDay,
+  formatEthiopianMonths,
+  formatEtb,
+  formatHour,
   formatLongDate,
   formatShortDate,
   formatMonthYear,
@@ -103,5 +107,36 @@ describe("formatDay", () => {
   it("shows a calendar day as written, whatever the time zone", () => {
     expect(formatDay("2027-01-01")).toBe("Jan 1, 2027");
     expect(formatDay("2026-12-31", "am")).toMatch(/31.*2026|2026.*31/);
+  });
+});
+
+describe("formatDayRange", () => {
+  it("names what the two days share once", () => {
+    expect(formatDayRange("2026-12-21", "2026-12-27")).toMatch(/^Dec 21\s–\s27, 2026$/);
+    expect(formatDayRange("2026-12-28", "2027-01-03")).toMatch(/^Dec 28, 2026\s–\sJan 3, 2027$/);
+  });
+});
+
+describe("formatHour", () => {
+  it("names a whole hour", () => {
+    expect([0, 8, 12, 20].map((hour) => formatHour(hour))).toEqual(["12 AM", "8 AM", "12 PM", "8 PM"]);
+  });
+});
+
+describe("Ethiopian dates", () => {
+  it("converts a day, through the short thirteenth month and the new year", () => {
+    expect(formatEthiopianDay("2026-12-23")).toBe("Tahsas 14");
+    expect(formatEthiopianDay("2026-09-10")).toBe("Pagumen 5");
+    expect(formatEthiopianDay("2026-09-11")).toBe("Meskerem 1");
+    // The year before a Gregorian leap year has a sixth day in the thirteenth month.
+    expect(formatEthiopianDay("2027-09-11")).toBe("Pagumen 6");
+    expect(formatEthiopianDay("2026-12-23", "am")).toBe("ታኅሣሥ 14");
+  });
+
+  it("names the months a stretch of days spans, without the era", () => {
+    expect(formatEthiopianMonths("2026-12-21", "2026-12-27")).toBe("Tahsas 2019");
+    expect(formatEthiopianMonths("2026-12-01", "2026-12-31")).toBe("Hedar – Tahsas 2019");
+    expect(formatEthiopianMonths("2026-09-01", "2026-09-30")).toBe("Nehasse 2018 – Meskerem 2019");
+    expect(formatEthiopianMonths("2026-12-01", "2026-12-31", "am")).toBe("ኅዳር – ታኅሣሥ 2019");
   });
 });

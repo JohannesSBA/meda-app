@@ -1,5 +1,5 @@
 {
-  "id": "ad171c30-044a-4d9d-9c71-bd039c2d9727",
+  "id": "b56cfa33-5ff4-4d91-aa5b-7400348c085f",
   "prevId": "51918b3b-e3cf-4017-90b8-270c30e21f05",
   "version": "7",
   "dialect": "postgresql",
@@ -645,6 +645,76 @@
         "direct_payments_method_known": {
           "name": "direct_payments_method_known",
           "value": "\"direct_payments\".\"method\" in ('cash', 'bank_transfer', 'mobile_money')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.event_notes": {
+      "name": "event_notes",
+      "schema": "",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "event_notes_event_id_events_id_fk": {
+          "name": "event_notes_event_id_events_id_fk",
+          "tableFrom": "event_notes",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_notes_updated_by_users_id_fk": {
+          "name": "event_notes_updated_by_users_id_fk",
+          "tableFrom": "event_notes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_notes_body_not_blank": {
+          "name": "event_notes_body_not_blank",
+          "value": "length(trim(\"event_notes\".\"body\")) > 0"
         }
       },
       "isRLSEnabled": false
@@ -3354,19 +3424,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "device": {
-          "name": "device",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         },
         "expires_at": {
           "name": "expires_at",

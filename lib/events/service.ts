@@ -25,6 +25,7 @@ import { loadEventActor } from "@/lib/events/access";
 import { canOpenEvent, runsEvent } from "@/lib/events/rules";
 import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage, type CancelEventResult, type EditResult } from "@/lib/events/manage";
 import { lockWorkspace } from "@/lib/organizations/queries";
+import { checkSpaceFree, listSpaces } from "@/lib/organizations/spaces";
 import { listPaymentsWithoutBooking } from "@/lib/payments/direct";
 import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
@@ -33,7 +34,7 @@ import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { cancelLaterDates, changeLaterDates, type CancelLaterResult, type ChangeLaterResult, type GuestDates } from "@/lib/series/change";
 import { extendSeries, listRunningSeries } from "@/lib/series/extend";
-import { findSeries, insertSeries, insertSeriesDates, seriesDetails } from "@/lib/series/queries";
+import { findSeries, insertSeries, insertSeriesDates, seriesDetails, seriesStart } from "@/lib/series/queries";
 import { seriesDates, type SeriesPattern } from "@/lib/series/rules";
 import { addisAbabaDate } from "@/lib/time";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
@@ -95,7 +96,9 @@ export type HostEventResult =
   /** Recurring events are switched off (MED-53). */
   | { ok: false; reason: "feature-disabled" }
   /** The host can't sell this paid event yet (issue #83): errors per form field. */
-  | { ok: false; reason: "cannot-sell"; errors: Partial<Record<NewEventField, string>> };
+  | { ok: false; reason: "cannot-sell"; errors: Partial<Record<NewEventField, string>> }
+  /** The partner's pitch is taken at that time, or no longer in use (MED-58). */
+  | { ok: false; reason: "space-taken"; errors: Partial<Record<NewEventField, string>> };
 
 /**
  * Publishes the event with `host` as its host. With `group`, it is a game of that group: only its
@@ -152,9 +155,13 @@ export const hostEvent = withErrorReporting(
       const dates = repeats ? seriesDates(repeats, addisAbabaDate(now)) : [];
       const errors = await checkHostCanSell(tx, { hostId: organizerId, actorId: host.id, input: { capacity: input.capacity, priceSantim }, dates: Math.max(dates.length, 1), now, locale });
       if (errors) return { ok: false, reason: "cannot-sell", errors };
+      const details = seriesDetails(input, visibility);
+      const slots = repeats ? dates.map((date) => ({ ...input, startsAt: seriesStart(details, date) })) : [input];
+      const taken = await checkSpaceFree(tx, { organizationId: workspace?.organizationId ?? null, spaceId: input.spaceId, slots, locale });
+      if (taken) return { ok: false, reason: "space-taken", errors: taken };
       const eventIds =
         repeats && workspace
-          ? await insertSeriesDates(tx, { series: await insertSeries(tx, { ...seriesDetails(input, visibility), ...repeats, organizationId: workspace.organizationId }), dates, organizerId })
+          ? await insertSeriesDates(tx, { series: await insertSeries(tx, { ...details, ...repeats, organizationId: workspace.organizationId }), dates, organizerId })
           : [await insertEvent(tx, { organizerId, organizationId: workspace?.organizationId ?? null, visibility: workspace ? visibility : "public", input, group })];
       const [eventId] = eventIds;
       const inReview = await reviewNewEvents(tx, { eventIds, hostId: organizerId, priceSantim, now });
@@ -187,12 +194,13 @@ export const loadManageView = withErrorReporting(
     const details = await getEventDetails(db, eventId, now);
     if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
     const { organizationId, seriesId } = details.event;
-    const [attendees, paymentsWithoutBooking, series] = await Promise.all([
+    const [attendees, paymentsWithoutBooking, series, spaces] = await Promise.all([
       listAttendees(db, eventId),
       listPaymentsWithoutBooking(db, eventId),
       organizationId && seriesId ? findSeries(db, { organizationId, seriesId }) : null,
+      organizationId ? listSpaces(db, organizationId) : [],
     ]);
-    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking, series };
+    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking, series, spaces };
   },
 );
 

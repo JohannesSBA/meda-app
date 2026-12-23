@@ -35,6 +35,11 @@ export function formatTime(iso: string, locale: Locale = DEFAULT_LOCALE, timeZon
   }).format(new Date(iso));
 }
 
+/** "8 AM" for a whole hour of the day, 0 to 23, such as beside a day's grid. */
+export function formatHour(hour: number, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { hour: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1, hour)));
+}
+
 /** "4:00 – 5:30 PM" style range for an event that starts at `iso` and lasts `minutes`. */
 export function formatTimeRange(
   iso: string,
@@ -107,4 +112,36 @@ export function formatMonthYear(iso: string, locale: Locale = DEFAULT_LOCALE, ti
 /** A whole count with the reader's digit grouping: "1,250". */
 export function formatCount(count: number, locale: Locale = DEFAULT_LOCALE): string {
   return new Intl.NumberFormat(INTL_LOCALES[locale], { maximumFractionDigits: 0 }).format(count);
+}
+
+/** The calendar people in Ethiopia live by: thirteen months, seven or eight years behind the Gregorian one. */
+function ethiopianFormat(locale: Locale, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { ...options, calendar: "ethiopic", timeZone: "UTC" });
+}
+
+/** "Tahsas 14" for the Gregorian day "2026-12-23". */
+export function formatEthiopianDay(day: string, locale: Locale = DEFAULT_LOCALE): string {
+  return ethiopianFormat(locale, { month: "long", day: "numeric" }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** The Ethiopian months two Gregorian days span: "Tahsas 2019", "Hedar – Tahsas 2019" or "Nehasse 2018 – Meskerem 2019". */
+export function formatEthiopianMonths(from: string, to: string, locale: Locale = DEFAULT_LOCALE): string {
+  const format = ethiopianFormat(locale, { month: "long", year: "numeric" });
+  // Taken apart because English adds the era, "AM", which reads like a time of day.
+  const [first, last] = [from, to].map((day) => {
+    const parts = format.formatToParts(new Date(`${day}T00:00:00Z`));
+    const part = (type: "month" | "year") => parts.find((found) => found.type === type)?.value ?? "";
+    return { month: part("month"), year: part("year") };
+  });
+  const end = `${last.month} ${last.year}`;
+  if (first.year !== last.year) return `${first.month} ${first.year} – ${end}`;
+  return first.month === last.month ? end : `${first.month} – ${end}`;
+}
+
+/** "Dec 21 – 27, 2026" for the days from one calendar day to another. */
+export function formatDayRange(from: string, to: string, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(
+    new Date(`${from}T00:00:00Z`),
+    new Date(`${to}T00:00:00Z`),
+  );
 }

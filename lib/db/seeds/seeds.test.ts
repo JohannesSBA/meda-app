@@ -12,6 +12,7 @@ import { isLiveBooking } from "@/lib/bookings/rules";
 import type { EventRow } from "@/lib/db/schema";
 import type { EventBatch, EventCursor } from "@/lib/events/cursor";
 import { searchEvents } from "@/lib/events/queries";
+import { findClashes } from "@/lib/organizations/space-rules";
 import { detectPictureType } from "@/lib/profile/picture-rules";
 
 const NOW = new Date("2027-01-15T09:00:00Z");
@@ -60,6 +61,11 @@ describe("test data makes sense", () => {
       const taken = live.filter((booking) => booking.eventId === event.id).reduce((sum, booking) => sum + booking.spots, 0);
       expect(taken, event.title).toBeLessThanOrEqual(event.capacity);
     }
+  });
+
+  it("never has two events on one pitch at once", async () => {
+    const placed = (await test.db.select().from(schema.events)).filter((event) => event.spaceId && !event.cancelledAt);
+    for (const space of new Set(placed.map((event) => event.spaceId))) expect(findClashes(placed.filter((event) => event.spaceId === space), [])).toEqual([]);
   });
 
   it("charges what the spots cost, and only takes money for paid events", async () => {

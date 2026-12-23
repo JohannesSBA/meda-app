@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { EmptyList, listHref, parseView, ViewLinks } from "@/app/(partner)/partner/_components/lists";
+import { EmptyList, listHref, ViewLinks } from "@/app/(partner)/partner/_components/lists";
 import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { Pager } from "@/components/ui/pager";
 import { bookingStatus } from "@/lib/bookings/rules";
 import { formatShortDate, formatTime } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
+import { parseView } from "@/lib/organizations/event-filter";
 import { loadWorkspaceBookings, requireWorkspace } from "@/lib/organizations/workspace";
 import { parsePage } from "@/lib/pagination";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -23,7 +24,7 @@ export async function BookingsList({ searchParams }: { searchParams: PageProps<"
 
   return (
     <div className="grid gap-5">
-      <ViewLinks path={path} current={view} locale={locale} />
+      <ViewLinks current={view} hrefFor={(other) => listHref(path, { view: other })} locale={locale} />
       {bookings.items.length === 0 ? (
         <EmptyList page={bookings.page} firstPage={listHref(path, { view })} empty={copy.bookings.empty[view]} locale={locale} />
       ) : (

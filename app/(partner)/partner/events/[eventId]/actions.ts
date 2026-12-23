@@ -11,11 +11,16 @@ import { withErrorReporting } from "@/lib/errors";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { refusedByLimit } from "@/lib/limits/service";
+import { parseEventNote, EVENT_NOTE_MAX } from "@/lib/organizations/event-note-rules";
+import { changeEventNote } from "@/lib/organizations/workspace";
+import { PARTNER_EVENTS_COPY } from "@/lib/partner-events-copy";
 import { parseDirectPayment } from "@/lib/payments/direct-rules";
 
 /** What the form that adds a booking shows after a submit: what was typed stays when it was refused. */
 export type AddBookingState = { notice: string } | { error: string; errors: HandBookingErrors; values: HandBookingValues } | null;
 export type ChangeBookingState = { notice: string } | { error: string } | null;
+/** A refused note keeps what was typed. `current` is what a colleague saved meanwhile, null when they removed the note. */
+export type NoteState = { notice: string } | { error: string; body: string; seen: string; current?: string | null } | null;
 
 /** The signed-in person's id. Whether they run the event is checked where the change is made. */
 async function requireUserId(): Promise<string> {
@@ -106,5 +111,26 @@ export const undoPaidAction = withErrorReporting(
     if (!result.ok) return { error: DIRECT_PAYMENT_COPY[await getLocale()].refusals[result.reason] };
     refresh();
     return null;
+  },
+);
+
+/** Saves the team's note about the event (MED-57). `seen` is when the note they started from was saved. */
+export const saveNoteAction = withErrorReporting(
+  (...[eventId]: [string, NoteState, FormData]) => ({ operation: "organizations.save_note_action", details: { eventId } }),
+  async (eventId: string, _previous: NoteState, formData: FormData): Promise<NoteState> => {
+    const actorId = await requireUserId();
+    const typed = { body: String(formData.get("body") ?? ""), seen: String(formData.get("seen") ?? "") };
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked, ...typed };
+    const copy = PARTNER_EVENTS_COPY[await getLocale()].note;
+    const body = parseEventNote(formData.get("body"));
+    if (body === null) return { error: copy.tooLong(EVENT_NOTE_MAX), ...typed };
+    const result = await changeEventNote({ eventId, actorId, body, seen: typed.seen ? new Date(typed.seen) : null, now: new Date() });
+    if (!result.ok && result.reason === "changed") {
+      return { error: copy.refusals.changed, body: typed.body, seen: result.current?.updatedAt.toISOString() ?? "", current: result.current?.body ?? null };
+    }
+    if (!result.ok) return { error: copy.refusals[result.reason], ...typed };
+    refresh();
+    return { notice: copy.saved };
   },
 );

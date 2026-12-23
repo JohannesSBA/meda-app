@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: copy.metaTitle(copy.settings.title), robots: { index: false } };
 }
 
-/** The deal, the staff and getting paid are loaded for the owner only, so they never reach staff. */
+/** The pitches, the deal, the staff and getting paid are loaded for the owner only, so they never reach staff. */
 async function WorkspaceSettings() {
   const [workspace, locale] = await Promise.all([requireWorkspace(), getLocale()]);
   if (workspace.role !== "owner") return <SettingsSections isPaid={false} />;
@@ -19,7 +19,7 @@ async function WorkspaceSettings() {
   return <SettingsSections first={<OwnerSections {...owner} now={new Date()} locale={locale} />} deleteNote={PARTNER_WORKSPACE_COPY[locale].deleteNote} />;
 }
 
-/** The person's own account, and for the owner also the staff, the deal and getting paid. */
+/** The person's own account, and for the owner also the pitches, the staff, the deal and getting paid. */
 export default async function PartnerSettingsPage() {
   const copy = PARTNER_WORKSPACE_COPY[await getLocale()];
   return (

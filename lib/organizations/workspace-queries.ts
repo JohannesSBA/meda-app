@@ -1,21 +1,24 @@
-import { and, asc, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, lt, not, or, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, organizationContacts, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { bookings, directPayments, eventNotes, events, eventSeries, organizationContacts, organizationSpaces, payments, users, type BookingStatus, type EventRow, type EventSeriesRow, type OrganizationSpaceRow } from "@/lib/db/schema";
 import { finishedSql, spotsTakenSql } from "@/lib/events/queries";
+import { escapeLike, searchWords } from "@/lib/events/search";
 import { ADDIS_ABABA_TIME_ZONE } from "@/lib/format";
+import { addDays, dayStart } from "@/lib/organizations/calendar";
+import { hasDates, type EventsFilter, type EventState, type WorkspaceView } from "@/lib/organizations/event-filter";
+import { listSpaces } from "@/lib/organizations/spaces";
 import { guestNameSql } from "@/lib/people/queries";
 import { bookingPaidSql, standingPayment } from "@/lib/payments/direct";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 /** What a partner's workspace lists (MED-18). Every query is limited to one partner's events. */
 
-export const WORKSPACE_VIEWS = ["upcoming", "past"] as const;
-export type WorkspaceView = (typeof WORKSPACE_VIEWS)[number];
-
 export type WorkspaceEvent = Pick<
   EventRow,
   "id" | "title" | "venue" | "startsAt" | "durationMinutes" | "capacity" | "priceSantim" | "cancelledAt" | "salesPausedAt" | "reviewHeldAt" | "visibility" | "seriesId"
-> & { spotsTaken: number };
+> & { spotsTaken: number; /** The pitch or room it is on. */ spaceName: string | null };
+
+const spaceNameSql = sql<string | null>`(select s.name from ${organizationSpaces} as s where s.id = ${events}.space_id)`;
 
 const eventFields = (now: Date) => ({
   id: events.id,
@@ -31,35 +34,97 @@ const eventFields = (now: Date) => ({
   visibility: events.visibility,
   seriesId: events.seriesId,
   spotsTaken: spotsTakenSql(now),
+  spaceName: spaceNameSql,
 });
 
 function inView(view: WorkspaceView, now: Date): SQL {
   return view === "past" ? finishedSql(now) : sql`not ${finishedSql(now)}`;
 }
 
-/** Which events a list shows: upcoming or past ones, all or a series' (MED-53), or everything in a stretch of time. */
-export type EventsChosen = { view: WorkspaceView; seriesId?: string } | { from: Date; to: Date };
+/** An event as the list and the export show it: with who came, what it took and what the team wrote down (MED-57). */
+export type ListedEvent = WorkspaceEvent & Pick<EventRow, "kind" | "area"> & { arrived: number; collectedSantim: number; note: string | null };
 
-/** Upcoming events soonest first (one still running counts as upcoming), past ones latest first; or everything on one day. */
-export async function listWorkspaceEvents(
-  db: Database,
-  { organizationId, when, page, now }: { organizationId: string; when: EventsChosen; page: number; now: Date },
-): Promise<Page<WorkspaceEvent>> {
-  const { limit, offset } = pageWindow(page);
-  const chosen = "view" in when ? and(inView(when.view, now), when.seriesId ? eq(events.seriesId, when.seriesId) : undefined) : and(gte(events.startsAt, when.from), lt(events.startsAt, when.to));
-  const direction = "view" in when && when.view === "past" ? sql`desc` : sql`asc`;
-  const rows = await db
-    .select(eventFields(now))
-    .from(events)
-    .where(and(eq(events.organizationId, organizationId), chosen))
-    .orderBy(sql`${events.startsAt} ${direction}`, events.id)
-    .limit(limit)
-    .offset(offset);
-  return toPage(rows, page);
+/** Spots of the guests who were checked in. */
+const arrivedSql = sql<number>`(
+  select coalesce(sum(b.spots), 0)::int from ${bookings} as b
+  where b.event_id = ${events}.id and b.status = 'confirmed' and b.checked_in_at is not null
+)`;
+
+/** What guests paid for the event, through Chapa or to the partner, and didn't get back. By event, so it still counts guests who deleted their account. */
+const collectedSantimSql = sql<number>`(
+  coalesce((select sum(p.amount_santim) from ${payments} as p where p.event_id = ${events}.id and p.status = 'paid'), 0)
+  + coalesce((select sum(d.amount_santim) from ${directPayments} as d where d.event_id = ${events}.id and d.undone_at is null), 0)
+)`.mapWith(Number);
+
+function inState(state: EventState): SQL | undefined {
+  if (state === "cancelled") return isNotNull(events.cancelledAt);
+  const stopped = or(isNotNull(events.salesPausedAt), isNotNull(events.reviewHeldAt)) as SQL;
+  return and(isNull(events.cancelledAt), state === "stopped" ? stopped : not(stopped));
 }
 
-/** How many events a calendar day shows before "more". */
-export const CALENDAR_DAY_EVENTS = 3;
+/** When a day that `parseEventsFilter` let through starts. */
+function startOf(day: string): Date {
+  const start = dayStart(day);
+  if (!start) throw new RangeError(`Expected a day like 2026-12-22, got ${day}`);
+  return start;
+}
+
+function matching(filter: EventsFilter, now: Date): (SQL | undefined)[] {
+  const { view, query, from, to, kind, seriesId, spaceId, state } = filter;
+  return [
+    hasDates(filter) ? undefined : inView(view, now),
+    ...searchWords(query).map((word) => {
+      const pattern = `%${escapeLike(word)}%`;
+      return or(ilike(events.title, pattern), ilike(events.venue, pattern), ilike(events.area, pattern));
+    }),
+    from ? gte(events.startsAt, startOf(from)) : undefined,
+    to ? lt(events.startsAt, startOf(addDays(to, 1))) : undefined,
+    kind ? eq(events.kind, kind) : undefined,
+    seriesId ? eq(events.seriesId, seriesId) : undefined,
+    spaceId ? eq(events.spaceId, spaceId) : undefined,
+    state ? inState(state) : undefined,
+  ];
+}
+
+type FilteredEvents = { organizationId: string; filter: EventsFilter; now: Date };
+
+/** Soonest first, except past events, which come latest first. */
+function filteredEvents(db: Database, { organizationId, filter, now }: FilteredEvents) {
+  const direction = filter.view === "past" && !hasDates(filter) ? sql`desc` : sql`asc`;
+  return db
+    .select({ ...eventFields(now), kind: events.kind, area: events.area, arrived: arrivedSql, collectedSantim: collectedSantimSql, note: eventNotes.body })
+    .from(events)
+    .leftJoin(eventNotes, eq(eventNotes.eventId, events.id))
+    .where(and(eq(events.organizationId, organizationId), ...matching(filter, now)))
+    .orderBy(sql`${events.startsAt} ${direction}`, events.id);
+}
+
+/** A page of the partner's events that match. One still running counts as upcoming. */
+export async function listWorkspaceEvents(db: Database, { page, ...request }: FilteredEvents & { page: number }): Promise<Page<ListedEvent>> {
+  const { limit, offset } = pageWindow(page);
+  return toPage(await filteredEvents(db, request).limit(limit).offset(offset), page);
+}
+
+/** Every event that matches, for the export. */
+export async function listAllWorkspaceEvents(db: Database, request: FilteredEvents): Promise<ListedEvent[]> {
+  return filteredEvents(db, request);
+}
+
+/** What the list can be narrowed to: the types of event the partner has had, its recurring events and its pitches. */
+export async function listFilterChoices(db: Database, organizationId: string): Promise<{ kinds: string[]; series: EventSeriesRow[]; spaces: OrganizationSpaceRow[] }> {
+  const kinds = await db.selectDistinct({ kind: events.kind }).from(events).where(eq(events.organizationId, organizationId)).orderBy(events.kind);
+  const series = await db.select().from(eventSeries).where(eq(eventSeries.organizationId, organizationId)).orderBy(asc(eventSeries.title), desc(eventSeries.startsOn), eventSeries.id);
+  return { kinds: kinds.map(({ kind }) => kind), series, spaces: await listSpaces(db, organizationId) };
+}
+
+/** One of the partner's events, or null when it isn't theirs. */
+export async function findWorkspaceEvent(db: Database, { organizationId, eventId }: { organizationId: string; eventId: string }): Promise<EventRow | null> {
+  const [event] = await db.select().from(events).where(and(eq(events.id, eventId), eq(events.organizationId, organizationId)));
+  return event ?? null;
+}
+
+/** How many events a calendar day shows before "more": a box in the month has little room, a day of the week plenty. */
+export const CALENDAR_DAY_EVENTS = { month: 3, week: 40 } as const;
 
 export type CalendarDay = { events: WorkspaceEvent[]; total: number };
 
@@ -69,7 +134,7 @@ export type CalendarDay = { events: WorkspaceEvent[]; total: number };
  */
 export async function listCalendarDays(
   db: Database,
-  { organizationId, from, to, now }: { organizationId: string; from: Date; to: Date; now: Date },
+  { organizationId, spaceId, from, to, perDay, now }: { organizationId: string; /** Only events on this pitch, when set. */ spaceId: string | null; from: Date; to: Date; perDay: number; now: Date },
 ): Promise<Map<string, CalendarDay>> {
   const day = sql`(${events.startsAt} at time zone ${sql.raw(`'${ADDIS_ABABA_TIME_ZONE}'`)})::date`;
   const ranked = db.$with("ranked").as(
@@ -81,14 +146,14 @@ export async function listCalendarDays(
         total: sql<number>`count(*) over (partition by ${day})::int`.as("total"),
       })
       .from(events)
-      .where(and(eq(events.organizationId, organizationId), gte(events.startsAt, from), lt(events.startsAt, to), isNull(events.cancelledAt))),
+      .where(and(eq(events.organizationId, organizationId), gte(events.startsAt, from), lt(events.startsAt, to), isNull(events.cancelledAt), spaceId ? eq(events.spaceId, spaceId) : undefined)),
   );
   const rows = await db
     .with(ranked)
     .select({ ...eventFields(now), day: ranked.day, total: ranked.total })
     .from(events)
     .innerJoin(ranked, eq(ranked.eventId, events.id))
-    .where(sql`${ranked.position} <= ${CALENDAR_DAY_EVENTS}`)
+    .where(sql`${ranked.position} <= ${perDay}`)
     .orderBy(asc(events.startsAt), asc(events.id));
   const days = new Map<string, CalendarDay>();
   for (const { day: key, total, ...event } of rows) {

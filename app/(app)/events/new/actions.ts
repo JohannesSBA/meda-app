@@ -43,7 +43,7 @@ export const createEventAction = withErrorReporting(
     if (!result.ok) {
       const values = Object.fromEntries(formData.entries()) as NonNullable<NewEventFormState>["values"];
       const membersOnly = formData.get("membersOnly") === "yes";
-      if (result.reason === "cannot-sell") return { errors: result.errors, values, membersOnly };
+      if ("errors" in result) return { errors: result.errors, values, membersOnly };
       const formError = result.reason === "not-organizer" ? EVENT_FORM_COPY[locale].group.notOrganizer : PARTNER_WORKSPACE_COPY[locale].newEvent.refusals[result.reason];
       return { errors: {}, values, formError, membersOnly };
     }

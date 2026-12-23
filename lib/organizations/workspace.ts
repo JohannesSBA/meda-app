@@ -5,14 +5,18 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import type { SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
-import { addDays, dayStart, monthWeeks } from "@/lib/organizations/calendar";
+import { addDays, dayStart, monthWeeks, weekDays, type CalendarSpan } from "@/lib/organizations/calendar";
 import { editContact, eraseContact, type ContactInput } from "@/lib/organizations/contacts";
 import { findWorkspaceGuest, listGuestBookings, listWorkspaceGuests } from "@/lib/organizations/guest-queries";
+import { findEventNote, saveEventNote, type NoteInput } from "@/lib/organizations/event-notes";
+import type { EventsFilter, WorkspaceView } from "@/lib/organizations/event-filter";
 import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
 import { emailInvite } from "@/lib/organizations/service";
+import { addSpace, listSpaces, renameSpace, restoreSpace, retireSpace } from "@/lib/organizations/spaces";
 import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
-import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, type WorkspaceView } from "@/lib/organizations/workspace-queries";
+import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
+import { listBlockedDates } from "@/lib/series/extend";
 import { findSeries, listLeftOverDates } from "@/lib/series/queries";
 import { isUuid } from "@/lib/uuid";
 
@@ -54,31 +58,59 @@ export async function sendPartnersToWorkspace(path: string = PARTNER_ROUTES.cale
   if (isPartner) redirect(path);
 }
 
-/** The month's weeks with each day's events, for the calendar. */
+type CalendarRequest = { organizationId: string; spaceId: string | null; span: CalendarSpan; now: Date };
+
+/** The weeks of a month, or one week, with each day's events, and the pitches to narrow them to, for the calendar. */
 export const loadCalendar = withErrorReporting(
-  ({ organizationId, month }: { organizationId: string; month: string; now: Date }) => ({ operation: "organizations.calendar", details: { organizationId, month } }),
-  async ({ organizationId, month, now }: { organizationId: string; month: string; now: Date }) => {
-    const weeks = monthWeeks(month);
+  ({ organizationId, span }: CalendarRequest) => ({ operation: "organizations.calendar", details: { organizationId, ...span } }),
+  async ({ organizationId, spaceId, span, now }: CalendarRequest) => {
+    const isWeek = "monday" in span;
+    const weeks = isWeek ? [weekDays(span.monday)] : monthWeeks(span.month);
     const lastWeek = weeks[weeks.length - 1];
     const from = dayStart(weeks[0][0]);
     const to = dayStart(addDays(lastWeek[lastWeek.length - 1], 1));
-    if (!from || !to) throw new RangeError(`Expected a month like 2026-12, got ${month}`);
-    return { weeks, days: await listCalendarDays(getDb(), { organizationId, from, to, now }) };
+    if (!from || !to) throw new RangeError(`Expected a month or a Monday, got ${JSON.stringify(span)}`);
+    const db = getDb();
+    const [days, spaces] = await Promise.all([listCalendarDays(db, { organizationId, spaceId, from, to, perDay: CALENDAR_DAY_EVENTS[isWeek ? "week" : "month"], now }), listSpaces(db, organizationId)]);
+    return { weeks, days, spaces };
   },
 );
 
 type ListRequest = { organizationId: string; page: number; now: Date };
 
-type DayOrView = { view: WorkspaceView; seriesId?: string } | { day: string };
-
 export const loadWorkspaceEvents = withErrorReporting(
-  ({ organizationId, page }: ListRequest & { when: DayOrView }) => ({ operation: "organizations.events", details: { organizationId, page } }),
-  async ({ when, ...request }: ListRequest & { when: DayOrView }) => {
-    if ("view" in when) return listWorkspaceEvents(getDb(), { ...request, when });
-    const from = dayStart(when.day);
-    if (!from) throw new RangeError(`Expected a day like 2026-12-22, got ${when.day}`);
-    return listWorkspaceEvents(getDb(), { ...request, when: { from, to: new Date(from.getTime() + 24 * 60 * 60 * 1000) } });
-  },
+  ({ organizationId, page }: ListRequest & { filter: EventsFilter }) => ({ operation: "organizations.events", details: { organizationId, page } }),
+  (request: ListRequest & { filter: EventsFilter }) => listWorkspaceEvents(getDb(), request),
+);
+
+export const loadEventsToExport = withErrorReporting(
+  ({ organizationId }: Omit<ListRequest, "page"> & { filter: EventsFilter }) => ({ operation: "organizations.export_events", details: { organizationId } }),
+  (request: Omit<ListRequest, "page"> & { filter: EventsFilter }) => listAllWorkspaceEvents(getDb(), request),
+);
+
+export const loadFilterChoices = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.filter_choices", details: { organizationId } }),
+  (organizationId: string) => listFilterChoices(getDb(), organizationId),
+);
+
+type EventRequest = { organizationId: string; eventId: string };
+
+/** The event a new one is copied from (MED-57), or null when it isn't the partner's. */
+export const loadEventToCopy = withErrorReporting(
+  (details: EventRequest) => ({ operation: "organizations.event_to_copy", details }),
+  async (request: EventRequest) => (isUuid(request.eventId) ? findWorkspaceEvent(getDb(), request) : null),
+);
+
+/** The team's note about an event, or null when there is none or it isn't theirs. */
+export const loadEventNote = withErrorReporting(
+  (details: EventRequest) => ({ operation: "organizations.event_note", details }),
+  async (request: EventRequest) => (isUuid(request.eventId) ? findEventNote(getDb(), request) : null),
+);
+
+/** `actorId` is the signed-in person; the change itself checks they're in the partner. */
+export const changeEventNote = withErrorReporting(
+  ({ actorId, eventId }: NoteInput) => ({ operation: "organizations.change_event_note", userId: actorId, details: { eventId } }),
+  (request: NoteInput) => saveEventNote(getDb(), request),
 );
 
 /** One of the partner's recurring events (MED-53) with its dates to move or cancel (MED-54), or null when it isn't theirs. */
@@ -86,8 +118,11 @@ export const loadWorkspaceSeries = withErrorReporting(
   ({ organizationId, seriesId }: { organizationId: string; seriesId: string; now: Date }) => ({ operation: "organizations.series", details: { organizationId, seriesId } }),
   async (request: { organizationId: string; seriesId: string; now: Date }) => {
     if (!isUuid(request.seriesId)) return null;
-    const [series, leftOver] = await Promise.all([findSeries(getDb(), request), listLeftOverDates(getDb(), request)]);
-    return series && { ...series, leftOver };
+    const db = getDb();
+    const series = await findSeries(db, request);
+    if (!series) return null;
+    const [leftOver, blocked] = await Promise.all([listLeftOverDates(db, request), listBlockedDates(db, { series, now: request.now })]);
+    return { ...series, leftOver, blocked };
   },
 );
 
@@ -125,13 +160,42 @@ export const eraseGuest = withErrorReporting(
   (request: GuestChange) => eraseContact(getDb(), request),
 );
 
-/** The deal and the staff, for the owner's settings. */
+/** The pitches and rooms an event can go on (MED-58). */
+export const loadSpacesInUse = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.spaces", details: { organizationId } }),
+  async (organizationId: string) => (await listSpaces(getDb(), organizationId)).filter((space) => !space.retiredAt),
+);
+
+type SpaceRequest = { ownerId: string; spaceId: string };
+
+/** `ownerId` is the signed-in person; each change checks they own a partner, and that the pitch is its own. */
+export const addPitch = withErrorReporting(
+  ({ ownerId }: { ownerId: string; name: string }) => ({ operation: "organizations.add_space", userId: ownerId }),
+  (request: { ownerId: string; name: string }) => addSpace(getDb(), request),
+);
+
+export const renamePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { name: string }) => ({ operation: "organizations.rename_space", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { name: string }) => renameSpace(getDb(), request),
+);
+
+export const retirePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { now: Date }) => ({ operation: "organizations.retire_space", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { now: Date }) => retireSpace(getDb(), request),
+);
+
+export const restorePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest) => ({ operation: "organizations.restore_space", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest) => restoreSpace(getDb(), request),
+);
+
+/** The deal, the staff and the pitches, for the owner's settings. */
 export const loadOwnerSettings = withErrorReporting(
   (organizationId: string) => ({ operation: "organizations.owner_settings", details: { organizationId } }),
   async (organizationId: string) => {
     const db = getDb();
-    const [deal, team] = await Promise.all([findDeal(db, organizationId), listTeam(db, organizationId)]);
-    return { deal, team };
+    const [deal, team, spaces] = await Promise.all([findDeal(db, organizationId), listTeam(db, organizationId), listSpaces(db, organizationId)]);
+    return { deal, team, spaces };
   },
 );
 
