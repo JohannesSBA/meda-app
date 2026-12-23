@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import type { Database } from "@/lib/db/client";
 import { bookings, eventReports, events, hostPayoutAccounts, hostPayouts, payments, users, type HostPayoutAccountRow, type HostPayoutRow } from "@/lib/db/schema";
@@ -117,10 +117,11 @@ export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(P
     .select({ paidSpots: sql<number>`coalesce(sum(${payments.spots}), 0)::int` })
     .from(payments)
     .where(and(eq(payments.eventId, eventId), eq(payments.status, "paid")));
+  // Only guests who booked on Meda: a partner checking in people it added by hand proves nothing about the paid ones.
   const [checkedIn] = await tx
     .select({ checkedInSpots: sql<number>`coalesce(sum(${bookings.spots}), 0)::int` })
     .from(bookings)
-    .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "confirmed"), sql`${bookings.checkedInAt} is not null`));
+    .where(and(eq(bookings.eventId, eventId), eq(bookings.status, "confirmed"), isNotNull(bookings.userId), isNotNull(bookings.checkedInAt)));
   const [reports] = await tx
     .select({ count: sql<number>`count(*)::int` })
     .from(eventReports)
@@ -187,7 +188,7 @@ export async function listPayoutsForReview(db: Database, limit = 50): Promise<Pa
       payout: hostPayouts,
       eventTitle: events.title,
       paidSpots: sql<number>`(select coalesce(sum(p.spots), 0)::int from ${payments} p where p.event_id = host_payouts.event_id and p.status = 'paid')`,
-      checkedInSpots: sql<number>`(select coalesce(sum(b.spots), 0)::int from ${bookings} b where b.event_id = host_payouts.event_id and b.status = 'confirmed' and b.checked_in_at is not null)`,
+      checkedInSpots: sql<number>`(select coalesce(sum(b.spots), 0)::int from ${bookings} b where b.event_id = host_payouts.event_id and b.status = 'confirmed' and b.user_id is not null and b.checked_in_at is not null)`,
     })
     .from(hostPayouts)
     .leftJoin(events, eq(events.id, hostPayouts.eventId))

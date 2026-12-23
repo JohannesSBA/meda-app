@@ -182,13 +182,13 @@ export async function confirmPayment(
     let status: "paid" | "refund_due" = "refund_due";
     if (booking && event && booking.eventId === event.id) {
       const [takenByOthers, alreadyPaid] = await Promise.all([
-        liveSpotsTaken(tx, { eventId: event.id, exceptUserId: booking.userId, now }),
+        liveSpotsTaken(tx, { eventId: event.id, exceptBookingId: booking.id, now }),
         hasOtherPaidPayment(tx, { bookingId: booking.id, exceptTxRef: txRef }),
       ]);
       const decision = settlePaidBooking({ booking, event, chargedSpots: payment.spots, chargedSantim: payment.amountSantim, alreadyPaid, takenByOthers, now });
       if (decision === "confirm") {
         await confirmPaidBooking(tx, { bookingId: booking.id, now });
-        await notify(tx, { userId: booking.userId, kind: "booking_confirmed", eventId: event.id });
+        if (booking.userId) await notify(tx, { userId: booking.userId, kind: "booking_confirmed", eventId: event.id });
         if (event.organizerId) await notify(tx, { userId: event.organizerId, kind: "payment_received", eventId: event.id });
         status = "paid";
       }

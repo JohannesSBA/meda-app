@@ -2,9 +2,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostPayoutAccounts } from "@/lib/db/schema";
-import { addPeople, person } from "@/lib/db/test-people";
+import { bookings, events, hostPayoutAccounts, organizationContacts, organizations } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { addPeople, person } from "@/lib/db/test-people";
 import { clearReview, countPaidGuests, holdForReview, listEventsInReview, loadListingFacts } from "@/lib/review/queries";
 import { DEFAULT_REVIEW_POLICY } from "@/lib/review/rules";
 
@@ -73,7 +73,11 @@ describe("holding and clearing", () => {
   it("holds once, merges flags, lists the held event with paid guests, and clears it", async () => {
     const [{ id }] = await db.insert(events).values({ ...base, title: "Held run", organizerId: "hc-host" }).returning({ id: events.id });
     await addPeople(db, { ...person("hc-host", "Haile"), createdAt: new Date("2026-12-18T00:00:00Z") });
+    const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Pitch", dealAmountSantim: 1, dealPeriod: "month" }).returning({ id: organizations.id });
+    const [{ id: contactId }] = await db.insert(organizationContacts).values({ organizationId, name: "Walk-in" }).returning({ id: organizationContacts.id });
     await db.insert(bookings).values([
+      // Added by hand (MED-34): paid nothing on Meda.
+      { eventId: id, contactId, spots: 1, status: "confirmed" },
       { eventId: id, userId: "hc-paid", spots: 1, status: "confirmed" },
       { eventId: id, userId: "hc-held", spots: 1, status: "pending", holdExpiresAt: new Date(now.getTime() + HOUR) },
     ]);

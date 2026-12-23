@@ -1,4 +1,4 @@
--- Rows left by sign-ins that have no account here (Neon Auth, before 0030) can't point at one.
+-- Rows left by sign-ins that have no account here (Neon Auth, before 0031) can't point at one.
 DELETE FROM "user_profiles" WHERE "user_id" NOT IN (SELECT "id" FROM "users");--> statement-breakpoint
 DELETE FROM "account_bans" WHERE "user_id" NOT IN (SELECT "id" FROM "users");--> statement-breakpoint
 DELETE FROM "bookings" WHERE "user_id" NOT IN (SELECT "id" FROM "users");--> statement-breakpoint

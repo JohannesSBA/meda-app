@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { appUrl } from "@/lib/app-url";
+import { addHandBooking, cancelHandBooking, changeHandBooking } from "@/lib/bookings/by-hand";
 import { bookingConfirmedEmail } from "@/lib/bookings/emails";
 import { findBooking } from "@/lib/bookings/queries";
 import { cancelSpots, reserveSpots, type ReserveResult } from "@/lib/bookings/reserve";
@@ -55,6 +56,24 @@ export const cancelMyBooking = withErrorReporting(
     }
     return result;
   },
+);
+
+type HandRequest<Change extends (...args: never[]) => unknown> = Parameters<Change>[1];
+
+/** Adds, changes and cancels bookings a partner's team makes by hand (MED-34). Nobody is emailed: these guests may have no account. */
+export const bookByHand = withErrorReporting(
+  ({ actorId, eventId }: HandRequest<typeof addHandBooking>) => ({ operation: "bookings.add_by_hand", userId: actorId, details: { eventId } }),
+  (request: HandRequest<typeof addHandBooking>) => addHandBooking(getDb(), request),
+);
+
+export const changeByHand = withErrorReporting(
+  ({ actorId, eventId, bookingId }: HandRequest<typeof changeHandBooking>) => ({ operation: "bookings.change_by_hand", userId: actorId, details: { eventId, bookingId } }),
+  (request: HandRequest<typeof changeHandBooking>) => changeHandBooking(getDb(), request),
+);
+
+export const cancelByHand = withErrorReporting(
+  ({ actorId, eventId, bookingId }: HandRequest<typeof cancelHandBooking>) => ({ operation: "bookings.cancel_by_hand", userId: actorId, details: { eventId, bookingId } }),
+  (request: HandRequest<typeof cancelHandBooking>) => cancelHandBooking(getDb(), request),
 );
 
 async function emailConfirmation(guest: Guest, result: Extract<ReserveResult, { ok: true }>, spots: number): Promise<void> {

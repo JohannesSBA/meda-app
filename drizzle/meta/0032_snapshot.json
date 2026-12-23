@@ -1,6 +1,6 @@
 {
-  "id": "22d0cdf9-c729-481a-b534-41b90cba70c5",
-  "prevId": "2dabde75-16fe-488e-a59b-48e37b8a2c90",
+  "id": "2dabde75-16fe-488e-a59b-48e37b8a2c90",
+  "prevId": "cdbb74a6-4ce7-4ed7-80ab-2e16509df49c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -34,21 +34,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "account_bans_user_id_users_id_fk": {
-          "name": "account_bans_user_id_users_id_fk",
-          "tableFrom": "account_bans",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -350,7 +336,13 @@
           "name": "user_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "spots": {
           "name": "spots",
@@ -434,6 +426,42 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "bookings_event_contact_idx": {
+          "name": "bookings_event_contact_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bookings_contact_idx": {
+          "name": "bookings_contact_idx",
+          "columns": [
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -450,17 +478,17 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "bookings_user_id_users_id_fk": {
-          "name": "bookings_user_id_users_id_fk",
+        "bookings_contact_id_organization_contacts_id_fk": {
+          "name": "bookings_contact_id_organization_contacts_id_fk",
           "tableFrom": "bookings",
-          "tableTo": "users",
+          "tableTo": "organization_contacts",
           "columnsFrom": [
-            "user_id"
+            "contact_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -468,6 +496,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "bookings_one_guest": {
+          "name": "bookings_one_guest",
+          "value": "num_nonnulls(\"bookings\".\"user_id\", \"bookings\".\"contact_id\") = 1"
+        },
         "bookings_spots_positive": {
           "name": "bookings_spots_positive",
           "value": "\"bookings\".\"spots\" > 0"
@@ -596,32 +628,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "event_reports_reporter_id_users_id_fk": {
-          "name": "event_reports_reporter_id_users_id_fk",
-          "tableFrom": "event_reports",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reporter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "event_reports_dismissed_by_users_id_fk": {
-          "name": "event_reports_dismissed_by_users_id_fk",
-          "tableFrom": "event_reports",
-          "tableTo": "users",
-          "columnsFrom": [
-            "dismissed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -1345,19 +1351,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "group_members_user_id_users_id_fk": {
-          "name": "group_members_user_id_users_id_fk",
-          "tableFrom": "group_members",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1474,21 +1467,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "groups_verified_by_users_id_fk": {
-          "name": "groups_verified_by_users_id_fk",
-          "tableFrom": "groups",
-          "tableTo": "users",
-          "columnsFrom": [
-            "verified_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -1539,21 +1518,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "host_limits_user_id_users_id_fk": {
-          "name": "host_limits_user_id_users_id_fk",
-          "tableFrom": "host_limits",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -1627,19 +1592,6 @@
           "tableTo": "events",
           "columnsFrom": [
             "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "host_messages_host_id_users_id_fk": {
-          "name": "host_messages_host_id_users_id_fk",
-          "tableFrom": "host_messages",
-          "tableTo": "users",
-          "columnsFrom": [
-            "host_id"
           ],
           "columnsTo": [
             "id"
@@ -1727,21 +1679,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "host_payout_accounts_user_id_users_id_fk": {
-          "name": "host_payout_accounts_user_id_users_id_fk",
-          "tableFrom": "host_payout_accounts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -1915,32 +1853,6 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
-        },
-        "host_payouts_host_id_users_id_fk": {
-          "name": "host_payouts_host_id_users_id_fk",
-          "tableFrom": "host_payouts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "host_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "host_payouts_reviewed_by_users_id_fk": {
-          "name": "host_payouts_reviewed_by_users_id_fk",
-          "tableFrom": "host_payouts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reviewed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2049,19 +1961,6 @@
         }
       },
       "foreignKeys": {
-        "notifications_user_id_users_id_fk": {
-          "name": "notifications_user_id_users_id_fk",
-          "tableFrom": "notifications",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "notifications_event_id_events_id_fk": {
           "name": "notifications_event_id_events_id_fk",
           "tableFrom": "notifications",
@@ -2261,19 +2160,6 @@
         }
       },
       "foreignKeys": {
-        "organization_members_user_id_users_id_fk": {
-          "name": "organization_members_user_id_users_id_fk",
-          "tableFrom": "organization_members",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "organization_members_organization_id_organizations_id_fk": {
           "name": "organization_members_organization_id_organizations_id_fk",
           "tableFrom": "organization_members",
@@ -2598,19 +2484,6 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
-        },
-        "payments_user_id_users_id_fk": {
-          "name": "payments_user_id_users_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2663,21 +2536,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "profile_pictures_user_id_users_id_fk": {
-          "name": "profile_pictures_user_id_users_id_fk",
-          "tableFrom": "profile_pictures",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -2869,6 +2728,25 @@
           "primaryKey": true,
           "notNull": true
         },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "host_terms_version": {
           "name": "host_terms_version",
           "type": "text",
@@ -2880,28 +2758,26 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "user_profiles_user_id_users_id_fk": {
-          "name": "user_profiles_user_id_users_id_fk",
-          "tableFrom": "user_profiles",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "user_profiles_name_not_blank": {
+          "name": "user_profiles_name_not_blank",
+          "value": "length(trim(\"user_profiles\".\"name\")) > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.users": {
@@ -2975,10 +2851,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "users_name_not_blank": {
-          "name": "users_name_not_blank",
-          "value": "length(trim(\"users\".\"name\")) > 0"
-        },
         "users_role_known": {
           "name": "users_role_known",
           "value": "\"users\".\"role\" in ('user', 'admin')"
@@ -3051,6 +2923,115 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.organization_contacts": {
+      "name": "organization_contacts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organization_contacts_phone_idx": {
+          "name": "organization_contacts_phone_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "phone",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organization_contacts_organization_id_organizations_id_fk": {
+          "name": "organization_contacts_organization_id_organizations_id_fk",
+          "tableFrom": "organization_contacts",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "organization_contacts_name_not_blank": {
+          "name": "organization_contacts_name_not_blank",
+          "value": "length(trim(\"organization_contacts\".\"name\")) > 0"
+        },
+        "organization_contacts_phone_format": {
+          "name": "organization_contacts_phone_format",
+          "value": "\"organization_contacts\".\"phone\" ~ '^\\+[0-9]{8,15}$'"
+        }
+      },
       "isRLSEnabled": false
     }
   },

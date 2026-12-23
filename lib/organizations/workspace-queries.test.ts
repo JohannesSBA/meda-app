@@ -93,8 +93,8 @@ describe("what a partner's workspace lists", () => {
   it("counts each guest once, by name, leaving out lapsed and cancelled bookings and other partners' guests", async () => {
     const guests = await listWorkspaceGuests(db, { organizationId, page: 1, now: NOW });
     expect(guests.items).toEqual([
-      { userId: "abebe", name: "abebe", events: 1, spots: 1, arrived: 0, lastEventAt: at("21T09:00") },
-      { userId: "tirunesh", name: "Tirunesh", events: 2, spots: 3, arrived: 1, lastEventAt: at("24T06:00") },
+      { id: "abebe", name: "abebe", events: 1, spots: 1, arrived: 0, lastEventAt: at("21T09:00") },
+      { id: "tirunesh", name: "Tirunesh", events: 2, spots: 3, arrived: 1, lastEventAt: at("24T06:00") },
     ]);
   });
 });

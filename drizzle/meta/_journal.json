@@ -215,22 +215,29 @@
     {
       "idx": 30,
       "version": "7",
-      "when": 1797978661568,
-      "tag": "0030_accounts_in_our_database",
+      "when": 1797978408661,
+      "tag": "0030_bookings_by_hand",
       "breakpoints": true
     },
     {
       "idx": 31,
       "version": "7",
-      "when": 1797981810962,
-      "tag": "0031_admin_role_on_the_account",
+      "when": 1797983983494,
+      "tag": "0031_accounts_in_our_database",
       "breakpoints": true
     },
     {
       "idx": 32,
       "version": "7",
-      "when": 1797982271642,
-      "tag": "0032_names_and_emails_in_one_place",
+      "when": 1797983984494,
+      "tag": "0032_admin_role_on_the_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797983985494,
+      "tag": "0033_names_and_emails_in_one_place",
       "breakpoints": true
     }
   ]

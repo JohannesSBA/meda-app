@@ -116,6 +116,8 @@ export const PUBLIC_ROUTES = {
   home: "/",
   /** Event search results, where the header search box sends its `q` query (issue #18). */
   eventSearch: "/events",
+  /** Public profiles of people who host events, one each under it (MED-38). */
+  people: "/people",
   /** Where Chapa sends people back after paying (issue #30). Public: the tx_ref is the key. */
   paymentReturn: "/payments/return",
   /**
@@ -130,7 +132,20 @@ export function partnerInvitePath(code: string): string {
   return `${PUBLIC_ROUTES.partnerInvite}/${encodeURIComponent(code)}`;
 }
 
+/** A host's public profile. */
+export function personPath(userId: string): string {
+  return `${PUBLIC_ROUTES.people}/${encodeURIComponent(userId)}`;
+}
+
 export const EVENT_SEARCH_PATH = PUBLIC_ROUTES.eventSearch;
+
+/** Answers more of an event search as JSON, for the scrolling grid. Takes the same params as the page. */
+export const EVENT_SEARCH_API = "/api/events/search";
+
+/** Answers more of a host's public events, for the scrolling grid on their profile. */
+export function hostedEventsApi(userId: string): string {
+  return `/api/people/${encodeURIComponent(userId)}/events`;
+}
 
 /** A policy page's address (`/terms`), linked from every footer. Public, like PUBLIC_ROUTES. */
 export function legalPath(slug: LegalSlug): `/${LegalSlug}` {

@@ -7,7 +7,7 @@ import type { Database } from "@/lib/db/client";
 import { NO_FILTERS, type EventFilters } from "@/lib/events/filters";
 import { finishedSql, searchEvents } from "@/lib/events/queries";
 import { hasFinished } from "@/lib/events/rules";
-import { PAGE_SIZE } from "@/lib/pagination";
+import { EVENTS_BATCH } from "@/lib/events/cursor";
 
 const NOW = new Date("2026-12-18T09:00:00Z");
 
@@ -52,7 +52,7 @@ describe("searchEvents", () => {
     ]);
 
     const titles = async (query: string) =>
-      (await searchEvents(db, { query, page: 1, now: NOW })).items.map((event) => event.title);
+      (await searchEvents(db, { query, now: NOW })).items.map((event) => event.title);
 
     expect(await titles("5-a-side bole")).toEqual(["Saturday 5-a-side"]);
     expect((await titles("KIRKOS")).sort()).toEqual(["Evening run", "Kazanchis futsal"]);
@@ -67,7 +67,7 @@ describe("searchEvents", () => {
     ]);
 
     const titles = async (query: string) =>
-      (await searchEvents(db, { query, page: 1, now: NOW })).items.map((event) => event.title);
+      (await searchEvents(db, { query, now: NOW })).items.map((event) => event.title);
 
     expect(await titles("ዮጋ")).toEqual(["Morning flow"]);
     expect(await titles("ሩጫ kirkos")).toEqual(["Sunday long run"]);
@@ -79,12 +79,12 @@ describe("searchEvents", () => {
       sampleEvent({ title: "Cancelled kickabout", cancelledAt: NOW }),
       sampleEvent({ title: "Live kickabout" }),
     ]);
-    expect((await searchEvents(db, { query: "kickabout", page: 1, now: NOW })).items.map((event) => event.title)).toEqual(["Live kickabout"]);
+    expect((await searchEvents(db, { query: "kickabout", now: NOW })).items.map((event) => event.title)).toEqual(["Live kickabout"]);
   });
 
   it("treats % and _ as plain characters", async () => {
     await db.insert(events).values([sampleEvent({ title: "Half price" }), sampleEvent({ title: "50% off" })]);
-    const { items } = await searchEvents(db, { query: "%", page: 1, now: NOW });
+    const { items } = await searchEvents(db, { query: "%", now: NOW });
     expect(items.map((event) => event.title)).toEqual(["50% off"]);
   });
 
@@ -97,24 +97,25 @@ describe("searchEvents", () => {
       sampleEvent({ title: "Tomorrow", startsAt: new Date("2026-12-19T13:00:00Z") }),
     ]);
 
-    const { items } = await searchEvents(db, { query: "", page: 1, now: NOW });
+    const { items } = await searchEvents(db, { query: "", now: NOW });
     expect(items.map((event) => event.title)).toEqual(["Under way", "Tomorrow", "Next week"]);
   });
 
-  it("pages through results on the server", async () => {
-    const many = Array.from({ length: PAGE_SIZE + 3 }, (_, index) =>
+  it("continues after the last event it gave, even when an earlier one appears meanwhile", async () => {
+    const many = Array.from({ length: EVENTS_BATCH + 3 }, (_, index) =>
       sampleEvent({ title: `Game ${String(index).padStart(2, "0")}`, startsAt: new Date(Date.UTC(2026, 11, 19, 0, index)) }),
     );
     await db.insert(events).values(many);
 
-    const first = await searchEvents(db, { query: "game", page: 1, now: NOW });
-    expect(first.items).toHaveLength(PAGE_SIZE);
-    expect(first.hasNextPage).toBe(true);
+    const first = await searchEvents(db, { query: "game", now: NOW });
+    expect(first.items).toHaveLength(EVENTS_BATCH);
+    await db.insert(events).values(sampleEvent({ title: "New game", startsAt: new Date("2026-12-18T12:00:00Z") }));
 
-    const second = await searchEvents(db, { query: "game", page: 2, now: NOW });
-    expect(second.items.map((event) => event.title)).toEqual(["Game 20", "Game 21", "Game 22"]);
-    expect(second.hasNextPage).toBe(false);
+    const second = await searchEvents(db, { query: "game", after: first.next, now: NOW });
+    expect(second.items.map((event) => event.title)).toEqual(["Game 24", "Game 25", "Game 26"]);
+    expect(second.next).toBeNull();
   });
+
   it("narrows by type or category, day, price and spots left, together with the search words", async () => {
     const rows = await db
       .insert(events)
@@ -130,7 +131,7 @@ describe("searchEvents", () => {
     await db.insert(bookings).values({ eventId: full.id, userId: "a", spots: 2, status: "confirmed" });
 
     const titles = async (filters: Partial<EventFilters>, query = "bole") =>
-      (await searchEvents(db, { query, page: 1, now: NOW, filters: { ...NO_FILTERS, ...filters } })).items.map((event) => event.title);
+      (await searchEvents(db, { query, now: NOW, filters: { ...NO_FILTERS, ...filters } })).items.map((event) => event.title);
 
     expect(await titles({ kind: { category: "running" } })).toEqual(["Bole run", "Full Bole run", "Bole race", "Bole track"]);
     expect(await titles({ kind: { kind: "Race" } })).toEqual(["Bole race"]);

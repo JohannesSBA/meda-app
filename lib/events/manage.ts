@@ -1,13 +1,14 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
+import { accountIds, liveBookingSql, liveSpotsTaken } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, hostMessages, payments, users, type BookingStatus, type EventRow, type HostMessageRow } from "@/lib/db/schema";
+import { bookings, events, hostMessages, organizationContacts, payments, users, type BookingStatus, type EventRow, type HostMessageRow, type OrganizationContactRow } from "@/lib/db/schema";
 import { lockEventActor } from "@/lib/events/access";
 import { runsEvent } from "@/lib/events/rules";
 import { decideEventCancel, decideEventEdit, type EditDecision, type EditRefusal } from "@/lib/events/manage-rules";
 import type { NewEventInput } from "@/lib/events/new-event";
 import type { EventVisibility } from "@/lib/events/visibility";
 import { notify } from "@/lib/notifications/queries";
+import { guestNameSql } from "@/lib/people/queries";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
 import { checkHostCanSell } from "@/lib/hosts/check";
@@ -28,13 +29,13 @@ async function lockHostedEvent(tx: Database, { eventId, hostId }: { eventId: str
   return row && runsEvent(row, actor) ? row : null;
 }
 
-/** People holding spots at the event at `now`. */
+/** People holding spots at the event at `now` whom Meda can reach: guests a partner added by hand are left out. */
 async function liveGuestIds(tx: Database, { eventId, now }: { eventId: string; now: Date }): Promise<string[]> {
   const rows = await tx
     .select({ userId: bookings.userId })
     .from(bookings)
     .where(and(eq(bookings.eventId, eventId), liveBookingSql("bookings", now)));
-  return rows.map((row) => row.userId);
+  return accountIds(rows);
 }
 
 export type EditResult = (EditDecision & { ok: false }) | { ok: false; reason: "not-host" } | { ok: true; notifiedGuestIds: string[]; inReview: ReviewFlag[] };
@@ -48,9 +49,9 @@ export async function editHostedEvent(
   return db.transaction(async (tx) => {
     const current = await lockHostedEvent(tx, { eventId, hostId });
     if (!current) return { ok: false, reason: "not-host" };
-    const heldSpots = await liveSpotsTaken(tx, { eventId, exceptUserId: "", now });
+    const heldSpots = await liveSpotsTaken(tx, { eventId, now });
     const guests = await liveGuestIds(tx, { eventId, now });
-    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: guests.length > 0, now, locale });
+    const decision = decideEventEdit({ current, input, heldSpots, hasBookings: heldSpots > 0, now, locale });
     if (!decision.ok) return decision;
     // More spots or a higher price puts more on sale: the host must be allowed to sell it (issue #83).
     // For a partner's event that is its owner, whoever edits it: they are the one paid.
@@ -107,15 +108,17 @@ export async function cancelLockedEvent(tx: Database, current: EventRow, now: Da
   const refundDue: string[] = [];
   for (const booking of cancelled) {
     refundDue.push(...(await markRefundDue(tx, { bookingId: booking.id, now })));
-    await notify(tx, { userId: booking.userId, kind: "event_cancelled", eventId: current.id });
+    if (booking.userId) await notify(tx, { userId: booking.userId, kind: "event_cancelled", eventId: current.id });
   }
-  return { ok: true, cancelledGuestIds: cancelled.map((booking) => booking.userId), refundDue };
+  return { ok: true, cancelledGuestIds: accountIds(cancelled), refundDue };
 }
 
 export type Attendee = {
   bookingId: string;
-  userId: string;
+  userId: string | null;
   name: string | null;
+  /** The guest a partner added by hand, or null for someone who booked on Meda. */
+  contact: Pick<OrganizationContactRow, "id" | "phone" | "email" | "notes"> | null;
   spots: number;
   status: BookingStatus;
   holdExpiresAt: Date | null;
@@ -129,7 +132,8 @@ export async function listAttendees(db: Database, eventId: string): Promise<Atte
     .select({
       bookingId: bookings.id,
       userId: bookings.userId,
-      name: users.name,
+      name: guestNameSql,
+      contact: { id: organizationContacts.id, phone: organizationContacts.phone, email: organizationContacts.email, notes: organizationContacts.notes },
       spots: bookings.spots,
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
@@ -138,8 +142,9 @@ export async function listAttendees(db: Database, eventId: string): Promise<Atte
     })
     .from(bookings)
     .leftJoin(users, eq(users.id, bookings.userId))
+    .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
     .where(eq(bookings.eventId, eventId))
-    .orderBy(sql`${bookings.status} = 'cancelled'`, asc(users.name), asc(bookings.createdAt));
+    .orderBy(sql`${bookings.status} = 'cancelled'`, asc(guestNameSql), asc(bookings.createdAt));
 }
 
 /**

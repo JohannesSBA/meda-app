@@ -1,4 +1,4 @@
-import { and, asc, between, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { bookings, events, groups, type EventRow } from "@/lib/db/schema";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import { hostBannedSql, hostNotBannedSql } from "@/lib/admin/ban-sql";
@@ -6,6 +6,7 @@ import { partnerPausedSql } from "@/lib/organizations/paused-sql";
 import type { Database } from "@/lib/db/client";
 import { myEventRole, type MyEvent } from "@/lib/events/rules";
 import type { EventVisibility } from "@/lib/events/visibility";
+import { EVENTS_BATCH, toEventBatch, type EventBatch, type EventCursor } from "@/lib/events/cursor";
 import { isUuid } from "@/lib/uuid";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { kindsNamed } from "@/lib/events/categories";
@@ -82,15 +83,22 @@ export function eventFiltersSql(filters: EventFilters, now: Date): SQL[] {
   return conditions;
 }
 
+/** Rows after `cursor` in start order, or before it when the most recent come first. */
+function pastCursorSql(cursor: EventCursor | null, order: "soonest" | "latest"): SQL | undefined {
+  if (!cursor) return undefined;
+  const position = sql`(${cursor.startsAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`;
+  return order === "soonest" ? sql`(${events.startsAt}, ${events.id}) > ${position}` : sql`(${events.startsAt}, ${events.id}) < ${position}`;
+}
+
 /**
  * Events that haven't finished (or been cancelled), match every word of `query` and pass the
- * filters, soonest first. An empty query and no filters list every event that hasn't finished.
+ * filters, soonest first, a batch at a time. An empty query and no filters list every event that
+ * hasn't finished.
  */
 export async function searchEvents(
   db: Database,
-  { query, page, now, filters = NO_FILTERS }: { query: string; page: number; now: Date; filters?: EventFilters },
-): Promise<Page<EventRow>> {
-  const { limit, offset } = pageWindow(page);
+  { query, after = null, now, filters = NO_FILTERS }: { query: string; after?: EventCursor | null; now: Date; filters?: EventFilters },
+): Promise<EventBatch<EventRow>> {
   const rows = await db
     .select()
     .from(events)
@@ -98,14 +106,41 @@ export async function searchEvents(
       and(
         sql`not ${finishedSql(now)}`,
         publiclyListedSql(),
+        pastCursorSql(after, "soonest"),
         ...searchWords(query).map(wordMatches),
         ...eventFiltersSql(filters, now),
       ),
     )
     .orderBy(asc(events.startsAt), asc(events.id))
-    .limit(limit)
-    .offset(offset);
-  return toPage(rows, page);
+    .limit(EVENTS_BATCH + 1);
+  return toEventBatch(rows);
+}
+
+/** Which of a host's events a list shows: the ones that haven't finished, or the ones that have. */
+export type HostedView = "upcoming" | "past";
+
+/**
+ * What a public profile shows of a person: events they host themselves that any public list would
+ * show. A partner's events belong to the partner, even though its owner is their `organizerId`.
+ */
+export function publiclyHostedSql(hostId: string): SQL {
+  return and(eq(events.organizerId, hostId), isNull(events.organizationId), publiclyListedSql()) as SQL;
+}
+
+/** The person's public events, a batch at a time: upcoming ones soonest first, past ones most recent first. */
+export async function listHostedEvents(
+  db: Database,
+  { hostId, view, after = null, now }: { hostId: string; view: HostedView; after?: EventCursor | null; now: Date },
+): Promise<EventBatch<EventRow>> {
+  const past = view === "past";
+  const direction = past ? desc : asc;
+  const rows = await db
+    .select()
+    .from(events)
+    .where(and(publiclyHostedSql(hostId), past ? finishedSql(now) : sql`not ${finishedSql(now)}`, pastCursorSql(after, past ? "latest" : "soonest")))
+    .orderBy(direction(events.startsAt), direction(events.id))
+    .limit(EVENTS_BATCH + 1);
+  return toEventBatch(rows);
 }
 
 /**

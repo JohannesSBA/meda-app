@@ -166,7 +166,7 @@ describe("hostEvent red-flag review (issue #86)", () => {
     expect(row).toMatchObject({ reviewHeldAt: now, reviewFlags: ["new-account-high-price"] });
     expect(await db.select({ kind: notifications.kind }).from(notifications).where(eq(notifications.userId, "flag-1"))).toEqual([{ kind: "event_in_review" }]);
     expect(notifyOwner).toHaveBeenCalledWith(expect.objectContaining({ subject: "Event held for review: Gala night" }), expect.anything());
-    const found = await searchEvents(db, { query: "Gala", page: 1, now });
+    const found = await searchEvents(db, { query: "Gala", now });
     expect(found.items).toEqual([]);
 
     // A cheaper event from the same host goes straight on sale.

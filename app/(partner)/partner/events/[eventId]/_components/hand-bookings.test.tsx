@@ -1,0 +1,57 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { AttendeeList } from "@/app/(app)/events/[eventId]/manage/_components/attendee-list";
+import { AddBookingForm } from "@/app/(partner)/partner/events/[eventId]/_components/add-booking-form";
+import { ChangeBooking } from "@/app/(partner)/partner/events/[eventId]/_components/change-booking";
+import type { Attendee } from "@/lib/events/manage";
+
+vi.mock("@/app/(partner)/partner/events/[eventId]/actions", () => ({}));
+
+const NOW = new Date("2026-12-22T12:00:00Z");
+const submit = (button: HTMLElement) => act(async () => void fireEvent.click(button));
+
+it("shows what's wrong beside each field and keeps what was typed", async () => {
+  const typed = { name: "Kebede", phone: "12", spots: "2", email: "", notes: "Far pitch" };
+  const action = vi.fn().mockResolvedValueOnce({ error: "Check the marked fields.", errors: { phone: true }, values: typed }).mockResolvedValueOnce({ notice: "Kebede is booked for 2 spots." });
+  render(<AddBookingForm action={action} />);
+  expect(screen.getByLabelText("Spots")).toHaveValue(1);
+  await submit(screen.getByRole("button", { name: "Add booking" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Check the marked fields");
+  expect(screen.getByLabelText("Phone (optional)")).toHaveAccessibleDescription(/same guest next time.*0911 234 567/);
+  expect(screen.getByLabelText("Phone (optional)")).toBeInvalid();
+  expect(screen.getByLabelText("Guest's name")).toHaveValue("Kebede");
+  expect(screen.getByLabelText("Notes (optional)")).toHaveValue("Far pitch");
+  await submit(screen.getByRole("button", { name: "Add booking" }));
+  expect(screen.getByText("Kebede is booked for 2 spots.")).toBeInTheDocument();
+  expect(screen.getByLabelText("Guest's name")).toHaveValue("");
+});
+
+it("offers to change only live bookings made by hand, with a number to call", () => {
+  const row: Attendee = { bookingId: "b1", userId: null, name: "Kebede", contact: { id: "c1", phone: "+251911234567", email: "k@example.com", notes: "Far pitch" }, spots: 2, status: "confirmed", holdExpiresAt: null, paid: false, checkedInAt: null };
+  const attendees: Attendee[] = [row, { ...row, bookingId: "b2", name: "Almaz", status: "cancelled" }, { ...row, bookingId: "b3", name: "Zeritu", userId: "guest", contact: null }];
+  render(
+    <AttendeeList
+      attendees={attendees}
+      now={NOW}
+      renderControls={({ bookingId, name, spots }) => <ChangeBooking bookingId={bookingId} name={name ?? ""} spots={spots} canCancel changeAction={vi.fn()} cancelAction={vi.fn()} />}
+    />,
+  );
+  const [byHand, cancelled, online] = screen.getAllByRole("listitem");
+  expect(within(byHand).getByRole("link", { name: "0911 234 567" })).toHaveAttribute("href", "tel:+251911234567");
+  expect(byHand).toHaveTextContent(/Far pitch.*Added by hand.*Confirmed/);
+  expect(within(byHand).getByLabelText("Change Kebede's booking")).toBeInTheDocument();
+  expect(within(cancelled).queryByText("Change")).not.toBeInTheDocument();
+  expect(online).not.toHaveTextContent("Added by hand");
+  expect(within(online).queryByText("Change")).not.toBeInTheDocument();
+});
+
+it("says why a change was refused, and can't cancel a guest who has arrived", async () => {
+  const props = { bookingId: "b1", name: "Kebede", spots: 2, cancelAction: vi.fn(async () => ({ error: "This booking is already cancelled." })), changeAction: vi.fn(async () => ({ error: "This event is full." })) };
+  const { rerender } = render(<ChangeBooking {...props} canCancel />);
+  await submit(screen.getByRole("button", { name: "Save spots", hidden: true }));
+  expect(screen.getByText("This event is full.")).toBeInTheDocument();
+  await submit(screen.getByRole("button", { name: "Cancel Kebede's booking", hidden: true }));
+  expect(screen.getByText("This booking is already cancelled.")).toBeInTheDocument();
+  rerender(<ChangeBooking {...props} canCancel={false} />);
+  expect(screen.queryByRole("button", { name: "Cancel Kebede's booking", hidden: true })).not.toBeInTheDocument();
+});

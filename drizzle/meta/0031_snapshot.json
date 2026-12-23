@@ -1,6 +1,6 @@
 {
-  "id": "2dabde75-16fe-488e-a59b-48e37b8a2c90",
-  "prevId": "cdbb74a6-4ce7-4ed7-80ab-2e16509df49c",
+  "id": "cdbb74a6-4ce7-4ed7-80ab-2e16509df49c",
+  "prevId": "ce5b3537-556e-4f02-8eb4-79030bba10fe",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -263,6 +263,31 @@
       },
       "isRLSEnabled": false
     },
+    "public.admin_identity_bootstrap": {
+      "name": "admin_identity_bootstrap",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.auth_attempts": {
       "name": "auth_attempts",
       "schema": "",
@@ -336,7 +361,13 @@
           "name": "user_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "spots": {
           "name": "spots",
@@ -420,6 +451,42 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "bookings_event_contact_idx": {
+          "name": "bookings_event_contact_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bookings_contact_idx": {
+          "name": "bookings_contact_idx",
+          "columns": [
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -435,12 +502,29 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "bookings_contact_id_organization_contacts_id_fk": {
+          "name": "bookings_contact_id_organization_contacts_id_fk",
+          "tableFrom": "bookings",
+          "tableTo": "organization_contacts",
+          "columnsFrom": [
+            "contact_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "bookings_one_guest": {
+          "name": "bookings_one_guest",
+          "value": "num_nonnulls(\"bookings\".\"user_id\", \"bookings\".\"contact_id\") = 1"
+        },
         "bookings_spots_positive": {
           "name": "bookings_spots_positive",
           "value": "\"bookings\".\"spots\" > 0"
@@ -994,15 +1078,15 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "feature_flag_changes_actor_id_users_id_fk": {
-          "name": "feature_flag_changes_actor_id_users_id_fk",
+        "feature_flag_changes_actor_id_user_profiles_user_id_fk": {
+          "name": "feature_flag_changes_actor_id_user_profiles_user_id_fk",
           "tableFrom": "feature_flag_changes",
-          "tableTo": "users",
+          "tableTo": "user_profiles",
           "columnsFrom": [
             "actor_id"
           ],
           "columnsTo": [
-            "id"
+            "user_id"
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
@@ -2675,6 +2759,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "is_admin": {
+          "name": "is_admin",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "email": {
           "name": "email",
           "type": "text",
@@ -2756,13 +2847,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'user'"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2791,12 +2875,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "users_role_known": {
-          "name": "users_role_known",
-          "value": "\"users\".\"role\" in ('user', 'admin')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.verifications": {
@@ -2864,6 +2943,115 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.organization_contacts": {
+      "name": "organization_contacts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organization_contacts_phone_idx": {
+          "name": "organization_contacts_phone_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "phone",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organization_contacts_organization_id_organizations_id_fk": {
+          "name": "organization_contacts_organization_id_organizations_id_fk",
+          "tableFrom": "organization_contacts",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "organization_contacts_name_not_blank": {
+          "name": "organization_contacts_name_not_blank",
+          "value": "length(trim(\"organization_contacts\".\"name\")) > 0"
+        },
+        "organization_contacts_phone_format": {
+          "name": "organization_contacts_phone_format",
+          "value": "\"organization_contacts\".\"phone\" ~ '^\\+[0-9]{8,15}$'"
+        }
+      },
       "isRLSEnabled": false
     }
   },

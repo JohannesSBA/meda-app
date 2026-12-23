@@ -115,7 +115,7 @@ describe("admin data (issue #80)", () => {
       const [{ id: eventId }] = await db.insert(events).values(game({ groupId })).returning({ id: events.id });
       const bounds = { south: 8, north: 10, west: 38, east: 39 };
       const visible = async () => ({
-        search: (await searchEvents(db, { query: "", page: 1, now: NOW })).items.length,
+        search: (await searchEvents(db, { query: "", now: NOW })).items.length,
         map: (await listEventsInArea(db, { bounds, now: NOW, limit: 10 })).length,
         soon: (await listHappeningSoon(db, { userId: "guest-1", now: NOW, limit: 10 })).length,
         group: (await listGroupGames(db, { groupId, now: NOW, limit: 10 })).length,
@@ -137,7 +137,7 @@ describe("admin data (issue #80)", () => {
     it("never hides an event whose host's account was deleted", async () => {
       await db.insert(events).values(game({ organizerId: null }));
       await saveBan(db, { userId: HOST, label: null, reason: "x", adminId: ADMIN, now: NOW });
-      expect((await searchEvents(db, { query: "", page: 1, now: NOW })).items).toHaveLength(1);
+      expect((await searchEvents(db, { query: "", now: NOW })).items).toHaveLength(1);
     });
   });
 
