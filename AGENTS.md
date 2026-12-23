@@ -178,11 +178,13 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - Never commit `.env*` files or secrets. Document new env vars in `.env.example`. [GUESS]
 - A setting reaches the browser only as a prop a server component passes on purpose (§17); never pass a secret.
 - Server-only modules import `server-only` so they can't be bundled into client code.
+- The repository is public. Describe a weakness that isn't fixed yet in Linear, not in a GitHub issue, pull request or commit message.
 
 ## 13. Dependencies
 
 - Ask before adding a dependency. Prefer the platform, React or Next built-ins first.
 - Pin exact versions for `next`, `react` and Tailwind (as now); don't upgrade them in a feature PR.
+- CI's "Packages" job fails when a package the live app uses has a high or critical known hole. Fix it by upgrading that package in a PR of its own; never lower the level or skip the job. `.github/dependabot.yml` lets Dependabot open PRs for security fixes only, not for every new version.
 
 ## 14. Testing
 
@@ -201,7 +203,7 @@ All frontend work (new pages, components, layouts, redesigns, visual fixes) **mu
 - **A feature that adds a table or a column adds test data for it in the same PR** (owner's rule, December 22, 2026), in the matching file of `lib/db/seeds/`, or a new file listed in its `index.ts`. `seeds.test.ts` fails when a table has no rows, a column has no value or only its default, or an allowed value never appears. A new state (a paused partner, a new payment status) gets a row someone can open and look at.
 - Server Actions and `route.ts` handlers get integration tests that call them directly; Chapa and other vendors are faked at the thin `lib/` module that wraps them (§3.2), never called for real in tests.
 - No skipped (`.skip`, `.only`) or flaky tests on `main`. If a test is flaky, fix it or remove it in the same PR and say why.
-- CI (`.github/workflows/ci.yml`) runs on every PR with **one job per concern** (owner's rule, December 22, 2026): lint, unit and integration tests, migrations and seeds against a real Postgres, the Docker image build, the image check, and the e2e tests against that image. A new kind of check gets its own job, not another step in an existing one. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
+- CI (`.github/workflows/ci.yml`) runs on every PR with **one job per concern** (owner's rule, December 22, 2026): lint, unit and integration tests, known holes in packages, migrations and seeds against a real Postgres, the Docker image build, the image check, and the e2e tests against that image. A new kind of check gets its own job, not another step in an existing one. Locally, Playwright needs a browser: `npx playwright install chromium` once, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium you already have.
 
 ## 15. Git and pull requests
 
