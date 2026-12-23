@@ -298,7 +298,7 @@ Agents start without memory of earlier work. These are the decisions and traps f
 - New signed-in paths go in `lib/routes.ts` and the proxy matcher; `proxy.test.ts` checks they agree.
 
 **Tests**
-- Vendors (Chapa, email) are faked at their `lib/` wrapper; e2e runs with `EMAIL_PROVIDER=none` and a fake Chapa.
+- Vendors (Chapa, email) are faked at their `lib/` wrapper; e2e runs with a fake Chapa and a fake mailbox. Read what the app emailed with `readEmail` (`e2e/fake-mailbox.ts`).
 - e2e: rebuild (`npm run build`) before running specs; each test uses its own user ids; Leaflet maps need `expect(...).toPass()` because tiles and markers load late.
 - Race fixes get a test that fails on the old code (PGlite interleaves `Promise.all` queries enough to show it).
 

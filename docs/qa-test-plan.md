@@ -20,9 +20,9 @@ Legend: **Expect** is what should happen. Anything else is a bug.
 
 | # | Try | Expect |
 |---|---|---|
-| 1.1 | Sign up with a new email | A 6-digit code arrives (real inbox, or Mailpit with `npm run dev:auth-emails`). Entering it lands on the dashboard. |
+| 1.1 | Sign up with a new email | A 6-digit code arrives in Mailpit (a real inbox in production). Entering it lands on the dashboard. |
 | 1.2 | Wrong code 5 times, then an expired code | A clear error each time, no crash, no sign-in. |
-| 1.3 | Sign up with an email that already has an account | "Already has an account" message, no second account. |
+| 1.3 | Sign up with an email that already has an account | "There's already an account with that email", no second account and no email. |
 | 1.4 | Sign in with a wrong password | Generic error. The password never appears in the page, URL or Mailpit alerts. |
 | 1.5 | Forgot password → code → new password | Old sessions are signed out; the new password works; the old one doesn't. |
 | 1.6 | Signed out, open `/my-events?page=2` | Sign-in page with `?next=`. After signing in you land on `/my-events?page=2`, not the dashboard. |
