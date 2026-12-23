@@ -32,8 +32,8 @@ export function removeToast(queue: readonly Toast[], id: number): Toast[] {
 export function toastFromState(state: unknown): ToastInput | null {
   if (!state || typeof state !== "object") return null;
   const record = state as Record<string, unknown>;
-  // An error about one input (`field`) stays beside it (fieldErrorOf), never in a toast.
-  if (typeof record.error === "string") return typeof record.field === "string" ? null : { kind: "error", text: record.error };
+  // Errors about inputs (`field`, or `fieldErrors` for several) stay beside them (fieldErrorOf), never in a toast.
+  if (typeof record.error === "string") return typeof record.field === "string" || isRecord(record.fieldErrors) ? null : { kind: "error", text: record.error };
   if (typeof record.notice === "string") return { kind: "success", text: record.notice };
   if (typeof record.message === "string") {
     const tone = record.tone;
@@ -44,9 +44,19 @@ export function toastFromState(state: unknown): ToastInput | null {
   return null;
 }
 
-/** The error an action's state has about one input, by the input's `name`, or null. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * The error an action's state has about one input, by the input's `name`, or null: either
+ * `{ error, field }` for one input, or `{ error, fieldErrors: { [name]: message } }` for several.
+ */
 export function fieldErrorOf(state: unknown, field: string): string | null {
-  if (!state || typeof state !== "object") return null;
-  const record = state as Record<string, unknown>;
-  return record.field === field && typeof record.error === "string" ? record.error : null;
+  if (!isRecord(state)) return null;
+  if (isRecord(state.fieldErrors)) {
+    const message = state.fieldErrors[field];
+    return typeof message === "string" ? message : null;
+  }
+  return state.field === field && typeof state.error === "string" ? state.error : null;
 }

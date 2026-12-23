@@ -176,7 +176,7 @@ describe("addPayoutAccountAction", () => {
   });
 
   it("saves nothing without the right password (MED-45)", async () => {
-    expect(await addPayoutAccountAction(null, form(details))).toEqual({ error: "Enter your password." });
+    expect(await addPayoutAccountAction(null, form(details))).toEqual({ error: "Enter your password.", field: "password" });
     expect(account.confirmPassword).not.toHaveBeenCalled();
     account.confirmPassword.mockResolvedValue({ ok: false, code: "INVALID_PASSWORD", status: 400 });
     expect(await addPayoutAccountAction(null, form(typed))).toEqual({ error: "That's not your current password." });
@@ -196,7 +196,10 @@ describe("addPayoutAccountAction", () => {
   it("explains each wrong field and never echoes the account number", async () => {
     addPayoutAccount.mockResolvedValue({ ok: false, reason: "invalid", fields: ["bankCode", "accountNumber"] });
     const state = await addPayoutAccountAction(null, form(typed));
-    expect(state).toEqual({ error: "Choose your bank from the list. Enter the account number: 6 to 20 digits." });
+    expect(state).toEqual({
+      error: "Choose your bank from the list. Enter the account number: 6 to 20 digits.",
+      fieldErrors: { bankCode: "Choose your bank from the list.", accountNumber: "Enter the account number: 6 to 20 digits." },
+    });
     expect(JSON.stringify(state)).not.toContain("1000123456789");
     expect(refresh).not.toHaveBeenCalled();
   });

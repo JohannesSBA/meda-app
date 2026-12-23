@@ -54,4 +54,11 @@ describe("fieldErrorOf", () => {
     expect(fieldErrorOf({ error: "That email and password don't match." }, "email")).toBeNull();
     expect(fieldErrorOf(null, "email")).toBeNull();
   });
+
+  it("reads several fields at once from fieldErrors, which never toast", () => {
+    const state = { error: "Choose a bank. Enter the account number.", fieldErrors: { bankCode: "Choose a bank.", accountNumber: "Enter the account number." } };
+    expect(fieldErrorOf(state, "bankCode")).toBe("Choose a bank.");
+    expect(fieldErrorOf(state, "accountName")).toBeNull();
+    expect(toastFromState(state)).toBeNull();
+  });
 });

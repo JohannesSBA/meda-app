@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import type { ChangeBookingState } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
@@ -9,6 +10,7 @@ import { DIRECT_PAYMENT_COPY } from "@/lib/direct-payment-copy";
 import { santimToEtb } from "@/lib/events/new-event";
 import { formatEtb } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { fieldErrorOf } from "@/lib/toasts/queue";
 import type { RecordedPayment } from "@/lib/payments/direct";
 import { DIRECT_PAYMENT_METHODS } from "@/lib/payments/direct-rules";
 
@@ -76,7 +78,16 @@ function MarkPaid({ bookingId, name, dueSantim, markAction }: Pick<DirectPayment
                 <label htmlFor={amountId} className={LABEL}>
                   {copy.amount}
                 </label>
-                <input id={amountId} name="amountEtb" type="text" inputMode="decimal" defaultValue={santimToEtb(dueSantim)} className={`${FIELD} tabular-nums`} />
+                <input
+                  id={amountId}
+                  name="amountEtb"
+                  type="text"
+                  inputMode="decimal"
+                  defaultValue={santimToEtb(dueSantim)}
+                  {...fieldErrorProps(amountId, fieldErrorOf(marked, "amountEtb"))}
+                  className={`${FIELD} tabular-nums`}
+                />
+                <FieldError of={amountId} message={fieldErrorOf(marked, "amountEtb")} />
               </div>
               <div className="grid content-start gap-2">
                 <label htmlFor={methodId} className={LABEL}>

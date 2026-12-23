@@ -67,7 +67,7 @@ it("changes the spots of a booking, and cancels it", async () => {
   expect(await changeSpotsAction("e1", "b1", null, form({ spots: "4" }))).toEqual({ notice: "Saved." });
   expect(service.changeByHand).toHaveBeenCalledWith({ eventId: "e1", bookingId: "b1", actorId: "staff", spots: 4, now: expect.any(Date) });
   expect(await changeSpotsAction("e1", "b1", null, form({ spots: "4" }))).toEqual({ error: "This event has ended, so its bookings can't change." });
-  expect(await changeSpotsAction("e1", "b1", null, form({ spots: "none" }))).toEqual({ error: "Enter a whole number, at least 1." });
+  expect(await changeSpotsAction("e1", "b1", null, form({ spots: "none" }))).toEqual({ error: "Enter a whole number, at least 1.", field: "spots" });
   expect(await cancelBookingAction("e1", "b1")).toBeNull();
   expect(service.cancelByHand).toHaveBeenCalledWith({ eventId: "e1", bookingId: "b1", actorId: "staff", now: expect.any(Date) });
   expect(await cancelBookingAction("e1", "b1")).toMatchObject({ error: expect.stringContaining("already checked in") });
@@ -92,7 +92,7 @@ it("records a payment made directly and takes it back, or says why not (MED-35)"
   expect(refresh).toHaveBeenCalledOnce();
   expect(await markPaidAction("e1", "b1", null, typed)).toEqual({ error: "That's more than this booking costs." });
   for (const wrong of [{ amountEtb: "0", method: "cash" }, { amountEtb: "lots", method: "cash" }, { amountEtb: "150", method: "card" }]) {
-    expect(await markPaidAction("e1", "b1", null, form(wrong))).toEqual({ error: expect.stringContaining("Enter an amount in ETB") });
+    expect(await markPaidAction("e1", "b1", null, form(wrong))).toEqual({ error: expect.stringContaining("Enter an amount in ETB"), field: "amountEtb" });
   }
   service.undoPaid.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "already-undone" });
   expect(await undoPaidAction("e1", "p1")).toBeNull();

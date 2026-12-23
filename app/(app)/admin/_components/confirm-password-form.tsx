@@ -4,9 +4,11 @@ import { useActionState } from "react";
 import { confirmPasswordAction } from "@/app/(app)/admin/confirm-password-action";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import { ADMIN_PASSWORD_COPY } from "@/lib/admin-password-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { fieldErrorOf, toastFromState } from "@/lib/toasts/queue";
 
 type ConfirmPasswordFormProps = {
   /** False while a password typed earlier still counts: then nothing is asked. */
@@ -26,7 +28,7 @@ export function ConfirmPasswordForm({ needed, asked, minutes, hasNotice }: Confi
   const toast = (
     <ActionToast
       state={state}
-      read={(result) => (result && "error" in result ? { kind: "error", text: result.error } : result && !hasNotice ? { kind: "success", text: copy.confirmed } : null)}
+      read={(result) => (result && "error" in result ? toastFromState(result) : result && !hasNotice ? { kind: "success", text: copy.confirmed } : null)}
     />
   );
 
@@ -34,7 +36,7 @@ export function ConfirmPasswordForm({ needed, asked, minutes, hasNotice }: Confi
   return (
     <>
       {toast}
-      {needed ? <PasswordSection copy={copy} minutes={minutes} asked={asked && !state} formAction={formAction} isPending={isPending} /> : null}
+      {needed ? <PasswordSection copy={copy} minutes={minutes} asked={asked && !state} error={fieldErrorOf(state, "password")} formAction={formAction} isPending={isPending} /> : null}
     </>
   );
 }
@@ -43,12 +45,14 @@ function PasswordSection({
   copy,
   minutes,
   asked,
+  error,
   formAction,
   isPending,
 }: {
   copy: (typeof ADMIN_PASSWORD_COPY)["en"];
   minutes: number;
   asked: boolean;
+  error: string | null;
   formAction: (formData: FormData) => void;
   isPending: boolean;
 }) {
@@ -65,7 +69,16 @@ function PasswordSection({
           <label htmlFor="admin-password" className={LABEL}>
             {copy.password}
           </label>
-          <input id="admin-password" name="password" type="password" autoComplete="current-password" required className={FIELD} />
+          <input
+            id="admin-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            {...fieldErrorProps("admin-password", error)}
+            className={FIELD}
+          />
+          <FieldError of="admin-password" message={error} />
         </div>
         {asked ? <p className="text-base text-clay">{copy.asked}</p> : null}
         <ActionButton type="submit" disabled={isPending} className="justify-self-start">

@@ -4,11 +4,13 @@ import { startTransition, useActionState, useState } from "react";
 import type { PayoutFormState } from "@/app/(app)/settings/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { ChapaBank } from "@/lib/payments/chapa";
 import { ACCOUNT_NAME_MAX } from "@/lib/payouts/rules";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
+import { fieldErrorOf } from "@/lib/toasts/queue";
 
 type PayoutAccountFormProps = {
   banks: ChapaBank[];
@@ -36,7 +38,15 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
         <label htmlFor="payout-bank" className={LABEL}>
           {copy.bank}
         </label>
-        <select id="payout-bank" name="bankCode" required value={bankCode} onChange={(event) => setBankCode(event.target.value)} className={FIELD}>
+        <select
+          id="payout-bank"
+          name="bankCode"
+          required
+          value={bankCode}
+          onChange={(event) => setBankCode(event.target.value)}
+          {...fieldErrorProps("payout-bank", fieldErrorOf(state, "bankCode"))}
+          className={FIELD}
+        >
           <option value="" disabled>
             {copy.chooseBank}
           </option>
@@ -46,6 +56,7 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
             </option>
           ))}
         </select>
+        <FieldError of="payout-bank" message={fieldErrorOf(state, "bankCode")} />
       </div>
       <div className="grid gap-2">
         <label htmlFor="payout-account-name" className={LABEL}>
@@ -60,8 +71,10 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
           maxLength={ACCOUNT_NAME_MAX}
           value={accountName}
           onChange={(event) => setAccountName(event.target.value)}
+          {...fieldErrorProps("payout-account-name", fieldErrorOf(state, "accountName"))}
           className={FIELD}
         />
+        <FieldError of="payout-account-name" message={fieldErrorOf(state, "accountName")} />
       </div>
       <div className="grid gap-2">
         <label htmlFor="payout-account-number" className={LABEL}>
@@ -75,21 +88,31 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
           autoComplete="off"
           required
           maxLength={30}
-          aria-describedby="payout-account-number-hint"
+          {...fieldErrorProps("payout-account-number", fieldErrorOf(state, "accountNumber"), "payout-account-number-hint")}
           className={`${FIELD} tabular-nums`}
         />
         <p id="payout-account-number-hint" className="text-sm text-muted">
           {copy.accountNumberHint}
         </p>
+        <FieldError of="payout-account-number" message={fieldErrorOf(state, "accountNumber")} />
       </div>
       <div className="grid gap-2">
         <label htmlFor="payout-password" className={LABEL}>
           {copy.password}
         </label>
-        <input id="payout-password" name="password" type="password" autoComplete="current-password" required aria-describedby="payout-password-hint" className={FIELD} />
+        <input
+          id="payout-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          {...fieldErrorProps("payout-password", fieldErrorOf(state, "password"), "payout-password-hint")}
+          className={FIELD}
+        />
         <p id="payout-password-hint" className="text-sm text-muted">
           {copy.passwordHint}
         </p>
+        <FieldError of="payout-password" message={fieldErrorOf(state, "password")} />
       </div>
       <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">

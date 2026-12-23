@@ -1,12 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import type { ChangeBookingState } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { fieldErrorOf } from "@/lib/toasts/queue";
 
 type ChangeBookingProps = {
   bookingId: string;
@@ -37,12 +39,13 @@ export function ChangeBooking({ bookingId, name, spots, canCancel, changeAction,
           <div className="flex flex-wrap items-center gap-3">
             <div className="w-28">
               {/* Keyed by the saved number, so it shows what was saved after a change. */}
-              <input key={spots} id={spotsId} name="spots" type="number" inputMode="numeric" min={1} step={1} defaultValue={spots} className={FIELD} />
+              <input key={spots} id={spotsId} name="spots" type="number" inputMode="numeric" min={1} step={1} defaultValue={spots} {...fieldErrorProps(spotsId, fieldErrorOf(changed, "spots"))} className={FIELD} />
             </div>
             <ActionButton type="submit" variant="quiet" disabled={isChanging}>
               {isChanging ? copy.saving : copy.saveSpots}
             </ActionButton>
           </div>
+          <FieldError of={spotsId} message={fieldErrorOf(changed, "spots")} />
           <ActionToast state={changed} />
         </form>
         {canCancel ? (

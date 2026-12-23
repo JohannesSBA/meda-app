@@ -67,13 +67,13 @@ test.describe("host payouts", () => {
     await section.getByRole("textbox", { name: "Account number" }).fill("12");
     // An unlocked phone isn't enough: the password is asked for every time (MED-45).
     await section.getByRole("button", { name: "Save bank account" }).click();
-    await expect(toast(page, "Enter your password.")).toBeVisible();
+    await expect(section.getByLabel("Your Meda password")).toHaveAccessibleDescription(/Enter your password\./);
     await section.getByLabel("Your Meda password").fill("not-the-password");
     await section.getByRole("button", { name: "Save bank account" }).click();
     await expect(toast(page, "That's not your current password.")).toBeVisible();
     await section.getByLabel("Your Meda password").fill("abebe-password");
     await section.getByRole("button", { name: "Save bank account" }).click();
-    await expect(toast(page, "Enter the account number: 6 to 20 digits.")).toBeVisible();
+    await expect(section.getByRole("textbox", { name: "Account number" })).toHaveAccessibleDescription(/Enter the account number: 6 to 20 digits\./);
 
     await section.getByRole("textbox", { name: "Account number" }).fill("0911 234 567");
     await section.getByRole("button", { name: "Save bank account" }).click();
