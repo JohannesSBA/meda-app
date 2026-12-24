@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { HeaderAccount, HeaderAccountPlaceholder } from "@/app/(app)/_components/header-account";
 import { HeaderAccountBoundary } from "@/app/(app)/_components/header-account-boundary";
-import { SearchIcon } from "@/app/(app)/_components/icons";
+import { HeaderSearch } from "@/app/(app)/_components/header-search";
 import { NotificationsBell } from "@/app/(app)/_components/notifications-bell";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { LANDING_COPY } from "@/lib/landing-copy";
-import { EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH, PUBLIC_ROUTES } from "@/lib/routes";
+import { PUBLIC_ROUTES } from "@/lib/routes";
 import { LanguageToggle } from "@/app/_components/language-switch";
 import { getLocale } from "@/lib/i18n/server";
 
@@ -31,24 +31,10 @@ export async function AppHeader() {
           {LANDING_COPY.brand}
         </Link>
 
-        {/* A plain GET form, so search works before JavaScript loads (results page: issue #18).
-            Its basis lets it wrap to a second row when someone enlarges the text, instead of overflowing. */}
-        <form action={EVENT_SEARCH_PATH} method="get" role="search" className="min-w-0 flex-1 basis-28 md:max-w-md">
-          <label className="relative block">
-            <span className="sr-only">{copy.searchLabel}</span>
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-5 -translate-y-1/2 text-muted" />
-            <input
-              type="search"
-              name={EVENT_SEARCH_PARAM}
-              placeholder={copy.searchPlaceholder}
-              enterKeyHint="search"
-              className="h-11 w-full rounded-lg bg-ink/6 pr-3 pl-9 text-base placeholder:text-muted focus-visible:bg-paper focus-visible:outline-2 focus-visible:outline-ink"
-            />
-          </label>
-          <button type="submit" className="sr-only">
-            {copy.searchSubmit}
-          </button>
-        </form>
+        {/* Holds the search's place until it's known whether this visitor can browse. */}
+        <Suspense fallback={<div className="min-w-0 flex-1 basis-28 md:max-w-md" />}>
+          <HeaderSearch />
+        </Suspense>
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-2">
           <LanguageToggle locale={locale} label={copy.language} />

@@ -14,6 +14,7 @@ import { rememberReturnPath } from "@/lib/auth/return-cookie";
 import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, getSignedInUser, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SECOND_STEP_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
 import { passSecondStep } from "@/lib/auth/second-step";
 import { readSecondStepCode } from "@/lib/auth/second-step-codes";
+import { maySignUp } from "@/lib/auth/sign-up-access";
 import type { CodePurpose } from "@/lib/auth/codes";
 import { getDb } from "@/lib/db/client";
 import { finishSignIn } from "@/lib/devices/service";
@@ -105,6 +106,7 @@ export const signUpAction = withErrorReporting(
     if (problem) return { error: problem, values };
     const limit = await checkLimit("signUp", { email });
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
+    if (!(await maySignUp({ email, now: new Date() }))) return { error: AUTH_COPY[locale].errors.inviteOnly, values };
     await rememberReturnPath(formData);
 
     const created = await callAuth(getAuth().api.signUpEmail({ body: parsed.input }));

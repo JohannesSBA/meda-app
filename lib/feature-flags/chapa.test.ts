@@ -18,7 +18,7 @@ const { payForBooking } = await import("@/lib/payments/service");
 const { addPayoutAccount, loadPayoutSettings } = await import("@/lib/payouts/service");
 const now = new Date("2099-01-01T00:00:00Z");
 const user = { id: "guest", name: "Guest", email: "guest@example.com" };
-beforeAll(async () => { database = await createTestDb(); await addPeople(database.db, "guest"); });
+beforeAll(async () => { database = await createTestDb({ openPublicSide: true }); await addPeople(database.db, "guest"); });
 afterAll(async () => { await database.close(); vi.unstubAllEnvs(); });
 beforeEach(async () => {
   vi.clearAllMocks();

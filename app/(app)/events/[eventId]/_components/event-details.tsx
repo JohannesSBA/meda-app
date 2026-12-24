@@ -15,6 +15,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
 import { loadCanOpenEvent, loadEventDetails, loadHostCard, loadHostMessages, loadOtherDates } from "@/lib/events/service";
 import { loadIsGroupMember } from "@/lib/groups/service";
+import { canUsePublicSide } from "@/lib/public-side";
 import { loadHasReported } from "@/lib/reports/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { SERIES_COPY } from "@/lib/series-copy";
@@ -52,6 +53,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   // The host's notes are for the people coming (issue #60), not for anyone browsing.
   // Signed-in people other than the host can report a live event (issue #85).
   const canReport = user !== null && role !== "host" && event.cancelledAt === null && (!isPrivate || booking !== null);
+  const canBrowse = await canUsePublicSide();
   const [messages, pictures, host, inGroup, reported, otherDates] = await Promise.all([
     role === "host" || booking ? loadHostMessages(event.id) : Promise.resolve([]),
     loadPictures({ kind: "event", id: event.id }),
@@ -59,7 +61,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
     // A group's page is for its members only, so the host card links only them to it.
     event.groupId && user ? loadIsGroupMember({ groupId: event.groupId, userId: user.id }) : Promise.resolve(false),
     canReport ? loadHasReported({ eventId: event.id, userId: user.id }) : Promise.resolve(false),
-    event.seriesId ? loadOtherDates({ eventId: event.id, seriesId: event.seriesId, now }) : Promise.resolve([]),
+    event.seriesId && canBrowse ? loadOtherDates({ eventId: event.id, seriesId: event.seriesId, now }) : Promise.resolve([]),
   ]);
   const group =
     event.groupId && groupName
@@ -128,7 +130,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
           </section>
         ) : null}
 
-        <HostCard host={host} group={group} profileHref={host?.hasPublicProfile && event.organizerId ? personPath(event.organizerId) : null} locale={locale} />
+        <HostCard host={host} group={group} profileHref={canBrowse && host?.hasPublicProfile && event.organizerId ? personPath(event.organizerId) : null} locale={locale} />
         {canReport ? <ReportEventForm eventId={event.id} alreadyReported={reported} /> : null}
 
         {messages.length > 0 ? (

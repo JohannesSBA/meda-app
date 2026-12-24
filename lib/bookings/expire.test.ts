@@ -31,7 +31,7 @@ describe("endLapsedHolds", () => {
   let close: () => Promise<void>;
 
   beforeAll(async () => {
-    ({ db, close } = await createTestDb({ enableChapa: true }));
+    ({ db, close } = await createTestDb({ enableChapa: true, openPublicSide: true }));
     await addPeople(db, "a", "lapsed", "b", "still-held", "paid", "old-pending");
   });
   beforeEach(async () => {

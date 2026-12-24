@@ -32,7 +32,7 @@ describe("reserveSpots and cancelSpots", () => {
   let close: () => Promise<void>;
 
   beforeAll(async () => {
-    ({ db, close } = await createTestDb({ enableChapa: true }));
+    ({ db, close } = await createTestDb({ enableChapa: true, openPublicSide: true }));
   });
   beforeEach(async () => {
     await db.delete(payments);

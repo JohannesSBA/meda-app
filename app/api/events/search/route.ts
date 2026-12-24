@@ -3,6 +3,7 @@ import { loadSearchCards } from "@/lib/events/browse";
 import { AFTER_PARAM, parseEventCursor } from "@/lib/events/cursor";
 import { parseEventFilters } from "@/lib/events/filters";
 import { parseSearchQuery } from "@/lib/events/search";
+import { refuseOutsidePublicSide } from "@/lib/public-side";
 import { EVENT_SEARCH_PARAM } from "@/lib/routes";
 
 /**
@@ -11,6 +12,8 @@ import { EVENT_SEARCH_PARAM } from "@/lib/routes";
  * `after`, because starting over would show the same events twice.
  */
 export const GET = withErrorReporting({ operation: "events.search_more" }, async (request: Request): Promise<Response> => {
+  const refused = await refuseOutsidePublicSide();
+  if (refused) return refused;
   const params = new URL(request.url).searchParams;
   const after = parseEventCursor(params.get(AFTER_PARAM));
   if (!after) return Response.json({ error: `${AFTER_PARAM} must be where the previous events ended` }, { status: 400 });

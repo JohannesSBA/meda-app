@@ -55,7 +55,7 @@ async function staffEvent(visibility: EventVisibility = "public"): Promise<strin
 }
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb({ enableChapa: true, onQuery: (query) => queries.push(query) }));
+  ({ db, close } = await createTestDb({ enableChapa: true, openPublicSide: true, onQuery: (query) => queries.push(query) }));
 });
 beforeEach(async () => {
   await db.delete(notifications);

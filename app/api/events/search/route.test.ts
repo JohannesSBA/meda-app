@@ -34,7 +34,7 @@ const START = formatEventCursor({ startsAt: new Date("2099-01-01T00:00:00Z"), id
 const titles = async (response: Response) => ((await response.json()) as EventCardBatch).events.map((event) => event.title);
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ openPublicSide: true }));
   await addPeople(db, person("host", "Abebe Bikila"));
   const [partner] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 100_000, dealPeriod: "month" }).returning();
   await db.insert(events).values([

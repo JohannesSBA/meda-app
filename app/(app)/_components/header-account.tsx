@@ -4,6 +4,7 @@ import { isAdminAccount } from "@/lib/admin/access";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { loadMembership } from "@/lib/organizations/workspace";
+import { canUsePublicSide } from "@/lib/public-side";
 import { getLocale } from "@/lib/i18n/server";
 
 /**
@@ -16,8 +17,8 @@ export async function HeaderAccount() {
   if (!user) {
     return <SignInLink signInPath={SIGN_IN_PATH} label={DASHBOARD_COPY[await getLocale()].header.signIn} />;
   }
-  const [admin, membership] = await Promise.all([isAdminAccount(user.id), loadMembership(user.id)]);
-  return <UserMenu user={{ name: user.name, email: user.email, image: user.image }} isAdmin={admin} isPartner={membership !== null} />;
+  const [admin, membership, canHost] = await Promise.all([isAdminAccount(user.id), loadMembership(user.id), canUsePublicSide()]);
+  return <UserMenu user={{ name: user.name, email: user.email, image: user.image }} isAdmin={admin} isPartner={membership !== null} canHost={canHost} />;
 }
 
 /** Holds the avatar's place while the session loads, so the header doesn't shift. */

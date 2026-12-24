@@ -245,4 +245,5 @@ Sign in as `admin@example.com` from the test data, or make your own account an a
 `npm run admin -- grant <email>`. The admin pages first ask you to add Meda to an authenticator app
 on your phone. A reseed forgets it, so delete the old entry in the app and scan again. Lost the app?
 `npm run admin -- reset-second-step <email>`. Payments start off: turn on **Chapa payments** at
-`/admin/feature-flags` to try paid events.
+`/admin/feature-flags` to try paid events. The public side (home page, browsing, open sign-up) starts off
+too: turn on **Public marketplace** there. The test data turns both on.

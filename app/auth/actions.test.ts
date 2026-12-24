@@ -23,6 +23,8 @@ vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 const findPasswordOwner = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/password-rules", async (original) => ({ ...(await original<typeof import("@/lib/auth/password-rules")>()), findPasswordOwner }));
+const maySignUp = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/lib/auth/sign-up-access", () => ({ maySignUp }));
 const isPersonKnown = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/people/queries", () => ({ isPersonKnown }));
 const countSignedOutTry = vi.hoisted(() => vi.fn());
@@ -244,6 +246,17 @@ describe("signUpAction", () => {
   it("asks for a longer password before creating anything", async () => {
     expect((await signUpAction(null, form({ ...valid, password: "short" })))?.error).toBe(errors.passwordTooShort);
     expect(api.signUpEmail).not.toHaveBeenCalled();
+  });
+
+  it("creates nothing for an address without an invite while sign-up is by invite only", async () => {
+    maySignUp.mockResolvedValueOnce(false);
+    expect(await signUpAction(null, form({ name: "Abebe", email: "stranger@example.com", password: "long-enough" }))).toEqual({
+      error: AUTH_COPY.en.errors.inviteOnly,
+      values: { name: "Abebe", email: "stranger@example.com" },
+    });
+    expect(maySignUp).toHaveBeenCalledWith({ email: "stranger@example.com", now: expect.any(Date) });
+    expect(api.signUpEmail).not.toHaveBeenCalled();
+    expect(api.sendVerificationOTP).not.toHaveBeenCalled();
   });
 
   it("tells people when the email already has an account, and emails nobody", async () => {

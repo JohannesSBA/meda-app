@@ -51,7 +51,7 @@ describe("startCheckout and confirmPayment", () => {
   let close: () => Promise<void>;
 
   beforeAll(async () => {
-    ({ db, close } = await createTestDb({ enableChapa: true }));
+    ({ db, close } = await createTestDb({ enableChapa: true, openPublicSide: true }));
   });
   beforeEach(async () => {
     await db.update(featureFlags).set({ enabled: true }).where(eq(featureFlags.key, "chapa_payments"));

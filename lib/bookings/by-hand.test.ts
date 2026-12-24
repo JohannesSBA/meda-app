@@ -42,7 +42,7 @@ const rows = () => db.select().from(bookings).orderBy(bookings.createdAt);
 const onlyId = async () => (await rows())[0].id;
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb({ onQuery: (query) => queries.push(query) }));
+  ({ db, close } = await createTestDb({ openPublicSide: true, onQuery: (query) => queries.push(query) }));
 });
 beforeEach(async () => {
   await db.delete(notifications);
