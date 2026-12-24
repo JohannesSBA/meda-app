@@ -236,8 +236,12 @@ Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 - [ ] With the flag off, "Repeats" is gone and dates already made still work. A regular account never sees it.
 - [ ] MED-62: open a pitch booking with a deposit and pick "Add a payment". The amount left is filled in, more than that is refused, and the page then lists both payments with the total. Undo one: the rest is due again.
 - [ ] The same booking's "History" says who booked, changed, cancelled and took money, and what the booking was before. A booking added by hand on an event has it under its row.
-- [ ] As the owner, "Money" shows this month: paid by guests, other income, expenses and what is left over. Add an expense and an income, for a pitch and for the whole venue, today and last month. Each lands in its own month, and "Remove" takes it out of the totals.
-- [ ] As staff there is no "Money" in the menu, and `/partner/money` isn't found.
+- [ ] As the owner, "Money" under "Reports" shows this month: paid by guests, other income, expenses and what is left over. Add an expense and an income, for a pitch and for the whole venue, today and last month. Each lands in its own month, and "Remove" takes it out of the totals.
+- [ ] As staff there is no "Reports" in the menu, and `/partner/reports`, `/partner/reports/export?what=guests` and `/partner/money` aren't found.
+- [ ] MED-63: as the owner, "Reports" shows this month. "Booked" matches the prices of the games on those days, "Paid by guests", "Expenses" and "Left over" match "Money" for the same month, and "Still to pay" lists the same guests as the calendar.
+- [ ] Pick "Today", "This week", "Last month", then other days and one pitch: every number, chart and download follows. A long stretch shows weeks or months instead of days.
+- [ ] "How full your pitches are" goes down when a closure is removed, and asks for opening hours when no pitch has any. The darkest cell of "Busiest hours" is when most is played.
+- [ ] Each download opens in a spreadsheet with the same days, and phone numbers keep their first 0.
 
 ## 12b. The public side turned off
 

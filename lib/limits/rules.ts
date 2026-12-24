@@ -72,6 +72,8 @@ export const LIMITS = {
   recordMoney: { minutes: HOUR, account: 300 },
   /** Downloading the event list, which reads every event a partner has (MED-57). */
   exportEvents: { minutes: HOUR, account: 30 },
+  /** Downloading a table of the report, which can hold a year of bookings (MED-63). */
+  exportReport: { minutes: HOUR, account: 30 },
 } as const satisfies Record<string, LimitRule>;
 
 /**

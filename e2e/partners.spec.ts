@@ -127,6 +127,8 @@ test.describe("partners", () => {
     await staff.page.getByLabel("Name", { exact: true }).fill(`${title} moved`);
     await staff.page.getByRole("button", { name: "Save changes" }).click();
     await expect.poll(async () => (await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].title).toBe(`${title} moved`);
+    // The page has the answer: until then it would undo the next choice in the form.
+    await expect(staff.page.getByRole("paragraph").filter({ hasText: `${title} moved` })).toBeVisible();
 
     // Hidden, shared by link, then listed (MED-19). It was seeded public.
     const visitorContext = await browser.newContext();
@@ -732,7 +734,8 @@ test.describe("partners", () => {
     const page = await context.newPage();
 
     await page.goto("/partner");
-    await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Money" }).click();
+    await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Reports" }).click();
+    await page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Money" }).click();
     await page.getByRole("link", { name: "Add expense" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Add an expense" })).toBeVisible();
     await page.getByLabel("What for").selectOption("Electricity");
@@ -751,7 +754,7 @@ test.describe("partners", () => {
     await page.getByLabel("Amount (ETB)").fill("5000");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(list.getByRole("listitem")).toHaveCount(2);
-    const left = page.getByText("Left over").locator("xpath=following-sibling::dd");
+    const left = page.getByText("Left over").filter({ visible: true }).locator("xpath=following-sibling::dd");
     await expect(left).toHaveText("800 ETB");
     await list.getByRole("button", { name: "Remove Electricity, 4,200 ETB" }).click();
     await expect(list.getByRole("listitem")).toHaveCount(1);
@@ -763,10 +766,62 @@ test.describe("partners", () => {
     const staff = await staffContext.newPage();
     await staff.goto("/partner");
     await expect(staff.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Guests" })).toBeVisible();
-    await expect(staff.getByRole("link", { name: "Money" })).toHaveCount(0);
-    await staff.goto("/partner/money");
-    await expect(staff.getByRole("heading", { name: "Expenses and other income" })).toHaveCount(0);
+    await expect(staff.getByRole("link", { name: "Reports" })).toHaveCount(0);
+    for (const [path, heading] of [["/partner/money", "Expenses and other income"], ["/partner/reports", "Bookings and guests"]]) {
+      await staff.goto(path);
+      await expect(staff.getByRole("heading", { name: heading })).toHaveCount(0);
+    }
     await staffContext.close();
+  });
+
+  test("the owner reads a report of some days, narrows it to a pitch and downloads it (MED-63)", async ({ browser }) => {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db.insert(schema.organizations).values({ name: `Figures ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
+    await addPeople(db, person(ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const createdAt = new Date("2026-01-01T00:00:00Z");
+    const [near, far] = await db
+      .insert(schema.organizationSpaces)
+      .values(["Near pitch", "Far pitch"].map((name) => ({ organizationId, name, createdAt })))
+      .returning({ id: schema.organizationSpaces.id });
+    await db.insert(schema.spaceHours).values([near, far].map(({ id: spaceId }) => ({ spaceId, weekday: 4, opensMinute: 960, closesMinute: 1200 })));
+    const [{ id: contactId }] = await db.insert(schema.organizationContacts).values({ organizationId, name: "Kebede Worku", phone: "+251911234567" }).returning({ id: schema.organizationContacts.id });
+    // Thursday, February 5, 2026 from 6 PM, one hour on each pitch.
+    const rental = { title: "Pitch booking", kind: "Pitch booking", isRental: true, venue: "Bole", area: "Bole", latitude: 8.99, longitude: 38.78, startsAt: new Date("2026-02-05T15:00:00Z"), durationMinutes: 60, capacity: 1, organizerId: ownerId, organizationId, visibility: "private" as const, payment: "direct" as const };
+    const rentals = await db
+      .insert(schema.events)
+      .values([{ ...rental, spaceId: near.id, priceSantim: 150_000 }, { ...rental, spaceId: far.id, priceSantim: 120_000 }])
+      .returning({ id: schema.events.id });
+    const [{ id: bookingId }] = await db.insert(schema.bookings).values(rentals.map(({ id: eventId }) => ({ eventId, contactId, spots: 1, status: "confirmed" as const }))).returning({ id: schema.bookings.id });
+    await db.insert(schema.directPayments).values({ eventId: rentals[0].id, bookingId, amountSantim: 50_000, method: "cash", createdAt: new Date("2026-02-05T16:00:00Z") });
+    const context = await browser.newContext();
+    await signInAs(context, { id: ownerId, name: "Sara Owner" });
+    const page = await context.newPage();
+
+    await page.goto("/partner/reports?from=2026-02-02&to=2026-02-08");
+    const money = page.getByRole("region", { name: "Money" });
+    const figure = (label: string) => money.getByText(label, { exact: true }).locator("xpath=following-sibling::dd");
+    await expect(figure("Booked")).toHaveText("2,700 ETB");
+    await expect(figure("Paid by guests")).toHaveText("500 ETB");
+    await expect(figure("Still to pay")).toHaveText("2,200 ETB");
+    await expect(page.getByRole("region", { name: "How full your pitches are" }).getByRole("listitem").first()).toHaveText(/25% · 2 of 8 hours/);
+    await expect(page.getByText(/^Thursday is the busiest day, and most is played from 6\sPM\.$/)).toBeVisible();
+
+    await page.getByLabel("Pitch or room").selectOption("Far pitch");
+    await page.getByRole("button", { name: "Show", exact: true }).click();
+    await expect(page.getByText("Only Far pitch")).toBeVisible();
+    await expect(figure("Booked")).toHaveText("1,200 ETB");
+    await expect(figure("Paid by guests")).toHaveText("0 ETB");
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("region", { name: "Download" }).getByRole("link", { name: "Still to pay" }).click();
+    const file = await downloading;
+    expect(file.suggestedFilename()).toBe("unpaid-2026-02-02-2026-02-08.csv");
+    const text = await readFile(await file.path(), "utf8");
+    expect(text).toContain("2026-02-05,18:00,60,Pitch booking,Far pitch,Kebede Worku,0911 234 567,1,Confirmed,1200,0,1200");
+    expect(text).not.toContain("Near pitch");
+    await context.close();
   });
 
   test("staff book a free hour for a caller, take a deposit, move it and cancel it (MED-61)", async ({ browser }) => {

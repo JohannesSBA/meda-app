@@ -36,6 +36,7 @@ export const PRIVACY: LegalDocument = {
             "While you browse, how many pages your internet address asked for in the last minute, so nobody can overload Meda. This stays in memory and is never saved.",
             "If a partner, such as a pitch, books you by hand because you called or walked in: your name, your phone number and email if you gave them, the partner's notes, which of its events you were booked for and came to, and which of its pitches you booked and when. You don't need a Meda account for this, and Meda never contacts you.",
             "If you work for a partner: which bookings you made, changed or cancelled for it, and which payments, expenses and income you wrote down, and when. Its owner and staff see your name on the bookings and payments. When you delete your account, the records stay without your name.",
+            "The owner of a partner you book with can download lists of its guests as spreadsheets: your name, your phone number if you gave it to them, what you booked, and what you paid or still owe. Meda can't change or delete a file once it's downloaded.",
             "Your language choice.",
           ],
         },

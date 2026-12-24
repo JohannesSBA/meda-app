@@ -17,7 +17,7 @@ async function WorkspaceFrame({ children }: { children: ReactNode }) {
     <>
       <WorkspaceHeader name={workspace.organizationName} />
       <div className="mx-auto flex w-full max-w-7xl flex-1 md:gap-8 md:px-8">
-        <WorkspaceNav showsMoney={workspace.role === "owner"} />
+        <WorkspaceNav showsReports={workspace.role === "owner"} />
         <div className="flex min-w-0 flex-1 flex-col">
           {workspace.pausedAt ? (
             <p role="status" className="mx-4 mt-6 rounded-lg bg-clay/10 px-4 py-3 text-base font-medium md:mx-0">
