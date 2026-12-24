@@ -1,5 +1,5 @@
 import { inArray } from "drizzle-orm";
-import { events, organizationContacts, organizationInvites, organizationMembers, organizations, organizationSpaces, type OrganizationRow } from "@/lib/db/schema";
+import { events, organizationContacts, organizationInvites, organizationMembers, organizations, organizationSpaces, spaceClosures, spaceHours, type OrganizationRow } from "@/lib/db/schema";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
@@ -23,7 +23,9 @@ type SeedPartner = {
   invite?: { email: string; role: OrganizationRole; code: string };
   contacts?: Record<string, SeedContact>;
   /** Its pitches and rooms; `retired` ones are no longer used. */
-  spaces?: Record<string, { name: string; retired?: true }>;
+  spaces?: Record<string, { name: string; retired?: true; hourlyRateSantim?: number; /** Open from 6 AM until midnight, and closed on Mondays. */ hasHours?: true; /** Closed for a morning this many days from now. */ closure?: { reason: string; inDays: number } }>;
+  /** Where the venue is. */
+  place?: Pick<OrganizationRow, "area" | "latitude" | "longitude">;
 };
 
 export const PARTNERS = {
@@ -41,7 +43,12 @@ export const PARTNERS = {
       erased: { name: null, phone: null },
       walkIn: { name: "Dereje (walk-in)", phone: null },
     },
-    spaces: { near: { name: "Near pitch" }, far: { name: "Far pitch" }, gravel: { name: "Old gravel pitch", retired: true } },
+    spaces: {
+      near: { name: "Near pitch", hourlyRateSantim: 150_000, hasHours: true },
+      far: { name: "Far pitch", hourlyRateSantim: 120_000, hasHours: true, closure: { reason: "Repairing the lights", inDays: 20 } },
+      gravel: { name: "Old gravel pitch", retired: true },
+    },
+    place: { area: "Bole", latitude: 8.9956, longitude: 38.7869 },
   },
   paused: { name: "Sarbet Futsal Hall", deal: { dealAmountSantim: 4_800_000, dealPeriod: "year" }, paidUntil: -25, daysOnMeda: 390, paused: true, people: { owner: "bereket" } },
   invited: {
@@ -94,6 +101,7 @@ export const partners: SeedArea = {
           name: partner.name,
           ...partner.deal,
           paidUntil: partner.paidUntil === null ? null : addisAbabaDate(daysFrom(now, partner.paidUntil)),
+          ...partner.place,
           notes: partner.notes ?? null,
           pausedAt: partner.paused ? daysFrom(now, -5) : null,
           createdAt,
@@ -121,8 +129,17 @@ export const partners: SeedArea = {
     );
     await db.insert(organizationSpaces).values(
       all.flatMap(([key, { spaces, daysOnMeda }]) =>
-        Object.entries(spaces ?? {}).map(([space, { name, retired }]) => ({ id: spaceId(space), organizationId: partnerId(key), name, retiredAt: retired ? daysFrom(now, -10) : null, createdAt: daysFrom(now, -daysOnMeda) })),
+        Object.entries(spaces ?? {}).map(([space, { name, retired, hourlyRateSantim }]) => ({ id: spaceId(space), organizationId: partnerId(key), name, hourlyRateSantim: hourlyRateSantim ?? null, retiredAt: retired ? daysFrom(now, -10) : null, createdAt: daysFrom(now, -daysOnMeda) })),
       ),
+    );
+    const pitches = all.flatMap(([, { spaces }]) => Object.entries(spaces ?? {}));
+    await db.insert(spaceHours).values(pitches.flatMap(([space, { hasHours }]) => (hasHours ? [2, 3, 4, 5, 6, 7].map((weekday) => ({ spaceId: spaceId(space), weekday, opensMinute: 6 * 60, closesMinute: 24 * 60 })) : [])));
+    await db.insert(spaceClosures).values(
+      pitches.flatMap(([space, { closure }]) => {
+        if (!closure) return [];
+        const day = addisAbabaDate(daysFrom(now, closure.inDays));
+        return [{ id: seedId(`partner-closure:${space}`), spaceId: spaceId(space), reason: closure.reason, startsAt: new Date(`${day}T04:00:00Z`), endsAt: new Date(`${day}T08:00:00Z`), createdAt: daysFrom(now, -1) }];
+      }),
     );
     await db.insert(organizationInvites).values(
       all.flatMap(([key, { invite }]) =>

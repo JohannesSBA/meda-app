@@ -13,6 +13,8 @@ import type { EventsFilter, WorkspaceView } from "@/lib/organizations/event-filt
 import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
 import { emailInvite } from "@/lib/organizations/service";
 import { addSpace, listSpaces, renameSpace, restoreSpace, retireSpace } from "@/lib/organizations/spaces";
+import { addClosure, findSpaceDetails, findVenuePlace, removeClosure, saveSpaceSetup, saveVenuePlace } from "@/lib/organizations/space-setup";
+import type { ClosureInput, SpaceSetup, VenuePlace } from "@/lib/organizations/space-setup-rules";
 import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
 import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
@@ -189,13 +191,39 @@ export const restorePitch = withErrorReporting(
   (request: SpaceRequest) => restoreSpace(getDb(), request),
 );
 
-/** The deal, the staff and the pitches, for the owner's settings. */
+/** One of the partner's pitches with its hours and closures (MED-60), or null when it isn't theirs. */
+export const loadSpaceDetails = withErrorReporting(
+  ({ organizationId, spaceId }: { organizationId: string; spaceId: string; now: Date }) => ({ operation: "organizations.space_details", details: { organizationId, spaceId } }),
+  (request: { organizationId: string; spaceId: string; now: Date }) => findSpaceDetails(getDb(), request),
+);
+
+export const changePitchSetup = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { setup: SpaceSetup }) => ({ operation: "organizations.save_space_setup", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { setup: SpaceSetup }) => saveSpaceSetup(getDb(), request),
+);
+
+export const closePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { closure: ClosureInput }) => ({ operation: "organizations.add_closure", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { closure: ClosureInput }) => addClosure(getDb(), request),
+);
+
+export const reopenPitch = withErrorReporting(
+  ({ ownerId, spaceId, closureId }: SpaceRequest & { closureId: string }) => ({ operation: "organizations.remove_closure", userId: ownerId, details: { spaceId, closureId } }),
+  (request: SpaceRequest & { closureId: string }) => removeClosure(getDb(), request),
+);
+
+export const changeVenuePlace = withErrorReporting(
+  ({ ownerId }: { ownerId: string; place: VenuePlace }) => ({ operation: "organizations.save_venue_place", userId: ownerId }),
+  (request: { ownerId: string; place: VenuePlace }) => saveVenuePlace(getDb(), request),
+);
+
+/** The deal, the staff, the pitches and where the venue is, for the owner's settings. */
 export const loadOwnerSettings = withErrorReporting(
   (organizationId: string) => ({ operation: "organizations.owner_settings", details: { organizationId } }),
   async (organizationId: string) => {
     const db = getDb();
-    const [deal, team, spaces] = await Promise.all([findDeal(db, organizationId), listTeam(db, organizationId), listSpaces(db, organizationId)]);
-    return { deal, team, spaces };
+    const [deal, team, spaces, place] = await Promise.all([findDeal(db, organizationId), listTeam(db, organizationId), listSpaces(db, organizationId), findVenuePlace(db, organizationId)]);
+    return { deal, team, spaces, place };
   },
 );
 

@@ -833,12 +833,19 @@ export const organizations = pgTable(
     /** Admins' own notes on the deal. */
     notes: text("notes"),
     pausedAt: timestamp("paused_at", { withTimezone: true, mode: "date" }),
+    /** Where the venue is (MED-60), set by its owner; all three or none. */
+    area: text("area"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     /** Set by the app on every change, so a form opened before someone else's change is refused. */
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
     check("organizations_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("organizations_place_whole", sql`num_nonnulls(${table.area}, ${table.latitude}, ${table.longitude}) in (0, 3)`),
+    check("organizations_latitude_range", sql`${table.latitude} between -90 and 90`),
+    check("organizations_longitude_range", sql`${table.longitude} between -180 and 180`),
     check("organizations_deal_amount_positive", sql`${table.dealAmountSantim} > 0`),
     check("organizations_deal_period_known", sql`${table.dealPeriod} in (${oneOf(DEAL_PERIODS)})`),
   ],
@@ -1021,6 +1028,8 @@ export const organizationSpaces = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    /** What an hour on it costs, in santim (MED-60); null until the owner sets it. */
+    hourlyRateSantim: integer("hourly_rate_santim"),
     retiredAt: timestamp("retired_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
@@ -1028,7 +1037,53 @@ export const organizationSpaces = pgTable(
     uniqueIndex(SPACE_NAME_UNIQUE_INDEX).on(table.organizationId, sql`lower(${table.name})`),
     unique("organization_spaces_partner_key").on(table.id, table.organizationId),
     check("organization_spaces_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("organization_spaces_rate_positive", sql`${table.hourlyRateSantim} > 0`),
   ],
 );
 
 export type OrganizationSpaceRow = typeof organizationSpaces.$inferSelect;
+
+/** When a pitch opens and closes on a weekday (MED-60). A day without a row is closed, and a pitch without any row has no hours set. */
+export const spaceHours = pgTable(
+  "space_hours",
+  {
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => organizationSpaces.id, { onDelete: "cascade" }),
+    /** Monday is 1. */
+    weekday: integer("weekday").notNull(),
+    /** Minutes after midnight in Addis Ababa; 1440 closes at midnight. */
+    opensMinute: integer("opens_minute").notNull(),
+    closesMinute: integer("closes_minute").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.spaceId, table.weekday] }),
+    check("space_hours_weekday_valid", sql`${table.weekday} between 1 and 7`),
+    check("space_hours_open_before_close", sql`0 <= ${table.opensMinute} and ${table.opensMinute} < ${table.closesMinute} and ${table.closesMinute} <= 1440`),
+  ],
+);
+
+export type SpaceHoursRow = typeof spaceHours.$inferSelect;
+
+/** A stretch when a pitch can't be used, such as for maintenance (MED-60). Never overlaps an event on it, or another closure. */
+export const spaceClosures = pgTable(
+  "space_closures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => organizationSpaces.id, { onDelete: "cascade" }),
+    /** What for, in the owner's words. */
+    reason: text("reason").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true, mode: "date" }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("space_closures_space_idx").on(table.spaceId, table.startsAt),
+    check("space_closures_reason_not_blank", sql`length(trim(${table.reason})) > 0`),
+    check("space_closures_start_before_end", sql`${table.startsAt} < ${table.endsAt}`),
+  ],
+);
+
+export type SpaceClosureRow = typeof spaceClosures.$inferSelect;

@@ -12,7 +12,7 @@ import { isLiveBooking } from "@/lib/bookings/rules";
 import type { EventRow } from "@/lib/db/schema";
 import type { EventBatch, EventCursor } from "@/lib/events/cursor";
 import { searchEvents } from "@/lib/events/queries";
-import { findClashes } from "@/lib/organizations/space-rules";
+import { closureSlot, findClashes } from "@/lib/organizations/space-rules";
 import { detectPictureType } from "@/lib/profile/picture-rules";
 
 const NOW = new Date("2027-01-15T09:00:00Z");
@@ -66,6 +66,11 @@ describe("test data makes sense", () => {
   it("never has two events on one pitch at once", async () => {
     const placed = (await test.db.select().from(schema.events)).filter((event) => event.spaceId && !event.cancelledAt);
     for (const space of new Set(placed.map((event) => event.spaceId))) expect(findClashes(placed.filter((event) => event.spaceId === space), [])).toEqual([]);
+  });
+
+  it("never has an event on a closed pitch", async () => {
+    const placed = (await test.db.select().from(schema.events)).filter((event) => event.spaceId && !event.cancelledAt);
+    for (const closure of await test.db.select().from(schema.spaceClosures)) expect(findClashes([closureSlot(closure)], placed.filter((event) => event.spaceId === closure.spaceId))).toEqual([]);
   });
 
   it("charges what the spots cost, and only takes money for paid events", async () => {
