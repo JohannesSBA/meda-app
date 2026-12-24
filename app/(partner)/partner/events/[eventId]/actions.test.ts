@@ -117,7 +117,7 @@ it("records a payment made directly and takes it back, or says why not (MED-35)"
   expect(await markPaidAction("e1", "b1", null, typed)).toBeNull();
   expect(service.markPaid).toHaveBeenCalledWith({ eventId: "e1", bookingId: "b1", actorId: "staff", payment: { method: "mobile_money", amountSantim: 15_050 }, now: expect.any(Date) });
   expect(refresh).toHaveBeenCalledOnce();
-  expect(await markPaidAction("e1", "b1", null, typed)).toEqual({ error: "That's more than this booking costs." });
+  expect(await markPaidAction("e1", "b1", null, typed)).toEqual({ error: "That's more than what's left to pay." });
   for (const wrong of [{ amountEtb: "0", method: "cash" }, { amountEtb: "lots", method: "cash" }, { amountEtb: "150", method: "card" }]) {
     expect(await markPaidAction("e1", "b1", null, form(wrong))).toEqual({ error: expect.stringContaining("Enter an amount in ETB"), field: "amountEtb" });
   }

@@ -43,7 +43,7 @@ const mark = (overrides: Partial<Parameters<typeof markPaidDirectly>[1]> = {}) =
   markPaidDirectly(db, { eventId, bookingId, actorId: "staff", payment: { method: "cash", amountSantim: 30_000 }, now: NOW, ...overrides });
 const undo = (paymentId: string, actorId = "staff") => undoPaidDirectly(db, { eventId, paymentId, actorId, now: NOW });
 const isPaid = async () => (await listWorkspaceBookings(db, { organizationId, view: "upcoming", page: 1, now: NOW })).items.map((row) => row.paid);
-const standing = async () => (await listAttendees(db, eventId))[0].direct;
+const standing = async () => (await listAttendees(db, eventId))[0].direct.at(0);
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb({ enableChapa: true, openPublicSide: true }));
@@ -95,7 +95,7 @@ it("records what a guest paid, once, and takes it back without losing the record
   expect(first).toMatchObject({ amountSantim: 30_000, method: "cash" });
   expect(await undo(first!.id, "owner")).toEqual({ ok: true });
   expect(await undo(first!.id)).toEqual({ ok: false, reason: "already-undone" });
-  expect(await standing()).toBeNull();
+  expect(await standing()).toBeUndefined();
   expect(await isPaid()).toEqual([false]);
   expect(await mark({ payment: { method: "bank_transfer", amountSantim: 10_000 }, now: AFTER })).toEqual({ ok: true });
   // Part of the price isn't paid, and an undone row never counts.
@@ -105,6 +105,23 @@ it("records what a guest paid, once, and takes it back without losing the record
     expect.objectContaining({ method: "bank_transfer", undoneAt: null }),
   ]);
   expect(await listAttendees(db, eventId)).toHaveLength(1);
+});
+
+it("takes a deposit and then the rest, never more than the price in all (MED-62)", async () => {
+  const pay = (amountSantim: number, method: "cash" | "other" = "cash", now = NOW) => mark({ payment: { method, amountSantim }, now });
+  expect(await pay(10_000)).toEqual({ ok: true });
+  expect(await pay(20_001)).toEqual({ ok: false, reason: "too-much" });
+  expect(await pay(20_000, "other", AFTER)).toEqual({ ok: true });
+  expect(await pay(1)).toEqual({ ok: false, reason: "already-paid" });
+  // Two payments are still one booking, paid once.
+  expect(await isPaid()).toEqual([true]);
+  const [attendee, ...others] = await listAttendees(db, eventId);
+  expect(others).toEqual([]);
+  expect(attendee.direct.map(({ amountSantim, method, paidAt }) => [amountSantim, method, new Date(paidAt)])).toEqual([[10_000, "cash", NOW], [20_000, "other", AFTER]]);
+  expect(await findBooking(db, { eventId, userId: "guest" })).toMatchObject({ paidToPartnerSantim: 30_000 });
+  expect(await undo(attendee.direct[0].id)).toEqual({ ok: true });
+  expect(await isPaid()).toEqual([false]);
+  expect((await standing())?.amountSantim).toBe(20_000);
 });
 
 it("refuses anyone who doesn't run the event, too much money, and other events' bookings", async () => {
@@ -117,7 +134,7 @@ it("refuses anyone who doesn't run the event, too much money, and other events' 
   const { id } = (await standing())!;
   expect(await undo(id, "other-owner")).toEqual({ ok: false, reason: "not-yours" });
   expect(await undoPaidDirectly(db, { eventId: await addEvent(), paymentId: id, actorId: "staff", now: NOW })).toEqual({ ok: false, reason: "already-undone" });
-  expect(await standing()).not.toBeNull();
+  expect(await standing()).toBeDefined();
 });
 
 it("keeps the money on a cancelled booking, for the partner to give back, and on it if they book again", async () => {

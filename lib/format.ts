@@ -18,12 +18,22 @@ export function formatEtb(santim: number, locale: Locale = DEFAULT_LOCALE): stri
     throw new RangeError(`Expected a non-negative whole number of santim, got ${santim}`);
   }
   if (santim === 0) return locale === "am" ? "ነጻ" : "Free";
+  return formatBirr(santim, locale);
+}
+
+function formatBirr(santim: number, locale: Locale): string {
   const hasCents = santim % 100 !== 0;
   const birr = new Intl.NumberFormat(INTL_LOCALES[locale], {
     minimumFractionDigits: hasCents ? 2 : 0,
     maximumFractionDigits: 2,
   }).format(santim / 100);
   return locale === "am" ? `${birr} ብር` : `${birr} ETB`;
+}
+
+/** A total, not a price: nothing is "0 ETB", never "Free", and less than nothing is "−500 ETB". */
+export function formatTotal(santim: number, locale: Locale = DEFAULT_LOCALE): string {
+  if (!Number.isInteger(santim)) throw new RangeError(`Expected a whole number of santim, got ${santim}`);
+  return santim < 0 ? `−${formatBirr(-santim, locale)}` : formatBirr(santim, locale);
 }
 
 /** "4:00 PM" in Addis Ababa time. */

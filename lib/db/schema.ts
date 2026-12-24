@@ -9,6 +9,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -20,10 +21,12 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { ADMIN_ACTIONS, ADMIN_REASON_MAX, ADMIN_TARGETS } from "@/lib/admin/rules";
+import { BOOKING_CHANGES, type BookingWas } from "@/lib/bookings/history-rules";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { EVENT_PAYMENTS } from "@/lib/events/payment";
 import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
+import { ALL_MONEY_CATEGORIES, MONEY_CATEGORIES, MONEY_KINDS } from "@/lib/money/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { DEAL_PERIODS, ORGANIZATION_ROLES } from "@/lib/organizations/rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
@@ -303,7 +306,7 @@ export const directPayments = pgTable(
     undoneBy: text("undone_by").references(() => users.id, { onDelete: "set null" }),
   },
   (table) => [
-    uniqueIndex("direct_payments_standing_idx").on(table.bookingId).where(sql`${table.undoneAt} is null`),
+    index("direct_payments_standing_idx").on(table.bookingId).where(sql`${table.undoneAt} is null`),
     index("direct_payments_event_idx").on(table.eventId),
     check("direct_payments_amount_positive", sql`${table.amountSantim} > 0`),
     check("direct_payments_method_known", sql`${table.method} in (${sql.raw(DIRECT_PAYMENT_METHODS.map((method) => `'${method}'`).join(", "))})`),
@@ -1137,3 +1140,64 @@ export const spaceClosures = pgTable(
 );
 
 export type SpaceClosureRow = typeof spaceClosures.$inferSelect;
+
+/**
+ * What a partner spent, and earned outside its bookings (MED-62), as its owner wrote it down. One
+ * removed keeps its row, so there is always a record of who said what.
+ */
+export const moneyEntries = pgTable(
+  "money_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: MONEY_KINDS }).notNull(),
+    category: text("category", { enum: ALL_MONEY_CATEGORIES }).notNull(),
+    amountSantim: bigint("amount_santim", { mode: "number" }).notNull(),
+    method: text("method", { enum: DIRECT_PAYMENT_METHODS }).notNull(),
+    /** The day it was paid, in Addis Ababa. */
+    day: date("day", { mode: "string" }).notNull(),
+    /** The pitch it was for; null when it was for the whole venue. */
+    spaceId: uuid("space_id"),
+    note: text("note"),
+    /** User id of who wrote it down; null once their account is deleted. */
+    recordedBy: text("recorded_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    removedAt: timestamp("removed_at", { withTimezone: true, mode: "date" }),
+    removedBy: text("removed_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    index("money_entries_partner_idx").on(table.organizationId, table.day),
+    // The pitch is always one of the same partner's.
+    foreignKey({ name: "money_entries_space_fk", columns: [table.spaceId, table.organizationId], foreignColumns: [organizationSpaces.id, organizationSpaces.organizationId] }),
+    check("money_entries_amount_positive", sql`${table.amountSantim} > 0`),
+    check("money_entries_method_known", sql`${table.method} in (${sql.raw(DIRECT_PAYMENT_METHODS.map((method) => `'${method}'`).join(", "))})`),
+    check(
+      "money_entries_category_of_kind",
+      sql.raw(MONEY_KINDS.map((kind) => `(kind = '${kind}' and category in (${MONEY_CATEGORIES[kind].map((category) => `'${category}'`).join(", ")}))`).join(" or ")),
+    ),
+  ],
+);
+
+export type MoneyEntryRow = typeof moneyEntries.$inferSelect;
+
+/** Who in a partner's team made, changed or cancelled a booking (MED-62). Only what they did by hand: a guest's own booking has no rows. */
+export const bookingChanges = pgTable(
+  "booking_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    action: text("action", { enum: BOOKING_CHANGES }).notNull(),
+    /** What the change replaced; null when nothing was. Never holds anything about the guest. */
+    was: jsonb("was").$type<BookingWas>(),
+    changedBy: text("changed_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("booking_changes_booking_idx").on(table.bookingId, table.createdAt),
+    check("booking_changes_action_known", sql`${table.action} in (${sql.raw(BOOKING_CHANGES.map((action) => `'${action}'`).join(", "))})`),
+  ],
+);

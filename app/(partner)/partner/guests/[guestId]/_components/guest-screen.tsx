@@ -79,7 +79,10 @@ function paymentText(booking: GuestBooking, isCancelled: boolean, locale: Locale
   const copy = PARTNER_GUESTS_COPY[locale].guest;
   if (booking.paidSantim > 0) {
     const amount = formatEtb(booking.paidSantim, locale);
-    return booking.method ? DIRECT_PAYMENT_COPY[locale].paid(amount, booking.method) : copy.paidOnline(amount);
+    if (booking.recorded.length === 0) return copy.paidOnline(amount);
+    const words = DIRECT_PAYMENT_COPY[locale];
+    const [{ method }] = booking.recorded;
+    return booking.recorded.every((payment) => payment.method === method) ? words.paid(amount, method) : words.paidInParts(amount);
   }
   return booking.event.priceSantim > 0 && !isCancelled ? copy.notPaid : null;
 }

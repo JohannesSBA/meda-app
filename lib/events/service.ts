@@ -1,4 +1,6 @@
 import "server-only";
+import { listBookingHistory } from "@/lib/bookings/history";
+import type { HistoryEntry } from "@/lib/bookings/history-rules";
 import { io } from "next/cache";
 import { cache } from "react";
 import { isAdmin } from "@/lib/admin/access";
@@ -204,13 +206,14 @@ export const loadManageView = withErrorReporting(
     const details = await getEventDetails(db, eventId, now);
     if (!details || details.event.isRental || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
     const { organizationId, seriesId } = details.event;
-    const [attendees, paymentsWithoutBooking, series, spaces] = await Promise.all([
+    const [attendees, paymentsWithoutBooking, series, spaces, history] = await Promise.all([
       listAttendees(db, eventId),
       listPaymentsWithoutBooking(db, eventId),
       organizationId && seriesId ? findSeries(db, { organizationId, seriesId }) : null,
       organizationId ? listSpaces(db, organizationId) : [],
+      organizationId ? listBookingHistory(db, { organizationId, eventId }) : new Map<string, HistoryEntry[]>(),
     ]);
-    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking, series, spaces };
+    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking, series, spaces, history };
   },
 );
 

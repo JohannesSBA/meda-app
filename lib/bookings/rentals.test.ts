@@ -62,7 +62,7 @@ afterAll(() => close());
 describe("booking a pitch", () => {
   it("makes the booking, the guest and the deposit in one go", async () => {
     const eventId = await booked({}, { payment: { method: "cash", amountSantim: 50_000 } });
-    expect(await find(eventId)).toMatchObject({ startsAt: rental.startsAt, priceSantim: 150_000, cancelledAt: null, space: { name: "Near" }, guest: { name: "Kebede", phone: kebede.phone }, paid: { amountSantim: 50_000, method: "cash" } });
+    expect(await find(eventId)).toMatchObject({ startsAt: rental.startsAt, priceSantim: 150_000, cancelledAt: null, space: { name: "Near" }, guest: { name: "Kebede", phone: kebede.phone }, paid: [{ amountSantim: 50_000, method: "cash" }] });
     const [event] = await db.select().from(events);
     expect(event).toMatchObject({ ...PLACE, venue: "Bole pitch", organizerId: "owner", organizationId, visibility: "private", payment: "direct", capacity: 1, isRental: true });
   });
@@ -122,7 +122,7 @@ describe("changing a pitch booking", () => {
     const eventId = await booked({}, { payment: { method: "cash", amountSantim: 50_000 } });
     expect(await cancelRental(db, { eventId, actorId: "other", now: NOW })).toEqual({ ok: false, reason: "not-yours" });
     expect(await cancelRental(db, { eventId, actorId: "staff", now: NOW })).toEqual({ ok: true });
-    expect(await find(eventId)).toMatchObject({ cancelledAt: NOW, paid: { amountSantim: 50_000 } });
+    expect(await find(eventId)).toMatchObject({ cancelledAt: NOW, paid: [{ amountSantim: 50_000 }] });
     expect((await db.select().from(bookings))[0]).toMatchObject({ status: "cancelled", cancelledAt: NOW });
     expect(await cancelRental(db, { eventId, actorId: "staff", now: NOW })).toEqual({ ok: false, reason: "cancelled" });
     expect(await change(eventId, {})).toEqual({ ok: false, reason: "cancelled" });

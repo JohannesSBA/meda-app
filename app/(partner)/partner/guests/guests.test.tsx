@@ -33,7 +33,7 @@ const BOOKING: GuestBooking = {
   checkedInAt: null,
   noShow: false,
   paidSantim: 0,
-  method: null,
+  recorded: [],
   event: { id: "e1", title: "Friday 5-a-side", startsAt: new Date("2026-12-25T13:00:00Z"), priceSantim: 15_000, isRental: false },
 };
 const page = (items: object[], number = 1, hasNextPage = false) => ({ items, page: number, hasNextPage });
@@ -88,7 +88,7 @@ describe("a guest's page", () => {
     renderWithToaster(
       await open(GUEST, [
         BOOKING,
-        { ...BOOKING, id: "b2", paidSantim: 30_000, method: "cash", checkedInAt: NOW },
+        { ...BOOKING, id: "b2", paidSantim: 30_000, recorded: [{ id: "p1", amountSantim: 30_000, method: "cash", paidAt: NOW.toISOString() }], checkedInAt: NOW },
         { ...BOOKING, id: "b3", paidSantim: 30_000, noShow: true },
         { ...BOOKING, id: "b4", status: "cancelled" },
       ]),

@@ -275,7 +275,7 @@ test.describe("partners", () => {
     await row.getByText("Change", { exact: true }).click();
     await row.getByRole("button", { name: "Cancel Kebede Worku's booking" }).click();
     await expect(page.getByText("0 of 4 spots taken")).toBeVisible();
-    await expect(row.getByText("Cancelled")).toBeVisible();
+    await expect(row.getByText("Cancelled", { exact: true })).toBeVisible();
 
     await page.goto(guestUrl);
     await page.getByText("Erase their details").click();
@@ -716,6 +716,59 @@ test.describe("partners", () => {
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
 
+  test("the owner writes down an expense and other income, and staff can't see them (MED-62)", async ({ browser }) => {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const [ownerId, staffId] = [`owner-${tag}`, `staff-${tag}`];
+    const [{ id: organizationId }] = await db.insert(schema.organizations).values({ name: `Ledger ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
+    await addPeople(db, person(ownerId, "Sara Owner"), person(staffId, "Dawit Staff"));
+    await db.insert(schema.organizationMembers).values([
+      { userId: ownerId, organizationId, role: "owner" },
+      { userId: staffId, organizationId, role: "staff" },
+    ]);
+    await db.insert(schema.organizationSpaces).values({ organizationId, name: "Near pitch" });
+    const context = await browser.newContext();
+    await signInAs(context, { id: ownerId, name: "Sara Owner" });
+    const page = await context.newPage();
+
+    await page.goto("/partner");
+    await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Money" }).click();
+    await page.getByRole("link", { name: "Add expense" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Add an expense" })).toBeVisible();
+    await page.getByLabel("What for").selectOption("Electricity");
+    await page.getByLabel("Pitch (optional)").selectOption("Near pitch");
+    await page.getByRole("button", { name: "Save" }).click();
+    // What was picked stays after a refused try.
+    await expect(page.getByText("Enter an amount in ETB, like 150 or 150.50.")).toBeVisible();
+    await expect(page.getByLabel("What for")).toHaveValue("electricity");
+    await page.getByLabel("Amount (ETB)").fill("4200");
+    await page.getByRole("button", { name: "Save" }).click();
+    const list = page.getByRole("region", { name: "Expenses and other income" });
+    await expect(list.getByRole("listitem")).toHaveText([/^Electricity, Near pitch.*4,200 ETB/]);
+
+    await page.getByRole("link", { name: "Add income" }).click();
+    await page.getByLabel("What for").selectOption("Tournaments");
+    await page.getByLabel("Amount (ETB)").fill("5000");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    const left = page.getByText("Left over").locator("xpath=following-sibling::dd");
+    await expect(left).toHaveText("800 ETB");
+    await list.getByRole("button", { name: "Remove Electricity, 4,200 ETB" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(left).toHaveText("5,000 ETB");
+    await context.close();
+
+    const staffContext = await browser.newContext();
+    await signInAs(staffContext, { id: staffId, name: "Dawit Staff" });
+    const staff = await staffContext.newPage();
+    await staff.goto("/partner");
+    await expect(staff.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Guests" })).toBeVisible();
+    await expect(staff.getByRole("link", { name: "Money" })).toHaveCount(0);
+    await staff.goto("/partner/money");
+    await expect(staff.getByRole("heading", { name: "Expenses and other income" })).toHaveCount(0);
+    await staffContext.close();
+  });
+
   test("staff book a free hour for a caller, take a deposit, move it and cancel it (MED-61)", async ({ browser }) => {
     const { db, schema } = database;
     const tag = randomUUID().slice(0, 8);
@@ -764,7 +817,18 @@ test.describe("partners", () => {
     await page.getByLabel("Amount paid (ETB)").fill("500");
     await page.getByRole("button", { name: "Book pitch" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Kebede Worku" })).toBeVisible();
-    await expect(page.getByText(/^Paid 500 ETB in cash\. 1,750 ETB still to pay\.$/)).toBeVisible();
+    const payment = page.getByRole("region", { name: "Payment" });
+    await expect(payment.getByText(/^Paid 500 ETB in cash\. 1,750 ETB still to pay\.$/)).toBeVisible();
+
+    // Part of the rest, so there are two payments and still something to pay (MED-62).
+    await payment.getByText("Add a payment").click();
+    await expect(payment.getByLabel("Amount (ETB)")).toHaveValue("1750");
+    await payment.getByLabel("Amount (ETB)").fill("750");
+    await payment.getByLabel("Paid by").selectOption("Telebirr or mobile money");
+    await payment.getByRole("button", { name: "Save payment" }).click();
+    await expect(payment.getByText("Paid 1,250 ETB in all. 1,000 ETB still to pay.")).toBeVisible();
+    await payment.getByRole("button", { name: "Undo Kebede Worku's payment of 750 ETB" }).click();
+    await expect(payment.getByText(/^Paid 500 ETB in cash\. 1,750 ETB still to pay\.$/)).toBeVisible();
 
     // The hour is gone, and nobody can book over it.
     await page.goto(`/partner?day=${day}`);
@@ -788,6 +852,8 @@ test.describe("partners", () => {
     await cancel.getByRole("checkbox").check();
     await cancel.getByRole("button", { name: "Cancel booking" }).click();
     await expect(page.getByText(/^This booking is cancelled\./)).toBeVisible();
+    const history = page.getByRole("region", { name: "History" }).getByRole("listitem");
+    await expect(history).toHaveText([/^Booked by Dawit Staff/, /^500 ETB recorded as paid by/, /^750 ETB recorded as paid by/, /^Payment of 750 ETB undone by/, /^Changed by Dawit StaffBefore: Near pitch/, /^Cancelled by Dawit Staff/]);
     await page.goto(`/partner?day=${day}`);
     await expect(page.getByRole("link", { name: /^Book (Far|Near) pitch at/ })).toHaveCount(10);
 

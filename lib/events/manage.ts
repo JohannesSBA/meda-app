@@ -11,7 +11,8 @@ import type { NewEventInput } from "@/lib/events/new-event";
 import type { EventVisibility } from "@/lib/events/visibility";
 import { notify } from "@/lib/notifications/queries";
 import { guestNameSql } from "@/lib/people/queries";
-import { standingPayment, type RecordedPayment } from "@/lib/payments/direct";
+import type { RecordedPayment } from "@/lib/payments/direct-rules";
+import { recordedPaymentsSql } from "@/lib/payments/direct-sql";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
 import { checkHostCanSell } from "@/lib/hosts/check";
@@ -158,7 +159,7 @@ export type Attendee = {
   /** Paid through Chapa. */
   paid: boolean;
   /** What the partner recorded as paid to it directly (MED-35). */
-  direct: RecordedPayment | null;
+  direct: RecordedPayment[];
   checkedInAt: Date | null;
 };
 
@@ -174,13 +175,12 @@ export async function listAttendees(db: Database, eventId: string): Promise<Atte
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
       paid: sql<boolean>`exists (select 1 from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid')`,
-      direct: { id: directPayments.id, amountSantim: directPayments.amountSantim, method: directPayments.method },
+      direct: recordedPaymentsSql,
       checkedInAt: bookings.checkedInAt,
     })
     .from(bookings)
     .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
-    .leftJoin(directPayments, standingPayment)
     .where(eq(bookings.eventId, eventId))
     .orderBy(sql`${bookings.status} = 'cancelled'`, asc(guestNameSql), asc(bookings.createdAt));
 }

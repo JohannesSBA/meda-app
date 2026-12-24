@@ -176,9 +176,9 @@ test.describe("with new payments switched off", () => {
     await row.getByText("Mark as paid").click();
     await row.getByLabel("Amount (ETB)").fill("3000");
     await row.getByRole("button", { name: "Save payment" }).click();
-    await expect(toast(page, "That's more than this booking costs.")).toBeVisible();
+    await expect(toast(page, "That's more than what's left to pay.")).toBeVisible();
     await row.getByLabel("Amount (ETB)").fill("300");
-    await row.getByLabel("Paid by").selectOption("Mobile money");
+    await row.getByLabel("Paid by").selectOption("Telebirr or mobile money");
     await row.getByRole("button", { name: "Save payment" }).click();
     await expect(row.getByText("Paid 300 ETB by mobile money.")).toBeVisible();
     await expect(page.getByRole("region", { name: "Paid to you directly" })).toContainText("Received300 ETB");

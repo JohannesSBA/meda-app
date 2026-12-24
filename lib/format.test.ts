@@ -13,8 +13,15 @@ import {
   formatShortWeekday,
   formatTime,
   formatTimeRange,
+  formatTotal,
   formatWeekday,
 } from "@/lib/format";
+
+it("writes a total, which can be nothing or less", () => {
+  expect([0, 1_250_050, -50_000].map((santim) => formatTotal(santim))).toEqual(["0 ETB", "12,500.50 ETB", "−500 ETB"]);
+  expect(formatTotal(0, "am")).toBe("0 ብር");
+  expect(() => formatTotal(0.5)).toThrow(RangeError);
+});
 
 describe("formatEtb", () => {
   it("drops decimals for whole birr", () => {

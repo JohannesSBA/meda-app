@@ -234,6 +234,10 @@ Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 - [ ] Delete the last date of a series in the database and call `/api/cron/extend-series` twice (docs/local-setup.md): the date is back after the first call, and the second adds nothing. A cancelled date stays cancelled, and a paused partner gets no new dates.
 - [ ] A public series shows once on `/events`, on the map and under what's happening soon. With "This weekend" it shows its weekend date. Its page lists up to six other dates, each with its own page.
 - [ ] With the flag off, "Repeats" is gone and dates already made still work. A regular account never sees it.
+- [ ] MED-62: open a pitch booking with a deposit and pick "Add a payment". The amount left is filled in, more than that is refused, and the page then lists both payments with the total. Undo one: the rest is due again.
+- [ ] The same booking's "History" says who booked, changed, cancelled and took money, and what the booking was before. A booking added by hand on an event has it under its row.
+- [ ] As the owner, "Money" shows this month: paid by guests, other income, expenses and what is left over. Add an expense and an income, for a pitch and for the whole venue, today and last month. Each lands in its own month, and "Remove" takes it out of the totals.
+- [ ] As staff there is no "Money" in the menu, and `/partner/money` isn't found.
 
 ## 12b. The public side turned off
 
