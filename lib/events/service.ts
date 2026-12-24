@@ -2,6 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import { cache } from "react";
 import { isAdmin } from "@/lib/admin/access";
+import { hasAdminAccess } from "@/lib/admin/queries";
 import { findBooking } from "@/lib/bookings/queries";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { getDb, type Database } from "@/lib/db/client";
@@ -23,6 +24,7 @@ import type { EmailMessage } from "@/lib/email/send-email";
 import { eventCancelledEmail, eventChangedEmail, HOST_MESSAGE_MAX, hostMessageEmail } from "@/lib/events/emails";
 import { loadEventActor } from "@/lib/events/access";
 import { canOpenEvent, runsEvent } from "@/lib/events/rules";
+import { asShownNow } from "@/lib/events/shown-now";
 import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage, type CancelEventResult, type EditResult } from "@/lib/events/manage";
 import { lockWorkspace } from "@/lib/organizations/queries";
 import { checkSpaceFree, listSpaces } from "@/lib/organizations/spaces";
@@ -32,6 +34,7 @@ import { notify } from "@/lib/notifications/queries";
 import { contactsFor } from "@/lib/people/queries";
 import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
+import { featureEnabled } from "@/lib/feature-flags/service";
 import { cancelLaterDates, changeLaterDates, type CancelLaterResult, type ChangeLaterResult, type GuestDates } from "@/lib/series/change";
 import { extendSeries, listRunningSeries } from "@/lib/series/extend";
 import { findSeries, insertSeries, insertSeriesDates, seriesDetails, seriesStart } from "@/lib/series/queries";
@@ -41,7 +44,8 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
  * One event's details for its page and its metadata. Wrapped in React's `cache` so the page and
- * `generateMetadata` share one query per request; failures are reported with the event id.
+ * `generateMetadata` share one query per request; failures are reported with the event id. The event
+ * counts as private while the public side is off (`asShownNow`).
  */
 export const loadEventDetails = cache(
   withErrorReporting(
@@ -49,7 +53,9 @@ export const loadEventDetails = cache(
     async (eventId: string) => {
       // Spots held depend on the clock (pending holds expire), so read it at request time.
       await io();
-      return getEventDetails(getDb(), eventId, new Date());
+      const db = getDb();
+      const details = await getEventDetails(db, eventId, new Date());
+      return details && { ...details, event: await asShownNow(db, details.event) };
     },
   ),
 );
@@ -58,10 +64,11 @@ export const loadEventDetails = cache(
 export const loadCanOpenEvent = cache(
   withErrorReporting(
     (event: EventRow, userId: string | null) => ({ operation: "events.can_open", userId: userId ?? undefined, details: { eventId: event.id } }),
-    async (event: EventRow, userId: string | null): Promise<boolean> => {
+    async (saved: EventRow, userId: string | null): Promise<boolean> => {
+      const db = getDb();
+      const event = await asShownNow(db, saved);
       if (event.visibility !== "private") return true;
       if (!userId) return false;
-      const db = getDb();
       const [actor, admin, booking] = await Promise.all([loadEventActor(db, userId), isAdmin(userId), findBooking(db, { eventId: event.id, userId })]);
       return canOpenEvent(event, {
         runsIt: runsEvent(event, actor),
@@ -95,6 +102,8 @@ export type HostEventResult =
   | { ok: false; reason: "not-partner" }
   /** Recurring events are switched off (MED-53). */
   | { ok: false; reason: "feature-disabled" }
+  /** Only partners add events while the public side is off (MED-59). */
+  | { ok: false; reason: "not-open" }
   /** The host can't sell this paid event yet (issue #83): errors per form field. */
   | { ok: false; reason: "cannot-sell"; errors: Partial<Record<NewEventField, string>> }
   /** The partner's pitch is taken at that time, or no longer in use (MED-58). */
@@ -139,6 +148,7 @@ export const hostEvent = withErrorReporting(
     const result = await getDb().transaction(async (tx): Promise<HostEventResult> => {
       const workspace = await lockWorkspace(tx, host.id);
       if ((asPartner || repeats) && !workspace) return { ok: false, reason: "not-partner" };
+      if (!workspace && !(await readFeatureFlag(tx, "public_marketplace")) && !(await hasAdminAccess(tx, host.id))) return { ok: false, reason: "not-open" };
       if (workspace?.pausedAt) return { ok: false, reason: "paused" };
       if (workspace && !workspace.ownerId) return { ok: false, reason: "no-owner" };
       if (repeats && !(await readFeatureFlag(tx, "recurring_events"))) return { ok: false, reason: "feature-disabled" };
@@ -323,11 +333,12 @@ async function tellCancelledGuests({ eventId, actorId, event, guests, refundDue 
     });
   }
   const byId = new Map(guests.map((guest) => [guest.userId, guest]));
+  const link = (await featureEnabled("public_marketplace")) ? appUrl(EVENT_SEARCH_PATH) : null;
   await emailGuests(
     [...byId.keys()],
     ({ userId, name, email }) => {
       const { startsAt, paid } = byId.get(userId) as (typeof guests)[number];
-      return eventCancelledEmail({ to: email, name, events: onDates(event, startsAt), paid, link: appUrl(EVENT_SEARCH_PATH) });
+      return eventCancelledEmail({ to: email, name, events: onDates(event, startsAt), paid, link });
     },
     eventId,
   );

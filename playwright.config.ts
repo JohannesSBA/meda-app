@@ -14,6 +14,9 @@ const BASE_URL = `http://localhost:${PORT}`;
  */
 /** Switches the global `chapa_payments` flag off, so it can't run beside specs that take payments. */
 const PAYMENTS_OFF_SPEC = "payments-off.spec.ts";
+/** Switches the global `public_marketplace` flag off, so it can't run beside specs that browse or sign up. */
+const PUBLIC_SIDE_OFF_SPEC = "public-side-off.spec.ts";
+const ALONE = [PAYMENTS_OFF_SPEC, PUBLIC_SIDE_OFF_SPEC];
 
 /** Tests a built Docker image instead of the local build, as CI does (docs/local-setup.md, step 13). */
 const IMAGE = process.env.E2E_IMAGE;
@@ -66,15 +69,18 @@ export default defineConfig({
     launchOptions: { executablePath },
   },
   projects: [
-    { name: "desktop", testIgnore: PAYMENTS_OFF_SPEC, use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", testIgnore: PAYMENTS_OFF_SPEC, use: { ...devices["Pixel 7"] } },
+    { name: "desktop", testIgnore: ALONE, use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", testIgnore: ALONE, use: { ...devices["Pixel 7"] } },
     // After everything else, one size at a time.
     { name: "payments-off-desktop", testMatch: PAYMENTS_OFF_SPEC, dependencies: ["desktop", "phone"], use: { ...devices["Desktop Chrome"] } },
     { name: "payments-off-phone", testMatch: PAYMENTS_OFF_SPEC, dependencies: ["payments-off-desktop"], use: { ...devices["Pixel 7"] } },
+    { name: "public-side-off-desktop", testMatch: PUBLIC_SIDE_OFF_SPEC, dependencies: ["payments-off-phone"], use: { ...devices["Desktop Chrome"] } },
+    { name: "public-side-off-phone", testMatch: PUBLIC_SIDE_OFF_SPEC, dependencies: ["public-side-off-desktop"], use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
     command: IMAGE ? runImage : "npm run start",
-    url: BASE_URL,
+    // A page that needs no feature flag: the database is only set up after the app answers.
+    url: `${BASE_URL}/terms`,
     // An existing app could use a developer's database and real services instead.
     reuseExistingServer: false,
     timeout: 60_000,

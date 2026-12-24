@@ -12,7 +12,19 @@ export const HOW_MEDA_WORKS: LegalDocument = {
   summary:
     "The rules behind booking, paying, refunds, hosting, groups, account deletion and admin tools. Some parts are still being built; they are marked.",
   sections: [
-    { id: "feature-availability", heading: "Feature availability", status: "live", blocks: [{ kind: "p", text: "Meda admins can pause new online payments and payout-account setup. Free bookings continue. Existing payments are still checked and money owed back can still be refunded while new payments are paused." }] },
+    { id: "feature-availability", heading: "Feature availability", status: "live", blocks: [
+      { kind: "p", text: "Meda is opening in steps. Until the public side is turned on, only partners, the people they invite, and Meda's admins can use it fully:" },
+      {
+        kind: "list",
+        items: [
+          "Search, the map, event pages and hosts' profiles are hidden, whatever a host chose for their event. Guests who already booked can still open, pay for or cancel what they booked.",
+          "You need an invite from a partner or Meda to create an account. If you already have one, you can sign in.",
+          "Only partners can add events.",
+        ],
+      },
+      { kind: "p", text: "The rest of this page describes Meda with its public side on." },
+      { kind: "p", text: "Meda admins can pause new online payments and payout-account setup. Free bookings continue. Existing payments are still checked and money owed back can still be refunded while new payments are paused." },
+    ] },
     {
       id: "accounts",
       heading: "Accounts",

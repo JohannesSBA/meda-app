@@ -1,5 +1,5 @@
 /** Registration is code-reviewed; operators only change persisted state. Every new flag starts off. */
-export const FEATURE_KEYS = ["feature_flags_demo", "chapa_payments", "partner_workspace", "recurring_events"] as const;
+export const FEATURE_KEYS = ["feature_flags_demo", "chapa_payments", "partner_workspace", "recurring_events", "public_marketplace"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export const FEATURE_REGISTRY = {
   feature_flags_demo: { clientVisible: true },
@@ -8,6 +8,8 @@ export const FEATURE_REGISTRY = {
   partner_workspace: { clientVisible: false },
   /** Only the workspace's server components and actions ask about it. */
   recurring_events: { clientVisible: false },
+  /** Event browsing, public pages and open sign-up (MED-59). Asked through lib/public-side.ts. */
+  public_marketplace: { clientVisible: true },
 } satisfies Record<FeatureKey, { clientVisible: boolean }>;
 export type ClientFlags = Partial<Record<FeatureKey, boolean>>;
 

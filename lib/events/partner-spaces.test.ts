@@ -46,7 +46,7 @@ const allEvents = () => db.select().from(events).orderBy(asc(events.startsAt), a
 const taken = (name: string, by: string) => ({ spaceId: expect.stringMatching(new RegExp(`^${name} is taken by ${by}: .+ Pick another`)) });
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb({ onQuery: (query) => void queries.push(query) }));
+  ({ db, close } = await createTestDb({ openPublicSide: true, onQuery: (query) => void queries.push(query) }));
   await addPeople(db, "owner", "staff", "other", "regular", "guest");
   await db.update(featureFlags).set({ enabled: true }).where(eq(featureFlags.key, "recurring_events"));
 });

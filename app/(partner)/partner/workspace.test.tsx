@@ -6,6 +6,8 @@ const requireWorkspace = vi.fn();
 const load = { loadCalendar: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceSeries: vi.fn(), loadFilterChoices: vi.fn(), loadWorkspaceBookings: vi.fn() };
 const pathname = vi.fn(() => "/partner");
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, ...load }));
+const isPublicSideOpen = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/lib/public-side", () => ({ isPublicSideOpen }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("next/navigation", () => ({ usePathname: pathname }));
 vi.mock("@/app/(partner)/partner/settings/actions", () => ({ inviteStaffAction: vi.fn(), removeStaffAction: vi.fn(), signOutStaffAction: vi.fn(), withdrawInviteAction: vi.fn() }));
@@ -140,6 +142,14 @@ describe("the lists", () => {
     expect(screen.getByText(/· Private$/)).toBeInTheDocument();
     expect(screen.getByText(/· Link only$/)).toBeInTheDocument();
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toContain("/partner/events?view=past&page=2");
+  });
+
+  it("doesn't say who can see an event while the public side is off", async () => {
+    isPublicSideOpen.mockResolvedValueOnce(false);
+    load.loadWorkspaceEvents.mockResolvedValue(page([{ ...EVENT, visibility: "public" }]));
+    render(await EventsList(params({})));
+    expect(screen.getByRole("link", { name: EVENT.title })).toBeInTheDocument();
+    expect(screen.queryByText(/· Public/)).not.toBeInTheDocument();
   });
 
   it("shows one day picked in the calendar", async () => {

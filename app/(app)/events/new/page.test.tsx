@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const signedInUser = vi.fn();
+const requirePublicSide = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/(app)/events/new/actions", () => ({ createEventAction: vi.fn() }));
 vi.mock("@/app/(app)/events/new/_components/new-event-form", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unk
 vi.mock("@/lib/groups/queries", () => ({ getGroupForMember: (_db: unknown, input: unknown) => groupForMember(input) }));
 const sendPartnersToWorkspace = vi.fn();
 vi.mock("@/lib/organizations/workspace", () => ({ sendPartnersToWorkspace }));
+vi.mock("@/lib/public-side", () => ({ requirePublicSide }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);

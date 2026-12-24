@@ -12,7 +12,7 @@ vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unk
 const { GET } = await import("@/app/api/events/in-area/route");
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ openPublicSide: true }));
   await db.insert(events).values({
     title: "Friday 5-a-side",
     kind: "5-a-side",

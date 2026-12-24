@@ -3,6 +3,7 @@ import type { Database } from "@/lib/db/client";
 import { bookings, directPayments, events, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import type { BookingState } from "@/lib/bookings/rules";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
+import { asShownNow } from "@/lib/events/shown-now";
 import { partnerPausedSql } from "@/lib/organizations/paused-sql";
 
 /**
@@ -32,7 +33,8 @@ export type BookableEvent = Pick<
 
 /**
  * Reads the event and locks its row until the transaction ends, so two people booking the last
- * spot at once queue up instead of both getting it. Call inside `db.transaction`.
+ * spot at once queue up instead of both getting it. Call inside `db.transaction`. Every event counts
+ * as private while the public side is off (`asShownNow`).
  */
 export async function lockEventForBooking(tx: Database, eventId: string): Promise<BookableEvent | null> {
   const [row] = await tx
@@ -60,7 +62,7 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
     .from(events)
     .where(eq(events.id, eventId))
     .for("update");
-  return row ?? null;
+  return row ? asShownNow(tx, row) : null;
 }
 
 /** How many paid bookings the person holds at `now` without having paid, at events other than `exceptEventId`. */

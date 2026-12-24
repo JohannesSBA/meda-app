@@ -34,7 +34,7 @@ function sampleEvent(overrides: Partial<NewEventRow> = {}): NewEventRow {
 
 describe("loadDashboard", () => {
   beforeAll(async () => {
-    ({ db, close } = await createTestDb());
+    ({ db, close } = await createTestDb({ openPublicSide: true }));
     await addPeople(db, "me");
   });
 
@@ -50,7 +50,8 @@ describe("loadDashboard", () => {
   });
 
   it("is empty for a brand-new account", async () => {
-    expect(await loadDashboard({ userId: ME, now: NOW })).toEqual({ nextUp: [], soon: [], groups: [], moreGroups: false });
+    expect(await loadDashboard({ userId: ME, now: NOW, canBrowse: true })).toEqual({ nextUp: [], soon: [], groups: [], moreGroups: false });
+    expect((await loadDashboard({ userId: ME, now: NOW, canBrowse: false })).soon).toBeNull();
   });
 
   it("shows my next events, events I could book and my groups", async () => {
@@ -63,9 +64,9 @@ describe("loadDashboard", () => {
       await db.insert(groupMembers).values({ groupId: group.id, userId: ME, role: "organizer" });
     }
 
-    const view = await loadDashboard({ userId: ME, now: NOW });
+    const view = await loadDashboard({ userId: ME, now: NOW, canBrowse: true });
     expect(view.nextUp.map((item) => item.event.title).sort()).toEqual(["I booked", "I host"]);
-    expect(view.soon.map((row) => row.event.title)).toEqual(["Open to me"]);
+    expect(view.soon?.map((row) => row.event.title)).toEqual(["Open to me"]);
     expect(view.groups).toHaveLength(3);
     expect(view.moreGroups).toBe(true);
   });

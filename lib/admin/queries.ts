@@ -236,3 +236,9 @@ export async function hasAdminRole(db: Database, userId: string): Promise<boolea
   const [person] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
   return person?.role === "admin";
 }
+
+/** Whether anyone is an admin yet: false only on a new database. */
+export async function hasAnyAdmin(db: Database): Promise<boolean> {
+  const [admin] = await db.select({ id: users.id }).from(users).where(eq(users.role, "admin")).limit(1);
+  return admin !== undefined;
+}

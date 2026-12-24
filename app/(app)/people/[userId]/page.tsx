@@ -6,11 +6,12 @@ import { PersonProfile } from "@/app/(app)/people/[userId]/_components/person-pr
 import { getLocale } from "@/lib/i18n/server";
 import { isPersonId } from "@/lib/people/rules";
 import { loadPublicProfile } from "@/lib/people/service";
+import { canUsePublicSide } from "@/lib/public-side";
 import { PERSON_COPY } from "@/lib/person-copy";
 
 export async function generateMetadata({ params }: PageProps<"/people/[userId]">): Promise<Metadata> {
   const { userId } = await params;
-  const person = isPersonId(userId) ? await loadPublicProfile(userId) : null;
+  const person = isPersonId(userId) && (await canUsePublicSide()) ? await loadPublicProfile(userId) : null;
   if (!person) notFound();
   // Reached from the person's events, not from a search for their name.
   return { title: PERSON_COPY[await getLocale()].metaTitle(person.name), robots: { index: false } };

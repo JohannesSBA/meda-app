@@ -15,10 +15,11 @@ import { parsePage } from "@/lib/pagination";
 import { PARTNER_EVENTS_COPY } from "@/lib/partner-events-copy";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { eventStatusText, PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
+import { isPublicSideOpen } from "@/lib/public-side";
 import { PARTNER_ROUTES, partnerEventPath } from "@/lib/routes";
 import { describePattern, SERIES_COPY } from "@/lib/series-copy";
 
-function EventItem({ event, showsMoney, locale }: { event: ListedEvent; showsMoney: boolean; locale: Locale }) {
+function EventItem({ event, showsMoney, showsVisibility, locale }: { event: ListedEvent; showsMoney: boolean; showsVisibility: boolean; locale: Locale }) {
   const words = PARTNER_EVENTS_COPY[locale];
   const iso = event.startsAt.toISOString();
   const status = eventStatusText(event, locale);
@@ -39,7 +40,8 @@ function EventItem({ event, showsMoney, locale }: { event: ListedEvent; showsMon
         </Link>
         <p className="text-base break-words text-muted">
           {event.venue}
-          {event.spaceName ? ` · ${event.spaceName}` : null} · {formatEtb(event.priceSantim, locale)} · {EVENT_FORM_COPY[locale].visibility.options[event.visibility].label}
+          {event.spaceName ? ` · ${event.spaceName}` : null} · {formatEtb(event.priceSantim, locale)}
+          {showsVisibility ? ` · ${EVENT_FORM_COPY[locale].visibility.options[event.visibility].label}` : null}
           {event.seriesId ? ` · ${SERIES_COPY[locale].mark}` : null}
         </p>
         {status ? <p className="text-base font-semibold text-clay">{status}</p> : null}
@@ -56,7 +58,7 @@ function EventItem({ event, showsMoney, locale }: { event: ListedEvent; showsMon
 
 /** The partner's events: upcoming or past ones, or those that match a search and filters (MED-57), such as one series' dates (MED-53). */
 export async function EventsList({ searchParams }: Pick<PageProps<"/partner/events">, "searchParams">) {
-  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace(), getLocale()]);
+  const [params, workspace, locale, isPublicOpen] = await Promise.all([searchParams, requireWorkspace(), getLocale(), isPublicSideOpen()]);
   const copy = PARTNER_WORKSPACE_COPY[locale];
   const words = PARTNER_EVENTS_COPY[locale];
   const pitchWords = PARTNER_SPACES_COPY[locale].blocked;
@@ -138,7 +140,7 @@ export async function EventsList({ searchParams }: Pick<PageProps<"/partner/even
         <>
           <ul className="divide-y divide-rule border-y border-rule">
             {events.items.map((event) => (
-              <EventItem key={event.id} event={event} showsMoney={workspace.role === "owner"} locale={locale} />
+              <EventItem key={event.id} event={event} showsMoney={workspace.role === "owner"} showsVisibility={isPublicOpen} locale={locale} />
             ))}
           </ul>
           <Pager page={events} hrefFor={(page) => eventsHref(path, { ...filter, page })} locale={locale} />

@@ -46,7 +46,7 @@ async function show(eventId: string) {
 }
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ openPublicSide: true }));
 });
 
 beforeEach(async () => {

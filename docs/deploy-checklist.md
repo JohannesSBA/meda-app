@@ -21,8 +21,9 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
 - [ ] Nothing to migrate by hand: the app's container applies every migration in `drizzle/` before it starts
       (`docs/local-setup.md`, step 12).
 - [ ] After signing up on the production app and entering the emailed code, make yourself an admin:
-      `DATABASE_URL='<connection string>' npm run admin -- grant <your email>`.
-      Open `/admin` straight away and set up the second step, then keep the backup codes somewhere safe.
+      `DATABASE_URL='<connection string>' npm run admin -- grant <your email>`. Do this straight after the first deploy:
+      until Meda has an admin, anyone can sign up. After that, only invited people can while *Public marketplace* is off.
+      Then open `/admin` and set up the second step, and keep the backup codes somewhere safe.
       Until you do, your password alone could set it up for someone else.
 
 ## 3. Sign-in (owner)
@@ -110,13 +111,16 @@ Use two accounts (two browsers) and Chapa's test key first.
 
 - [ ] Sign up with a real inbox: the code arrives from your domain.
 - [ ] Sign in, sign out, reset the password.
+- [ ] Signed out, `/` goes to sign-in and `/events` is not found: the public side starts off
+      ([what that means](feature-flags.md#operator-guide)). The steps below that browse or book need it on. Turn
+      **Public marketplace** on at `/admin/feature-flags` for them, and off again after if Meda isn't open to everyone yet.
 - [ ] Host: create a free event; it shows in the list and on the map, with map tiles loading.
 - [ ] Host: add two pictures on Manage event and make the second the cover; it shows on the event page and in
       the events list. Remove one.
 - [ ] Guest: book the free event, get the confirmation email and the ticket; the host checks them in by scanning
       the QR code on a phone.
 - [ ] As admin, open `/admin/feature-flags`, run the pilot check, then turn on **Chapa payments** (it starts off:
-      [runbook](feature-flags.md#rollout-runbook), steps 4 and 5).
+      [runbook](feature-flags.md#rollout-runbook), steps 5 and 6).
 - [ ] Host: create a paid event. Guest: book it, pay with a Chapa test number, get the ticket.
 - [ ] Guest: cancel the paid booking. As admin, open `/admin/refunds` and refund it through Chapa.
 - [ ] The footer's policy pages open, and `/contact` shows the contact address.
