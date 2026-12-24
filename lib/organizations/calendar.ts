@@ -16,13 +16,15 @@ export function parseDay(value: string | string[] | undefined): string | null {
   return raw && dayStart(raw) ? raw : null;
 }
 
-/** What the calendar shows: a month, or the week that starts on `monday` (MED-56). */
-export type CalendarSpan = { month: string } | { monday: string };
+/** What the calendar shows: a month, the week that starts on `monday` (MED-56), or one day of every pitch (MED-61). */
+export type CalendarSpan = { month: string } | { monday: string } | { day: string };
 
-/** The week in `?week=`, named by any of its days, or else a month. */
-export function parseSpan({ week, month }: Record<string, string | string[] | undefined>, now: Date): CalendarSpan {
-  const day = parseDay(week);
-  return day ? { monday: mondayOf(day) } : { month: parseMonth(month, now) };
+/** The day in `?day=`, else the week in `?week=`, named by any of its days, or else a month. */
+export function parseSpan({ day, week, month }: Record<string, string | string[] | undefined>, now: Date): CalendarSpan {
+  const oneDay = parseDay(day);
+  if (oneDay) return { day: oneDay };
+  const inWeek = parseDay(week);
+  return inWeek ? { monday: mondayOf(inWeek) } : { month: parseMonth(month, now) };
 }
 
 /** When a day starts in Addis Ababa, or null when there is no such day. */
@@ -35,9 +37,14 @@ export function addDays(day: string, count: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** 1 for Monday to 7 for Sunday, as opening hours count them. */
+export function weekdayOf(day: string): number {
+  return new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
+}
+
 /** The Monday of the week `day` is in. */
 export function mondayOf(day: string): string {
-  return addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+  return addDays(day, 1 - weekdayOf(day));
 }
 
 /** The seven days from Monday. */

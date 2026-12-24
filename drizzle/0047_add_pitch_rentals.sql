@@ -1,0 +1,2 @@
+ALTER TABLE "events" ADD COLUMN "is_rental" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_rental_shape" CHECK (not "events"."is_rental" or ("events"."space_id" is not null and "events"."visibility" = 'private' and "events"."capacity" = 1 and "events"."series_id" is null));

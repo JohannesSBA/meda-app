@@ -119,7 +119,7 @@ export type GuestBooking = {
   paidSantim: number;
   /** How they paid the partner, when they paid it directly. */
   method: DirectPaymentRow["method"] | null;
-  event: Pick<EventRow, "id" | "title" | "startsAt" | "priceSantim">;
+  event: Pick<EventRow, "id" | "title" | "startsAt" | "priceSantim" | "isRental">;
 };
 
 /** Every event the guest booked with the partner, cancelled bookings too, latest event first. */
@@ -138,7 +138,7 @@ export async function listGuestBookings(
       noShow: noShowSql(now),
       paidSantim: bookingPaidSantimSql,
       method: directPayments.method,
-      event: { id: events.id, title: events.title, startsAt: events.startsAt, priceSantim: events.priceSantim },
+      event: { id: events.id, title: events.title, startsAt: events.startsAt, priceSantim: events.priceSantim, isRental: events.isRental },
     })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))

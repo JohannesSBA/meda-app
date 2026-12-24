@@ -1,4 +1,5 @@
 import "server-only";
+import { bookRental, cancelRental, changeRental } from "@/lib/bookings/rentals";
 import { cache } from "react";
 import { appUrl } from "@/lib/app-url";
 import { addHandBooking, cancelHandBooking, changeHandBooking } from "@/lib/bookings/by-hand";
@@ -76,6 +77,22 @@ export const changeByHand = withErrorReporting(
 export const cancelByHand = withErrorReporting(
   ({ actorId, eventId, bookingId }: TeamRequest<typeof cancelHandBooking>) => ({ operation: "bookings.cancel_by_hand", userId: actorId, details: { eventId, bookingId } }),
   (request: TeamRequest<typeof cancelHandBooking>) => cancelHandBooking(getDb(), request),
+);
+
+/** Books a whole pitch for one guest, changes that and cancels it (MED-61). */
+export const bookPitch = withErrorReporting(
+  ({ actorId, rental }: TeamRequest<typeof bookRental>) => ({ operation: "bookings.book_pitch", userId: actorId, details: { spaceId: rental.spaceId } }),
+  (request: TeamRequest<typeof bookRental>) => bookRental(getDb(), request),
+);
+
+export const changePitchBooking = withErrorReporting(
+  ({ actorId, eventId }: TeamRequest<typeof changeRental>) => ({ operation: "bookings.change_pitch_booking", userId: actorId, details: { eventId } }),
+  (request: TeamRequest<typeof changeRental>) => changeRental(getDb(), request),
+);
+
+export const cancelPitchBooking = withErrorReporting(
+  ({ actorId, eventId }: TeamRequest<typeof cancelRental>) => ({ operation: "bookings.cancel_pitch_booking", userId: actorId, details: { eventId } }),
+  (request: TeamRequest<typeof cancelRental>) => cancelRental(getDb(), request),
 );
 
 /** Records what a guest paid a partner directly, and takes it back (MED-35). Meda moves no money here. */

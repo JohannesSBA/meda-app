@@ -30,7 +30,7 @@ async function lockHostedEvent(tx: Database, { eventId, hostId }: { eventId: str
   if (!isUuid(eventId)) return null;
   const actor = await lockEventActor(tx, hostId);
   const [row] = await tx.select().from(events).where(eq(events.id, eventId)).for("update");
-  return row && runsEvent(row, actor) ? row : null;
+  return row && !row.isRental && runsEvent(row, actor) ? row : null;
 }
 
 /** People holding spots at the event at `now` whom Meda can reach: guests a partner added by hand are left out. */

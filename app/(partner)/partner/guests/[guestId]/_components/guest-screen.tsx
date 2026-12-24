@@ -18,6 +18,7 @@ import { parsePage, type Page } from "@/lib/pagination";
 import { PARTNER_GUESTS_COPY } from "@/lib/partner-guests-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { formatPhone } from "@/lib/people/phone";
+import { slotName } from "@/lib/pitch-booking-copy";
 import { PARTNER_ROUTES, partnerEventPath, partnerGuestPath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 
@@ -108,7 +109,7 @@ function History({ bookings, path, now, locale }: { bookings: Page<GuestBooking>
             <li key={booking.id} className={`grid gap-x-6 gap-y-1 py-4 text-base sm:grid-cols-[minmax(0,1fr)_auto] ${status === "cancelled" ? "text-muted" : ""}`}>
               <div className="min-w-0">
                 <Link href={partnerEventPath(event.id)} className={`${TEXT_LINK} text-lg break-words`}>
-                  {event.title}
+                  {slotName(event, locale)}
                 </Link>
                 <time dateTime={iso} className="block text-muted">
                   {formatDay(addisAbabaDate(event.startsAt), locale)}, {formatTime(iso, locale)}
@@ -117,7 +118,7 @@ function History({ bookings, path, now, locale }: { bookings: Page<GuestBooking>
               <div className="sm:text-right">
                 <p className="font-medium">
                   {booking.checkedInAt ? manage.checkedIn : booking.noShow ? copy.noShow : manage.status[status]}
-                  <span className="font-normal text-muted tabular-nums"> · {PARTNER_WORKSPACE_COPY[locale].spots(booking.spots)}</span>
+                  {event.isRental ? null : <span className="font-normal text-muted tabular-nums"> · {PARTNER_WORKSPACE_COPY[locale].spots(booking.spots)}</span>}
                 </p>
                 {payment ? <p className="tabular-nums">{payment}</p> : null}
               </div>

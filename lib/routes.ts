@@ -38,6 +38,8 @@ export const PARTNER_ROUTES = {
   /** Downloads the events the list shows. Takes the same params as the list (MED-57). */
   exportEvents: `${SIGNED_IN_ROUTES.partner}/events/export`,
   bookings: `${SIGNED_IN_ROUTES.partner}/bookings`,
+  /** Books a whole pitch for one guest (MED-61). */
+  newBooking: `${SIGNED_IN_ROUTES.partner}/bookings/new`,
   guests: `${SIGNED_IN_ROUTES.partner}/guests`,
   settings: `${SIGNED_IN_ROUTES.partner}/settings`,
   notifications: `${SIGNED_IN_ROUTES.partner}/notifications`,
@@ -51,6 +53,17 @@ export function partnerEventPath(eventId: string): string {
 /** A pitch's rate, opening hours and closures, for the owner (MED-60). */
 export function partnerPitchPath(spaceId: string): string {
   return `${PARTNER_ROUTES.settings}/pitches/${encodeURIComponent(spaceId)}`;
+}
+
+/** The form that books a pitch, from a free hour of a day. `minutes` only when an hour doesn't fit. */
+export function bookPitchPath({ spaceId, day, time, minutes }: { spaceId?: string | null; day?: string; time?: string; minutes?: number }): string {
+  const params = new URLSearchParams(Object.entries({ pitch: spaceId, day, time, minutes }).flatMap(([key, value]) => (value ? [[key, String(value)]] : [])));
+  return params.size > 0 ? `${PARTNER_ROUTES.newBooking}?${params}` : PARTNER_ROUTES.newBooking;
+}
+
+/** Every pitch on one day (MED-61). */
+export function partnerDayPath(day: string, spaceId: string | null = null): string {
+  return `${PARTNER_ROUTES.calendar}?${new URLSearchParams({ day, ...(spaceId ? { pitch: spaceId } : {}) })}`;
 }
 
 /** The form for a new event, filled in from one the partner already has (MED-57). */

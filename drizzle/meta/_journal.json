@@ -330,6 +330,13 @@
       "when": 1798333924858,
       "tag": "0046_space_hours_rates_closures",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798334200411,
+      "tag": "0047_add_pitch_rentals",
+      "breakpoints": true
     }
   ]
 }

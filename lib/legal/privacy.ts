@@ -33,7 +33,7 @@ export const PRIVACY: LegalDocument = {
             "How many times someone recently tried to sign in, asked for a code, or did something else Meda limits, such as booking or adding an event. The account, email and internet address behind each try are stored only as a scrambled form.",
             "If you turn on the second step when signing in: the secret your app makes codes from and your unused backup codes, both encrypted, and how many wrong codes were typed in a row.",
             "While you browse, how many pages your internet address asked for in the last minute, so nobody can overload Meda. This stays in memory and is never saved.",
-            "If a partner, such as a pitch, books you by hand because you called or walked in: your name, your phone number and email if you gave them, the partner's notes, and which of its events you were booked for and came to. You don't need a Meda account for this, and Meda never contacts you.",
+            "If a partner, such as a pitch, books you by hand because you called or walked in: your name, your phone number and email if you gave them, the partner's notes, which of its events you were booked for and came to, and which of its pitches you booked and when. You don't need a Meda account for this, and Meda never contacts you.",
             "Your language choice.",
           ],
         },

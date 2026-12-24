@@ -715,4 +715,86 @@ test.describe("partners", () => {
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
+
+  test("staff book a free hour for a caller, take a deposit, move it and cancel it (MED-61)", async ({ browser }) => {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const [ownerId, staffId] = [`owner-${tag}`, `staff-${tag}`];
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Rentals ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month", area: "Bole", latitude: 8.99, longitude: 38.78 })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, person(ownerId, "Sara Owner"), person(staffId, "Dawit Staff"));
+    await db.insert(schema.organizationMembers).values([
+      { userId: ownerId, organizationId, role: "owner" },
+      { userId: staffId, organizationId, role: "staff" },
+    ]);
+    const spaces = await db
+      .insert(schema.organizationSpaces)
+      .values([{ organizationId, name: "Far pitch", hourlyRateSantim: 120_000 }, { organizationId, name: "Near pitch", hourlyRateSantim: 150_000 }])
+      .returning({ id: schema.organizationSpaces.id });
+    // Open from 4 PM to 9 PM every day.
+    await db.insert(schema.spaceHours).values(spaces.flatMap(({ id: spaceId }) => [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ spaceId, weekday, opensMinute: 960, closesMinute: 1260 }))));
+    const day = new Date(Date.now() + 7 * 24 * 3_600_000).toISOString().slice(0, 10);
+    const context = await browser.newContext();
+    await signInAs(context, { id: staffId, name: "Dawit Staff" });
+    const page = await context.newPage();
+
+    await page.goto(`/partner?day=${day}`);
+    await expect(page.getByRole("link", { name: /^Book Far pitch at/ })).toHaveCount(5);
+    await page.getByRole("link", { name: /^Book Near pitch at 6:00\sPM$/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Book a pitch" })).toBeVisible();
+    const price = page.getByLabel("Price for the whole booking (ETB)");
+    await expect(page.getByLabel("Starts at")).toHaveValue("18:00");
+    await expect(price).toHaveValue("1500");
+    await page.getByLabel("How long").selectOption({ label: "1 hour 30 min" });
+    await expect(price).toHaveValue("2250");
+
+    // What was typed and picked stays after a refused try.
+    await page.getByLabel("Paid already?").selectOption("Cash");
+    await page.getByLabel("Amount paid (ETB)").fill("5000");
+    await page.getByRole("button", { name: "Book pitch" }).click();
+    await expect(page.getByText("That's more than the price.")).toBeVisible();
+    await expect(page.getByLabel("Pitch", { exact: true })).toHaveValue(spaces[1].id);
+    await expect(page.getByLabel("How long")).toHaveValue("90");
+    await expect(page.getByLabel("Paid already?")).toHaveValue("cash");
+    await expect(page.getByLabel("Date")).toHaveValue(day);
+    await page.getByLabel("Guest's name").fill("Kebede Worku");
+    await page.getByLabel("Phone (optional)").fill("0911 234 567");
+    await page.getByLabel("Amount paid (ETB)").fill("500");
+    await page.getByRole("button", { name: "Book pitch" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Kebede Worku" })).toBeVisible();
+    await expect(page.getByText(/^Paid 500 ETB in cash\. 1,750 ETB still to pay\.$/)).toBeVisible();
+
+    // The hour is gone, and nobody can book over it.
+    await page.goto(`/partner?day=${day}`);
+    await expect(page.getByRole("link", { name: /Kebede Worku.*1,750 ETB to pay/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Book Near pitch at 6:00\sPM$/ })).toHaveCount(0);
+    await page.goto(`/partner/bookings/new?pitch=${spaces[1].id}&day=${day}&time=19:00`);
+    await page.getByLabel("Guest's name").fill("Almaz");
+    await page.getByRole("button", { name: "Book pitch" }).click();
+    await expect(toast(page, /Near pitch .*Pitch booking/)).toBeVisible();
+
+    await page.goto(`/partner?day=${day}`);
+    await page.getByRole("link", { name: /Kebede Worku/ }).click();
+    const change = page.getByRole("region", { name: "Change the time or price" });
+    await change.getByLabel("Pitch", { exact: true }).selectOption({ label: "Far pitch" });
+    await change.getByRole("button", { name: "Save changes" }).click();
+    await expect(toast(page, "Saved.")).toBeVisible();
+    await expect(change.getByLabel("Pitch", { exact: true })).toHaveValue(spaces[0].id);
+    await expect(page.getByText("Pitch booking, Far pitch")).toBeVisible();
+
+    const cancel = page.getByRole("region", { name: "Cancel this booking" });
+    await cancel.getByRole("checkbox").check();
+    await cancel.getByRole("button", { name: "Cancel booking" }).click();
+    await expect(page.getByText(/^This booking is cancelled\./)).toBeVisible();
+    await page.goto(`/partner?day=${day}`);
+    await expect(page.getByRole("link", { name: /^Book (Far|Near) pitch at/ })).toHaveCount(10);
+
+    await context.close();
+    await db.delete(schema.directPayments).where(eq(schema.directPayments.recordedBy, staffId));
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(inArray(schema.users.id, [ownerId, staffId]));
+  });
 });

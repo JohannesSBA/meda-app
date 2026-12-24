@@ -63,14 +63,17 @@ describe("test data makes sense", () => {
     }
   });
 
-  it("never has two events on one pitch at once", async () => {
-    const placed = (await test.db.select().from(schema.events)).filter((event) => event.spaceId && !event.cancelledAt);
-    for (const space of new Set(placed.map((event) => event.spaceId))) expect(findClashes(placed.filter((event) => event.spaceId === space), [])).toEqual([]);
-  });
-
-  it("never has an event on a closed pitch", async () => {
-    const placed = (await test.db.select().from(schema.events)).filter((event) => event.spaceId && !event.cancelledAt);
-    for (const closure of await test.db.select().from(schema.spaceClosures)) expect(findClashes([closureSlot(closure)], placed.filter((event) => event.spaceId === closure.spaceId))).toEqual([]);
+  // Some dates count from today and others fall on set weekdays, so each day of the week places them differently.
+  it.each([0, 1, 2, 3, 4, 5, 6])("never has a pitch taken twice, or while it's closed, when seeded %i days later", async (days) => {
+    const later = await createTestDb();
+    try {
+      await seedDatabase(later.db, new Date(NOW.getTime() + days * 24 * 60 * 60 * 1000));
+      const placed = (await later.db.select().from(schema.events)).filter((event) => event.spaceId && !event.cancelledAt);
+      for (const space of new Set(placed.map((event) => event.spaceId))) expect(findClashes(placed.filter((event) => event.spaceId === space), [])).toEqual([]);
+      for (const closure of await later.db.select().from(schema.spaceClosures)) expect(findClashes([closureSlot(closure)], placed.filter((event) => event.spaceId === closure.spaceId))).toEqual([]);
+    } finally {
+      await later.close();
+    }
   });
 
   it("charges what the spots cost, and only takes money for paid events", async () => {

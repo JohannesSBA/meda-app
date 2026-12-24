@@ -13,6 +13,7 @@ import type { ClosureChange } from "@/lib/organizations/space-setup";
 import { CLOSURE_LIMITS, CLOSURE_PROBLEM_FIELD, parseClosure, parsePlace, parseSpaceSetup, type ClosureValues, type PlaceErrors, type PlaceValues, type SetupErrors, type SetupValues } from "@/lib/organizations/space-setup-rules";
 import type { SpaceChange } from "@/lib/organizations/spaces";
 import { changePitchSetup, changeVenuePlace, closePitch, reopenPitch } from "@/lib/organizations/workspace";
+import { slotName } from "@/lib/pitch-booking-copy";
 import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 
@@ -33,7 +34,7 @@ function refusal(result: Exclude<ClosureChange, { ok: true }>, locale: Locale): 
   if (result.reason === "in-use") return inUse(result.upcoming);
   if (result.reason !== "taken") return refusals[result.reason];
   const startsAt = result.by.startsAt.toISOString();
-  return SPACE_SETUP_COPY[locale].errors.closure.taken(result.by.title, `${formatShortDate(startsAt, locale)}, ${formatTimeRange(startsAt, result.by.durationMinutes, locale)}`);
+  return SPACE_SETUP_COPY[locale].errors.closure.taken(slotName(result.by, locale), `${formatShortDate(startsAt, locale)}, ${formatTimeRange(startsAt, result.by.durationMinutes, locale)}`);
 }
 
 /** Shows `notice` with the page's fresh data, or why the change was refused. */

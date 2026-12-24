@@ -15,6 +15,7 @@ import { parsePage } from "@/lib/pagination";
 import { PARTNER_EVENTS_COPY } from "@/lib/partner-events-copy";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { eventStatusText, PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
+import { slotName } from "@/lib/pitch-booking-copy";
 import { isPublicSideOpen } from "@/lib/public-side";
 import { PARTNER_ROUTES, partnerEventPath } from "@/lib/routes";
 import { describePattern, SERIES_COPY } from "@/lib/series-copy";
@@ -128,7 +129,7 @@ export async function EventsList({ searchParams }: Pick<PageProps<"/partner/even
           <ul className="grid gap-1">
             {series.blocked.map(({ slot, with: other }) => (
               <li key={slot.startsAt.toISOString()} className="text-base tabular-nums">
-                {formatShortDate(slot.startsAt.toISOString(), locale)}, {formatTime(slot.startsAt.toISOString(), locale)}: {pitchWords.by(other.title)}
+                {formatShortDate(slot.startsAt.toISOString(), locale)}, {formatTime(slot.startsAt.toISOString(), locale)}: {pitchWords.by(slotName(other, locale))}
               </li>
             ))}
           </ul>

@@ -196,13 +196,13 @@ async function alertOwnerOfReview({ eventId, title, flags }: { eventId: string; 
   );
 }
 
-/** The manage screen: the event and everyone who booked. Null for anyone who doesn't run it. */
+/** The manage screen: the event and everyone who booked. Null for anyone who doesn't run it, and for a rented pitch, which has a screen of its own. */
 export const loadManageView = withErrorReporting(
   ({ eventId, hostId }: { eventId: string; hostId: string; now: Date }) => ({ operation: "events.manage_view", userId: hostId, details: { eventId } }),
   async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }) => {
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
-    if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
+    if (!details || details.event.isRental || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
     const { organizationId, seriesId } = details.event;
     const [attendees, paymentsWithoutBooking, series, spaces] = await Promise.all([
       listAttendees(db, eventId),

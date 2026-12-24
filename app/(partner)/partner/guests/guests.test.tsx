@@ -34,7 +34,7 @@ const BOOKING: GuestBooking = {
   noShow: false,
   paidSantim: 0,
   method: null,
-  event: { id: "e1", title: "Friday 5-a-side", startsAt: new Date("2026-12-25T13:00:00Z"), priceSantim: 15_000 },
+  event: { id: "e1", title: "Friday 5-a-side", startsAt: new Date("2026-12-25T13:00:00Z"), priceSantim: 15_000, isRental: false },
 };
 const page = (items: object[], number = 1, hasNextPage = false) => ({ items, page: number, hasNextPage });
 const list = (values: Record<string, string> = {}) => GuestsList({ searchParams: Promise.resolve(values) });

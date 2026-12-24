@@ -15,10 +15,15 @@ import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 export type WorkspaceEvent = Pick<
   EventRow,
-  "id" | "title" | "venue" | "startsAt" | "durationMinutes" | "capacity" | "priceSantim" | "cancelledAt" | "salesPausedAt" | "reviewHeldAt" | "visibility" | "seriesId"
-> & { spotsTaken: number; /** The pitch or room it is on. */ spaceName: string | null };
+  "id" | "title" | "venue" | "startsAt" | "durationMinutes" | "capacity" | "priceSantim" | "cancelledAt" | "salesPausedAt" | "reviewHeldAt" | "visibility" | "seriesId" | "isRental"
+> & { /** Who booked the pitch, for a rental (MED-61). Null once the partner erased them. */ renterName: string | null; spotsTaken: number; /** The pitch or room it is on. */ spaceName: string | null };
 
 const spaceNameSql = sql<string | null>`(select s.name from ${organizationSpaces} as s where s.id = ${events}.space_id)`;
+
+const renterNameSql = sql<string | null>`(
+  select c.name from ${bookings} as b inner join ${organizationContacts} as c on c.id = b.contact_id
+  where ${events}.is_rental and b.event_id = ${events}.id limit 1
+)`;
 
 const eventFields = (now: Date) => ({
   id: events.id,
@@ -33,6 +38,8 @@ const eventFields = (now: Date) => ({
   reviewHeldAt: events.reviewHeldAt,
   visibility: events.visibility,
   seriesId: events.seriesId,
+  isRental: events.isRental,
+  renterName: renterNameSql,
   spotsTaken: spotsTakenSql(now),
   spaceName: spaceNameSql,
 });
@@ -88,14 +95,14 @@ function matching(filter: EventsFilter, now: Date): (SQL | undefined)[] {
 
 type FilteredEvents = { organizationId: string; filter: EventsFilter; now: Date };
 
-/** Soonest first, except past events, which come latest first. */
+/** Soonest first, except past events, which come latest first. Pitches booked by one guest aren't events to the team: they are in the calendar and with the bookings. */
 function filteredEvents(db: Database, { organizationId, filter, now }: FilteredEvents) {
   const direction = filter.view === "past" && !hasDates(filter) ? sql`desc` : sql`asc`;
   return db
     .select({ ...eventFields(now), kind: events.kind, area: events.area, arrived: arrivedSql, collectedSantim: collectedSantimSql, note: eventNotes.body })
     .from(events)
     .leftJoin(eventNotes, eq(eventNotes.eventId, events.id))
-    .where(and(eq(events.organizationId, organizationId), ...matching(filter, now)))
+    .where(and(eq(events.organizationId, organizationId), eq(events.isRental, false), ...matching(filter, now)))
     .orderBy(sql`${events.startsAt} ${direction}`, events.id);
 }
 
@@ -112,14 +119,14 @@ export async function listAllWorkspaceEvents(db: Database, request: FilteredEven
 
 /** What the list can be narrowed to: the types of event the partner has had, its recurring events and its pitches. */
 export async function listFilterChoices(db: Database, organizationId: string): Promise<{ kinds: string[]; series: EventSeriesRow[]; spaces: OrganizationSpaceRow[] }> {
-  const kinds = await db.selectDistinct({ kind: events.kind }).from(events).where(eq(events.organizationId, organizationId)).orderBy(events.kind);
+  const kinds = await db.selectDistinct({ kind: events.kind }).from(events).where(and(eq(events.organizationId, organizationId), eq(events.isRental, false))).orderBy(events.kind);
   const series = await db.select().from(eventSeries).where(eq(eventSeries.organizationId, organizationId)).orderBy(asc(eventSeries.title), desc(eventSeries.startsOn), eventSeries.id);
   return { kinds: kinds.map(({ kind }) => kind), series, spaces: await listSpaces(db, organizationId) };
 }
 
-/** One of the partner's events, or null when it isn't theirs. */
+/** One of the partner's events, or null when it isn't theirs or is a pitch booked by one guest. */
 export async function findWorkspaceEvent(db: Database, { organizationId, eventId }: { organizationId: string; eventId: string }): Promise<EventRow | null> {
-  const [event] = await db.select().from(events).where(and(eq(events.id, eventId), eq(events.organizationId, organizationId)));
+  const [event] = await db.select().from(events).where(and(eq(events.id, eventId), eq(events.organizationId, organizationId), eq(events.isRental, false)));
   return event ?? null;
 }
 
@@ -164,6 +171,18 @@ export async function listCalendarDays(
   return days;
 }
 
+/** An event on one day of the calendar, with what it took so far, to tell what is still to pay. */
+export type DayEvent = WorkspaceEvent & Pick<EventRow, "spaceId"> & { collectedSantim: number };
+
+/** Everything that goes ahead between `from` and `to`, also when it started before, soonest first. */
+export async function listDayEvents(db: Database, { organizationId, spaceId, from, to, now }: { organizationId: string; spaceId: string | null; from: Date; to: Date; now: Date }): Promise<DayEvent[]> {
+  return db
+    .select({ ...eventFields(now), spaceId: events.spaceId, collectedSantim: collectedSantimSql })
+    .from(events)
+    .where(and(eq(events.organizationId, organizationId), isNull(events.cancelledAt), lt(events.startsAt, to), sql`not ${finishedSql(from)}`, spaceId ? eq(events.spaceId, spaceId) : undefined))
+    .orderBy(asc(events.startsAt), asc(events.id));
+}
+
 export type WorkspaceBooking = {
   id: string;
   guestName: string | null;
@@ -172,7 +191,7 @@ export type WorkspaceBooking = {
   holdExpiresAt: Date | null;
   checkedInAt: Date | null;
   paid: boolean;
-  event: Pick<EventRow, "id" | "title" | "startsAt">;
+  event: Pick<EventRow, "id" | "title" | "startsAt" | "isRental"> & { spaceName: string | null };
 };
 
 /** Bookings across the partner's events, by event: soonest first for upcoming ones, latest first for past ones. */
@@ -190,7 +209,7 @@ export async function listWorkspaceBookings(
       holdExpiresAt: bookings.holdExpiresAt,
       checkedInAt: bookings.checkedInAt,
       paid: bookingPaidSql,
-      event: { id: events.id, title: events.title, startsAt: events.startsAt },
+      event: { id: events.id, title: events.title, startsAt: events.startsAt, isRental: events.isRental, spaceName: spaceNameSql },
     })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
