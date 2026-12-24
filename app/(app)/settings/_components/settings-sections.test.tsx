@@ -11,6 +11,8 @@ const getSignedInSession = async () => {
   return user ? { id: "s-here", user } : null;
 };
 const devices = vi.hoisted(() => vi.fn());
+const secondStep = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/second-step", () => ({ loadSecondStep: secondStep }));
 vi.mock("@/lib/devices/service", () => ({ loadDevices: devices }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInSession, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/(app)/settings/actions", () => ({
@@ -39,6 +41,7 @@ describe("SettingsSections", () => {
     payoutSettings.mockResolvedValue({ paymentsOn: false });
     hostTermsAcceptedAt.mockResolvedValue(null);
     devices.mockResolvedValue({ devices: [], limit: 10 });
+    secondStep.mockResolvedValue({ isOn: false, use: "not-offered" });
   });
 
   it("has a section for each setting, filled in for the person", async () => {
@@ -71,6 +74,22 @@ describe("SettingsSections", () => {
 
     expect(screen.getByRole("region", { name: "ቋንቋ" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "አማርኛ" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("offers the second step only to those who can have it (MED-44)", async () => {
+    signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+    const region = () => screen.queryByRole("region", { name: "Second step" });
+    const { unmount } = render(await SettingsSections());
+    expect(region()).not.toBeInTheDocument();
+    unmount();
+    secondStep.mockResolvedValue({ isOn: false, use: "offered" });
+    const offered = render(await SettingsSections());
+    expect(within(region()!).getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "/auth/second-step/set-up");
+    offered.unmount();
+    // Someone who stopped owning a partner can still turn it off.
+    secondStep.mockResolvedValue({ isOn: true, use: "not-offered" });
+    render(await SettingsSections());
+    expect(within(region()!).getByRole("link", { name: "Change" })).toBeInTheDocument();
   });
 
   it("lists where the person is signed in, with a way out of every other device (MED-43)", async () => {

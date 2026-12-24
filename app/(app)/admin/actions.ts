@@ -3,7 +3,7 @@
 import { notFound, redirect } from "next/navigation";
 import type { AdminNotice } from "@/lib/admin-copy";
 import { PASSWORD_NEEDED } from "@/lib/admin-password-copy";
-import { isAdmin } from "@/lib/admin/access";
+import { isAdmin, isAdminAccount } from "@/lib/admin/access";
 import { banAccount, deleteAccountAsAdmin, deleteEventAsAdmin, startViewingAs, unbanAccount } from "@/lib/admin/service";
 import { hasRecentPassword } from "@/lib/auth/recent-password";
 import { getSignedInUser } from "@/lib/auth/server";
@@ -121,7 +121,7 @@ export const changeHostSellingAction = withErrorReporting(
     // From then on the money leaves Meda at each sale, so it needs the password like a payout does.
     if (change === "approve-split") await requireRecentPassword(formData);
     if (field(formData, "userId") === adminId) showNotice(formData, "self");
-    if (await isAdmin(field(formData, "userId"))) showNotice(formData, "admin");
+    if (await isAdminAccount(field(formData, "userId"))) showNotice(formData, "admin");
     const result = await changeHostSelling({ adminId, userId: field(formData, "userId"), change, subaccountId: field(formData, "subaccountId") || null, now: new Date() });
     showNotice(formData, result.ok ? SELLING_DONE[change] : result.reason === "banned" ? "host-banned" : result.reason);
   },

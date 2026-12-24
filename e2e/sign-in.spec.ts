@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
+import { totpCode } from "@/lib/auth/test-totp";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { countSessions, signInAs } from "./session";
 
@@ -232,4 +233,73 @@ test("an admin views Meda as someone and gets their own account back, and a ban 
   await signIn(theirPage, person.email);
   await expect(alert(theirPage)).toContainText("This account has been banned from Meda.");
   await theirs.close();
+});
+
+test("an admin with only a password reaches no admin screen until the second step is on, and a backup code works once (MED-44)", async ({ browser, page }) => {
+  const admin = await addAccount();
+  const { users } = database.schema;
+  await database.db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+  await page.goto("/auth/sign-in");
+  await signIn(page, admin.email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/admin/payouts");
+  await expect(page).toHaveURL(/\/auth\/second-step\/set-up$/);
+
+  await page.getByLabel("Your password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Start" }).click();
+  const key = await page.getByLabel("Or type this key into the app").inputValue();
+  await page.getByLabel("6-digit code the app shows").fill(totpCode(key));
+  await page.getByRole("button", { name: "Turn on" }).click();
+  const backupCode = await page.getByRole("listitem").filter({ hasText: /^[a-z2-9]{5}-[a-z2-9]{5}$/ }).first().innerText();
+  await page.getByRole("link", { name: "I've saved them" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  /** A fresh browser with the right password, waiting for the code. */
+  async function atSecondStep() {
+    const fresh = await (await browser.newContext()).newPage();
+    await fresh.goto("/my-groups");
+    await signIn(fresh, admin.email);
+    await expect(fresh).toHaveURL(/\/auth\/second-step$/);
+    return fresh;
+  }
+  const typeCode = async (on: Page, code: string) => {
+    await on.getByLabel("Code").fill(code);
+    await on.getByRole("button", { name: "Sign in" }).click();
+  };
+
+  const phone = await atSecondStep();
+  await phone.goto("/admin");
+  await expect(phone.getByText("This page could not be found.")).toBeVisible();
+  await phone.goto("/auth/second-step");
+  await typeCode(phone, "zzzzz-zzzzz");
+  await expect(alert(phone)).toBeVisible();
+  await typeCode(phone, backupCode);
+  await expect(phone).toHaveURL(/\/my-groups$/);
+  await phone.goto("/admin");
+  await expect(phone.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
+
+  const laptop = await atSecondStep();
+  await typeCode(laptop, backupCode);
+  await expect(alert(laptop)).toBeVisible();
+  await typeCode(laptop, totpCode(key));
+  // An admin's third device signs out the quietest one (MED-43).
+  await expect(laptop).toHaveURL(/\/auth\/device-limit\?/);
+  await phone.context().close();
+  await laptop.context().close();
+});
+
+test("a partner's owner is asked for the second step and can say not now (MED-44)", async ({ context, page }) => {
+  const { db, schema } = database;
+  const owner = await addAccount();
+  const [{ id: organizationId }] = await db.insert(schema.organizations).values({ name: `Pitch ${owner.id}`, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
+  await db.insert(schema.organizationMembers).values({ userId: owner.id, organizationId, role: "owner" });
+  await signInAs(context, owner);
+  await page.goto("/partner");
+  const ask = page.getByRole("region", { name: "Protect your partner account" });
+  await expect(ask.getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "/auth/second-step/set-up");
+  await ask.getByRole("button", { name: "Not now" }).click();
+  await expect(ask).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(ask).toHaveCount(0);
 });

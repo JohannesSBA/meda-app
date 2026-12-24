@@ -120,7 +120,7 @@ describe("notifications", () => {
   it("leaves out events the person can't open, by the same rule as the event page", async () => {
     const [{ id: organizationId }] = await db.insert(organizations).values({ name: "Arena", dealAmountSantim: 500000, dealPeriod: "month" }).returning({ id: organizations.id });
     await db.insert(organizationMembers).values({ userId: "staff", organizationId, role: "staff" });
-    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
+    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin", twoFactorEnabled: true });
     await db.insert(bookings).values([
       { eventId, userId: "booked", spots: 1, status: "confirmed" },
       { eventId, userId: "holding", spots: 1, status: "pending", holdExpiresAt: new Date(NOW.getTime() + 60_000) },

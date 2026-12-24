@@ -48,7 +48,7 @@ beforeEach(async () => {
   await db.delete(events);
   await db.delete(users);
   await db.delete(users);
-  await db.insert(users).values({ id: "admin-1", name: "Owner", email: "o@example.com", role: "admin" });
+  await db.insert(users).values({ id: "admin-1", name: "Owner", email: "o@example.com", role: "admin", twoFactorEnabled: true });
   signedInUser.mockResolvedValue({ id: "admin-1", name: "Owner", email: "o@example.com" });
 });
 

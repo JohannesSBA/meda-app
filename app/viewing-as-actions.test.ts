@@ -5,6 +5,7 @@ import { readActions } from "@/lib/test-actions";
 /** Actions an admin may run while viewing Meda as someone, and why each is safe. */
 const ALLOWED: Record<string, string> = {
   setLocaleAction: "only sets a cookie in the admin's own browser",
+  askSecondStepLaterAction: "only sets a cookie in the admin's own browser",
   signOutAction: "ends the admin's view, not the person's sessions",
   stopViewingAsAction: "is how viewing ends",
 };

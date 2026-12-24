@@ -8,7 +8,7 @@ test("giving and removing admin rights applies to someone already signed in", as
   const { users } = database.schema;
   try {
     const { id } = await signInAs(context, { name: "Role check" });
-    const setRole = (role: "user" | "admin") => database.db.update(users).set({ role }).where(eq(users.id, id));
+    const setRole = (role: "user" | "admin") => database.db.update(users).set({ role, twoFactorEnabled: true }).where(eq(users.id, id));
     await page.goto("/admin");
     await expect(page.getByText("This page could not be found.")).toBeVisible();
 

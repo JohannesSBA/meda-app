@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { eq, like } from "drizzle-orm";
-import { hashPassword } from "better-auth/crypto";
+import { hashPassword, symmetricEncrypt } from "better-auth/crypto";
 import { codeIdentifier } from "@/lib/auth/codes";
-import { accountBans, accounts, hostLimits, hostPayoutAccounts, limitCounts, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
+import { accountBans, accounts, hostLimits, hostPayoutAccounts, limitCounts, sessions, twoFactors, userProfiles, users, verifications } from "@/lib/db/schema";
 import { daysFrom, isSeededPerson, minutesFrom, personId, type SeedArea } from "@/lib/db/seeds/shared";
 import { HOST_TERMS_VERSION } from "@/lib/hosts/terms";
 
@@ -34,6 +34,10 @@ export function emailOf(person: PersonKey): string {
 /** Signs in as anyone in the test data, for example selam@example.com or admin@example.com. */
 export const TEST_PASSWORD = "meda-test-password";
 
+/** What admin@example.com's app makes its codes from, and what signs them in without an app. Only in local test data. */
+const TEST_SECOND_STEP_SECRET = "meda-local-test-data-second-step";
+export const TEST_BACKUP_CODES = ["admin-local", "local-admin"];
+
 const SEEDED_COUNT = "seed-limit-count";
 
 const HOSTS: readonly PersonKey[] = ["selam", "hanna", "robel"];
@@ -55,7 +59,7 @@ export const people: SeedArea = {
     await db.insert(users).values(
       everyone.map((key) => {
         const joined = daysFrom(now, -PEOPLE[key].daysOnMeda);
-        return { id: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), emailVerified: true, role: key === "admin" ? ("admin" as const) : ("user" as const), createdAt: joined, updatedAt: joined };
+        return { id: PEOPLE[key].id, name: PEOPLE[key].name, email: emailOf(key), emailVerified: true, role: key === "admin" ? ("admin" as const) : ("user" as const), twoFactorEnabled: key === "admin", createdAt: joined, updatedAt: joined };
       }),
     );
     const password = await hashPassword(TEST_PASSWORD);
@@ -65,6 +69,13 @@ export const people: SeedArea = {
       { id: "seed-session-selam", token: randomUUID(), userId: PEOPLE.selam.id, passwordConfirmedAt: minutesFrom(now, -5), device: "phone-chrome", lastSeenAt: minutesFrom(now, -5), expiresAt: daysFrom(now, 6) },
       { id: "seed-session-viewing", token: randomUUID(), userId: PEOPLE.yonas.id, impersonatedBy: PEOPLE.admin.id, expiresAt: minutesFrom(now, 60) },
     ]);
+    // The admin's second step, with a known secret so an app keeps working after a reseed. Without the
+    // app's own secret nobody can use these rows.
+    const authSecret = process.env.BETTER_AUTH_SECRET?.trim() || randomUUID();
+    const encrypt = (data: string) => symmetricEncrypt({ key: authSecret, data });
+    await db.insert(twoFactors).values({ id: "seed-two-factor-admin", userId: PEOPLE.admin.id, secret: await encrypt(TEST_SECOND_STEP_SECRET), backupCodes: await encrypt(JSON.stringify(TEST_BACKUP_CODES)), verified: true });
+    // Someone who started setting up the second step and never typed a code. Nothing can read this secret.
+    await db.insert(twoFactors).values({ id: "seed-two-factor-selam", userId: PEOPLE.selam.id, secret: "no-secret", backupCodes: "no-codes", failedVerificationCount: 2, lockedUntil: daysFrom(now, -1) });
     // A password reset nobody finished. No code matches this value.
     await db.insert(verifications).values({ id: "seed-verification", identifier: codeIdentifier("forget-password", emailOf("liya")), value: "no-code:1", expiresAt: minutesFrom(now, 5) });
 

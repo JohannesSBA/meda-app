@@ -224,9 +224,15 @@ export async function cancelEventAsAdmin(
   });
 }
 
-/** Authoritative, uncached authorization; unknown people and absent ids never grant access. */
+/** Authoritative, uncached authorization: an admin who turned the second step on (MED-44); unknown people and absent ids never grant access. */
 export async function hasAdminAccess(db: Database, userId: string | null | undefined): Promise<boolean> {
   if (!userId) return false;
+  const [person] = await db.select({ role: users.role, secondStep: users.twoFactorEnabled }).from(users).where(eq(users.id, userId));
+  return person?.role === "admin" && person.secondStep;
+}
+
+/** Whether this is an admin's account, ready to use its rights or not: for protecting it, never for allowing something. */
+export async function hasAdminRole(db: Database, userId: string): Promise<boolean> {
   const [person] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
   return person?.role === "admin";
 }
