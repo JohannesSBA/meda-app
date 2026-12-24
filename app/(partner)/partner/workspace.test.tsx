@@ -12,6 +12,7 @@ vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("next/navigation", () => ({ usePathname: pathname }));
 vi.mock("@/app/(partner)/partner/settings/actions", () => ({ inviteStaffAction: vi.fn(), removeStaffAction: vi.fn(), signOutStaffAction: vi.fn(), withdrawInviteAction: vi.fn() }));
 vi.mock("@/app/(partner)/partner/settings/space-actions", () => ({ addSpaceAction: vi.fn(), renameSpaceAction: vi.fn(), retireSpaceAction: vi.fn(), restoreSpaceAction: vi.fn() }));
+vi.mock("@/app/(partner)/partner/settings/setup-actions", () => ({ savePlaceAction: vi.fn() }));
 vi.mock("@/app/(app)/settings/_components/settings-sections", () => ({
   Section: ({ title, children }: { title: string; children: React.ReactNode }) => <section aria-label={title}>{children}</section>,
 }));
@@ -26,7 +27,7 @@ const { monthWeeks, weekDays } = await import("@/lib/organizations/calendar");
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const PARTNER = { organizationId: "o1", organizationName: "Bole pitch", role: "owner", pausedAt: null };
-const PITCH = { id: "00000000-0000-4000-8000-000000000005", organizationId: "o1", name: "Far pitch", retiredAt: null, createdAt: NOW };
+const PITCH = { id: "00000000-0000-4000-8000-000000000005", organizationId: "o1", name: "Far pitch", hourlyRateSantim: null, retiredAt: null, createdAt: NOW };
 const EVENT: ListedEvent = {
   id: "e1",
   title: "Friday 5-a-side",
@@ -248,7 +249,9 @@ it("shows the owner the deal and a way to remove staff, but not themselves", () 
     <OwnerSections
       deal={{ dealAmountSantim: 500_000, dealPeriod: "month", paidUntil: "2026-12-01" }}
       team={{ members: [{ ...member, userId: "owner", role: "owner", name: "Owner" }, { ...member, userId: "staff" }], invites: [{ id: "i1", email: "new@pitch.et", expiresAt: NOW }] }}
-      spaces={[{ ...PITCH, name: "Near pitch" }, { ...PITCH, id: "p2", name: "Old pitch", retiredAt: NOW }]}
+      place={null}
+      tiles={{ url: "/tiles/{z}/{x}/{y}", attribution: "", maxZoom: 19, referrerPolicy: "strict-origin" }}
+      spaces={[{ ...PITCH, name: "Near pitch", hourlyRateSantim: 150_000 }, { ...PITCH, id: "p2", name: "Old pitch", retiredAt: NOW }]}
       now={NOW}
       locale="en"
     />,
@@ -256,6 +259,8 @@ it("shows the owner the deal and a way to remove staff, but not themselves", () 
   expect(within(screen.getByRole("region", { name: "Your deal" })).getByText(/Payment has been due since/)).toBeInTheDocument();
   const pitches = within(screen.getByRole("region", { name: "Pitches and rooms" }));
   expect(pitches.getByText("Retire Near pitch")).toBeInTheDocument();
+  expect(pitches.getByText("1,500 ETB an hour")).toBeInTheDocument();
+  expect(pitches.getByRole("link", { name: "Hours, rate and closures of Near pitch" })).toHaveAttribute("href", `/partner/settings/pitches/${PITCH.id}`);
   expect(pitches.getByRole("button", { name: "Use Old pitch again" })).toBeInTheDocument();
   expect(pitches.queryByText("Retire Old pitch")).not.toBeInTheDocument();
   const staff = screen.getByRole("region", { name: "Staff" });

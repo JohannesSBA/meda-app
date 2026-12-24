@@ -46,6 +46,11 @@ export function partnerEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;
 }
 
+/** A pitch's rate, opening hours and closures, for the owner (MED-60). */
+export function partnerPitchPath(spaceId: string): string {
+  return `${PARTNER_ROUTES.settings}/pitches/${encodeURIComponent(spaceId)}`;
+}
+
 /** The form for a new event, filled in from one the partner already has (MED-57). */
 export function copyEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.newEvent}?copy=${encodeURIComponent(eventId)}`;

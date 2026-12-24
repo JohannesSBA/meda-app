@@ -1,15 +1,15 @@
-import { and, asc, eq, isNull, lt, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, notInArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { isUniqueViolation } from "@/lib/db/errors";
-import { events, eventSeries, organizationSpaces, SPACE_NAME_UNIQUE_INDEX, type OrganizationRow, type OrganizationSpaceRow } from "@/lib/db/schema";
+import { events, eventSeries, organizationSpaces, spaceClosures, SPACE_NAME_UNIQUE_INDEX, type OrganizationRow, type OrganizationSpaceRow } from "@/lib/db/schema";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import type { NewEventField } from "@/lib/events/new-event";
 import { finishedSql } from "@/lib/events/queries";
-import { formatShortDate, formatTimeRange } from "@/lib/format";
+import { formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { lockOwned } from "@/lib/organizations/queries";
 import { isUuid } from "@/lib/uuid";
-import { findClashes, slotEnd, SPACE_LIMITS, type Clash, type Slot } from "@/lib/organizations/space-rules";
+import { closureSlot, findClashes, slotEnd, SPACE_LIMITS, type Clash, type Slot } from "@/lib/organizations/space-rules";
 
 /**
  * A partner's pitches and rooms (MED-58), and the rule that one never holds two events at once.
@@ -31,7 +31,7 @@ type SpaceRefusal = "not-owner" | "name-used" | "too-many" | "gone";
 export type SpaceChange = { ok: true } | { ok: false; reason: SpaceRefusal } | { ok: false; reason: "in-use"; /** Events still to come there. */ upcoming: number };
 
 /** Runs a change to the list of the partner `ownerId` owns, and answers for a name the list already has. */
-async function changeList(db: Database, ownerId: string, change: (tx: Database, organization: OrganizationRow) => Promise<SpaceChange>): Promise<SpaceChange> {
+async function changeList<Result>(db: Database, ownerId: string, change: (tx: Database, organization: OrganizationRow) => Promise<Result>): Promise<Result | SpaceChange> {
   try {
     return await db.transaction(async (tx) => {
       const organization = await lockOwned(tx, ownerId);
@@ -43,7 +43,7 @@ async function changeList(db: Database, ownerId: string, change: (tx: Database, 
   }
 }
 
-async function updateSpace(tx: Database, { organizationId, spaceId, values }: { organizationId: string; spaceId: string; values: Partial<OrganizationSpaceRow> }): Promise<SpaceChange> {
+export async function updateSpace(tx: Database, { organizationId, spaceId, values }: { organizationId: string; spaceId: string; values: Partial<OrganizationSpaceRow> }): Promise<SpaceChange> {
   const updated = await tx
     .update(organizationSpaces)
     .set(values)
@@ -60,10 +60,11 @@ export async function addSpace(db: Database, { ownerId, name }: { ownerId: strin
   });
 }
 
-type OneSpace = { ownerId: string; spaceId: string };
+export type OneSpace = { ownerId: string; spaceId: string };
 
-function changeSpace(db: Database, { ownerId, spaceId }: OneSpace, change: (tx: Database, organizationId: string) => Promise<SpaceChange>): Promise<SpaceChange> {
-  return changeList(db, ownerId, async (tx, { id }) => (isUuid(spaceId) ? change(tx, id) : { ok: false, reason: "gone" }));
+/** Changes one pitch of the partner `ownerId` owns. `change` still has to look for the pitch among the partner's own. */
+export function changeSpace<Result = SpaceChange>(db: Database, { ownerId, spaceId }: OneSpace, change: (tx: Database, organizationId: string) => Promise<Result | SpaceChange>): Promise<Result | SpaceChange> {
+  return changeList<Result | SpaceChange>(db, ownerId, async (tx, { id }) => (isUuid(spaceId) ? change(tx, id) : { ok: false, reason: "gone" }));
 }
 
 export async function renameSpace(db: Database, { ownerId, spaceId, name }: OneSpace & { name: string }): Promise<SpaceChange> {
@@ -84,17 +85,22 @@ export async function restoreSpace(db: Database, { ownerId, spaceId }: OneSpace)
   return changeSpace(db, { ownerId, spaceId }, (tx, organizationId) => updateSpace(tx, { organizationId, spaceId, values: { retiredAt: null } }));
 }
 
-/** Which of `slots` can't go on the pitch, leaving out `exceptEventIds`. Cancelled events are never in the way. */
+/** Which of `slots` can't go on the pitch, because of an event or a closure, leaving out `exceptEventIds`. Cancelled events are never in the way. */
 export async function listClashes(db: Database, { spaceId, slots, exceptEventIds = [] }: { spaceId: string; slots: readonly Slot[]; exceptEventIds?: string[] }): Promise<Clash[]> {
   if (slots.length === 0) return [];
   const from = new Date(Math.min(...slots.map(({ startsAt }) => startsAt.getTime())));
   const to = new Date(Math.max(...slots.map(slotEnd)));
-  const taken = await db
+  const placed = await db
     .select({ title: events.title, startsAt: events.startsAt, durationMinutes: events.durationMinutes })
     .from(events)
     .where(and(eq(events.spaceId, spaceId), isNull(events.cancelledAt), lt(events.startsAt, to), sql`not ${finishedSql(from)}`, exceptEventIds.length > 0 ? notInArray(events.id, exceptEventIds) : undefined))
     .orderBy(asc(events.startsAt), asc(events.id));
-  return findClashes(slots, taken);
+  const closures = await db
+    .select()
+    .from(spaceClosures)
+    .where(and(eq(spaceClosures.spaceId, spaceId), lt(spaceClosures.startsAt, to), gt(spaceClosures.endsAt, from)))
+    .orderBy(asc(spaceClosures.startsAt));
+  return findClashes(slots, [...placed, ...closures.map(closureSlot)]);
 }
 
 /**
@@ -115,5 +121,9 @@ export async function checkSpaceFree(
   const [clash] = await listClashes(tx, { spaceId, slots, exceptEventIds });
   if (!clash) return null;
   const startsAt = clash.with.startsAt.toISOString();
+  if (clash.with.isClosure) {
+    const endsAt = new Date(slotEnd(clash.with)).toISOString();
+    return { spaceId: say.spaceClosed(space.name, `${formatShortDate(endsAt, locale)}, ${formatTime(endsAt, locale)}`, clash.with.title) };
+  }
   return { spaceId: say.spaceTaken(space.name, `${formatShortDate(startsAt, locale)}, ${formatTimeRange(startsAt, clash.with.durationMinutes, locale)}`, clash.with.title) };
 }

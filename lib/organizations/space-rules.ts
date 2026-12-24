@@ -1,4 +1,4 @@
-import type { EventSeriesRow } from "@/lib/db/schema";
+import type { EventSeriesRow, SpaceClosureRow } from "@/lib/db/schema";
 
 /** A partner's pitches and rooms (MED-58). Pure. */
 
@@ -11,12 +11,16 @@ export function parseSpaceName(typed: FormDataEntryValue | null): { ok: true; na
   return name.length > SPACE_LIMITS.nameMax ? { ok: false, reason: "too-long" } : { ok: true, name };
 }
 
-/** A stretch of time on a pitch. */
-export type Slot = Pick<EventSeriesRow, "title" | "durationMinutes"> & { startsAt: Date };
+/** A stretch of time on a pitch: an event, or a closure titled with its reason (MED-60). */
+export type Slot = Pick<EventSeriesRow, "title" | "durationMinutes"> & { startsAt: Date; isClosure?: true };
 export type Clash = { slot: Slot; with: Slot };
 
 export function slotEnd({ startsAt, durationMinutes }: Slot): number {
   return startsAt.getTime() + durationMinutes * 60_000;
+}
+
+export function closureSlot({ reason, startsAt, endsAt }: Pick<SpaceClosureRow, "reason" | "startsAt" | "endsAt">): Slot {
+  return { title: reason, startsAt, durationMinutes: (endsAt.getTime() - startsAt.getTime()) / 60_000, isClosure: true };
 }
 
 /** One may start the moment the other ends. */

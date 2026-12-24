@@ -641,4 +641,75 @@ test.describe("partners", () => {
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
+
+  test("the owner sets a pitch's rate, hours and closures, and nothing goes on a closed one (MED-60)", async ({ browser }) => {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Hours ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, person(ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const [{ id: near }] = await db.insert(schema.organizationSpaces).values({ organizationId, name: "Near pitch" }).returning({ id: schema.organizationSpaces.id });
+    const context = await browser.newContext();
+    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    await signInAs(context, { id: ownerId, name: "Sara Owner" });
+    const page = await context.newPage();
+
+    await page.goto("/partner/settings");
+    const place = page.getByRole("region", { name: "Where you are" });
+    await place.getByLabel("Area").fill("Bole");
+    await place.getByRole("button", { name: "Save" }).click();
+    await expect(place.getByText("Drop a pin on the map.")).toBeVisible();
+    await expect(place.getByLabel("Area")).toHaveValue("Bole");
+    await place.locator("summary").click();
+    await place.getByLabel("Latitude").fill("8.99");
+    await place.getByLabel("Longitude").fill("38.78");
+    await place.getByRole("button", { name: "Save" }).click();
+    await expect(place.getByText("Saved.")).toBeVisible();
+
+    await page.getByRole("link", { name: "Hours, rate and closures of Near pitch" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Near pitch" })).toBeVisible();
+    await page.getByLabel("Price for an hour (ETB)").fill("1500");
+    await page.getByLabel("Monday: opens").fill("06:00");
+    await page.getByRole("button", { name: "Save rate and hours" }).click();
+    await expect(page.getByText("Fill in both times, or leave both empty.")).toBeVisible();
+    await page.getByLabel("Monday: closes").fill("00:00");
+    await page.getByRole("button", { name: "Use Monday's hours every day" }).click();
+    await page.getByRole("button", { name: "Save rate and hours" }).click();
+    // The settings page it came from is kept hidden, with its own "Saved.".
+    await expect(page.getByRole("region", { name: "Rate and opening hours" }).getByText("Saved.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Sunday: closes")).toHaveValue("00:00");
+
+    const closures = page.getByRole("region", { name: "Closures" });
+    await closures.getByLabel("What for").fill("New turf");
+    const [from, until] = [closures.getByRole("group", { name: "From" }), closures.getByRole("group", { name: "Until" })];
+    await from.getByLabel("Date").fill("2099-12-23");
+    await from.getByLabel("Time").fill("08:00");
+    await until.getByLabel("Date").fill("2099-12-24");
+    await until.getByLabel("Time").fill("20:00");
+    await closures.getByRole("button", { name: "Close the pitch" }).click();
+    await expect(closures.getByText(/Wed, Dec 23, 8:00\sAM to Thu, Dec 24, 8:00\sPM/)).toBeVisible();
+
+    const [{ id: eventId }] = await db
+      .insert(schema.events)
+      .values({ title: "Office league", kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.99, longitude: 38.78, startsAt: new Date("2099-12-30T15:00:00Z"), durationMinutes: 90, priceSantim: 0, capacity: 14, organizerId: ownerId, organizationId, visibility: "private", spaceId: near })
+      .returning({ id: schema.events.id });
+    await page.goto(`/partner/events/new?copy=${eventId}`);
+    await page.getByLabel("Date", { exact: true }).fill("2099-12-24");
+    await page.getByRole("button", { name: "Add event" }).click();
+    await expect(page.getByText(/^Near pitch is closed until Thu, Dec 24, 8:00\sPM: New turf/)).toBeVisible();
+
+    await page.goto(`/partner/settings/pitches/${near}`);
+    await closures.getByRole("button", { name: /^Remove the closure for New turf/ }).click();
+    await expect(closures.getByText("No closures planned.")).toBeVisible();
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+  });
 });
