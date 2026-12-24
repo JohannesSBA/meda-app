@@ -213,7 +213,7 @@ describe("NewEventForm", () => {
   });
 
   it("doesn't ask a partner who can see the event while the public side is off", () => {
-    render(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" canChooseVisibility={false} />);
+    renderWithToaster(<NewEventForm action={vi.fn()} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" canChooseVisibility={false} />);
     expect(screen.queryByRole("group", { name: "Who can see it" })).not.toBeInTheDocument();
     expect(document.querySelector('[name="visibility"]')).toBeNull();
   });
