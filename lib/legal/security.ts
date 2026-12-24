@@ -1,3 +1,4 @@
+import { DEVICE_LIMITS } from "@/lib/limits/rules";
 import type { LegalDocument } from "@/lib/legal/types";
 
 /** How Meda protects accounts, payments and tickets, and how to report a security problem. */
@@ -15,9 +16,12 @@ export const SECURITY: LegalDocument = {
           kind: "list",
           items: [
             "Passwords are stored only in a scrambled form that can't be turned back into the password.",
+            "Meda refuses passwords that are easy to guess: common ones, and your own name or email. Admins and partner accounts need at least 12 characters. The check runs on Meda's own server.",
             "New accounts confirm their email with a code before they work. Password resets also need a code sent to your email.",
             "Too many wrong passwords or codes, and Meda makes you wait before trying again. A code works for 5 minutes and stops after three wrong tries.",
             "Someone guessing your password can't keep you out: a browser you signed in from before gets its own tries.",
+            `Settings lists where you're signed in, and you can sign out any device there. An account works on up to ${DEVICE_LIMITS.regular} devices at once, or ${DEVICE_LIMITS.partner} for a partner's team. One more sign-in signs out the device used longest ago.`,
+            "The owner of a partner account can sign a staff member out everywhere.",
             "Changing your password signs you out of your other sessions. Deleting your account needs your password.",
             "Adding or changing the bank account you're paid into needs your password every time. Meda emails you when your bank account or password changes.",
             "After you change your bank account, Meda sends no money to the new one for 72 hours, so you have time to tell us if it wasn't you.",

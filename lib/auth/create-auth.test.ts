@@ -152,6 +152,16 @@ describe("passwords", () => {
     expect(await signIn("new-password")).toMatchObject({ ok: true });
   });
 
+  it("a reset code can be checked first and still be used (MED-46)", async () => {
+    await join();
+    const code = await sendCode("forget-password");
+    const check = (otp: string) => callAuth(auth.api.checkVerificationOTP({ body: { email: person.email, otp, type: "forget-password" } }));
+    expect(await check("000000" === code ? "111111" : "000000")).toMatchObject({ ok: false, code: "INVALID_OTP" });
+    expect(await check(code)).toMatchObject({ ok: true });
+    await auth.api.resetPasswordEmailOTP({ body: { email: person.email, otp: code, password: "new-password" } });
+    expect(await signIn("new-password")).toMatchObject({ ok: true });
+  });
+
   it("a change needs the current password and signs out the other browsers", async () => {
     const { browser: phone } = await join();
     const laptop = cookieFrom((await auth.api.signInEmail({ body: person, returnHeaders: true })).headers);
@@ -193,6 +203,18 @@ describe("sessions", () => {
 
     await test.db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) });
     expect(await whoIs(browser)).toBeNull();
+  });
+
+  it("keeps a rough name for the device, and nothing else about it (MED-43)", async () => {
+    await join();
+    const phone = new Headers({ "user-agent": "Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile Safari/537.36", "x-forwarded-for": "196.188.0.1" });
+    const { token } = await auth.api.signInEmail({ body: { email: person.email, password: person.password }, headers: phone });
+    const [stored] = await test.db.select().from(sessions).where(eq(sessions.token, token));
+    expect(stored.device).toBe("phone-chrome");
+    expect(stored.lastSeenAt).toBeInstanceOf(Date);
+    expect(JSON.stringify(stored)).not.toMatch(/196\.188|Android/);
+    const browser = cookieFrom((await auth.api.signInEmail({ body: person, returnHeaders: true })).headers);
+    expect((await auth.api.getSession({ headers: browser }))?.session.lastSeenAt).toBeInstanceOf(Date);
   });
 
   it("ends on every device the moment the account is deleted (issue #119)", async () => {

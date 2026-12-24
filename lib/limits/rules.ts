@@ -18,6 +18,12 @@ const DAY = 24 * HOUR;
 export const MAX_UNPAID_HOLDS = 3;
 
 /**
+ * Devices one account can be signed in on at once (MED-43). Signing in on one more signs out the
+ * one used longest ago (lib/devices/queries.ts). `partner` is anyone in a partner's team.
+ */
+export const DEVICE_LIMITS = { admin: 2, partner: 3, regular: 10 } as const;
+
+/**
  * Every limit Meda has on how often something can be tried, in one place (MED-39). A limit per
  * email or account stops one target or person; one per network address stops trying many of them,
  * and is high because in Ethiopia many phones share one address.
@@ -55,6 +61,8 @@ export const LIMITS = {
   checkIn: { minutes: 1, account: 120 },
   /** Bookings a partner's team types in. */
   bookByHand: { minutes: HOUR, account: 300 },
+  /** Downloading the event list, which reads every event a partner has (MED-57). */
+  exportEvents: { minutes: HOUR, account: 30 },
 } as const satisfies Record<string, LimitRule>;
 
 /**

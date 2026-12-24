@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { ManageScreen } from "@/app/(app)/events/[eventId]/manage/_components/manage-screen";
+import { EventNote } from "@/app/(partner)/partner/events/[eventId]/_components/event-note";
 import { LoadingRows } from "@/app/(partner)/partner/_components/screen";
+import { actionClassName } from "@/components/ui/action-styles";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import { requireWorkspace } from "@/lib/organizations/workspace";
+import { PARTNER_EVENTS_COPY } from "@/lib/partner-events-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
-import { PARTNER_ROUTES, partnerCheckInPath } from "@/lib/routes";
+import { copyEventPath, PARTNER_ROUTES, partnerCheckInPath } from "@/lib/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: MANAGE_COPY[await getLocale()].metaTitle, robots: { index: false } };
@@ -15,8 +19,25 @@ export async function generateMetadata(): Promise<Metadata> {
 const PATHS = { back: () => PARTNER_ROUTES.events, checkIn: partnerCheckInPath, settings: PARTNER_ROUTES.settings };
 
 async function PartnerEvent({ params }: { params: PageProps<"/partner/events/[eventId]">["params"] }) {
-  const [workspace, locale] = await Promise.all([requireWorkspace(), getLocale()]);
-  return <ManageScreen params={params} paths={PATHS} backLabel={PARTNER_WORKSPACE_COPY[locale].event.back} showsMoney={workspace.role === "owner"} byHand={{ canAdd: workspace.pausedAt === null }} />;
+  const [{ eventId }, workspace, locale] = await Promise.all([params, requireWorkspace(), getLocale()]);
+  const canAdd = workspace.pausedAt === null;
+  return (
+    <ManageScreen
+      params={params}
+      paths={PATHS}
+      backLabel={PARTNER_WORKSPACE_COPY[locale].event.back}
+      showsMoney={workspace.role === "owner"}
+      byHand={{ canAdd }}
+      extraAction={
+        canAdd ? (
+          <Link href={copyEventPath(eventId)} className={actionClassName("quiet")}>
+            {PARTNER_EVENTS_COPY[locale].duplicate}
+          </Link>
+        ) : null
+      }
+      notes={<EventNote eventId={eventId} organizationId={workspace.organizationId} locale={locale} />}
+    />
+  );
 }
 
 /** One of the partner's events: who's coming, and everything to change it. */

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { addPeople, person } from "@/lib/db/test-people";
@@ -353,6 +354,55 @@ test.describe("partners", () => {
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
 
+  test("a partner reads a week hour by hour, or day by day on a phone (MED-56)", async ({ browser, isMobile }) => {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, ownerId);
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const game = { kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.99, longitude: 38.78, durationMinutes: 60, priceSantim: 0, capacity: 10, organizerId: ownerId, organizationId } as const;
+    // Wednesday, December 23, 2099, from 6 and 7 PM in Addis Ababa.
+    await db.insert(schema.events).values([
+      { ...game, title: "Near pitch", startsAt: new Date("2099-12-23T15:00:00Z") },
+      { ...game, title: "Far pitch", startsAt: new Date("2099-12-23T15:00:00Z") },
+      { ...game, title: "Late game", startsAt: new Date("2099-12-23T16:00:00Z") },
+    ]);
+    const context = await browser.newContext();
+    await signInAs(context, { id: ownerId, name: "Sara Owner", email: `${ownerId}@example.com` });
+    const page = await context.newPage();
+
+    await page.goto("/partner?month=2099-12");
+    await page.getByRole("navigation", { name: "What to show" }).getByRole("link", { name: "Week" }).click();
+    await expect(page.getByRole("heading", { name: /^Nov 30/ })).toBeVisible();
+    await page.goto("/partner?week=2099-12-23");
+    await expect(page.getByRole("heading", { name: /^Dec 21/ })).toBeVisible();
+    const boxes = await Promise.all(["Near pitch", "Far pitch", "Late game"].map((name) => page.getByRole("link", { name }).boundingBox()));
+    const [near, far, late] = boxes.map((box) => box ?? { x: 0, y: 0, width: 0, height: 0 }).toSorted((a, b) => a.y - b.y || a.x - b.x);
+    if (isMobile) {
+      await expect(page.getByText("Nothing scheduled").first()).toBeVisible();
+      expect(far.y).toBeGreaterThanOrEqual(near.y + near.height);
+    } else {
+      // Two at once stand side by side, and the next hour starts below both.
+      expect(far.y).toBeCloseTo(near.y, 0);
+      expect(far.x).toBeGreaterThanOrEqual(near.x + near.width);
+      expect(late.y).toBeGreaterThanOrEqual(near.y + near.height);
+      // A tablet lists the days, so each one is written out.
+      await page.setViewportSize({ width: 800, height: 900 });
+      expect((await page.getByText("Wed, Dec 23", { exact: true }).boundingBox())?.width).toBeGreaterThan(50);
+    }
+    await page.getByRole("link", { name: "Late game" }).click();
+    await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Late game");
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+  });
+
   test("a partner changes the later dates of a series, then cancels them (MED-54)", async ({ browser }) => {
     test.slow();
     const { db, schema } = database;
@@ -462,6 +512,133 @@ test.describe("partners", () => {
     await context.close();
     await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
     await db.delete(schema.eventSeries).where(eq(schema.eventSeries.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+  });
+
+  test("a partner finds, notes, downloads and copies its events (MED-57)", async ({ browser }) => {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, person(ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const game = { kind: "5-a-side", area: "Bole", latitude: 8.99, longitude: 38.78, durationMinutes: 60, priceSantim: 0, capacity: 10, organizerId: ownerId, organizationId, visibility: "link" } as const;
+    await db.insert(schema.events).values([
+      { ...game, title: "=1+1 cup", venue: "Near pitch", startsAt: new Date("2099-12-23T15:00:00Z") },
+      { ...game, title: "Training", venue: "Far pitch", startsAt: new Date("2099-12-24T15:00:00Z") },
+    ]);
+    const context = await browser.newContext();
+    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    await signInAs(context, { id: ownerId, name: "Sara Owner" });
+    const page = await context.newPage();
+
+    await page.goto("/partner/events");
+    await expect(page.getByRole("link", { name: "Training" })).toBeVisible();
+    await page.getByRole("searchbox", { name: "Search by name or place" }).fill("near");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByRole("link", { name: "=1+1 cup" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Training" })).toHaveCount(0);
+
+    await page.getByRole("link", { name: "=1+1 cup" }).click();
+    await page.getByRole("textbox", { name: "Notes about this event" }).fill("Bring bibs, and cones");
+    await page.getByRole("button", { name: "Save notes" }).click();
+    await expect(toast(page, "Notes saved.")).toBeVisible();
+    await expect(page.getByText(/Last saved by Sara Owner/)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Notes about this event" })).toHaveValue("Bring bibs, and cones");
+
+    await page.getByRole("link", { name: "Duplicate" }).click();
+    await expect(page.getByText(/^Copied from =1\+1 cup\./)).toBeVisible();
+    await expect(page.getByLabel("Venue", { exact: true })).toHaveValue("Near pitch");
+    await page.getByLabel("Date", { exact: true }).fill("2099-12-30");
+    await page.getByRole("button", { name: "Add event" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Manage event" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Notes about this event" })).toHaveValue("");
+
+    await page.goto("/partner/events?q=near&from=2099-12-23&to=2099-12-30");
+    await expect(page.getByRole("link", { name: "=1+1 cup" })).toHaveCount(2);
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download as a spreadsheet" }).click();
+    const file = await downloading;
+    expect(file.suggestedFilename()).toMatch(/^events-.*\.csv$/);
+    const rows = (await readFile(await file.path(), "utf8")).trimEnd().split("\r\n");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toMatch(/^'=1\+1 cup,5-a-side,2099-12-23,18:00,60,Near pitch,.*"Bring bibs, and cones"$/);
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(eq(schema.users.id, ownerId));
+  });
+
+  test("a partner lists its pitches, and one never takes two events at once (MED-58)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const ownerId = `owner-${tag}`;
+    const [{ id: organizationId }] = await db
+      .insert(schema.organizations)
+      .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
+      .returning({ id: schema.organizations.id });
+    await addPeople(db, person(ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: ownerId, organizationId, role: "owner" });
+    const context = await browser.newContext();
+    await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+    await signInAs(context, { id: ownerId, name: "Sara Owner" });
+    const page = await context.newPage();
+
+    await page.goto("/partner/settings");
+    const pitches = page.getByRole("region", { name: "Pitches and rooms" });
+    for (const name of ["Near pitch", "Far pitch"]) {
+      await pitches.getByLabel("Name of a pitch or room").fill(name);
+      await pitches.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(toast(page, `${name} added.`)).toBeVisible();
+    }
+    await pitches.getByLabel("Name of a pitch or room").fill("near PITCH");
+    await pitches.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(toast(page, "already have one with that name")).toBeVisible();
+
+    const spaces = await db.select().from(schema.organizationSpaces).where(eq(schema.organizationSpaces.organizationId, organizationId));
+    const near = spaces.find((space) => space.name === "Near pitch")!.id;
+    const [{ id: rentalId }] = await db
+      .insert(schema.events)
+      .values({ title: "Whole pitch rental", kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.99, longitude: 38.78, startsAt: new Date("2099-12-23T15:00:00Z"), durationMinutes: 90, priceSantim: 0, capacity: 14, organizerId: ownerId, organizationId, visibility: "private", spaceId: near })
+      .returning({ id: schema.events.id });
+
+    // Two people copy it to the same evening and save at the same moment.
+    const other = await context.newPage();
+    for (const screen of [page, other]) {
+      await screen.goto(`/partner/events/new?copy=${rentalId}`);
+      await expect(screen.getByLabel("Pitch or room")).toHaveValue(near);
+      await screen.getByLabel("Date", { exact: true }).fill("2099-12-30");
+    }
+    await Promise.all([page, other].map((screen) => screen.getByRole("button", { name: "Add event" }).click()));
+    const added = (screen: typeof page) => screen.getByRole("heading", { level: 1, name: "Manage event" });
+    const refused = (screen: typeof page) => screen.getByText(/^Near pitch is taken by Whole pitch rental: /);
+    for (const screen of [page, other]) await expect(added(screen).or(refused(screen))).toBeVisible();
+    expect((await added(page).count()) + (await added(other).count())).toBe(1);
+
+    const loser = (await refused(page).count()) > 0 ? page : other;
+    await loser.getByLabel("Pitch or room").selectOption("Far pitch");
+    await loser.getByRole("button", { name: "Add event" }).click();
+    await expect(added(loser)).toBeVisible();
+    await expect(loser.getByText(/· Far pitch$/)).toBeVisible();
+
+    await page.goto("/partner?week=2099-12-30");
+    await expect(page.getByRole("link", { name: /Whole pitch rental/ })).toHaveCount(2);
+    await page.getByRole("navigation", { name: "Pitch or room" }).getByRole("link", { name: "Far pitch" }).click();
+    await expect(page.getByRole("link", { name: /Whole pitch rental/ })).toHaveCount(1);
+
+    await page.goto("/partner/settings");
+    await pitches.getByText("Rename or retire").last().click();
+    await pitches.getByRole("button", { name: "Retire Near pitch" }).click();
+    await expect(toast(page, "2 events are still coming up there")).toBeVisible();
+
+    await context.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
     await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });

@@ -9,11 +9,15 @@ const deleteAccountData = vi.fn();
 const addPayoutAccount = vi.fn();
 const acceptHostTerms = vi.fn();
 const tellAboutAccountChange = vi.fn();
+const findPasswordOwner = vi.fn();
+vi.mock("@/lib/auth/password-rules", async (original) => ({ ...(await original<typeof import("@/lib/auth/password-rules")>()), findPasswordOwner }));
 const rememberBrowser = vi.fn();
 vi.mock("@/lib/auth/known-browser", () => ({ rememberBrowser }));
 vi.mock("@/lib/auth/change-emails", () => ({ tellAboutAccountChange }));
 vi.mock("@/lib/hosts/service", () => ({ acceptHostTerms }));
 vi.mock("@/lib/account/queries", () => ({ deleteAccountData }));
+const endDevices = vi.fn();
+vi.mock("@/lib/devices/service", () => ({ endDevices }));
 vi.mock("server-only", () => ({}));
 const loadMembership = vi.fn();
 vi.mock("@/lib/organizations/workspace", () => ({ loadMembership }));
@@ -25,7 +29,7 @@ vi.mock("@/lib/auth/server", () => ({
   getSignedInUser: signedInUser,
   getSignedInSession: async () => {
     const user = await signedInUser();
-    return user ? { user, impersonatedBy: viewing.by } : null;
+    return user ? { id: "s-here", user, impersonatedBy: viewing.by } : null;
   },
   SIGN_IN_PATH: "/auth/sign-in",
 }));
@@ -38,7 +42,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { acceptHostTermsAction, addPayoutAccountAction, changePasswordAction, deleteAccountAction, updateNameAction } = await import("@/app/(app)/settings/actions");
+const { acceptHostTermsAction, addPayoutAccountAction, changePasswordAction, deleteAccountAction, signOutDevicesAction, updateNameAction } = await import("@/app/(app)/settings/actions");
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -50,6 +54,7 @@ beforeEach(() => {
   viewing.by = null;
   vi.clearAllMocks();
   loadMembership.mockResolvedValue(null);
+  findPasswordOwner.mockResolvedValue({ name: "Abebe", email: "abebe@example.com", minLength: 8 });
   signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe", email: "abebe@example.com" });
   for (const fn of Object.values(account)) fn.mockResolvedValue({ ok: true });
   deleteAccountData.mockResolvedValue({ refundDue: [] });
@@ -88,6 +93,13 @@ describe("changePasswordAction", () => {
     expect(tellAboutAccountChange).toHaveBeenCalledWith(expect.objectContaining({ id: "user-me", email: "abebe@example.com" }), "password");
     // The new password ended the old mark, so this browser gets a new one (MED-42).
     expect(rememberBrowser).toHaveBeenCalledWith("abebe@example.com");
+  });
+
+  it("refuses a new password that is easy to guess, or too short for this account (MED-46)", async () => {
+    expect(await changePasswordAction(null, form({ currentPassword: "old-secret", newPassword: "ethiopia123" }))).toMatchObject({ error: expect.stringContaining("first guessed") });
+    findPasswordOwner.mockResolvedValue({ name: "Abebe", email: "abebe@example.com", minLength: 12 });
+    expect(await changePasswordAction(null, form({ currentPassword: "old-secret", newPassword: "new-secret" }))).toEqual({ error: "Use at least 12 characters for your password.", field: "newPassword" });
+    expect(account.changeAccountPassword).not.toHaveBeenCalled();
   });
 
   it("says when the current password is wrong, without reporting it", async () => {
@@ -228,6 +240,24 @@ describe("while a Meda admin views Meda as the person (issue #80)", () => {
     expect(account.changeAccountPassword).not.toHaveBeenCalled();
     expect(account.confirmPassword).not.toHaveBeenCalled();
     expect(addPayoutAccount).not.toHaveBeenCalled();
+  });
+});
+
+describe("signOutDevicesAction (MED-43)", () => {
+  it("signs out the chosen device, or every other one", async () => {
+    expect(await signOutDevicesAction(null, form({ device: "s-phone" }))).toEqual({ notice: "Signed out." });
+    expect(endDevices).toHaveBeenLastCalledWith({ userId: "user-me", currentId: "s-here", deviceId: "s-phone" });
+    expect(await signOutDevicesAction(null, form({}))).toEqual({ notice: "Your other devices are signed out." });
+    expect(endDevices).toHaveBeenLastCalledWith({ userId: "user-me", currentId: "s-here", deviceId: undefined });
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("does nothing for a visitor, or an admin viewing as the person", async () => {
+    viewing.by = "admin-1";
+    expect(await signOutDevicesAction(null, form({}))).toMatchObject({ error: expect.any(String) });
+    signedInUser.mockResolvedValue(null);
+    await expect(signOutDevicesAction(null, form({}))).rejects.toThrow("redirect:/auth/sign-in");
+    expect(endDevices).not.toHaveBeenCalled();
   });
 });
 

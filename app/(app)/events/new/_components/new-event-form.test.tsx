@@ -49,6 +49,7 @@ describe("NewEventForm", () => {
         priceEtb: "200",
         payment: "",
         capacity: "14",
+        spaceId: "",
       },
     };
     const action = vi.fn(async () => failed);
@@ -65,6 +66,21 @@ describe("NewEventForm", () => {
     // Both selects keep the non-default choices too.
     expect(screen.getByLabelText("Type")).toHaveValue("7-a-side");
     expect(screen.getByLabelText("Length")).toHaveValue("60");
+  });
+
+  it("asks a partner with pitches which one, and keeps the choice when it's taken (MED-58)", async () => {
+    const values = { title: "Cup", kind: "5-a-side", venue: "Bole", area: "Bole", latitude: "9", longitude: "38", date: "2026-12-20", time: "18:00", durationMinutes: "90", payment: "direct", priceEtb: "0", capacity: "10", spaceId: "p2" };
+    const action = vi.fn(async (): Promise<NewEventFormState> => ({ errors: { spaceId: "Far pitch is taken by Training." }, values }));
+    const form = (spaces?: { id: string; name: string }[]) => <NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" visibility="private" spaces={spaces} />;
+    const { rerender } = renderWithToaster(form());
+    expect(screen.queryByLabelText("Pitch or room")).not.toBeInTheDocument();
+    rerender(form([{ id: "p1", name: "Near pitch" }, { id: "p2", name: "Far pitch" }]));
+    expect(screen.getByLabelText("Pitch or room")).toHaveValue("");
+    await userEvent.selectOptions(screen.getByLabelText("Pitch or room"), "Far pitch");
+    await userEvent.click(screen.getByRole("button", { name: "Publish event" }));
+    expect(await screen.findByText("Far pitch is taken by Training.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Pitch or room")).toHaveValue("p2");
+    expect(screen.getByLabelText("Pitch or room")).toHaveAccessibleDescription(/is taken by Training/);
   });
 
   it("fills the coordinates from the phone's location", async () => {
@@ -95,6 +111,7 @@ describe("NewEventForm", () => {
         durationMinutes: "90",
         payment: "online", priceEtb: "0",
         capacity: "10",
+        spaceId: "",
       },
       membersOnly: true,
     };
@@ -107,7 +124,7 @@ describe("NewEventForm", () => {
   });
 
   it("offers who can see it only for a partner's event, and keeps the choice after a refused submit (MED-19)", async () => {
-    const values = { title: "", kind: "5-a-side", venue: "Bole", area: "Bole", latitude: "9", longitude: "38", date: "2026-12-20", time: "18:00", durationMinutes: "90", payment: "online", priceEtb: "0", capacity: "10" };
+    const values = { title: "", kind: "5-a-side", venue: "Bole", area: "Bole", latitude: "9", longitude: "38", date: "2026-12-20", time: "18:00", durationMinutes: "90", payment: "online", priceEtb: "0", capacity: "10", spaceId: "" };
     const action = vi.fn(async (_previous: NewEventFormState, data: FormData): Promise<NewEventFormState> => ({ errors: { title: "Give the event a name." }, values, visibility: data.get("visibility") as "link" }));
     const { rerender } = renderWithToaster(<NewEventForm action={action} tiles={mapTiles({})} minDate="2026-12-18" />);
     expect(screen.queryByRole("group", { name: "Who can see it" })).not.toBeInTheDocument();
@@ -168,7 +185,7 @@ describe("NewEventForm", () => {
   });
 
   it("changes one date of a series, or the later ones with their days, and keeps the choice after a refusal (MED-54)", async () => {
-    const initial = { title: "Weeknight", kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: "8.99", longitude: "38.78", date: "2026-12-29", time: "18:00", durationMinutes: "90", priceEtb: "0", payment: "online", capacity: "10" };
+    const initial = { title: "Weeknight", kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: "8.99", longitude: "38.78", date: "2026-12-29", time: "18:00", durationMinutes: "90", priceEtb: "0", payment: "online", capacity: "10", spaceId: "" };
     const repeat = { repeats: "weekly" as const, intervalWeeks: 1, weekdays: [2, 4], monthWeek: 1, monthDay: 2, ends: "never" as const, endsOn: "", maxDates: "" };
     const sent: Record<string, unknown>[] = [];
     const action = async (_previous: NewEventFormState, data: FormData): Promise<NewEventFormState> => {

@@ -4,6 +4,8 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
+import { DEVICES_COPY } from "@/lib/devices/copy";
+import { endStaffDevices } from "@/lib/devices/service";
 import { withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
 import { refusedByLimit } from "@/lib/limits/service";
@@ -56,6 +58,20 @@ export const withdrawInviteAction = withErrorReporting(
     if (!result.ok) return { error: copy.errors[result.reason] };
     refresh();
     return { notice: copy.withdrawn };
+  },
+);
+
+/** Signs a staff member out on every device, for a lost phone (MED-43). They can sign in again. */
+export const signOutStaffAction = withErrorReporting(
+  { operation: "organizations.sign_out_staff_action" },
+  async (userId: string): Promise<TeamFormState> => {
+    const ownerId = await requireUserId();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    const locale = await getLocale();
+    const result = await endStaffDevices({ ownerId, userId });
+    if (!result.ok) return { error: PARTNER_WORKSPACE_COPY[locale].team.errors[result.reason] };
+    return { notice: DEVICES_COPY[locale].staff.signedOut };
   },
 );
 

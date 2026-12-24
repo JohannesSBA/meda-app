@@ -1,20 +1,28 @@
 import type { ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getLocale } from "@/lib/i18n/server";
 
 // These legacy screen fixtures model enabled payments; actual flag boundaries are tested separately.
 vi.mock("@/components/feature-flags/provider", () => ({ FeatureGate: ({ children }: { children: ReactNode }) => children }));
 const signedInUser = vi.fn();
-vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+const getSignedInSession = async () => {
+  const user = await signedInUser();
+  return user ? { id: "s-here", user } : null;
+};
+const devices = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/devices/service", () => ({ loadDevices: devices }));
+vi.mock("@/lib/auth/server", () => ({ getSignedInSession, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/(app)/settings/actions", () => ({
   updateNameAction: vi.fn(),
   changePasswordAction: vi.fn(),
   deleteAccountAction: vi.fn(),
   addPayoutAccountAction: vi.fn(),
   acceptHostTermsAction: vi.fn(),
+  signOutDevicesAction: vi.fn(),
 }));
 const hostTermsAcceptedAt = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/password-rules", () => ({ findPasswordOwner: async () => ({ minLength: 12 }) }));
 vi.mock("@/lib/hosts/service", () => ({ loadHostTermsAcceptedAt: hostTermsAcceptedAt }));
 const payoutSettings = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/payouts/service", () => ({ loadPayoutSettings: payoutSettings }));
@@ -30,17 +38,19 @@ describe("SettingsSections", () => {
   beforeEach(() => {
     payoutSettings.mockResolvedValue({ paymentsOn: false });
     hostTermsAcceptedAt.mockResolvedValue(null);
+    devices.mockResolvedValue({ devices: [], limit: 10 });
   });
 
   it("has a section for each setting, filled in for the person", async () => {
     signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
     render(await SettingsSections());
 
-    for (const name of ["Name", "Email", "Password", "Getting paid", "Host terms", "Language", "Notifications", "Delete your account"]) {
+    for (const name of ["Name", "Email", "Password", "Where you're signed in", "Getting paid", "Host terms", "Language", "Notifications", "Delete your account"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue("Abebe Bikila");
     expect(screen.getByText("abebe@example.com")).toBeInTheDocument();
+    expect(screen.getByText(/^At least 12 characters/)).toBeInTheDocument();
   });
 
   it("lets the person pick a language, with the current one pressed", async () => {
@@ -61,6 +71,29 @@ describe("SettingsSections", () => {
 
     expect(screen.getByRole("region", { name: "ቋንቋ" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "አማርኛ" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("lists where the person is signed in, with a way out of every other device (MED-43)", async () => {
+    signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+    const lastSeenAt = new Date("2026-12-23T09:00:00Z");
+    const here = { id: "s-here", device: "computer-firefox", lastSeenAt };
+    devices.mockResolvedValue({ limit: 3, devices: [here, { id: "s-phone", device: "phone-chrome", lastSeenAt }, { id: "s-old", device: null, lastSeenAt }] });
+    const { unmount } = render(await SettingsSections());
+    const region = within(screen.getByRole("region", { name: "Where you're signed in" }));
+    expect(devices).toHaveBeenCalledWith("user-me");
+    expect(region.getByText(/up to 3 devices/)).toBeInTheDocument();
+    const [first, phone, unknown] = region.getAllByRole("listitem");
+    expect(first).toHaveTextContent("Computer, FirefoxThis device");
+    expect(within(first).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(phone).getByRole("button", { name: /^Sign out Phone, Chrome, Last used Wed, Dec 23, 12:00/ })).toHaveValue("s-phone");
+    expect(unknown).toHaveTextContent("A device");
+    expect(region.getByRole("button", { name: "Sign out all other devices" })).toBeInTheDocument();
+    unmount();
+
+    devices.mockResolvedValue({ limit: 3, devices: [here] });
+    render(await SettingsSections());
+    expect(screen.getByText("You're signed in only here.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Sign out/ })).not.toBeInTheDocument();
   });
 
   it("sends someone whose session expired to sign in", async () => {

@@ -12,11 +12,13 @@ import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 
 type PasswordFormProps = {
+  /** Longer for admins and people in a partner (lib/auth/password-rules.ts). */
+  minLength?: number;
   action: (previous: SettingsFormState, formData: FormData) => Promise<SettingsFormState>;
 };
 
 /** Current and new password. The fields empty after every submit, so a password never lingers on screen. */
-export function PasswordForm({ action }: PasswordFormProps) {
+export function PasswordForm({ action, minLength = PASSWORD_MIN_LENGTH }: PasswordFormProps) {
   const copy = SETTINGS_COPY[useLocale()].password;
   const [state, formAction, isPending] = useActionState(action, null);
 
@@ -47,13 +49,13 @@ export function PasswordForm({ action }: PasswordFormProps) {
           type="password"
           autoComplete="new-password"
           required
-          minLength={PASSWORD_MIN_LENGTH}
+          minLength={minLength}
           maxLength={PASSWORD_MAX_LENGTH}
           {...fieldErrorProps("new-password", fieldErrorOf(state, "newPassword"), "new-password-hint")}
           className={FIELD}
         />
         <p id="new-password-hint" className="text-sm text-muted">
-          {copy.hint}
+          {copy.hint(minLength)}
         </p>
         <FieldError of="new-password" message={fieldErrorOf(state, "newPassword")} />
       </div>

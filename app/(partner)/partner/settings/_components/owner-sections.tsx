@@ -1,12 +1,16 @@
 import { Section } from "@/app/(app)/settings/_components/settings-sections";
 import { InviteStaffForm } from "@/app/(partner)/partner/settings/_components/invite-staff-form";
 import { TeamButton } from "@/app/(partner)/partner/settings/_components/team-button";
-import { inviteStaffAction, removeStaffAction, withdrawInviteAction } from "@/app/(partner)/partner/settings/actions";
+import { inviteStaffAction, removeStaffAction, signOutStaffAction, withdrawInviteAction } from "@/app/(partner)/partner/settings/actions";
+import { DEVICES_COPY } from "@/lib/devices/copy";
+import { Spaces } from "@/app/(partner)/partner/settings/_components/spaces";
+import type { OrganizationSpaceRow } from "@/lib/db/schema";
 import { formatDay, formatEtb } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import type { Deal } from "@/lib/organizations/queries";
 import { dealState } from "@/lib/organizations/rules";
 import type { StaffInvite, TeamMember } from "@/lib/organizations/team";
+import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { addisAbabaDate } from "@/lib/time";
 
@@ -25,24 +29,28 @@ function DealSummary({ deal, now, locale }: { deal: Deal; now: Date; locale: Loc
 
 function Team({ members, invites, now, locale }: { members: TeamMember[]; invites: StaffInvite[]; now: Date; locale: Locale }) {
   const copy = PARTNER_WORKSPACE_COPY[locale].team;
+  const devices = DEVICES_COPY[locale].staff;
   return (
     <>
       <p className="text-base text-muted">{copy.intro}</p>
       <ul className="divide-y divide-rule border-y border-rule">
         {members.map((member) => (
-          <li key={member.userId} className="grid gap-1 py-3">
+          <li key={member.userId} className="grid gap-2 py-3">
             <p className="text-lg font-medium break-words">{member.name}</p>
             <p className="text-base break-words text-muted">
               {copy.roles[member.role]} · {member.email}
             </p>
             {member.role === "staff" ? (
-              <details>
-                <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.remove}</summary>
-                <div className="grid gap-3 py-2">
-                  <p className="text-base">{copy.removeWarning(member.name)}</p>
-                  <TeamButton action={removeStaffAction.bind(null, member.userId)} label={copy.removeConfirm(member.name)} />
-                </div>
-              </details>
+              <>
+                <TeamButton action={signOutStaffAction.bind(null, member.userId)} label={devices.signOut} name={devices.signOutFor(member.name)} />
+                <details>
+                  <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.remove}</summary>
+                  <div className="grid gap-3 py-2">
+                    <p className="text-base">{copy.removeWarning(member.name)}</p>
+                    <TeamButton action={removeStaffAction.bind(null, member.userId)} label={copy.removeConfirm(member.name)} />
+                  </div>
+                </details>
+              </>
             ) : null}
           </li>
         ))}
@@ -63,13 +71,16 @@ function Team({ members, invites, now, locale }: { members: TeamMember[]; invite
   );
 }
 
-type OwnerSectionsProps = { deal: Deal | null; team: { members: TeamMember[]; invites: StaffInvite[] }; now: Date; locale: Locale };
+type OwnerSectionsProps = { deal: Deal | null; spaces: OrganizationSpaceRow[]; team: { members: TeamMember[]; invites: StaffInvite[] }; now: Date; locale: Locale };
 
-/** What only the owner sees in Settings: the staff and the deal with Meda. */
-export function OwnerSections({ deal, team, now, locale }: OwnerSectionsProps) {
+/** What only the owner sees in Settings: the pitches, the staff and the deal with Meda. */
+export function OwnerSections({ deal, spaces, team, now, locale }: OwnerSectionsProps) {
   const copy = PARTNER_WORKSPACE_COPY[locale];
   return (
     <>
+      <Section id="settings-spaces-title" title={PARTNER_SPACES_COPY[locale].title}>
+        <Spaces spaces={spaces} locale={locale} />
+      </Section>
       <Section id="settings-staff-title" title={copy.team.title}>
         <Team {...team} now={now} locale={locale} />
       </Section>

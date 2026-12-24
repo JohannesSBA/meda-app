@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
@@ -131,6 +131,56 @@ test("a new password signs out the person's other devices", async ({ browser, pa
   await phonePage.goto("/dashboard");
   await expect(phonePage).toHaveURL(/\/auth\/sign-in/);
   await phone.close();
+});
+
+/** Signs in through the form in a browser of its own, and answers its page once that is done. */
+async function signInOn(browser: Browser, email: string, userAgent: string) {
+  const page = await (await browser.newContext({ userAgent })).newPage();
+  await page.goto("/auth/sign-in?next=/partner/settings");
+  await signIn(page, email);
+  await page.waitForURL((url) => ["/auth/device-limit", "/partner/settings"].includes(url.pathname));
+  return page;
+}
+
+test("a partner's team stays within three devices, and the owner can sign staff out (MED-43)", async ({ browser }) => {
+  const { db, schema } = database;
+  const [owner, staff] = [await addAccount(), await addAccount()];
+  const [{ id: organizationId }] = await db.insert(schema.organizations).values({ name: `Pitch ${owner.id}`, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
+  await db.insert(schema.organizationMembers).values([{ userId: owner.id, organizationId, role: "owner" }, { userId: staff.id, organizationId, role: "staff" }]);
+  const phone = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
+  const laptop = "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0";
+
+  // Signed in an hour ago and quiet since.
+  const quiet = await browser.newContext();
+  await signInAs(quiet, { ...owner, hoursAgo: 1 });
+  await db.update(schema.sessions).set({ device: "tablet-safari", lastSeenAt: new Date(Date.now() - 60 * 60_000) }).where(eq(schema.sessions.userId, owner.id));
+
+  await signInOn(browser, owner.email, phone);
+  await signInOn(browser, owner.email, phone);
+  const fourth = await signInOn(browser, owner.email, laptop);
+  await expect(fourth.getByRole("heading", { name: "You're signed in here" })).toBeVisible();
+  await expect(fourth.getByRole("main").getByRole("listitem")).toHaveText("Tablet, Safari");
+  const old = await quiet.newPage();
+  await old.goto("/dashboard");
+  await expect(old).toHaveURL(/\/auth\/sign-in/);
+
+  await fourth.getByRole("link", { name: "Continue" }).click();
+  const devices = fourth.getByRole("region", { name: "Where you're signed in" });
+  await expect(devices.getByRole("listitem")).toHaveCount(3);
+  await expect(devices.getByRole("listitem").filter({ hasText: "This device" })).toContainText("Computer, Firefox");
+  await devices.getByRole("button", { name: /^Sign out Phone, Chrome/ }).first().click();
+  await expect(toast(fourth, "Signed out.")).toBeVisible();
+  await expect(devices.getByRole("listitem")).toHaveCount(2);
+  expect(await countSessions(owner.id)).toBe(2);
+
+  // Four sign-ins at the same moment can't get around the limit.
+  await Promise.all([1, 2, 3, 4].map(() => signInOn(browser, staff.email, phone)));
+  expect(await countSessions(staff.id)).toBe(3);
+  await fourth.goto("/partner/settings");
+  await fourth.getByRole("button", { name: `Sign ${staff.name} out everywhere` }).click();
+  await expect(toast(fourth, "Signed out on all their devices.")).toBeVisible();
+  expect(await countSessions(staff.id)).toBe(0);
+  expect(await countSessions(owner.id)).toBe(2);
 });
 
 test("deletes the account only with the right password", async ({ page }) => {

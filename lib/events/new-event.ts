@@ -4,6 +4,7 @@ import { EVENT_PAYMENTS, type EventPayment } from "@/lib/events/payment";
 import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibility";
 import { addisAbabaToUtc } from "@/lib/time";
 import type { RepeatState } from "@/lib/series/form";
+import { isUuid } from "@/lib/uuid";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
@@ -44,6 +45,8 @@ export type NewEventInput = {
   /** How guests pay (MED-35). Only a partner's form asks; missing keeps an event as it is, and a new one online. */
   payment?: EventPayment;
   capacity: number;
+  /** The partner's pitch or room (MED-58), or null for none. Only a partner's form asks; missing keeps an event as it is. */
+  spaceId?: string | null;
 };
 
 export const NEW_EVENT_FIELDS = [
@@ -59,6 +62,7 @@ export const NEW_EVENT_FIELDS = [
   "priceEtb",
   "payment",
   "capacity",
+  "spaceId",
 ] as const;
 export type NewEventField = (typeof NEW_EVENT_FIELDS)[number];
 
@@ -161,6 +165,8 @@ export function parseNewEvent(
     errors.capacity = say.capacityRange(limits.capacityMin, limits.capacityMax);
   }
 
+  if (values.spaceId && !isUuid(values.spaceId)) errors.spaceId = say.spaceGone;
+
   if (Object.keys(errors).length > 0) return { ok: false, state: { errors, values } };
   return {
     ok: true,
@@ -177,6 +183,7 @@ export function parseNewEvent(
       // Nothing to pay means no way to pay it: a free event goes back to the ordinary value.
       payment: priceSantim === 0 ? "online" : EVENT_PAYMENTS.find((payment) => payment === values.payment),
       capacity: capacity as number,
+      ...(formData.has("spaceId") ? { spaceId: values.spaceId || null } : {}),
     },
   };
 }

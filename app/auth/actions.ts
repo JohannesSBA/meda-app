@@ -6,13 +6,15 @@ import { signOut } from "@/lib/auth/account-settings";
 import { callAuth, type AuthCall } from "@/lib/auth/call";
 import { tellAboutAccountChange } from "@/lib/auth/change-emails";
 import { AUTH_COPY } from "@/lib/auth/copy";
-import { isExpectedAuthError, messageForAuthError, parseCode, parseEmailOnly, parseResetPassword, parseSignIn, parseSignUp, type AuthFormState } from "@/lib/auth/forms";
+import { isExpectedAuthError, messageForAuthError, PASSWORD_MIN_LENGTH, parseCode, parseEmailOnly, parseResetPassword, parseSignIn, parseSignUp, type AuthFormState } from "@/lib/auth/forms";
 import { countSignedOutTry, rememberBrowser } from "@/lib/auth/known-browser";
+import { findPasswordOwner, passwordProblem } from "@/lib/auth/password-rules";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
-import { rememberReturnPath, takeReturnPath } from "@/lib/auth/return-cookie";
-import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
+import { rememberReturnPath } from "@/lib/auth/return-cookie";
+import { FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
 import type { CodePurpose } from "@/lib/auth/codes";
 import { getDb } from "@/lib/db/client";
+import { finishSignIn } from "@/lib/devices/service";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
@@ -59,7 +61,7 @@ export const signInAction = withErrorReporting(
     if (signedIn.ok) {
       await limit.giveBack();
       await rememberBrowser(email);
-      redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+      redirect(await finishSignIn(signedIn.data.token));
     }
     if (signedIn.code !== "EMAIL_NOT_VERIFIED") return { error: await explain("sign_in", signedIn, locale), values };
 
@@ -79,7 +81,9 @@ export const signUpAction = withErrorReporting(
     const values = { name: typed(formData, "name"), email: typed(formData, "email") };
     const parsed = parseSignUp(formData, locale);
     if (!parsed.ok) return { error: parsed.error, field: parsed.field, values };
-    const { email } = parsed.input;
+    const { name, email, password } = parsed.input;
+    const problem = passwordProblem(password, { name, email, minLength: PASSWORD_MIN_LENGTH }, locale);
+    if (problem) return { error: problem, field: "password", values };
     const limit = await checkLimit("signUp", { email });
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
     await rememberReturnPath(formData);
@@ -115,7 +119,7 @@ export const verifyEmailAction = withErrorReporting(
 
     await rememberBrowser(email);
     await forgetPendingEmail("verify-email");
-    redirect(await takeReturnPath(AFTER_SIGN_IN_PATH));
+    redirect(await finishSignIn(verified.data.token));
   },
 );
 
@@ -166,6 +170,13 @@ export const resetPasswordAction = withErrorReporting(
     if (!parsed.ok) return { error: parsed.error, field: parsed.field, values: {} };
     const limit = await countSignedOutTry("useCode", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values: {} };
+
+    // The code is checked first: only its owner may learn whether the account needs a longer password.
+    const checked = await callAuth(getAuth().api.checkVerificationOTP({ body: { email, otp: parsed.input.otp, type: "forget-password" } }));
+    if (!checked.ok) return { error: await explain("reset_password", checked, locale), values: {} };
+    const owner = await findPasswordOwner(email);
+    const problem = owner && passwordProblem(parsed.input.password, owner, locale);
+    if (problem) return { error: problem, field: "password", values: {} };
 
     const reset = await callAuth(getAuth().api.resetPasswordEmailOTP({ body: { email, ...parsed.input } }));
     if (!reset.ok) return { error: await explain("reset_password", reset, locale), values: {} };
