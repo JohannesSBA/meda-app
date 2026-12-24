@@ -5,6 +5,7 @@ import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { data as png } from "./fixtures/tiny-png";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 /** Pictures for events and groups (issue #78), kept in Postgres in e2e (PICTURE_STORAGE=database). */
 test.describe("event and group pictures", () => {
@@ -83,12 +84,12 @@ test.describe("event and group pictures", () => {
     const section = page.getByRole("region", { name: "Pictures", exact: true });
 
     await section.getByLabel("Add a picture").setInputFiles(file("one.png"));
-    await expect(section.getByText("Picture added.")).toBeVisible();
+    await expect(toast(page, "Picture added.").first()).toBeVisible();
     await expect(section.getByText("Cover", { exact: true })).toBeVisible();
     await section.getByLabel("Add a picture").setInputFiles(file("two.png"));
     await expect(section.getByRole("button", { name: "Make picture 2 the cover" })).toBeVisible();
     await section.getByRole("button", { name: "Make picture 2 the cover" }).click();
-    await expect(section.getByText("Cover changed.")).toBeVisible();
+    await expect(toast(page, "Cover changed.")).toBeVisible();
 
     // The browser resized and re-encoded it before upload; the server stored what it sent.
     const [cover] = await database.db
@@ -115,7 +116,7 @@ test.describe("event and group pictures", () => {
     // Removing the cover passes it on and deletes the stored file.
     await page.goto(`/events/${eventId}/manage`);
     await section.getByRole("button", { name: "Remove picture 1" }).click();
-    await expect(section.getByText("Picture removed.")).toBeVisible();
+    await expect(toast(page, "Picture removed.")).toBeVisible();
     await expect(section.getByRole("button", { name: /Remove picture/ })).toHaveCount(1);
     expect((await request.get(src!)).status()).toBe(404);
   });
@@ -125,7 +126,7 @@ test.describe("event and group pictures", () => {
     await page.goto(`/my-groups/${groupId}`);
     const section = page.getByRole("region", { name: "Pictures", exact: true });
     await section.getByLabel("Add a picture").setInputFiles(file("club.png"));
-    await expect(section.getByText("Picture added.")).toBeVisible();
+    await expect(toast(page, "Picture added.").first()).toBeVisible();
     await expect(page.getByRole("img", { name: `Cover picture of ${groupName}` })).toBeVisible();
 
     await page.goto("/my-groups");

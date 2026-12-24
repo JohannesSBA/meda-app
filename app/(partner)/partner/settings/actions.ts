@@ -14,7 +14,8 @@ import { inviteToTeam, loadMembership, removeFromTeam, withdrawInvite } from "@/
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 
 /** What a staff form shows after a submit. `email` keeps what was typed. */
-export type TeamFormState = { notice: string } | { error: string; email?: string } | null;
+/** `field` marks an error about the typed address itself: it stays beside the field, everything else is a toast. */
+export type TeamFormState = { notice: string } | { error: string; email?: string; field?: string } | null;
 
 /** The signed-in person's id. Whether they own a partner is checked where the change is made. */
 async function requireUserId(): Promise<string> {
@@ -32,7 +33,7 @@ export const inviteStaffAction = withErrorReporting(
     if (blocked) return { error: blocked, email: typed };
     const copy = PARTNER_WORKSPACE_COPY[await getLocale()].team;
     const parsed = parseEmailField(formData);
-    if (!parsed.ok) return { error: parsed.errors.email === "required" ? copy.errors.required : copy.errors.email, email: typed };
+    if (!parsed.ok) return { error: parsed.errors.email === "required" ? copy.errors.required : copy.errors.email, email: typed, field: "email" };
     // Asked first, so only an owner can use up the tries for that address.
     if ((await loadMembership(ownerId))?.role !== "owner") return { error: copy.errors["not-owner"], email: typed };
     const limited = await refusedByLimit("inviteStaff", { account: ownerId, email: parsed.input });
@@ -40,7 +41,9 @@ export const inviteStaffAction = withErrorReporting(
     const result = await inviteToTeam({ ownerId, email: parsed.input, now: new Date() });
     if (!result.ok) return { error: copy.errors[result.reason], email: typed };
     refresh();
-    return { notice: result.emailed ? copy.sent(parsed.input) : copy.notSent(parsed.input) };
+    // Saved but not emailed is still a failure the owner must act on: an error, with the address kept to send again.
+    if (!result.emailed) return { error: copy.notSent(parsed.input), email: typed };
+    return { notice: copy.sent(parsed.input) };
   },
 );
 

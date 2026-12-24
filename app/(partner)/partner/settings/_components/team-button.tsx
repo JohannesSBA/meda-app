@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { ActionToast } from "@/components/ui/toaster";
 import type { TeamFormState } from "@/app/(partner)/partner/settings/actions";
 import { ActionButton } from "@/components/ui/action-button";
 
@@ -13,7 +13,7 @@ export function TeamButton({ action, label, name }: { action: () => Promise<Team
       <ActionButton type="submit" variant="quiet" disabled={isPending} aria-label={name} className="justify-self-start">
         {label}
       </ActionButton>
-      <FormStatus state={state} />
+      <ActionToast state={state} />
     </form>
   );
 }

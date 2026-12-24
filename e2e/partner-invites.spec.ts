@@ -8,6 +8,7 @@ import { readEmail } from "./fake-mailbox";
 import { withFlagToItself } from "./feature-flags";
 import { signInAs } from "./session";
 import { confirmEmail, signUp } from "./sign-up";
+import { latestToast, toast } from "./toasts";
 
 /**
  * Staff invites from the email to the workspace, and everyone an invite turns away (MED-26).
@@ -60,7 +61,7 @@ test.describe("partner invites", () => {
       await ownerPage.goto("/partner/settings");
       await ownerPage.getByLabel("Staff member's email").fill(email);
       await ownerPage.getByRole("button", { name: "Send invite" }).click();
-      await expect(ownerPage.getByText(`Invite sent to ${email}.`)).toBeVisible();
+      await expect(toast(ownerPage, `Invite sent to ${email}.`)).toBeVisible();
 
       const link = (await readEmail(email, new RegExp(`^Join ${partner.name} on Meda$`))).match(/https?:\/\/\S+/)?.[0] ?? "";
       const staffContext = await browser.newContext();
@@ -148,7 +149,7 @@ test.describe("partner invites", () => {
       await expect(slow.page.getByRole("button", { name: "Accept invite" })).toBeVisible();
       await db.update(schema.organizationInvites).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.organizationInvites.email, invited.email));
       await slow.page.getByRole("button", { name: "Accept invite" }).click();
-      await expect(slow.page.getByRole("main").getByRole("alert")).toHaveText("This invite has expired. Ask whoever invited you for a new one.");
+      await expect(latestToast(slow.page)).toHaveText("This invite has expired. Ask whoever invited you for a new one.");
       await slow.close();
       expect(await db.$count(schema.organizationMembers, eq(schema.organizationMembers.organizationId, partner.id))).toBe(0);
     });

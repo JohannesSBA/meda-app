@@ -135,7 +135,8 @@ describe("messageGuestsAction", () => {
 
   it("explains an empty or too long note, and refuses non-hosts", async () => {
     messageGuests.mockResolvedValue({ ok: false, reason: "empty" });
-    expect(await messageGuestsAction("e1", idle, form({ note: "" }))).toEqual({ tone: "error", message: "Write a message of up to 500 characters." });
+    expect(await messageGuestsAction("e1", idle, form({ note: "" }))).toEqual({ tone: "error", message: "Write a message of up to 500 characters.", field: "note" });
+    expect(await messageGuestsAction("e1", idle, form({ note: "   " }))).toMatchObject({ field: "note" });
     messageGuests.mockResolvedValue({ ok: false, reason: "not-host" });
     expect((await messageGuestsAction("e1", idle, form({ note: "Hi" }))).tone).toBe("error");
   });
@@ -168,7 +169,7 @@ describe("while an admin views Meda as the host", () => {
 
 describe("cancelEventAction", () => {
   it("refuses without the confirmation box, and cancels nothing", async () => {
-    expect(await cancelEventAction("e1", idle, form({}))).toEqual({ tone: "error", message: "I understand: cancel the event for everyone" });
+    expect(await cancelEventAction("e1", idle, form({}))).toEqual({ tone: "error", message: "Tick the box to show you mean it. Nothing was cancelled.", field: "confirm" });
     expect(cancelEvent).not.toHaveBeenCalled();
   });
 

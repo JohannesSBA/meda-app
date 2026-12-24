@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { renderWithToaster, findToast } from "@/lib/test-toasts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const checkInAction = vi.hoisted(() => vi.fn(async () => ({ tone: "ok" as const, message: "Abebe Bikila is checked in." })));
@@ -32,7 +33,7 @@ const guests = [
 
 describe("CheckInDesk", () => {
   it("lists guests with a check-in button for those not yet in", () => {
-    render(<CheckInDesk eventId="e" guests={guests} />);
+    renderWithToaster(<CheckInDesk eventId="e" guests={guests} />);
     expect(screen.getByRole("button", { name: "Check in Abebe Bikila" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Check in Guest without a name" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check in Tirunesh Dibaba" })).not.toBeInTheDocument();
@@ -40,7 +41,7 @@ describe("CheckInDesk", () => {
   });
 
   it("finds guests by name", () => {
-    render(<CheckInDesk eventId="e" guests={guests} />);
+    renderWithToaster(<CheckInDesk eventId="e" guests={guests} />);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search by name" }), { target: { value: "tiru" } });
     expect(screen.getByText("Tirunesh Dibaba")).toBeInTheDocument();
     expect(screen.queryByText("Abebe Bikila")).not.toBeInTheDocument();
@@ -49,7 +50,7 @@ describe("CheckInDesk", () => {
   });
 
   it("explains when the browser can't scan, so the host types the code", () => {
-    render(<CheckInDesk eventId="e" guests={[]} />);
+    renderWithToaster(<CheckInDesk eventId="e" guests={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Scan a ticket" }));
     expect(screen.getByText(/can't use a camera here/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Ticket code" })).toBeInTheDocument();
@@ -60,7 +61,7 @@ describe("CheckInDesk", () => {
     reader.canUseCamera.mockReturnValue(true);
     const read = vi.fn().mockResolvedValueOnce(null).mockResolvedValue(CODE);
     reader.createQrReader.mockResolvedValue({ read });
-    render(<CheckInDesk eventId="e" guests={guests} />);
+    renderWithToaster(<CheckInDesk eventId="e" guests={guests} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Scan a ticket" }));
     expect(screen.getByText("Point the camera at the ticket's QR code.")).toBeInTheDocument();
@@ -68,7 +69,7 @@ describe("CheckInDesk", () => {
     const form = (checkInAction.mock.calls[0] as unknown[])[1] as FormData;
     expect(form.get("code")).toBe(CODE);
     expect(form.get("eventId")).toBe("e");
-    expect(await screen.findByRole("status")).toHaveTextContent("Abebe Bikila is checked in.");
+    expect(await findToast("Abebe Bikila is checked in.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Stop scanning" }));
     expect(stopTrack).toHaveBeenCalled();
@@ -77,7 +78,7 @@ describe("CheckInDesk", () => {
   it("says the scanner didn't load and lets the camera go, so the host types the code", async () => {
     reader.canUseCamera.mockReturnValue(true);
     reader.createQrReader.mockRejectedValue(new Error("offline"));
-    render(<CheckInDesk eventId="e" guests={guests} />);
+    renderWithToaster(<CheckInDesk eventId="e" guests={guests} />);
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Scan a ticket" }));
@@ -92,7 +93,7 @@ describe("CheckInDesk", () => {
     reader.canUseCamera.mockReturnValue(true);
     reader.createQrReader.mockResolvedValue({ read: vi.fn() });
     vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValue(new Error("NotAllowedError"));
-    render(<CheckInDesk eventId="e" guests={guests} />);
+    renderWithToaster(<CheckInDesk eventId="e" guests={guests} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Scan a ticket" }));
     expect(await screen.findByText(/can't use the camera/)).toBeInTheDocument();

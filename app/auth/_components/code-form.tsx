@@ -1,8 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
-import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { fieldErrorOf } from "@/lib/toasts/queue";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { ActionToast } from "@/components/ui/toaster";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { CODE_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type AuthFormState } from "@/lib/auth/forms";
@@ -21,7 +24,7 @@ export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = 
   const fields = AUTH_COPY[useLocale()].fields;
 
   return (
-    <form action={formAction} className="grid gap-5" aria-describedby={state ? "code-error" : undefined} noValidate>
+    <form action={formAction} className="grid gap-5" noValidate>
       <div className="grid gap-2">
         <label htmlFor="code" className={LABEL}>
           {fields.code}
@@ -35,8 +38,10 @@ export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = 
           pattern={`\\d{${CODE_LENGTH}}`}
           maxLength={CODE_LENGTH + 3}
           required
+          {...fieldErrorProps("code", fieldErrorOf(state, "code"))}
           className={`${FIELD} font-medium tracking-[0.3em] tabular-nums`}
         />
+        <FieldError of="code" message={fieldErrorOf(state, "code")} />
       </div>
 
       {withNewPassword && (
@@ -52,20 +57,17 @@ export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = 
             required
             minLength={PASSWORD_MIN_LENGTH}
             maxLength={PASSWORD_MAX_LENGTH}
-            aria-describedby="password-hint"
+            {...fieldErrorProps("password", fieldErrorOf(state, "password"), "password-hint")}
             className={FIELD}
           />
           <p id="password-hint" className="text-sm text-muted">
             {fields.passwordHint}
           </p>
+          <FieldError of="password" message={fieldErrorOf(state, "password")} />
         </div>
       )}
 
-      {state && (
-        <p id="code-error" role="alert" className={ERROR_BOX}>
-          {state.error}
-        </p>
-      )}
+      <ActionToast state={state} />
 
       <ActionButton type="submit" disabled={isPending} className="w-full">
         {isPending ? pendingLabel : submitLabel}

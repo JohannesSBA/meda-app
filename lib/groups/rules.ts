@@ -27,11 +27,13 @@ export type NewGroupInput = { name: string; kind: GroupKind; area: string };
 /** What the "Start a group" form shows after a failed submit. */
 export type NewGroupFormState = {
   error: string;
+  /** The input the error is about, when it is about one: it shows beside that field. */
+  field?: string;
   /** Echoed back so the form keeps what the person typed. */
   values: { name: string; kind: string; area: string };
 } | null;
 
-type Parsed<T> = { ok: true; input: T } | { ok: false; error: string };
+type Parsed<T> = { ok: true; input: T } | { ok: false; error: string; field: string };
 
 function text(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -44,9 +46,9 @@ export function parseNewGroup(formData: FormData, locale: Locale = DEFAULT_LOCAL
   const name = text(formData, "name");
   const kind = text(formData, "kind");
   const area = text(formData, "area");
-  if (!name) return { ok: false, error: errors.nameRequired };
-  if (name.length > GROUP_NAME_MAX_LENGTH) return { ok: false, error: errors.nameTooLong };
-  if (!isGroupKind(kind)) return { ok: false, error: errors.kindRequired };
-  if (area.length > GROUP_AREA_MAX_LENGTH) return { ok: false, error: errors.areaTooLong };
+  if (!name) return { ok: false, error: errors.nameRequired, field: "name" };
+  if (name.length > GROUP_NAME_MAX_LENGTH) return { ok: false, error: errors.nameTooLong, field: "name" };
+  if (!isGroupKind(kind)) return { ok: false, error: errors.kindRequired, field: "kind" };
+  if (area.length > GROUP_AREA_MAX_LENGTH) return { ok: false, error: errors.areaTooLong, field: "area" };
   return { ok: true, input: { name, kind, area } };
 }

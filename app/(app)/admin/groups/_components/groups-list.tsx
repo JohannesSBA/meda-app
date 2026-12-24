@@ -13,6 +13,8 @@ import { findGroupsForAdmin } from "@/lib/groups/service";
 import { getLocale } from "@/lib/i18n/server";
 import { parsePage } from "@/lib/pagination";
 import { ADMIN_ROUTES } from "@/lib/routes";
+import { UrlToast } from "@/components/ui/toaster";
+import { GROUP_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 const LINK =
   "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -55,11 +57,7 @@ export async function GroupsList({ searchParams }: { searchParams: PageProps<"/a
         </ActionButton>
       </form>
 
-      {notice ? (
-        <p role="status" className="rounded-md border border-rule bg-paper px-4 py-3 text-base">
-          {copy.notices[notice]}
-        </p>
-      ) : null}
+      {notice ? <UrlToast kind={GROUP_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
 
       {page.items.length === 0 ? (
         <div className="grid max-w-prose gap-2 border-t border-rule pt-6">

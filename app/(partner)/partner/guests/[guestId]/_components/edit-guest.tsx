@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { ActionToast } from "@/components/ui/toaster";
 import { GuestField } from "@/app/(partner)/partner/_components/guest-field";
 import type { EditGuestState, EraseGuestState } from "@/app/(partner)/partner/guests/[guestId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
@@ -47,7 +47,7 @@ export function EditGuest({ saved, editAction, eraseAction }: EditGuestProps) {
               {(props) => <textarea rows={3} maxLength={HAND_BOOKING_LIMITS.notesMax} {...props} />}
             </GuestField>
           </div>
-          <FormStatus state={edited} />
+          <ActionToast state={edited} />
           <ActionButton type="submit" disabled={isSaving} className="justify-self-start">
             {isSaving ? copy.saving : copy.save}
           </ActionButton>
@@ -60,7 +60,7 @@ export function EditGuest({ saved, editAction, eraseAction }: EditGuestProps) {
           <ActionButton type="submit" variant="quiet" disabled={isErasing} className="justify-self-start">
             {isErasing ? copy.erasing : copy.eraseConfirm(saved.name)}
           </ActionButton>
-          <FormStatus state={erased} />
+          <ActionToast state={erased} />
         </form>
       </details>
     </div>

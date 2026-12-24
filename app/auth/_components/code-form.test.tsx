@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithToaster, findToast } from "@/lib/test-toasts";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CodeForm } from "@/app/auth/_components/code-form";
@@ -13,7 +14,7 @@ type Action = (previous: AuthFormState, formData: FormData) => Promise<AuthFormS
 
 describe("CodeForm", () => {
   it("asks for the code so phones can fill it from the email", () => {
-    render(<CodeForm action={vi.fn()} submitLabel="Confirm email" pendingLabel="Checking…" />);
+    renderWithToaster(<CodeForm action={vi.fn()} submitLabel="Confirm email" pendingLabel="Checking…" />);
 
     const code = screen.getByLabelText(AUTH_COPY.en.fields.code);
     expect(code).toHaveAttribute("autocomplete", "one-time-code");
@@ -22,7 +23,7 @@ describe("CodeForm", () => {
   });
 
   it("also asks for a new password when resetting", () => {
-    render(<CodeForm action={vi.fn()} submitLabel="Change password" pendingLabel="Changing…" withNewPassword />);
+    renderWithToaster(<CodeForm action={vi.fn()} submitLabel="Change password" pendingLabel="Changing…" withNewPassword />);
 
     const password = screen.getByLabelText(AUTH_COPY.en.fields.newPassword);
     expect(password).toHaveAttribute("autocomplete", "new-password");
@@ -31,12 +32,12 @@ describe("CodeForm", () => {
 
   it("sends the typed code and shows the action's error", async () => {
     const action = vi.fn<Action>(async () => ({ error: AUTH_COPY.en.errors.codeWrong, values: {} }));
-    render(<CodeForm action={action} submitLabel="Confirm email" pendingLabel="Checking…" />);
+    renderWithToaster(<CodeForm action={action} submitLabel="Confirm email" pendingLabel="Checking…" />);
 
     await userEvent.type(screen.getByLabelText(AUTH_COPY.en.fields.code), "123456");
     await userEvent.click(screen.getByRole("button", { name: "Confirm email" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(AUTH_COPY.en.errors.codeWrong);
+    expect(await findToast(AUTH_COPY.en.errors.codeWrong)).toBeInTheDocument();
     expect(action.mock.calls[0]?.[1].get("code")).toBe("123456");
   });
 });
@@ -47,12 +48,12 @@ describe("EmailForm", () => {
       error: tooManyTriesMessage(15),
       values: { email: "abebe@example.com" },
     }));
-    render(<EmailForm action={action} submitLabel="Send code" pendingLabel="Sending…" />);
+    renderWithToaster(<EmailForm action={action} submitLabel="Send code" pendingLabel="Sending…" />);
 
     await userEvent.type(screen.getByLabelText(AUTH_COPY.en.fields.email), "abebe@example.com");
     await userEvent.click(screen.getByRole("button", { name: "Send code" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(tooManyTriesMessage(15));
+    expect(await findToast(tooManyTriesMessage(15))).toBeInTheDocument();
     expect(screen.getByLabelText(AUTH_COPY.en.fields.email)).toHaveValue("abebe@example.com");
   });
 });

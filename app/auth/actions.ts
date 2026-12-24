@@ -52,7 +52,7 @@ export const signInAction = withErrorReporting(
     const locale = await getLocale();
     const values = { email: typed(formData, "email") };
     const parsed = parseSignIn(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values };
     const { email } = parsed.input;
     const limit = await countSignedOutTry("signIn", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
@@ -81,10 +81,10 @@ export const signUpAction = withErrorReporting(
     const locale = await getLocale();
     const values = { name: typed(formData, "name"), email: typed(formData, "email") };
     const parsed = parseSignUp(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values };
     const { name, email, password } = parsed.input;
     const problem = passwordProblem(password, { name, email, minLength: PASSWORD_MIN_LENGTH }, locale);
-    if (problem) return { error: problem, values };
+    if (problem) return { error: problem, field: "password", values };
     const limit = await checkLimit("signUp", { email });
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
     if (!(await maySignUp({ email, now: new Date() }))) return { error: AUTH_COPY[locale].errors.inviteOnly, values };
@@ -112,7 +112,7 @@ export const verifyEmailAction = withErrorReporting(
     if (!email) redirect(SIGN_UP_PATH);
 
     const parsed = parseCode(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values: {} };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values: {} };
     const limit = await countSignedOutTry("useCode", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values: {} };
 
@@ -150,7 +150,7 @@ export const requestPasswordResetAction = withErrorReporting(
     const locale = await getLocale();
     const values = { email: typed(formData, "email") };
     const parsed = parseEmailOnly(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values };
 
     await rememberReturnPath(formData);
     const sent = await sendCode(parsed.input.email, "forget-password");
@@ -169,7 +169,7 @@ export const resetPasswordAction = withErrorReporting(
     if (!email) redirect(FORGOT_PASSWORD_PATH);
 
     const parsed = parseResetPassword(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values: {} };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values: {} };
     const limit = await countSignedOutTry("useCode", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values: {} };
 
@@ -178,7 +178,7 @@ export const resetPasswordAction = withErrorReporting(
     if (!checked.ok) return { error: await explain("reset_password", checked, locale), values: {} };
     const owner = await findPasswordOwner(email);
     const problem = owner && passwordProblem(parsed.input.password, owner, locale);
-    if (problem) return { error: problem, values: {} };
+    if (problem) return { error: problem, field: "password", values: {} };
 
     const reset = await callAuth(getAuth().api.resetPasswordEmailOTP({ body: { email, ...parsed.input } }));
     if (!reset.ok) return { error: await explain("reset_password", reset, locale), values: {} };

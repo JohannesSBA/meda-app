@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { payBookingAction, type BookingFormState } from "@/app/(app)/events/[eventId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { BOOKING_COPY } from "@/lib/booking-copy";
 
@@ -18,11 +19,7 @@ export function PayForm({ eventId, totalSantim }: { eventId: string; totalSantim
       <ActionButton type="submit" disabled={pending} className="w-full md:w-auto md:justify-self-start">
         {pending ? copy.paying : copy.pay(totalSantim)}
       </ActionButton>
-      {state.error ? (
-        <p role="alert" className="text-base font-medium text-clay">
-          {state.error}
-        </p>
-      ) : null}
+      <ActionToast state={state} />
     </form>
   );
 }

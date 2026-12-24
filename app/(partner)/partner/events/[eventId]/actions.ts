@@ -18,9 +18,10 @@ import { parseDirectPayment } from "@/lib/payments/direct-rules";
 
 /** What the form that adds a booking shows after a submit: what was typed stays when it was refused. */
 export type AddBookingState = { notice: string } | { error: string; errors: HandBookingErrors; values: HandBookingValues } | null;
-export type ChangeBookingState = { notice: string } | { error: string } | null;
+/** `field` names the input an error is about: it shows beside that field, not in a toast. */
+export type ChangeBookingState = { notice: string } | { error: string; field?: string } | null;
 /** A refused note keeps what was typed. `current` is what a colleague saved meanwhile, null when they removed the note. */
-export type NoteState = { notice: string } | { error: string; body: string; seen: string; current?: string | null } | null;
+export type NoteState = { notice: string } | { error: string; body: string; seen: string; current?: string | null; field?: "body" } | null;
 
 /** The signed-in person's id. Whether they run the event is checked where the change is made. */
 async function requireUserId(): Promise<string> {
@@ -62,7 +63,7 @@ export const changeSpotsAction = withErrorReporting(
     if (blocked) return { error: blocked };
     const copy = HAND_BOOKING_COPY[await getLocale()];
     const spots = parseSpots(formData.get("spots"));
-    if (spots === null) return { error: copy.fieldErrors.spots };
+    if (spots === null) return { error: copy.fieldErrors.spots, field: "spots" };
     const result = await changeByHand({ eventId, bookingId, actorId, spots, now: new Date() });
     if (!result.ok) return { error: refusalMessage(result, copy) };
     refresh();
@@ -93,7 +94,7 @@ export const markPaidAction = withErrorReporting(
     if (blocked) return { error: blocked };
     const copy = DIRECT_PAYMENT_COPY[await getLocale()];
     const payment = parseDirectPayment(formData);
-    if (!payment) return { error: copy.invalid };
+    if (!payment) return { error: copy.invalid, field: "amountEtb" };
     const result = await markPaid({ eventId, bookingId, actorId, payment, now: new Date() });
     if (!result.ok) return { error: copy.refusals[result.reason] };
     refresh();
@@ -124,7 +125,7 @@ export const saveNoteAction = withErrorReporting(
     if (blocked) return { error: blocked, ...typed };
     const copy = PARTNER_EVENTS_COPY[await getLocale()].note;
     const body = parseEventNote(formData.get("body"));
-    if (body === null) return { error: copy.tooLong(EVENT_NOTE_MAX), ...typed };
+    if (body === null) return { error: copy.tooLong(EVENT_NOTE_MAX), ...typed, field: "body" };
     const result = await changeEventNote({ eventId, actorId, body, seen: typed.seen ? new Date(typed.seen) : null, now: new Date() });
     if (!result.ok && result.reason === "changed") {
       return { error: copy.refusals.changed, body: typed.body, seen: result.current?.updatedAt.toISOString() ?? "", current: result.current?.body ?? null };

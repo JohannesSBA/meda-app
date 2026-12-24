@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { findToast, queryToast, renderWithToaster } from "@/lib/test-toasts";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { AuthForm } from "@/app/auth/_components/auth-form";
@@ -8,7 +9,7 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams()
 
 describe("AuthForm", () => {
   it("asks only for email and password when signing in", () => {
-    render(<AuthForm mode="sign-in" action={vi.fn()} />);
+    renderWithToaster(<AuthForm mode="sign-in" action={vi.fn()} />);
 
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email");
@@ -17,7 +18,7 @@ describe("AuthForm", () => {
   });
 
   it("asks for a name and explains the password rule when creating an account", () => {
-    render(<AuthForm mode="sign-up" action={vi.fn()} />);
+    renderWithToaster(<AuthForm mode="sign-up" action={vi.fn()} />);
 
     expect(screen.getByLabelText("Your name")).toBeRequired();
     const password = screen.getByLabelText("Password");
@@ -32,15 +33,32 @@ describe("AuthForm", () => {
         values: { email: "abebe@example.com" },
       }),
     );
-    render(<AuthForm mode="sign-in" action={action} />);
+    renderWithToaster(<AuthForm mode="sign-in" action={action} />);
 
     await userEvent.type(screen.getByLabelText("Email"), "abebe@example.com");
     await userEvent.type(screen.getByLabelText("Password"), "wrong-password");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("don't match");
+    expect(await findToast("don't match")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveValue("abebe@example.com");
     const formData = action.mock.calls[0]?.[1];
     expect(formData?.get("password")).toBe("wrong-password");
+  });
+
+  it("keeps a typo in the email beside the field, not in a toast (issue #102)", async () => {
+    const action = vi.fn<(previous: AuthFormState, formData: FormData) => Promise<AuthFormState>>(async () => ({
+      error: "Enter a valid email address, like name@example.com.",
+      field: "email",
+      values: { email: "abebe" },
+    }));
+    renderWithToaster(<AuthForm mode="sign-in" action={action} />);
+    await userEvent.type(screen.getByLabelText("Email"), "abebe");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    const email = screen.getByLabelText("Email");
+    await vi.waitFor(() => expect(email).toHaveAccessibleDescription("Enter a valid email address, like name@example.com."));
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
+    expect(queryToast("Enter a valid email")).toBeNull();
   });
 });

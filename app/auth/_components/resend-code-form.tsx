@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { resendVerificationCodeAction } from "@/app/auth/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 
@@ -16,9 +17,7 @@ export function ResendCodeForm() {
       <ActionButton type="submit" variant="quiet" disabled={isPending}>
         {isPending ? copy.resending : copy.resend}
       </ActionButton>
-      <p role="status" className={state && "error" in state ? "text-base text-clay" : "text-base text-muted"}>
-        {state && ("error" in state ? state.error : state.notice)}
-      </p>
+      <ActionToast state={state} />
     </form>
   );
 }

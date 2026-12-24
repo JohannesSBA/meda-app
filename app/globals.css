@@ -67,3 +67,11 @@ body {
   letter-spacing: -0.012em;
   line-height: 1;
 }
+
+/* Toasts rise a few pixels as they appear (components/ui/toaster.tsx); reduced motion skips it. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}

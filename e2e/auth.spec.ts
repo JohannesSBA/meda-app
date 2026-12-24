@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAs } from "./session";
+import { latestToast } from "./toasts";
 
 test.describe("accounts", () => {
   test("the landing page links to sign in", async ({ page }) => {
@@ -29,7 +30,7 @@ test.describe("accounts", () => {
     await page.getByLabel("Password").fill("marathon1960");
     await page.getByRole("button", { name: "Create account" }).click();
 
-    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Enter a valid email address.");
+    await expect(page.getByLabel("Email")).toHaveAccessibleDescription("Enter a valid email address.");
     await expect(page.getByLabel("Your name")).toHaveValue("Abebe Bikila");
     await expect(page.getByLabel("Email")).toHaveValue("abebe.example.com");
     await expect(page.getByLabel("Password")).toHaveValue("");
@@ -42,7 +43,8 @@ test.describe("accounts", () => {
     await page.getByLabel("Password").fill("short");
     await page.keyboard.press("Enter");
 
-    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Use at least 8 characters for your password.");
+    // A mistake in one field stays beside that field (issue #102).
+    await expect(page.getByLabel("Password")).toHaveAccessibleDescription(/Use at least 8 characters for your password\./);
   });
 });
 
@@ -70,13 +72,13 @@ test.describe("email codes and password reset", () => {
     await page.getByLabel("Email").fill("abebe.example.com");
     await page.getByRole("button", { name: "Send code" }).click();
 
-    await expect(page.getByRole("main").getByRole("alert")).toHaveText("Enter a valid email address.");
+    await expect(page.getByLabel("Email")).toHaveAccessibleDescription("Enter a valid email address.");
     await expect(page.getByLabel("Email")).toHaveValue("abebe.example.com");
   });
 
   test("confirms a changed password on the sign-in screen", async ({ page }) => {
     await page.goto("/auth/sign-in?password=changed");
-    await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    await expect(latestToast(page)).toHaveText(
       "Your password has been changed. Sign in with the new one.",
     );
   });

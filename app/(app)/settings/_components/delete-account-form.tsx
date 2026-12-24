@@ -2,9 +2,11 @@
 
 import { useActionState } from "react";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { ActionToast } from "@/components/ui/toaster";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { fieldErrorOf } from "@/lib/toasts/queue";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 
@@ -23,13 +25,33 @@ export function DeleteAccountForm({ action }: DeleteAccountFormProps) {
         <label htmlFor="delete-password" className={LABEL}>
           {copy.password}
         </label>
-        <input id="delete-password" name="password" type="password" autoComplete="current-password" required className={FIELD} />
+        <input
+          id="delete-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          {...fieldErrorProps("delete-password", fieldErrorOf(state, "password"))}
+          className={FIELD}
+        />
+        <FieldError of="delete-password" message={fieldErrorOf(state, "password")} />
       </div>
-      <label className="flex items-start gap-3 text-base">
-        <input type="checkbox" name="confirm" value="yes" required className="mt-1 size-5 shrink-0 accent-clay" />
-        {copy.confirm}
-      </label>
-      <FormStatus state={state} errorId="delete-error" />
+      <div className="grid gap-2">
+        <label className="flex items-start gap-3 text-base">
+          <input
+            id="delete-confirm"
+            type="checkbox"
+            name="confirm"
+            value="yes"
+            required
+            {...fieldErrorProps("delete-confirm", fieldErrorOf(state, "confirm"))}
+            className="mt-1 size-5 shrink-0 accent-clay"
+          />
+          {copy.confirm}
+        </label>
+        <FieldError of="delete-confirm" message={fieldErrorOf(state, "confirm")} />
+      </div>
+      <ActionToast state={state} />
       <ActionButton type="submit" variant="quiet" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.submit}
       </ActionButton>

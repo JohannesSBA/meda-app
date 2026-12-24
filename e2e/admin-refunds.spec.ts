@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 test.describe("admin refunds", () => {
   const database = openTestDatabase();
@@ -32,9 +33,9 @@ test.describe("admin refunds", () => {
     await expect(row).toContainText("refund-guest@example.com");
     await row.getByRole("button", { name: "Refund with Chapa" }).click();
 
-    await expect(page.getByRole("status")).toHaveText("Chapa is refunding it. Check back later to confirm it's done.");
+    await expect(toast(page, "Chapa is refunding it. Check back later to confirm it's done.")).toBeVisible();
     await page.getByRole("article").filter({ hasText: owed.txRef }).getByRole("button", { name: "Check with Chapa" }).click();
-    await expect(page.getByRole("status")).toHaveText("Marked refunded.");
+    await expect(toast(page, "Marked refunded.")).toBeVisible();
     await expect(page.getByRole("article").filter({ hasText: owed.txRef })).toHaveCount(0);
 
     const [saved] = await database.db.select().from(database.schema.payments).where(eq(database.schema.payments.id, owed.id));

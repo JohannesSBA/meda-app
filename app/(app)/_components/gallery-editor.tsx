@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { startTransition, useActionState, useState, useTransition } from "react";
+import { startTransition, useActionState, useTransition } from "react";
 import type { GalleryFormState } from "@/app/(app)/_actions/pictures";
 import { resizeGalleryPicture } from "@/app/(app)/_components/resize-gallery-picture";
-import { ERROR_BOX } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { ActionToast, useToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
 import { GALLERY_MAX } from "@/lib/pictures/rules";
@@ -38,36 +38,26 @@ export function GalleryEditor({ pictures, enabled, hint, uploadAction, removeAct
   const [uploadState, upload, isUploading] = useActionState(uploadAction, null);
   const [removeState, remove, isRemoving] = useActionState(removeAction, null);
   const [coverState, cover, isCovering] = useActionState(coverAction, null);
-  const [readError, setReadError] = useState<string | null>(null);
-  const [lastAction, setLastAction] = useState<"upload" | "remove" | "cover" | null>(null);
+  const toast = useToast();
   const [isResizing, startResizing] = useTransition();
 
   const isBusy = isUploading || isRemoving || isCovering || isResizing;
-  const latest = readError
-    ? { error: readError }
-    : lastAction === "remove"
-      ? removeState
-      : lastAction === "cover"
-        ? coverState
-        : uploadState;
   const full = pictures.length >= GALLERY_MAX;
 
   function onChoose(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    setReadError(null);
     startResizing(async () => {
       let picture: Blob;
       try {
         picture = await resize(file);
       } catch {
-        setReadError(copy.errors.unreadable);
+        toast({ kind: "error", text: copy.errors.unreadable });
         return;
       }
       const formData = new FormData();
       formData.set("picture", picture, "picture");
-      setLastAction("upload");
       startTransition(() => upload(formData));
     });
   }
@@ -94,14 +84,14 @@ export function GalleryEditor({ pictures, enabled, hint, uploadAction, removeAct
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {picture.isCover ? null : (
-                  <form action={cover} onSubmit={() => setLastAction("cover")}>
+                  <form action={cover}>
                     <input type="hidden" name="pictureId" value={picture.id} />
                     <button type="submit" className={PICTURE_BUTTON} disabled={isBusy} aria-label={copy.makeCoverLabel(index + 1)}>
                       {copy.makeCover}
                     </button>
                   </form>
                 )}
-                <form action={remove} onSubmit={() => setLastAction("remove")}>
+                <form action={remove}>
                   <input type="hidden" name="pictureId" value={picture.id} />
                   <button type="submit" className={PICTURE_BUTTON} disabled={isBusy} aria-label={copy.removeLabel(index + 1)}>
                     {copy.remove}
@@ -129,14 +119,9 @@ export function GalleryEditor({ pictures, enabled, hint, uploadAction, removeAct
         </label>
       )}
 
-      <p aria-live="polite" className="min-h-6 text-base">
-        {latest && "notice" in latest ? latest.notice : null}
-      </p>
-      {latest && "error" in latest ? (
-        <p role="alert" className={ERROR_BOX}>
-          {latest.error}
-        </p>
-      ) : null}
+      <ActionToast state={uploadState} />
+      <ActionToast state={removeState} />
+      <ActionToast state={coverState} />
     </div>
   );
 }

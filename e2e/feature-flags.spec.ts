@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { withFlagToItself } from "./feature-flags";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 const KEY = "feature_flags_demo";
 const NAME = "Feature flag preview";
@@ -29,7 +30,7 @@ test.describe("feature flags console", () => {
       await expect(row.getByText("Off", { exact: true })).toBeVisible();
 
       await row.getByRole("button", { name: `Turn on: ${NAME}` }).click();
-      await expect(row.getByText("Feature flag saved.")).toBeVisible();
+      await expect(toast(page, "Feature flag saved.").first()).toBeVisible();
       await expect(row.getByText("On", { exact: true })).toBeVisible();
       await expect(page.getByText(`${NAME}: Off → On`)).toBeVisible();
       expect(await savedFlag()).toMatchObject({ enabled: true, version: 1 });
@@ -53,12 +54,11 @@ test.describe("feature flags console", () => {
       const { featureFlags } = database.schema;
       await database.db.update(featureFlags).set({ enabled: true, version: sql`${featureFlags.version} + 1` }).where(eq(featureFlags.key, KEY));
       await row.getByRole("button", { name: `Turn on: ${NAME}` }).click();
-      await expect(row.getByRole("alert")).toHaveText("Someone changed this feature. Review the current state and try again.");
+      await expect(toast(page, "Someone changed this feature. Review the current state and try again.")).toBeVisible();
       expect(await savedFlag()).toMatchObject({ enabled: true, version: 1 });
 
       await row.getByRole("button", { name: `Turn off: ${NAME}` }).click();
-      await expect(row.getByText("Feature flag saved.")).toBeVisible();
-      await expect(row.getByRole("alert")).toHaveCount(0);
+      await expect(toast(page, "Feature flag saved.").first()).toBeVisible();
       expect(await savedFlag()).toMatchObject({ enabled: false, version: 2 });
     });
   });

@@ -18,6 +18,8 @@ import { parsePage } from "@/lib/pagination";
 import { listOpenRefunds, type OpenRefund } from "@/lib/payments/refunds";
 import { parseRefundNotice } from "@/lib/payments/rules";
 import { ADMIN_ROUTES } from "@/lib/routes";
+import { UrlToast } from "@/components/ui/toaster";
+import { REFUND_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 type RefundsCopy = (typeof ADMIN_REFUNDS_COPY)[Locale];
 
@@ -113,11 +115,7 @@ export async function RefundsList({ searchParams }: { searchParams: PageProps<"/
   const page = await findOpenRefunds(getDb(), { page: parsePage(params.page) });
   return (
     <section aria-label={copy.listLabel} className="grid gap-4">
-      {notice ? (
-        <p role="status" className="rounded-md border border-rule bg-paper px-4 py-3 text-base">
-          {copy.notices[notice]}
-        </p>
-      ) : null}
+      {notice ? <UrlToast kind={REFUND_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
       {page.items.length > 0 || passwordAsked ? <ConfirmPasswordForm needed={passwordNeeded} asked={passwordAsked} minutes={RECENT_PASSWORD_MINUTES} hasNotice={notice !== null} /> : null}
       {page.items.length === 0 ? (
         <div className="grid max-w-prose gap-2 border-t border-rule pt-6">

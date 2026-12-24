@@ -49,5 +49,5 @@ test("signs in in Amharic, with mistakes explained in Amharic", async ({ page })
   await page.getByLabel("ኢሜይል").fill("abebe");
   await page.getByLabel("የይለፍ ቃል").fill("secret-password");
   await page.getByRole("button", { name: "ይግቡ", exact: true }).click();
-  await expect(page.getByText("ትክክለኛ የኢሜይል አድራሻ ያስገቡ።")).toBeVisible();
+  await expect(page.getByLabel("ኢሜይል")).toHaveAccessibleDescription("ትክክለኛ የኢሜይል አድራሻ ያስገቡ።");
 });

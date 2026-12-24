@@ -98,7 +98,7 @@ export const cancelBookingAction = withErrorReporting(
 );
 
 /** What the report form shows after a try: nothing yet, sent, or why it didn't work. */
-export type ReportFormState = { sent: boolean; error: string | null };
+export type ReportFormState = { sent: boolean; error: string | null; field?: "reason" };
 
 /** Sends the signed-in person's report on the event (issue #85). */
 export const reportEventAction = withErrorReporting(
@@ -115,7 +115,11 @@ export const reportEventAction = withErrorReporting(
       note: formData.get("note"),
       now: new Date(),
     });
-    if (!result.ok) return { sent: false, error: REPORT_COPY[await getLocale()].refusals[result.reason] };
+    if (!result.ok) {
+      const error = REPORT_COPY[await getLocale()].refusals[result.reason];
+      // No reason chosen is about the choice itself, so it shows beside it.
+      return result.reason === "invalid" ? { sent: false, error, field: "reason" } : { sent: false, error };
+    }
     // A report that paused sales changes what the page offers everyone.
     if (result.paused) refresh();
     return { sent: true, error: null };

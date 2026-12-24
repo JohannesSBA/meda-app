@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { checkInAction, type CheckInState } from "@/app/(app)/events/[eventId]/check-in/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
 import { canUseCamera, createQrReader, type QrReader } from "@/lib/tickets/qr-reader";
@@ -10,7 +11,6 @@ import { canUseCamera, createQrReader, type QrReader } from "@/lib/tickets/qr-re
 export type DeskGuest = { bookingId: string; name: string | null; spots: number; checkedIn: boolean };
 
 const initialState: CheckInState = { tone: "idle", message: null };
-const TONE = { idle: "", ok: "bg-pitch/10 text-ink", warn: "bg-clay/10 text-ink", error: "bg-clay/15 text-clay" } as const;
 
 /**
  * The check-in desk: a camera scanner (lib/tickets/qr-reader.ts: the browser's own QR reader, or
@@ -97,11 +97,8 @@ export function CheckInDesk({ eventId, guests }: { eventId: string; guests: Desk
 
   return (
     <div className="grid gap-6">
-      {state.message ? (
-        <p role="status" className={`rounded-lg px-4 py-3 text-lg font-medium ${TONE[state.tone]}`}>
-          {state.message}
-        </p>
-      ) : null}
+      {/* Each scan's result (checked in, already in, unknown code) is a toast (issue #102). */}
+      <ActionToast state={state} />
 
       <section aria-label={copy.scan} className="grid gap-3">
         <ActionButton

@@ -75,6 +75,7 @@ describe("createGroupAction", () => {
     const state = await createGroupAction(null, form({ name: "Bole Lions", kind: "", area: "Bole" }));
     expect(state).toEqual({
       error: "Choose what kind of group it is.",
+      field: "kind",
       values: { name: "Bole Lions", kind: "", area: "Bole" },
     });
     expect(await db.select().from(groups)).toEqual([]);

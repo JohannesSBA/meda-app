@@ -10,7 +10,7 @@ import { getSignedInSession } from "@/lib/auth/server";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
 
-export type ConfirmPasswordState = { confirmed: true } | { error: string } | null;
+export type ConfirmPasswordState = { confirmed: true } | { error: string; field?: string } | null;
 
 /** Checks an admin's password, so the steps that need it work for a while (MED-45). Anyone else gets the admin 404. */
 export const confirmPasswordAction = withErrorReporting(
@@ -20,7 +20,7 @@ export const confirmPasswordAction = withErrorReporting(
     if (!session || session.impersonatedBy || !(await isAdmin(session.user.id))) notFound();
     const locale = await getLocale();
     const password = formData.get("password");
-    if (typeof password !== "string" || !password) return { error: AUTH_COPY[locale].errors.passwordRequired };
+    if (typeof password !== "string" || !password) return { error: AUTH_COPY[locale].errors.passwordRequired, field: "password" };
 
     const confirmed = await confirmRecentPassword(session, password, new Date());
     if (!confirmed.ok) {

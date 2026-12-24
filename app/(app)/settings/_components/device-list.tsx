@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 
 export type DeviceRow = { id: string; name: string; seen: string; isCurrent: boolean; signOutName: string };
 
@@ -41,7 +41,7 @@ export function DeviceList({ devices, words, action }: DeviceListProps) {
           {words.signOutOthers}
         </ActionButton>
       ) : null}
-      <FormStatus state={state} />
+      <ActionToast state={state} />
     </form>
   );
 }

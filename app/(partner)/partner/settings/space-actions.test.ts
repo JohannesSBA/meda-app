@@ -44,7 +44,7 @@ it("changes the list as the signed-in person", async () => {
 });
 
 it("says why it was refused, and keeps the name that was typed", async () => {
-  expect(await addSpaceAction(null, form(" "))).toEqual({ error: "Enter a name.", name: " " });
+  expect(await addSpaceAction(null, form(" "))).toEqual({ error: "Enter a name.", name: " ", field: "name" });
   expect(pitches.addPitch).not.toHaveBeenCalled();
   pitches.addPitch.mockResolvedValue({ ok: false, reason: "name-used" });
   expect(await addSpaceAction(null, form("Near"))).toEqual({ error: expect.stringContaining("already have one"), name: "Near" });

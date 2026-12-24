@@ -15,6 +15,8 @@ import { loadPartners } from "@/lib/organizations/service";
 import { parsePage } from "@/lib/pagination";
 import { ADMIN_ROUTES, adminPartnerPath, NEW_PARTNER_PATH } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
+import { UrlToast } from "@/components/ui/toaster";
+import { PARTNER_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 type Copy = (typeof ADMIN_PARTNERS_COPY)[Locale];
 
@@ -41,11 +43,7 @@ export async function PartnersList({ searchParams }: { searchParams: PageProps<"
 
   return (
     <section aria-label={copy.listLabel} className="grid gap-5">
-      {notice ? (
-        <p role="status" className={NOTICE}>
-          {copy.notices[notice]}
-        </p>
-      ) : null}
+      {notice ? <UrlToast kind={PARTNER_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
       {isOpen ? (
         <Link href={NEW_PARTNER_PATH} className={actionClassName("primary", "justify-self-start")}>
           {copy.add}

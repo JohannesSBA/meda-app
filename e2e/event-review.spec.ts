@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { person } from "@/lib/db/test-people";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 /** A paid event held by a red flag stays off search until an admin lets it go live (issue #86). */
 test.describe("red-flag review", () => {
@@ -72,7 +73,7 @@ test.describe("red-flag review", () => {
     await expect(row).toContainText("New account with a high price");
     await expect(row).toContainText("0 guests paid");
     await row.getByRole("button", { name: `Let ${title} go live` }).click();
-    await expect(adminPage.getByRole("status").filter({ hasText: "The event is live and the host was told." })).toBeVisible();
+    await expect(toast(adminPage, "The event is live and the host was told.")).toBeVisible();
     await expect(adminPage.getByRole("article", { name: title })).toHaveCount(0);
     await admin.close();
 

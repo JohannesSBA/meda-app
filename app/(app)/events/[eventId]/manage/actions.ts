@@ -18,7 +18,8 @@ import { SERIES_COPY } from "@/lib/series-copy";
 import { parseLaterRepeat, parseRepeat } from "@/lib/series/form";
 
 /** A message under a form: what happened, or what went wrong. */
-export type ManageNotice = { tone: "idle" | "ok" | "error"; message: string | null };
+/** `field` names the input an error is about: it shows beside that field, not in a toast. */
+export type ManageNotice = { tone: "idle" | "ok" | "error"; message: string | null; field?: "note" | "confirm" };
 
 async function requireHost() {
   const user = await getSignedInUser();
@@ -72,12 +73,14 @@ export const messageGuestsAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { tone: "error", message: blocked };
     const note = String(formData.get("note") ?? "");
-    if (!note.trim()) return { tone: "error", message: copy.messageEmpty(HOST_MESSAGE_MAX) };
+    if (!note.trim()) return { tone: "error", message: copy.messageEmpty(HOST_MESSAGE_MAX), field: "note" };
     const isPartner = (await loadMembership(user.id)) !== null;
     const limited = await refusedByLimit("messageGuests", { accountEvent: accountEvent(user.id, eventId) }, { isPartner });
     if (limited) return { tone: "error", message: limited };
     const result = await messageGuests({ eventId, hostId: user.id, note, now: new Date() });
-    if (!result.ok) return { tone: "error", message: result.reason === "empty" ? copy.messageEmpty(HOST_MESSAGE_MAX) : copy.refusals["not-host"] };
+    if (!result.ok) {
+      return result.reason === "empty" ? { tone: "error", message: copy.messageEmpty(HOST_MESSAGE_MAX), field: "note" } : { tone: "error", message: copy.refusals["not-host"] };
+    }
     return { tone: "ok", message: copy.sent(result.sent) };
   },
 );
@@ -91,7 +94,7 @@ export const cancelEventAction = withErrorReporting(
     // Cancelling owes every paid guest a refund, so a support viewing session can't do it.
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { tone: "error", message: blocked };
-    if (formData.get("confirm") !== "yes") return { tone: "error", message: copy.cancelConfirm };
+    if (formData.get("confirm") !== "yes") return { tone: "error", message: copy.cancelConfirmMissing, field: "confirm" };
     const request = { eventId, hostId: user.id, now: new Date() };
     if (formData.get("scope") === "later") {
       const cancelled = await cancelLaterEvents(request);
