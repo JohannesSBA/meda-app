@@ -50,8 +50,8 @@ const LOG: Record<AdminAction, Target & { reason?: string }> = {
   resume_partner: partner("arena"),
 };
 
-/** Payments and partner accounts are on, so both can be tried; the demo flag was turned on and off again. */
-const FLAGS: Record<FeatureKey, readonly boolean[]> = { chapa_payments: [true], feature_flags_demo: [true, false], partner_workspace: [true], recurring_events: [true] };
+/** Payments, partner accounts and the public side are on, so all can be tried; the demo flag was turned on and off again. */
+const FLAGS: Record<FeatureKey, readonly boolean[]> = { chapa_payments: [true], feature_flags_demo: [true, false], partner_workspace: [true], recurring_events: [true], public_marketplace: [true] };
 const FLAG_KEYS = Object.keys(FLAGS) as FeatureKey[];
 
 export const admin: SeedArea = {

@@ -12,6 +12,7 @@ const en = {
     chapa_payments: { name: "Chapa payments", description: "New payments and payout-account setup. Existing payment settlement and refunds continue when this is off." },
     partner_workspace: { name: "Partner accounts", description: "Adding partners, inviting their owners and accepting those invites. Existing partners and their deals stay as they are when this is off." },
     recurring_events: { name: "Recurring events", description: "Partners setting up an event that repeats. Dates already made stay when this is off." },
+    public_marketplace: { name: "Public marketplace", description: "Browsing and booking events, host profiles, open sign-up and events by regular accounts. When this is off, only partners, people they invite, guests who already booked and admins get in." },
   } satisfies Record<FeatureKey, { name: string; description: string }>,
 };
 const am = {
@@ -26,6 +27,7 @@ const am = {
     chapa_payments: { name: "የChapa ክፍያዎች", description: "አዲስ ክፍያዎችና የክፍያ መቀበያ መለያ ማዘጋጀት። ይህ ሲጠፋ ያሉ ክፍያዎችን ማረጋገጥና ገንዘብ መመለስ ይቀጥላሉ።" },
     partner_workspace: { name: "የአጋር መለያዎች", description: "አጋሮችን መጨመር፣ ባለቤቶቻቸውን መጋበዝና ግብዣዎቹን መቀበል። ይህ ሲጠፋ ያሉ አጋሮችና ስምምነቶቻቸው እንዳሉ ይቆያሉ።" },
     recurring_events: { name: "ተደጋጋሚ ዝግጅቶች", description: "አጋሮች የሚደጋገም ዝግጅት ሲያዘጋጁ። ይህ ሲጠፋ አስቀድመው የተፈጠሩ ቀኖች ይቆያሉ።" },
+    public_marketplace: { name: "ለሁሉም ክፍት ገበያ", description: "ዝግጅቶችን መፈለግና ቦታ መያዝ፣ የአዘጋጆች መገለጫዎች፣ ለሁሉም ክፍት ምዝገባ እና የመደበኛ መለያዎች ዝግጅቶች። ይህ ሲጠፋ አጋሮች፣ እነሱ የጋበዟቸው ሰዎች፣ አስቀድመው ቦታ የያዙ እንግዶችና አስተዳዳሪዎች ብቻ ይገባሉ።" },
   },
 };
 export const FEATURE_FLAGS_COPY = defineCopies(en, am);

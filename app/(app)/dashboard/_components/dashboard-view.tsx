@@ -11,6 +11,7 @@ import { loadDashboard } from "@/lib/dashboard/service";
 import { spotsLeft } from "@/lib/events/rules";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
+import { canUsePublicSide } from "@/lib/public-side";
 import { EVENT_SEARCH_PATH, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
 import { loadCovers } from "@/lib/pictures/service";
@@ -39,24 +40,27 @@ export async function DashboardView() {
 
   // What's next depends on the current time: read it per request, never in a prerender.
   await io();
-  const view = await loadDashboard({ userId: user.id, now: new Date() });
-  const covers = await loadCovers({ kind: "event", ids: [...view.nextUp.map((item) => item.event.id), ...view.soon.map(({ event }) => event.id)] });
+  const canBrowse = await canUsePublicSide();
+  const view = await loadDashboard({ userId: user.id, now: new Date(), canBrowse });
+  const covers = await loadCovers({ kind: "event", ids: [...view.nextUp.map((item) => item.event.id), ...(view.soon ?? []).map(({ event }) => event.id)] });
 
   return (
     <div className="grid gap-10">
       <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
         <div className="grid gap-1">
           <h1 className="font-title text-4xl md:text-5xl">{copy.greeting(user.name)}</h1>
-          <p className="text-base text-muted">{copy.intro}</p>
+          <p className="text-base text-muted">{view.soon ? copy.intro : copy.introWithoutBrowsing}</p>
         </div>
-        <nav aria-label={copy.shortcuts.label} className="flex flex-wrap gap-3">
-          <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("primary")}>
-            {copy.shortcuts.host}
-          </Link>
-          <Link href={EVENT_SEARCH_PATH} className={actionClassName("quiet")}>
-            {copy.shortcuts.find}
-          </Link>
-        </nav>
+        {canBrowse ? (
+          <nav aria-label={copy.shortcuts.label} className="flex flex-wrap gap-3">
+            <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("primary")}>
+              {copy.shortcuts.host}
+            </Link>
+            <Link href={EVENT_SEARCH_PATH} className={actionClassName("quiet")}>
+              {copy.shortcuts.find}
+            </Link>
+          </nav>
+        ) : null}
       </div>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
@@ -84,36 +88,38 @@ export async function DashboardView() {
             ) : (
               <div className="grid max-w-prose gap-1 border-t border-rule pt-4">
                 <p className="text-lg font-semibold">{copy.nextUp.emptyTitle}</p>
-                <p className="text-base text-muted">{copy.nextUp.emptyBody}</p>
+                <p className="text-base text-muted">{view.soon ? copy.nextUp.emptyBody : copy.nextUp.emptyWithoutBrowsing}</p>
               </div>
             )}
           </Section>
 
-          <Section title={copy.soon.title} hint={copy.soon.hint}>
-            {view.soon.length > 0 ? (
-              <ul className="divide-y divide-rule border-y border-rule">
-                {view.soon.map(({ event, spotsTaken }) => (
-                  <li key={event.id}>
-                    <EventSummary
-                      event={event}
-                      note={copy.soon.spotsLeft(spotsLeft(event.capacity, spotsTaken))}
-                      cover={covers.get(event.id) ?? null}
-                      href={eventPath(event.id)}
-                      locale={locale}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="grid max-w-prose gap-1 border-t border-rule pt-4">
-                <p className="text-lg font-semibold">{copy.soon.emptyTitle}</p>
-                <p className="text-base text-muted">{copy.soon.emptyBody}</p>
-              </div>
-            )}
-            <Link href={EVENT_SEARCH_PATH} className={TEXT_LINK}>
-              {copy.soon.seeAll}
-            </Link>
-          </Section>
+          {view.soon ? (
+            <Section title={copy.soon.title} hint={copy.soon.hint}>
+              {view.soon.length > 0 ? (
+                <ul className="divide-y divide-rule border-y border-rule">
+                  {view.soon.map(({ event, spotsTaken }) => (
+                    <li key={event.id}>
+                      <EventSummary
+                        event={event}
+                        note={copy.soon.spotsLeft(spotsLeft(event.capacity, spotsTaken))}
+                        cover={covers.get(event.id) ?? null}
+                        href={eventPath(event.id)}
+                        locale={locale}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="grid max-w-prose gap-1 border-t border-rule pt-4">
+                  <p className="text-lg font-semibold">{copy.soon.emptyTitle}</p>
+                  <p className="text-base text-muted">{copy.soon.emptyBody}</p>
+                </div>
+              )}
+              <Link href={EVENT_SEARCH_PATH} className={TEXT_LINK}>
+                {copy.soon.seeAll}
+              </Link>
+            </Section>
+          ) : null}
         </div>
 
         <aside className="grid content-start gap-3 lg:border-l lg:border-rule lg:pl-8">

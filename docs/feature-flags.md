@@ -44,7 +44,7 @@ Keep checkout, bank lookup/subaccount setup, and related new-payment UI under on
 
 **What people see when a flag changes.** Open screens recheck when the person navigates, changes the query, or returns to the tab, and after an admin saves. During a recheck the feature is hidden but keeps what was typed. A screen that does none of these keeps showing the feature until its next action, which the server refuses. Work that already passed its check finishes.
 
-**Test** the flag off, on, and turned off while a screen is open, and prove the off path writes nothing and calls no vendor. `createTestDb()` starts with every flag off. In e2e, wrap a test that toggles a flag in `withFlagToItself` (`e2e/feature-flags.ts`). A flag other specs depend on needs its own Playwright project, like `e2e/payments-off.spec.ts`.
+**Test** the flag off, on, and turned off while a screen is open, and prove the off path writes nothing and calls no vendor. `createTestDb()` starts with every flag off. In e2e, wrap a test that toggles a flag in `withFlagToItself` (`e2e/feature-flags.ts`). A flag other specs depend on needs its own Playwright project, like `e2e/payments-off.spec.ts` and `e2e/public-side-off.spec.ts`.
 
 **Retire a flag** once its feature is permanent: remove the gates and guards, the copy and the registry entry in one PR and deploy it. Leave the `feature_flags` row, because its history points to it. A key is never reused.
 
@@ -60,6 +60,14 @@ Keep checkout, bank lookup/subaccount setup, and related new-payment UI under on
 
 **`chapa_payments` off** stops new paid bookings, checkout, publishing paid events and bank account setup. Free bookings, cancellations, payments already started at Chapa, and refunds continue.
 
+**`public_marketplace` off** (MED-59) keeps Meda to partners and the people they invite:
+
+- `/` goes to sign-in. `/events`, host profiles and their API routes are "not found", also for signed-in people. Every event counts as private, whatever its host chose: only the people who run it, guests who already booked and admins open its page.
+- Creating an account needs a partner invite for that address that hasn't expired. Existing accounts sign in as usual. On a database with no admin yet, anyone can sign up, so that you can make your own account an admin.
+- Regular accounts can't add events. Partners can, without the choice of who sees them.
+- Admins still see all of it, to check it before turning it on. The home page shows only once the flag is on.
+- What hosts chose is kept: events saved as public or link-only show again once the flag is on. Shared caches can keep the map's pins for up to a minute after it is turned off.
+
 **Admins**: `npm run admin -- grant <email>` makes an account an admin and `npm run admin -- remove <email>` takes that away, on the database in `DATABASE_URL`. The person must have signed up and confirmed their email. It applies to their next page, and works when every admin has lost access.
 
 ## Rollout runbook
@@ -67,10 +75,11 @@ Keep checkout, bank lookup/subaccount setup, and related new-payment UI under on
 Do this for each database (dev first). Migrations and grants change real data, so check `DATABASE_URL` each time.
 
 1. **Migrate** while the old version still runs: `DATABASE_URL='…' npm run db:migrate`. All flags start off.
-2. **Deploy** the new version. New Chapa payments are **off** until step 5.
+2. **Deploy** the new version. New Chapa payments are **off** until step 6, and the public side until you turn it on.
 3. **Make yourself an admin**: sign up, enter the emailed code, then `DATABASE_URL='…' npm run admin -- grant <email>`.
-4. **Pilot check** on `/admin/feature-flags`: turn on *Feature flag preview*, press *Check preview backend* and see that it ran, reload and see it is still on, then turn it off and see the preview disappear. A non-admin account must get "This page could not be found."
-5. **Turn on *Chapa payments***, then book a paid event with a Chapa test number and refund it.
+4. Leave ***Public marketplace*** off until Meda opens to everyone. Turn it on for a database you test the public pages on.
+5. **Pilot check** on `/admin/feature-flags`: turn on *Feature flag preview*, press *Check preview backend* and see that it ran, reload and see it is still on, then turn it off and see the preview disappear. A non-admin account must get "This page could not be found."
+6. **Turn on *Chapa payments***, then book a paid event with a Chapa test number and refund it.
 
 **Roll back**: to stop a feature, turn its flag off; no deploy is needed. To go back a version, promote the previous deployment and leave the migrations in place.
 
@@ -91,9 +100,10 @@ Run on 2026-12-22 against the production build and a real Postgres, at desktop a
 | Pilot: on, used, off, direct call refused, on again, for an admin and a regular person | `e2e/feature-flags.spec.ts` |
 | Payments off: no hold, no payment row, no call to Chapa; free bookings work | `lib/feature-flags/chapa.test.ts`, `e2e/payments-off.spec.ts` |
 | Payments off: a checkout already under way settles, and refunds work | `e2e/payments-off.spec.ts`, `lib/payments/checkout.test.ts` |
+| Public side off: visitors, regular accounts and partners get none of it; invited people sign up; guests keep their bookings; admins see everything | `lib/public-side.test.ts`, `e2e/public-side-off.spec.ts` |
 | Rechecks hide the feature, keep typed input, and ignore late answers | `components/feature-flags/provider.test.tsx`, `new-event-form-payments.test.tsx` |
 
-**Gaps**: nothing here has run on a deployed site; the runbook's steps 3 to 5 cover that. The Amharic wording still needs a native speaker.
+**Gaps**: nothing here has run on a deployed site; the runbook's steps 3 to 6 cover that. The Amharic wording still needs a native speaker.
 
 ## Follow-ups
 

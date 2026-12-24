@@ -2,10 +2,11 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, notifications, organizationMembers, organizations, type NewEventRow } from "@/lib/db/schema";
+import { bookings, events, featureFlags, notifications, organizationMembers, organizations, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
 import { canOpenEvent } from "@/lib/events/rules";
+import { asShownNow } from "@/lib/events/shown-now";
 import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { countUnread, listNotifications, markRead, notify } from "@/lib/notifications/queries";
 import { PAGE_SIZE } from "@/lib/pagination";
@@ -32,7 +33,7 @@ let close: () => Promise<void>;
 let eventId: string;
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ openPublicSide: true }));
   await addPeople(db, "staff", "user-me", "booked", "user-someone", "holding", "lapsed", "left", "stranger");
 });
 
@@ -138,17 +139,28 @@ describe("notifications", () => {
     };
     for (const userId of Object.keys(viewers)) await notify(db, { userId, kind: "event_changed", eventId });
 
-    for (const visibility of EVENT_VISIBILITIES) {
-      for (const cancelledAt of [null, NOW]) {
-        await db.update(events).set({ organizationId, visibility, cancelledAt });
-        for (const [userId, viewer] of Object.entries(viewers)) {
-          const shown = canOpenEvent({ visibility, cancelledAt }, viewer) ? 1 : 0;
-          const label = `${userId}, ${visibility}, ${cancelledAt ? "cancelled" : "on"}`;
-          expect((await listNotifications(db, { userId, page: 1, now: NOW })).items, label).toHaveLength(shown);
-          expect(await countUnread(db, { userId, now: NOW }), label).toBe(shown);
+    const setPublicSide = (enabled: boolean) => db.update(featureFlags).set({ enabled }).where(eq(featureFlags.key, "public_marketplace"));
+    for (const isOpen of [false, true]) {
+      await setPublicSide(isOpen);
+      for (const visibility of EVENT_VISIBILITIES) {
+        for (const cancelledAt of [null, NOW]) {
+          await db.update(events).set({ organizationId, visibility, cancelledAt });
+          const event = await asShownNow(db, { visibility, cancelledAt });
+          for (const [userId, viewer] of Object.entries(viewers)) {
+            const shown = canOpenEvent(event, viewer) ? 1 : 0;
+            const label = `${userId}, ${visibility}, ${cancelledAt ? "cancelled" : "on"}, public side ${isOpen ? "on" : "off"}`;
+            expect((await listNotifications(db, { userId, page: 1, now: NOW })).items, label).toHaveLength(shown);
+            expect(await countUnread(db, { userId, now: NOW }), label).toBe(shown);
+          }
         }
       }
     }
+
+    // A regular host runs their own event, so they keep hearing about it.
+    await setPublicSide(false);
+    await db.update(events).set({ organizationId: null, organizerId: "stranger", visibility: "public", cancelledAt: null });
+    expect(await countUnread(db, { userId: "stranger", now: NOW })).toBe(1);
+    await setPublicSide(true);
   });
 
   it("skips someone who has no account any more", async () => {

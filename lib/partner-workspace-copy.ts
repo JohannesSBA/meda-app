@@ -40,10 +40,11 @@ const en = {
   event: { back: "All events", notFound: { title: "This event isn't yours", body: "It may belong to someone else, or it doesn't exist." } },
   newEvent: {
     title: "Add an event",
-    intro: "Set the time, place, price and spots, and choose who can see it.",
+    intro: "Set the time, place, price and spots.",
     submit: { idle: "Add event", pending: "Adding…" },
     refusals: {
       paused: "Meda has paused this account, so you can't add events.",
+      "not-open": "Adding events isn't open to everyone yet. Try again later.",
       "no-owner": "This account has no owner right now. Ask Meda to invite one, then add events.",
       "not-partner": "You're no longer part of this account, so the event wasn't added.",
       "feature-disabled": "Recurring events are turned off right now. Add this one without repeating it, or try again later.",
@@ -132,10 +133,11 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   event: { back: "ሁሉም ዝግጅቶች", notFound: { title: "ይህ ዝግጅት የእርስዎ አይደለም", body: "የሌላ ሰው ሊሆን ይችላል፣ ወይም የለም።" } },
   newEvent: {
     title: "ዝግጅት ይጨምሩ",
-    intro: "ሰዓቱን፣ ቦታውን፣ ዋጋውን እና የቦታዎችን ብዛት ያስገቡ፤ ማን ማየት እንደሚችልም ይምረጡ።",
+    intro: "ሰዓቱን፣ ቦታውን፣ ዋጋውን እና የቦታዎችን ብዛት ያስገቡ።",
     submit: { idle: "ዝግጅት ጨምር", pending: "በመጨመር ላይ…" },
     refusals: {
       paused: "Meda ይህን መለያ ለጊዜው ስላቆመው ዝግጅቶችን መጨመር አይችሉም።",
+      "not-open": "ዝግጅት መጨመር ገና ለሁሉም አልተከፈተም። በኋላ እንደገና ይሞክሩ።",
       "no-owner": "ይህ መለያ አሁን ባለቤት የለውም። Meda አንድ እንዲጋብዝ ይጠይቁ፣ ከዚያ ዝግጅቶችን ይጨምሩ።",
       "not-partner": "ከእንግዲህ የዚህ መለያ አባል ስላልሆኑ ዝግጅቱ አልተጨመረም።",
       "feature-disabled": "ተደጋጋሚ ዝግጅቶች አሁን ጠፍተዋል። ሳይደጋገም ይጨምሩት፣ ወይም በኋላ እንደገና ይሞክሩ።",

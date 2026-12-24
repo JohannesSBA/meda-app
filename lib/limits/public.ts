@@ -56,7 +56,7 @@ function networkOf(address: string): string {
 export function publicLimitFor(pathname: string): PublicLimitName | null {
   if (pathname === "/api/events/in-area") return "mapArea";
   if (pathname === "/api/payments/chapa/callback") return "paymentCallback";
-  if (pathname === "/events" || pathname === "/api/events/search") return "browse";
+  if (pathname === "/" || pathname === "/events" || pathname === "/api/events/search") return "browse";
   if (/^\/api\/people\/[^/]+\/events$/.test(pathname) || /^\/people\/[^/]+$/.test(pathname)) return "browse";
   // Not /events/new, which needs an account.
   return /^\/events\/[^/]+$/.test(pathname) && pathname !== "/events/new" ? "browse" : null;

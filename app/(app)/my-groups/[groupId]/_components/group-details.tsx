@@ -22,6 +22,7 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { spotsLeft } from "@/lib/events/rules";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { loadGroupPage } from "@/lib/groups/service";
+import { canUsePublicSide } from "@/lib/public-side";
 import { eventPath, newGroupGamePath } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
@@ -53,7 +54,7 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
   const isOrganizer = group.role === "organizer";
   const organizers = members.filter((member) => member.role === "organizer").length;
   const owner: PictureOwner = { kind: "group", id: group.id };
-  const [pictures, covers] = await Promise.all([loadPictures(owner), loadCovers({ kind: "event", ids: games.map(({ event }) => event.id) })]);
+  const [pictures, covers, canHost] = await Promise.all([loadPictures(owner), loadCovers({ kind: "event", ids: games.map(({ event }) => event.id) }), canUsePublicSide()]);
   const picturesCopy = PICTURES_COPY[locale];
 
   return (
@@ -74,7 +75,7 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
       </div>
 
       <Section title={detail.games.title}>
-        {games.length > 0 ? (
+        {canHost && games.length > 0 ? (
           <ul className="divide-y divide-rule border-y border-rule">
             {games.map(({ event, spotsTaken }) => (
               <li key={event.id}>
@@ -93,7 +94,7 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
         ) : (
           <p className="max-w-prose text-base text-muted">{isOrganizer ? detail.games.emptyOrganizer : detail.games.empty}</p>
         )}
-        {isOrganizer ? (
+        {isOrganizer && canHost ? (
           <Link href={newGroupGamePath(group.id)} className={actionClassName("primary", "justify-self-start")}>
             {detail.games.schedule}
           </Link>

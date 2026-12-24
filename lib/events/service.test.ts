@@ -42,7 +42,7 @@ function payoutAccount(accountName: string) {
 }
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb({ enableChapa: true }));
+  ({ db, close } = await createTestDb({ enableChapa: true, openPublicSide: true }));
   await addPeople(db, "org", "seller-1", "terms-1", "member-1", "member-2");
 });
 

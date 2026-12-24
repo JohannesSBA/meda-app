@@ -30,6 +30,7 @@ import { featureEnabled } from "@/lib/feature-flags/service";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
+import { isPublicSideOpen } from "@/lib/public-side";
 import { checkInPath, eventPath, partnerSeriesPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { describePattern, SERIES_COPY } from "@/lib/series-copy";
 import { repeatValues } from "@/lib/series/form";
@@ -82,7 +83,7 @@ export async function ManageScreen({
   const { event, attendees, spotsTaken, paymentsWithoutBooking, series, spaces } = view;
   const space = spaces.find(({ id }) => id === event.spaceId);
   const owner: PictureOwner = { kind: "event", id: event.id };
-  const [locale, money, pictures, canRepeat] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner), featureEnabled("recurring_events")]);
+  const [locale, money, pictures, canRepeat, isPublicOpen] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner), featureEnabled("recurring_events"), isPublicSideOpen()]);
   /** How the series goes on from this date, when the later ones can change with it (MED-54). */
   const followed = series && event.seriesDate && !isLeftOver(series, event.seriesDate) ? patternFrom(series, event.seriesDate) : null;
   const copy = MANAGE_COPY[locale];
@@ -135,8 +136,8 @@ export async function ManageScreen({
         </section>
       ) : null}
 
-      {/* Partners never see the public page, so this is where they get its link (MED-19). */}
-      {event.organizationId && editable ? (
+      {/* Partners never see the public page, so this is where they get its link (MED-19). There is none while the public side is off. */}
+      {event.organizationId && editable && isPublicOpen ? (
         <section aria-labelledby="share-title" className="grid gap-3">
           <h2 id="share-title" className="text-2xl font-semibold">
             {copy.share.title}
@@ -314,6 +315,7 @@ export async function ManageScreen({
             submitLabels={copy.save}
             visibility={event.organizationId ? event.visibility : undefined}
             spaces={spaces.filter(({ retiredAt }) => !retiredAt)}
+            canChooseVisibility={isPublicOpen}
             series={followed ? { repeat: canRepeat ? repeatValues(followed) : undefined } : undefined}
           />
         </section>

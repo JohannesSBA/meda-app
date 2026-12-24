@@ -46,7 +46,7 @@ const isPaid = async () => (await listWorkspaceBookings(db, { organizationId, vi
 const standing = async () => (await listAttendees(db, eventId))[0].direct;
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb({ enableChapa: true }));
+  ({ db, close } = await createTestDb({ enableChapa: true, openPublicSide: true }));
 });
 beforeEach(async () => {
   await db.delete(directPayments);

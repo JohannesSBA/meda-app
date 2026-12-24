@@ -46,7 +46,7 @@ const run: NewEventRow = {
 };
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ openPublicSide: true }));
 });
 beforeEach(async () => {
   await db.delete(events);

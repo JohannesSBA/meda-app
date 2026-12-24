@@ -229,6 +229,17 @@ Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 - [ ] A public series shows once on `/events`, on the map and under what's happening soon. With "This weekend" it shows its weekend date. Its page lists up to six other dates, each with its own page.
 - [ ] With the flag off, "Repeats" is gone and dates already made still work. A regular account never sees it.
 
+## 12b. The public side turned off
+
+Turn off "Public marketplace" at `/admin/feature-flags`. Every other section needs it on.
+
+- [ ] Signed out: `/` opens sign-in. `/events`, `/events?view=map`, a public event's page and a host's `/people/…` page are "not found", with no search box in the header.
+- [ ] Sign up with an address nobody invited: refused, and no email arrives. With a partner's invite, the same form works.
+- [ ] As a regular account: no "Host an event" or "Find an event" anywhere, and `/events/new` is "not found". An event you booked before still opens from Your events, and you can cancel it.
+- [ ] As a partner: adding and editing an event doesn't ask who can see it, and its page has no link to share.
+- [ ] As an admin: browsing, the map and event pages all work.
+- [ ] Turn it on again: public and link-only events are back, as their hosts left them.
+
 ## 13. Everywhere
 
 | # | Try | Expect |

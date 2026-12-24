@@ -12,6 +12,7 @@ import { findPasswordOwner, passwordProblem } from "@/lib/auth/password-rules";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
 import { rememberReturnPath } from "@/lib/auth/return-cookie";
 import { FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
+import { maySignUp } from "@/lib/auth/sign-up-access";
 import type { CodePurpose } from "@/lib/auth/codes";
 import { getDb } from "@/lib/db/client";
 import { finishSignIn } from "@/lib/devices/service";
@@ -86,6 +87,7 @@ export const signUpAction = withErrorReporting(
     if (problem) return { error: problem, values };
     const limit = await checkLimit("signUp", { email });
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
+    if (!(await maySignUp({ email, now: new Date() }))) return { error: AUTH_COPY[locale].errors.inviteOnly, values };
     await rememberReturnPath(formData);
 
     const created = await callAuth(getAuth().api.signUpEmail({ body: parsed.input }));

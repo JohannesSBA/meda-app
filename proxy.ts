@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuth, SIGN_IN_PATH } from "@/lib/auth/server";
 import { signInPathFor } from "@/lib/auth/return-path";
+import { featureEnabled } from "@/lib/feature-flags/service";
 import { isLocale, LOCALE_COOKIE, localeFromAcceptLanguage } from "@/lib/i18n/locales";
 import { clientAddress } from "@/lib/limits/address";
 import { tooManyTriesPage, tooManyTriesResponse } from "@/lib/limits/answer";
@@ -33,7 +34,12 @@ function limitPublicRequest(request: NextRequest, limit: PublicLimitName): Respo
  */
 export default async function proxy(request: NextRequest) {
   const publicLimit = publicLimitFor(request.nextUrl.pathname);
-  if (publicLimit) return limitPublicRequest(request, publicLimit);
+  if (publicLimit) {
+    const response = limitPublicRequest(request, publicLimit);
+    // The landing page is prerendered, so only the proxy can keep it back while the public side is off (MED-59).
+    const isLanding = response.ok && request.nextUrl.pathname === "/";
+    return isLanding && !(await featureEnabled("public_marketplace")) ? NextResponse.redirect(new URL(SIGN_IN_PATH, request.nextUrl.origin)) : response;
+  }
   const { response: session, headers } = await getAuth().api.getSession({ headers: request.headers, returnHeaders: true });
   const response = session ? NextResponse.next() : sendToSignIn(request);
   // A link loaded in the background may still carry the session an admin's "View as" or a new password
@@ -49,6 +55,7 @@ export const config = {
   // else stays out of here. Next reads this statically, so it can't be built from
   // SIGNED_IN_ROUTES; proxy.test.ts keeps them in step.
   matcher: [
+    "/",
     "/events",
     "/events/:eventId",
     "/people/:userId",
