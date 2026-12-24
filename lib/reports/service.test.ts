@@ -41,7 +41,7 @@ const report = (userId: string, extra: { reason?: string; note?: string; now?: D
 const pausedAt = async () => (await db.select({ at: events.salesPausedAt }).from(events).where(eq(events.id, eventId)))[0].at;
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ openPublicSide: true }));
 });
 afterAll(async () => {
   await close();

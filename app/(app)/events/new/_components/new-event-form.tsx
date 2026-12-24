@@ -38,6 +38,8 @@ type NewEventFormProps = {
   visibility?: EventVisibility;
   /** The pitches and rooms a partner can put it on (MED-58). Not asked when there are none. */
   spaces?: readonly { id: string; name: string }[];
+  /** False while the public side is off (MED-59), when every event is private whatever they'd pick. */
+  canChooseVisibility?: boolean;
   /** Whether it can repeat (MED-53): a partner's new event, while recurring events are on. */
   canRepeat?: boolean;
   /** When editing a date of a series: later dates can change with it (MED-54). `repeat` is missing while recurring events are off, and then their days can't change. */
@@ -139,7 +141,7 @@ function PaymentChoice({ chosen, onChoose, state }: { chosen: EventPayment; onCh
  * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
  * server. Also the host's edit form, started from `initial`.
  */
-export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility, spaces = [], canRepeat = false, series }: NewEventFormProps) {
+export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility, canChooseVisibility = true, spaces = [], canRepeat = false, series }: NewEventFormProps) {
   const locale = useLocale();
   const copy = EVENT_FORM_COPY[locale];
   const [state, formAction, isPending] = useActionState(action, null);
@@ -336,7 +338,7 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
         </fieldset>
       ) : null}
 
-      {visibility ? <VisibilityChoice key={state?.visibility ?? visibility} initial={state?.visibility ?? visibility} /> : null}
+      {visibility && canChooseVisibility ? <VisibilityChoice key={state?.visibility ?? visibility} initial={state?.visibility ?? visibility} /> : null}
 
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? (submitLabels?.pending ?? copy.submitting) : (submitLabels?.idle ?? copy.submit)}

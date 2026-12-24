@@ -15,7 +15,7 @@ it("uses the next committed value without deployment or cache, and denies unknow
   await database.db.update(featureFlags).set({ enabled: true }).where(eq(featureFlags.key, "feature_flags_demo"));
   expect(await featureEnabled("feature_flags_demo")).toBe(true);
   expect(await featureEnabled("__proto__")).toBe(false);
-  expect(await loadClientFlags()).toEqual({ feature_flags_demo: true, chapa_payments: false });
+  expect(await loadClientFlags()).toEqual({ feature_flags_demo: true, chapa_payments: false, public_marketplace: false });
   await database.db.delete(featureFlags).where(eq(featureFlags.key, "feature_flags_demo"));
   expect(await featureEnabled("feature_flags_demo")).toBe(false);
 });

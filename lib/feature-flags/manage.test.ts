@@ -65,7 +65,7 @@ it("checks CSRF, JSON shape, no-store read access and client-safe output at API 
   expect((await adminRoute.PATCH(patch(JSON.stringify(change)))).status).toBe(200);
   expect((await adminRoute.PATCH(patch(JSON.stringify(change)))).status).toBe(409);
   const response = await clientRoute.GET();
-  expect(await response.json()).toEqual({ feature_flags_demo: true, chapa_payments: false });
+  expect(await response.json()).toEqual({ feature_flags_demo: true, chapa_payments: false, public_marketplace: false });
   expect(response.headers.get("Cache-Control")).toContain("no-store");
   session.mockResolvedValue(null);
   expect((await clientRoute.GET()).status).toBe(401);

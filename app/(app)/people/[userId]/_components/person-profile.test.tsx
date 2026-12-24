@@ -39,7 +39,7 @@ const props = (userId: string, search: Record<string, string> = {}) => ({ params
 const show = async (userId: string, search?: Record<string, string>) => render(await PersonProfile(props(userId, search)));
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  ({ db, close } = await createTestDb({ openPublicSide: true }));
 });
 beforeEach(async () => {
   await db.delete(events);

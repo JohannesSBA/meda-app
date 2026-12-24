@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const isAdmin = vi.hoisted(() => vi.fn(async () => false));
 vi.mock("@/lib/admin/access", () => ({ isAdmin }));
 
+const canUsePublicSide = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/lib/public-side", () => ({ canUsePublicSide }));
+
 const loadMembership = vi.hoisted(() => vi.fn(async (): Promise<object | null> => null));
 vi.mock("@/lib/organizations/workspace", () => ({ loadMembership }));
 
@@ -34,6 +37,15 @@ describe("HeaderAccount", () => {
     expect(isAdmin).toHaveBeenCalledWith("u1");
     expect(html).toContain("AB");
     expect(html).toContain("abebe@example.com");
+  });
+
+  it("doesn't offer hosting while only partners add events", async () => {
+    signedInUser.mockResolvedValue({ id: "u1", name: "Abebe Bikila", email: "abebe@example.com", image: null });
+    expect(renderToStaticMarkup(await HeaderAccount())).toContain('href="/events/new"');
+    canUsePublicSide.mockResolvedValueOnce(false);
+    const html = renderToStaticMarkup(await HeaderAccount());
+    expect(html).not.toContain('href="/events/new"');
+    expect(html).toContain('href="/my-events"');
   });
 
   it("gives a partner account only what its workspace has", async () => {
