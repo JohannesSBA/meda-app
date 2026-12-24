@@ -26,6 +26,8 @@ export const SIGNED_IN_ROUTES = {
   join: "/join",
   /** Where partner accounts work instead of the pages above (MED-18). */
   partner: "/partner",
+  /** Turning the second sign-in step on and off (MED-44). The code page above it is for people still signing in. */
+  setUpSecondStep: "/auth/second-step/set-up",
 } as const;
 
 /** The partner workspace's screens (MED-18). All need an account in a partner. */

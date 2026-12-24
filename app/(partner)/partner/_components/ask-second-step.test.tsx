@@ -9,7 +9,6 @@ const requireWorkspace = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace }));
 const loadSecondStep = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/second-step", () => ({ loadSecondStep }));
-vi.mock("@/lib/auth/server", () => ({ SECOND_STEP_SETUP_PATH: "/auth/second-step/set-up" }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: object, action: unknown) => action }));
 

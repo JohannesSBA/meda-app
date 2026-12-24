@@ -5,7 +5,7 @@ import { TextLink } from "@/app/auth/_components/text-link";
 import { SecondStepSettings } from "@/app/auth/second-step/set-up/_components/second-step-settings";
 import { loadSecondStep } from "@/lib/auth/second-step";
 import { SECOND_STEP_COPY } from "@/lib/auth/second-step-copy";
-import { getSignedInUser, SECOND_STEP_SETUP_PATH, SIGN_IN_PATH } from "@/lib/auth/server";
+import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { signInPathFor } from "@/lib/auth/return-path";
 import { getLocale } from "@/lib/i18n/server";
 import { ADMIN_ROUTES, PARTNER_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Turns the second step on, renews its backup codes, or turns it off (MED-44). */
 export default async function SetUpSecondStepPage() {
   const [locale, user] = await Promise.all([getLocale(), getSignedInUser()]);
-  if (!user) redirect(signInPathFor(SIGN_IN_PATH, SECOND_STEP_SETUP_PATH));
+  if (!user) redirect(signInPathFor(SIGN_IN_PATH, SIGNED_IN_ROUTES.setUpSecondStep));
   const { isOn, use } = await loadSecondStep(user.id);
   // Nothing here for anyone else, unless it is still on from when they had it.
   if (use === "not-offered" && !isOn) redirect(SIGNED_IN_ROUTES.settings);

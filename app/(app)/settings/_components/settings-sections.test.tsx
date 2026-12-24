@@ -14,7 +14,7 @@ const devices = vi.hoisted(() => vi.fn());
 const secondStep = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/second-step", () => ({ loadSecondStep: secondStep }));
 vi.mock("@/lib/devices/service", () => ({ loadDevices: devices }));
-vi.mock("@/lib/auth/server", () => ({ SECOND_STEP_SETUP_PATH: "/auth/second-step/set-up", getSignedInSession, SIGN_IN_PATH: "/auth/sign-in" }));
+vi.mock("@/lib/auth/server", () => ({ getSignedInSession, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/app/(app)/settings/actions", () => ({
   updateNameAction: vi.fn(),
   changePasswordAction: vi.fn(),

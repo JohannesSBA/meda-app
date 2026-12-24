@@ -30,7 +30,7 @@ describe("proxy matcher", () => {
     expect(matches(path)).toBe(false);
   });
 
-  it.each([...Object.values(PUBLIC_ROUTES), ...LEGAL_PATHS, "/events?q=bole", eventPath("3f2b8c1e-9d4a-4b6e-8f00-1234567890ab"), "/people/abc", "/auth/sign-in", "/auth/sign-up"])("leaves %s public", async (path) => {
+  it.each([...Object.values(PUBLIC_ROUTES), ...LEGAL_PATHS, "/events?q=bole", eventPath("3f2b8c1e-9d4a-4b6e-8f00-1234567890ab"), "/people/abc", "/auth/sign-in", "/auth/sign-up", "/auth/second-step"])("leaves %s public", async (path) => {
     if (matches(path)) expect((await proxy(new NextRequest(`https://meda.test${path}`))).headers.get("location")).toBeNull();
     expect(getSession).not.toHaveBeenCalled();
   });

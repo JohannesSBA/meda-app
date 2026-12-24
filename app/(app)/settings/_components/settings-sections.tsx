@@ -7,7 +7,7 @@ import { HostTermsForm } from "@/app/(app)/settings/_components/host-terms-form"
 import { loadHostTermsAcceptedAt } from "@/lib/hosts/service";
 import { HOST_TERMS_ANCHOR } from "@/lib/hosts/terms";
 import { formatShortDate, formatTime } from "@/lib/format";
-import { legalPath } from "@/lib/routes";
+import { legalPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { PayoutAccountForm } from "@/app/(app)/settings/_components/payout-account-form";
 import { loadPayoutSettings, type PayoutSettings } from "@/lib/payouts/service";
 import { bankHoldUntil } from "@/lib/payouts/release";
@@ -19,7 +19,7 @@ import { PasswordForm } from "@/app/(app)/settings/_components/password-form";
 import { findPasswordOwner } from "@/lib/auth/password-rules";
 import { loadSecondStep } from "@/lib/auth/second-step";
 import { SECOND_STEP_COPY } from "@/lib/auth/second-step-copy";
-import { getSignedInSession, SECOND_STEP_SETUP_PATH, SIGN_IN_PATH } from "@/lib/auth/server";
+import { getSignedInSession, SIGN_IN_PATH } from "@/lib/auth/server";
 import { DeviceList } from "@/app/(app)/settings/_components/device-list";
 import { DEVICES_COPY } from "@/lib/devices/copy";
 import { deviceName } from "@/lib/devices/names";
@@ -152,7 +152,7 @@ export async function SettingsSections({ first, isPaid = true, deleteNote }: { f
         <Section id="settings-second-step-title" title={SECOND_STEP_COPY[locale].settings.title}>
           <p className="text-base">{SECOND_STEP_COPY[locale].settings[secondStep.isOn ? "on" : "off"]}</p>
           <p className="text-base">
-            <Link href={SECOND_STEP_SETUP_PATH} className={TEXT_LINK}>
+            <Link href={SIGNED_IN_ROUTES.setUpSecondStep} className={TEXT_LINK}>
               {SECOND_STEP_COPY[locale].settings[secondStep.isOn ? "manage" : "setUp"]}
             </Link>
           </p>
