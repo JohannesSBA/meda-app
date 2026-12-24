@@ -49,9 +49,9 @@ function ClosureList({ spaceId, closures, locale }: { spaceId: string; closures:
 
 /** Only the owner sets a pitch up; staff get a 404, like someone from another partner. */
 async function PitchSetup({ params }: Pick<Props, "params">) {
-  const [{ spaceId }, workspace, locale] = await Promise.all([params, requireWorkspace(), getLocale()]);
+  const [{ spaceId }, workspace, locale] = await Promise.all([params, requireWorkspace("manageVenue"), getLocale()]);
   const now = new Date();
-  const details = workspace.role === "owner" ? await loadSpaceDetails({ organizationId: workspace.organizationId, spaceId, now }) : null;
+  const details = await loadSpaceDetails({ organizationId: workspace.organizationId, spaceId, now });
   if (!details) notFound();
   const { space, hours, closures } = details;
   const copy = SPACE_SETUP_COPY[locale];

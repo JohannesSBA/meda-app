@@ -197,7 +197,7 @@ describe("addPayoutAccountAction", () => {
   });
 
   it("refuses a partner's staff, because only its owner is paid", async () => {
-    loadMembership.mockResolvedValue({ role: "staff" });
+    loadMembership.mockResolvedValue({ role: "manager" });
     expect(await addPayoutAccountAction(null, form(typed))).toEqual({ error: expect.stringContaining("owner") });
     expect(addPayoutAccount).not.toHaveBeenCalled();
     loadMembership.mockResolvedValue({ role: "owner" });

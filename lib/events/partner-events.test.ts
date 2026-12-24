@@ -71,14 +71,33 @@ beforeEach(async () => {
   organizationId = bole.id;
   await db.insert(organizationMembers).values([
     { userId: "owner", organizationId, role: "owner" },
-    { userId: "staff", organizationId, role: "staff" },
-    { userId: "colleague", organizationId, role: "staff" },
+    { userId: "staff", organizationId, role: "manager" },
+    { userId: "colleague", organizationId, role: "manager" },
     { userId: "other-owner", organizationId: other.id, role: "owner" },
   ]);
 });
 afterAll(async () => {
   vi.useRealTimers();
   await close();
+});
+
+it("goes by the role: a receptionist sees and checks in the guests of an event, an accountant nothing (MED-64)", async () => {
+  const eventId = await staffEvent();
+  const setRole = (role: "receptionist" | "accountant") => db.update(organizationMembers).set({ role }).where(eq(organizationMembers.userId, "colleague"));
+  const asColleague = { eventId, hostId: "colleague", now: NOW };
+  expect(await loadManageView(asColleague)).toMatchObject({ canChangeEvent: true });
+  for (const role of ["receptionist", "accountant"] as const) {
+    await setRole(role);
+    expect(await host("colleague")).toEqual({ ok: false, reason: "not-allowed" });
+    expect(await saveEventEdit({ ...asColleague, input })).toEqual({ ok: false, reason: "not-host" });
+    expect(await messageGuests({ ...asColleague, note: "Hi" })).toEqual({ ok: false, reason: "not-host" });
+    expect(await cancelEvent(asColleague)).toEqual({ ok: false, reason: "not-host" });
+    expect(await loadCheckInList(asColleague)).toEqual(role === "receptionist" ? expect.objectContaining({ guests: [] }) : null);
+    expect(await checkInGuest({ ...asColleague, ticket: { code: "nope" } })).toMatchObject({ reason: role === "receptionist" ? "bad-code" : "not-host" });
+  }
+  expect(await loadManageView(asColleague)).toBeNull();
+  await setRole("receptionist");
+  expect(await loadManageView(asColleague)).toMatchObject({ canChangeEvent: false });
 });
 
 describe("adding a partner's event", () => {

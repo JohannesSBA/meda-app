@@ -138,7 +138,7 @@ type GuestScreenProps = Pick<PageProps<"/partner/guests/[guestId]">, "params" | 
 
 /** Who a guest is to the partner: how often they came, what they paid and every event they booked. */
 export async function GuestScreen({ params, searchParams }: GuestScreenProps) {
-  const [{ guestId }, query, workspace, locale] = await Promise.all([params, searchParams, requireWorkspace(), getLocale()]);
+  const [{ guestId }, query, workspace, locale] = await Promise.all([params, searchParams, requireWorkspace("takeBookings"), getLocale()]);
   const now = new Date();
   const found = await loadWorkspaceGuest({ organizationId: workspace.organizationId, guestId, page: parsePage(query.page), now });
   if (!found) notFound();

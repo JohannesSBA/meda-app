@@ -86,7 +86,7 @@ test.describe("partners", () => {
     await addPeople(db, person(people.owner, "Sara Owner"), person(people.staff, "Dawit Staff"), person(people.guest, "Derartu Tulu"));
     await db.insert(schema.organizationMembers).values([
       { userId: people.owner, organizationId, role: "owner" },
-      { userId: people.staff, organizationId, role: "staff" },
+      { userId: people.staff, organizationId, role: "manager" },
     ]);
     const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const title = `League ${tag}`;
@@ -212,7 +212,7 @@ test.describe("partners", () => {
       .values({ name: `Pitch ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" })
       .returning({ id: schema.organizations.id });
     await addPeople(db, staffId);
-    await db.insert(schema.organizationMembers).values({ userId: staffId, organizationId, role: "staff" });
+    await db.insert(schema.organizationMembers).values({ userId: staffId, organizationId, role: "manager" });
     // Already under way: guests can still walk in.
     const startsAt = new Date(Date.now() - 10 * 60 * 1000);
     const [{ id: eventId }] = await db
@@ -718,7 +718,7 @@ test.describe("partners", () => {
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
 
-  test("the owner writes down an expense and other income, and staff can't see them (MED-62)", async ({ browser }) => {
+  test("the owner writes down an expense and other income, and a receptionist can't see them (MED-62)", async ({ browser }) => {
     const { db, schema } = database;
     const tag = randomUUID().slice(0, 8);
     const [ownerId, staffId] = [`owner-${tag}`, `staff-${tag}`];
@@ -726,7 +726,7 @@ test.describe("partners", () => {
     await addPeople(db, person(ownerId, "Sara Owner"), person(staffId, "Dawit Staff"));
     await db.insert(schema.organizationMembers).values([
       { userId: ownerId, organizationId, role: "owner" },
-      { userId: staffId, organizationId, role: "staff" },
+      { userId: staffId, organizationId, role: "receptionist" },
     ]);
     await db.insert(schema.organizationSpaces).values({ organizationId, name: "Near pitch" });
     const context = await browser.newContext();
@@ -824,7 +824,87 @@ test.describe("partners", () => {
     await context.close();
   });
 
-  test("staff book a free hour for a caller, take a deposit, move it and cancel it (MED-61)", async ({ browser }) => {
+  test("the owner gives each person a role, and it decides what they see and change (MED-64)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const [ownerId, staffId] = [`owner-${tag}`, `staff-${tag}`];
+    const [{ id: organizationId }] = await db.insert(schema.organizations).values({ name: `Roles ${tag}`, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
+    await addPeople(db, person(ownerId, "Sara Owner"), person(staffId, "Dawit Staff"));
+    await db.insert(schema.organizationMembers).values([
+      { userId: ownerId, organizationId, role: "owner" },
+      { userId: staffId, organizationId, role: "manager" },
+    ]);
+    const game = { title: `Futsal ${tag}`, kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.99, longitude: 38.78, startsAt: new Date(Date.now() + 86_400_000), durationMinutes: 60, priceSantim: 0, capacity: 10, visibility: "private" as const, organizerId: ownerId, organizationId };
+    const [{ id: eventId }] = await db.insert(schema.events).values(game).returning({ id: schema.events.id });
+    await db.insert(schema.moneyEntries).values({ organizationId, kind: "expense", category: "water", amountSantim: 80_000, method: "cash", day: new Date().toISOString().slice(0, 10), recordedBy: ownerId });
+    const as = async (id: string, name: string) => {
+      const context = await browser.newContext();
+      await signInAs(context, { id, name });
+      return { context, page: await context.newPage() };
+    };
+    const owner = await as(ownerId, "Sara Owner");
+    const { context, page: staff } = await as(staffId, "Dawit Staff");
+    const menu = staff.getByRole("navigation", { name: "Workspace" }).getByRole("link");
+    const missing = async (path: string) => {
+      await staff.goto(path);
+      await expect(staff.getByText("This page could not be found."), path).toBeVisible();
+    };
+
+    await staff.goto("/partner/money");
+    await expect(menu).toHaveText(["Calendar", "Events", "Bookings", "Guests", "Money", "Settings"]);
+    await expect(staff.getByRole("listitem").filter({ hasText: "Water" })).toBeVisible();
+    await expect(staff.getByText("Left over")).toHaveCount(0);
+    await missing("/partner/reports");
+
+    await owner.page.goto("/partner/settings");
+    const row = owner.page.getByRole("region", { name: "Staff" }).getByRole("listitem").filter({ hasText: "Dawit Staff" });
+    const seesReports = row.getByLabel("Can see the reports and totals");
+    const change = async (role: string, pick?: () => Promise<void>) => {
+      if (!(await row.getByRole("button", { name: "Save role" }).isVisible())) await row.getByText("Change role").click();
+      await row.getByRole("radio", { name: role }).check();
+      await pick?.();
+      await row.getByRole("button", { name: "Save role" }).click();
+    };
+    await change("Manager", () => seesReports.check());
+    await expect(row.getByText(/^Manager, sees the reports · /)).toBeVisible();
+    await staff.goto("/partner/money");
+    await expect(menu).toHaveText(["Calendar", "Events", "Bookings", "Guests", "Reports", "Settings"]);
+    await expect(staff.getByText("Left over").filter({ visible: true })).toBeVisible();
+
+    // The event's screen was open while the role changed: saving there is refused.
+    await staff.goto(`/partner/events/${eventId}`);
+    await expect(staff.getByRole("heading", { name: "Pictures" })).toBeVisible();
+    await change("Receptionist");
+    await expect(seesReports).toBeHidden();
+    await expect(row.getByText(/^Receptionist · /)).toBeVisible();
+    await staff.getByLabel("Name", { exact: true }).fill("Changed");
+    await staff.getByRole("button", { name: "Save changes" }).click();
+    await expect(latestToast(staff)).toHaveAttribute("data-kind", "error");
+    await staff.reload();
+    await expect(menu).toHaveText(["Calendar", "Events", "Bookings", "Guests", "Settings"]);
+    await expect(staff.getByRole("link", { name: "Check people in" })).toBeVisible();
+    await expect(staff.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+    await expect(staff.getByRole("heading", { name: "Pictures" })).toHaveCount(0);
+    for (const path of ["/partner/events/new", "/partner/money", "/partner/reports"]) await missing(path);
+
+    await change("Accountant");
+    await expect(row.getByText(/^Accountant · /)).toBeVisible();
+    await staff.goto("/partner");
+    await expect(staff).toHaveURL(/\/partner\/reports$/);
+    await expect(menu).toHaveText(["Reports", "Settings"]);
+    for (const path of ["/partner/events", "/partner/bookings", "/partner/guests"]) await missing(path);
+    await staff.goto(`/partner/events/${eventId}`);
+    await expect(staff.getByRole("heading", { name: "This event isn't yours" })).toBeVisible();
+    expect((await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].title).toBe(game.title);
+
+    for (const opened of [owner.context, context]) await opened.close();
+    await db.delete(schema.events).where(eq(schema.events.organizationId, organizationId));
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    await db.delete(schema.users).where(inArray(schema.users.id, [ownerId, staffId]));
+  });
+
+  test("a receptionist books a free hour for a caller, takes a deposit, moves it and cancels it (MED-61)", async ({ browser }) => {
     const { db, schema } = database;
     const tag = randomUUID().slice(0, 8);
     const [ownerId, staffId] = [`owner-${tag}`, `staff-${tag}`];
@@ -835,7 +915,7 @@ test.describe("partners", () => {
     await addPeople(db, person(ownerId, "Sara Owner"), person(staffId, "Dawit Staff"));
     await db.insert(schema.organizationMembers).values([
       { userId: ownerId, organizationId, role: "owner" },
-      { userId: staffId, organizationId, role: "staff" },
+      { userId: staffId, organizationId, role: "receptionist" },
     ]);
     const spaces = await db
       .insert(schema.organizationSpaces)

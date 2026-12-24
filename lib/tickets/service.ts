@@ -29,7 +29,7 @@ export const loadCheckInList = withErrorReporting(
   async ({ hostId, eventId, now }: { hostId: string; eventId: string; now: Date }): Promise<CheckInList | null> => {
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
-    if (!details || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
+    if (!details || !runsEvent(details.event, await loadEventActor(db, hostId), "takeBookings")) return null;
     const guests = await listGuests(db, eventId);
     return { eventTitle: details.event.title, startsAt: details.event.startsAt, guests, ...checkInCounts(guests) };
   },
@@ -41,7 +41,7 @@ export type CheckInResult =
 
 /**
  * Checks a guest in, from a scanned (or typed) ticket code or from the list. Only people who
- * run the event can (its host, or anyone in its partner); the booking must be confirmed and for this event.
+ * run the event can (its host, or whoever takes bookings in its partner); the booking must be confirmed and for this event.
  */
 export const checkInGuest = withErrorReporting(
   ({ hostId, eventId }: { hostId: string; eventId: string; ticket: { code: string } | { bookingId: string }; now: Date }) => ({
@@ -64,7 +64,7 @@ export const checkInGuest = withErrorReporting(
       // Held until the arrival is saved, so staff can't be removed halfway through a check-in.
       const actor = await lockEventActor(tx, hostId);
       const details = await getEventDetails(tx, eventId, now);
-      if (!details || !runsEvent(details.event, actor)) return { ok: false, reason: "not-host" };
+      if (!details || !runsEvent(details.event, actor, "takeBookings")) return { ok: false, reason: "not-host" };
       const bookingId = "code" in ticket ? readTicketCode(ticket.code) : ticket.bookingId;
       if (!bookingId) return { ok: false, reason: "bad-code" };
 

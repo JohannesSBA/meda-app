@@ -2,14 +2,14 @@ import type { HostEventResult } from "@/lib/events/service";
 import type { EventRow } from "@/lib/db/schema";
 import { defineCopies } from "@/lib/i18n/copy";
 import type { Locale } from "@/lib/i18n/locales";
-import type { DealPeriod, OrganizationRole } from "@/lib/organizations/rules";
+import type { DealPeriod, OrganizationRole, StaffRole } from "@/lib/organizations/rules";
 
 type EventRefusal = Exclude<Extract<HostEventResult, { ok: false }>["reason"], "not-organizer" | "cannot-sell" | "space-taken">;
 
 /** Words in the partner workspace (MED-18). */
 const en = {
   metaTitle: (screen: string) => `${screen} · Meda`,
-  nav: { label: "Workspace", calendar: "Calendar", events: "Events", bookings: "Bookings", guests: "Guests", reports: "Reports", settings: "Settings" },
+  nav: { label: "Workspace", calendar: "Calendar", events: "Events", bookings: "Bookings", guests: "Guests", reports: "Reports", money: "Money", settings: "Settings" },
   loading: "Loading",
   paused: "Meda has paused this account, so you can't add events and guests can't book. You can still see everything and check in guests who already booked.",
   views: { label: "Which events", upcoming: "Upcoming", past: "Past" },
@@ -48,6 +48,7 @@ const en = {
       "not-open": "Adding events isn't open to everyone yet. Try again later.",
       "no-owner": "This account has no owner right now. Ask Meda to invite one, then add events.",
       "not-partner": "You're no longer part of this account, so the event wasn't added.",
+      "not-allowed": "Your role doesn't include adding events. Ask the owner.",
       "feature-disabled": "Recurring events are turned off right now. Add this one without repeating it, or try again later.",
     } satisfies Record<EventRefusal, string>,
   },
@@ -69,8 +70,21 @@ const en = {
   },
   team: {
     title: "Staff",
-    intro: "Staff can add and change events, see bookings and guests, and check people in. They don't see your deal or how you're paid.",
-    roles: { owner: "Owner", staff: "Staff" } satisfies Record<OrganizationRole, string>,
+    intro: "Give each person a role. Only you see your deal and how you're paid, and only you set up pitches and staff.",
+    roles: { owner: "Owner", manager: "Manager", receptionist: "Receptionist", accountant: "Accountant" } satisfies Record<OrganizationRole, string>,
+    withReports: "sees the reports",
+    role: "Role",
+    roleHints: {
+      manager: "Events, bookings, guests, and writing down expenses and income.",
+      receptionist: "Bookings, guests, their payments and check-in.",
+      accountant: "Reports and money only. No calendar or guest list.",
+    } satisfies Record<StaffRole, string>,
+    seesReports: "Can see the reports and totals",
+    changeRole: "Change role",
+    changeRoleOf: (name: string) => `Change the role of ${name}`,
+    saveRole: "Save role",
+    savingRole: "Saving…",
+    roleSaved: "Role saved.",
     invited: (day: string) => `Invited, link works until ${day}`,
     expired: "Invite expired",
     email: "Staff member's email",
@@ -89,6 +103,8 @@ const en = {
     errors: {
       required: "Enter their email address.",
       email: "Enter an email address like name@example.com.",
+      role: "Choose a role.",
+      gone: "They're no longer on your staff.",
       "email-used": "That address can't be invited because it already has a Meda account. Use another one.",
       "email-invited": "That address already has an invite.",
       "team-full": "You've reached the most people an account can have. Remove someone first.",
@@ -103,7 +119,7 @@ const en = {
 /** The Amharic is a draft for a native speaker to check. */
 export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   metaTitle: (screen) => `${screen} · Meda`,
-  nav: { label: "የሥራ ቦታ", calendar: "ቀን መቁጠሪያ", events: "ዝግጅቶች", bookings: "የተያዙ", guests: "እንግዶች", reports: "ሪፖርቶች", settings: "ቅንብሮች" },
+  nav: { label: "የሥራ ቦታ", calendar: "ቀን መቁጠሪያ", events: "ዝግጅቶች", bookings: "የተያዙ", guests: "እንግዶች", reports: "ሪፖርቶች", money: "ገንዘብ", settings: "ቅንብሮች" },
   loading: "በመጫን ላይ",
   paused: "Meda ይህን መለያ ለጊዜው አቁሞታል፤ ስለዚህ ዝግጅቶችን መጨመር አይችሉም፣ እንግዶችም ቦታ መያዝ አይችሉም። ሁሉንም ነገር ማየትና አስቀድመው ቦታ የያዙ እንግዶችን መቀበል አሁንም ይችላሉ።",
   views: { label: "የትኞቹ ዝግጅቶች", upcoming: "የሚመጡ", past: "ያለፉ" },
@@ -142,6 +158,7 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
       "not-open": "ዝግጅት መጨመር ገና ለሁሉም አልተከፈተም። በኋላ እንደገና ይሞክሩ።",
       "no-owner": "ይህ መለያ አሁን ባለቤት የለውም። Meda አንድ እንዲጋብዝ ይጠይቁ፣ ከዚያ ዝግጅቶችን ይጨምሩ።",
       "not-partner": "ከእንግዲህ የዚህ መለያ አባል ስላልሆኑ ዝግጅቱ አልተጨመረም።",
+      "not-allowed": "ዝግጅቶችን መጨመር በእርስዎ የሥራ ድርሻ ውስጥ አይካተትም። ባለቤቱን ይጠይቁ።",
       "feature-disabled": "ተደጋጋሚ ዝግጅቶች አሁን ጠፍተዋል። ሳይደጋገም ይጨምሩት፣ ወይም በኋላ እንደገና ይሞክሩ።",
     },
   },
@@ -163,8 +180,21 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   },
   team: {
     title: "ሠራተኞች",
-    intro: "ሠራተኞች ዝግጅቶችን መጨመርና መቀየር፣ የተያዙ ቦታዎችንና እንግዶችን ማየት እንዲሁም ሰዎችን መቀበል ይችላሉ። ስምምነትዎን ወይም እንዴት እንደሚከፈልዎ አያዩም።",
-    roles: { owner: "ባለቤት", staff: "ሠራተኛ" },
+    intro: "ለእያንዳንዱ ሰው የሥራ ድርሻ ይስጡ። ስምምነትዎንና እንዴት እንደሚከፈልዎ የሚያዩት፣ ሜዳዎችንና ሠራተኞችንም የሚያስተካክሉት እርስዎ ብቻ ነዎት።",
+    roles: { owner: "ባለቤት", manager: "ሥራ አስኪያጅ", receptionist: "እንግዳ ተቀባይ", accountant: "ሒሳብ ሠራተኛ" },
+    withReports: "ሪፖርቶችን ያያል",
+    role: "የሥራ ድርሻ",
+    roleHints: {
+      manager: "ዝግጅቶች፣ የተያዙ ቦታዎች፣ እንግዶች፣ እንዲሁም ወጪና ገቢ መመዝገብ።",
+      receptionist: "የተያዙ ቦታዎች፣ እንግዶች፣ ክፍያዎቻቸውና መግቢያ ላይ መቀበል።",
+      accountant: "ሪፖርቶችና ገንዘብ ብቻ። ቀን መቁጠሪያና የእንግዶች ዝርዝር የለም።",
+    },
+    seesReports: "ሪፖርቶችንና ድምሮችን ማየት ይችላል",
+    changeRole: "የሥራ ድርሻ ቀይር",
+    changeRoleOf: (name) => `የ${name}ን የሥራ ድርሻ ቀይር`,
+    saveRole: "የሥራ ድርሻውን አስቀምጥ",
+    savingRole: "በማስቀመጥ ላይ…",
+    roleSaved: "የሥራ ድርሻው ተቀምጧል።",
     invited: (day) => `ተጋብዟል፣ ሊንኩ እስከ ${day} ይሠራል`,
     expired: "የግብዣው ጊዜ አልፏል",
     email: "የሠራተኛው ኢሜይል",
@@ -183,6 +213,8 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
     errors: {
       required: "የኢሜይል አድራሻቸውን ያስገቡ።",
       email: "እንደ name@example.com ያለ የኢሜይል አድራሻ ያስገቡ።",
+      role: "የሥራ ድርሻ ይምረጡ።",
+      gone: "ከእንግዲህ ከሠራተኞችዎ መካከል አይደሉም።",
       "email-used": "ያ አድራሻ አስቀድሞ የMeda መለያ ስላለው ሊጋበዝ አይችልም። ሌላ ይጠቀሙ።",
       "email-invited": "ያ አድራሻ አስቀድሞ ግብዣ አለው።",
       "team-full": "አንድ መለያ ሊኖረው የሚችለው የሰው ብዛት ሞልቷል። መጀመሪያ አንድ ሰው ያስወግዱ።",

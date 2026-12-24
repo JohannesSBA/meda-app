@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ChevronDownIcon } from "@/app/(app)/_components/icons";
 import { MonthGrid } from "@/app/(partner)/partner/_components/month-grid";
 import { DayBoard } from "@/app/(partner)/partner/_components/day-board";
@@ -11,6 +12,7 @@ import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { addDays, addMonths, mondayOf, monthOfWeek, parseSpan, weekOfMonth, type CalendarSpan } from "@/lib/organizations/calendar";
 import { parsePitch } from "@/lib/organizations/event-filter";
+import { may } from "@/lib/organizations/rules";
 import { loadCalendar, loadDayBoard, loadSpaces, requireWorkspace } from "@/lib/organizations/workspace";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -95,6 +97,8 @@ function SpanGrid({ span, weeks, days, today, spaceId, locale }: SpanGridProps) 
 /** A month or a week of what the partner has on, or one day of every pitch. */
 export async function Calendar({ searchParams }: { searchParams: PageProps<"/partner">["searchParams"] }) {
   const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace(), getLocale()]);
+  // The accountant works from the reports (MED-64), and this is the page every link to the workspace opens.
+  if (!may(workspace, "takeBookings")) redirect(PARTNER_ROUTES.reports);
   const copy = PARTNER_WORKSPACE_COPY[locale];
   const now = new Date();
   const today = addisAbabaDate(now);
@@ -146,7 +150,7 @@ export async function Calendar({ searchParams }: { searchParams: PageProps<"/par
               {PITCH_BOOKING_COPY[locale].book}
             </Link>
           ) : null}
-          {workspace.pausedAt ? null : (
+          {workspace.pausedAt || !may(workspace, "runEvents") ? null : (
             <Link href={PARTNER_ROUTES.newEvent} className={actionClassName(canBook ? "quiet" : "primary")}>
               {copy.events.add}
             </Link>
@@ -156,7 +160,7 @@ export async function Calendar({ searchParams }: { searchParams: PageProps<"/par
       {offered.length > 0 ? (
         <ViewLinks label={pitch.label} links={[{ id: null, name: pitch.all }, ...offered].map(({ id, name }) => ({ href: calendarHref(shownSpan, id), text: name, isCurrent: id === spaceId }))} />
       ) : null}
-      {"day" in span && day ? <DayBoard board={day} day={span.day} role={workspace.role} canBook={canBook} locale={locale} /> : null}
+      {"day" in span && day ? <DayBoard board={day} day={span.day} canAddPitches={may(workspace, "manageVenue")} canBook={canBook} locale={locale} /> : null}
       {!("day" in span) && grid ? <SpanGrid span={span} {...grid} today={today} spaceId={spaceId} locale={locale} /> : null}
     </section>
   );

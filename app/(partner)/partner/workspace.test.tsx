@@ -9,8 +9,13 @@ vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, ...load }));
 const isPublicSideOpen = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("@/lib/public-side", () => ({ isPublicSideOpen }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
-vi.mock("next/navigation", () => ({ usePathname: pathname }));
-vi.mock("@/app/(partner)/partner/settings/actions", () => ({ inviteStaffAction: vi.fn(), removeStaffAction: vi.fn(), signOutStaffAction: vi.fn(), withdrawInviteAction: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  usePathname: pathname,
+  redirect: (to: string) => {
+    throw new Error(`redirected to ${to}`);
+  },
+}));
+vi.mock("@/app/(partner)/partner/settings/actions", () => ({ changeRoleAction: vi.fn(), inviteStaffAction: vi.fn(), removeStaffAction: vi.fn(), signOutStaffAction: vi.fn(), withdrawInviteAction: vi.fn() }));
 vi.mock("@/app/(partner)/partner/settings/space-actions", () => ({ addSpaceAction: vi.fn(), renameSpaceAction: vi.fn(), retireSpaceAction: vi.fn(), restoreSpaceAction: vi.fn() }));
 vi.mock("@/app/(partner)/partner/settings/setup-actions", () => ({ savePlaceAction: vi.fn() }));
 vi.mock("@/app/(app)/settings/_components/settings-sections", () => ({
@@ -26,7 +31,7 @@ const { parseEventsFilter } = await import("@/lib/organizations/event-filter");
 const { monthWeeks, weekDays } = await import("@/lib/organizations/calendar");
 
 const NOW = new Date("2026-12-22T12:00:00Z");
-const PARTNER = { organizationId: "o1", organizationName: "Bole pitch", role: "owner", pausedAt: null };
+const PARTNER = { organizationId: "o1", organizationName: "Bole pitch", role: "owner", seesReports: false, pausedAt: null };
 const PITCH = { id: "00000000-0000-4000-8000-000000000005", organizationId: "o1", name: "Far pitch", hourlyRateSantim: null, retiredAt: null, createdAt: NOW };
 const EVENT: ListedEvent = {
   id: "e1",
@@ -192,7 +197,7 @@ describe("a day of every pitch (MED-61)", () => {
     const { unmount } = render(await Calendar(params({ day: "2026-12-25" })));
     expect(screen.getByText("Add your pitches in Settings to see their free hours here.")).toBeInTheDocument();
     unmount();
-    requireWorkspace.mockResolvedValue({ ...PARTNER, role: "staff" });
+    requireWorkspace.mockResolvedValue({ ...PARTNER, role: "manager" });
     render(await Calendar(params({ day: "2026-12-25" })));
     expect(screen.getByText(/^Ask the owner to add your pitches/)).toBeInTheDocument();
   });
@@ -290,7 +295,7 @@ describe("the lists", () => {
     expect(screen.getByText("3 arrived")).toBeInTheDocument();
     expect(screen.getByText("450 ETB collected")).toBeInTheDocument();
     unmount();
-    requireWorkspace.mockResolvedValue({ ...PARTNER, role: "staff" });
+    requireWorkspace.mockResolvedValue({ ...PARTNER, role: "manager" });
     render(await EventsList(params()));
     expect(screen.getByText("3 arrived")).toBeInTheDocument();
     expect(screen.getByText("Lights failed")).toBeInTheDocument();
@@ -320,17 +325,42 @@ describe("the lists", () => {
 
 it("marks the open section, including on an event's own page", () => {
   pathname.mockReturnValue("/partner/events/e1");
-  render(<WorkspaceNav showsReports={false} />);
+  render(<WorkspaceNav access={{ role: "receptionist", seesReports: false }} />);
   expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/partner", "/partner/events", "/partner/bookings", "/partner/guests", "/partner/settings"]);
   expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Events");
 });
 
+it("gives each role its own menu (MED-64)", () => {
+  pathname.mockReturnValue("/partner/reports");
+  const { rerender } = render(<WorkspaceNav access={{ role: "accountant", seesReports: false }} />);
+  const menu = () => screen.getAllByRole("link").map((link) => link.textContent);
+  expect(menu()).toEqual(["Reports", "Settings"]);
+  rerender(<WorkspaceNav access={{ role: "manager", seesReports: false }} />);
+  expect(menu()).toEqual(["Calendar", "Events", "Bookings", "Guests", "Money", "Settings"]);
+  rerender(<WorkspaceNav access={{ role: "owner", seesReports: false }} />);
+  expect(menu()).toEqual(["Calendar", "Events", "Bookings", "Guests", "Reports", "Settings"]);
+});
+
+it("lets a receptionist book a pitch but not add an event, and takes the accountant to the reports (MED-64)", async () => {
+  load.loadSpaces.mockResolvedValue([PITCH]);
+  load.loadCalendar.mockResolvedValue({ weeks: monthWeeks("2026-12"), days: new Map() });
+  load.loadWorkspaceEvents.mockResolvedValue(page([{ ...EVENT, collectedSantim: 50_000 }]));
+  requireWorkspace.mockResolvedValue({ ...PARTNER, role: "receptionist" });
+  render(await Calendar(params()));
+  expect(screen.getByRole("link", { name: "Book a pitch" })).toBeInTheDocument();
+  render(await EventsList(params({ view: "past" })));
+  expect(screen.queryByRole("link", { name: "Add event" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/500 ETB/)).not.toBeInTheDocument();
+  requireWorkspace.mockResolvedValue({ ...PARTNER, role: "accountant" });
+  await expect(Calendar(params())).rejects.toThrow("redirected to /partner/reports");
+});
+
 it("shows the owner the deal and a way to remove staff, but not themselves", () => {
-  const member = { role: "staff" as const, name: "Sara", email: "sara@pitch.et", joinedAt: NOW };
+  const member = { role: "manager" as const, seesReports: false, name: "Sara", email: "sara@pitch.et", joinedAt: NOW };
   render(
     <OwnerSections
       deal={{ dealAmountSantim: 500_000, dealPeriod: "month", paidUntil: "2026-12-01" }}
-      team={{ members: [{ ...member, userId: "owner", role: "owner", name: "Owner" }, { ...member, userId: "staff" }], invites: [{ id: "i1", email: "new@pitch.et", expiresAt: NOW }] }}
+      team={{ members: [{ ...member, userId: "owner", role: "owner", name: "Owner" }, { ...member, userId: "staff", seesReports: true }], invites: [{ id: "i1", role: "receptionist", seesReports: false, email: "new@pitch.et", expiresAt: NOW }] }}
       place={null}
       tiles={{ url: "/tiles/{z}/{x}/{y}", attribution: "", maxZoom: 19, referrerPolicy: "strict-origin" }}
       spaces={[{ ...PITCH, name: "Near pitch", hourlyRateSantim: 150_000 }, { ...PITCH, id: "p2", name: "Old pitch", retiredAt: NOW }]}
@@ -350,5 +380,8 @@ it("shows the owner the deal and a way to remove staff, but not themselves", () 
   expect(within(staff).getByText("Remove Sara")).toBeInTheDocument();
   expect(within(staff).getAllByRole("button", { name: /everywhere$/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Sign Sara out everywhere"]);
   expect(within(staff).queryByText("Remove Owner")).not.toBeInTheDocument();
+  expect(within(staff).getByText("Manager, sees the reports · sara@pitch.et")).toBeInTheDocument();
+  expect(within(staff).getByText(/^Receptionist · /)).toBeInTheDocument();
+  expect(within(staff).getAllByText("Change role")).toHaveLength(1);
   expect(within(staff).getByRole("button", { name: /new@pitch\.et/ })).toBeInTheDocument();
 });

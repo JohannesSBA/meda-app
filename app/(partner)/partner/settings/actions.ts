@@ -9,13 +9,12 @@ import { endStaffDevices } from "@/lib/devices/service";
 import { withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
 import { refusedByLimit } from "@/lib/limits/service";
-import { parseEmailField } from "@/lib/organizations/partner-form";
-import { inviteToTeam, loadMembership, removeFromTeam, withdrawInvite } from "@/lib/organizations/workspace";
+import { parseEmailField, parseStaffAccess } from "@/lib/organizations/partner-form";
+import { changeTeamAccess, inviteToTeam, loadMembership, removeFromTeam, withdrawInvite } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 
-/** What a staff form shows after a submit. `email` keeps what was typed. */
-/** `field` marks an error about the typed address itself: it stays beside the field, everything else is a toast. */
-export type TeamFormState = { notice: string } | { error: string; email?: string; field?: string } | null;
+/** What a staff form shows after a submit. `field` marks an error about one field: it stays beside it, everything else is a toast. */
+export type TeamFormState = { notice: string } | { error: string; field?: "email" | "role" } | null;
 
 /** The signed-in person's id. Whether they own a partner is checked where the change is made. */
 async function requireUserId(): Promise<string> {
@@ -28,21 +27,22 @@ export const inviteStaffAction = withErrorReporting(
   { operation: "organizations.invite_staff_action" },
   async (_previous: TeamFormState, formData: FormData): Promise<TeamFormState> => {
     const ownerId = await requireUserId();
-    const typed = String(formData.get("email") ?? "");
     const blocked = await blockedWhileViewingAs();
-    if (blocked) return { error: blocked, email: typed };
+    if (blocked) return { error: blocked };
     const copy = PARTNER_WORKSPACE_COPY[await getLocale()].team;
     const parsed = parseEmailField(formData);
-    if (!parsed.ok) return { error: parsed.errors.email === "required" ? copy.errors.required : copy.errors.email, email: typed, field: "email" };
+    if (!parsed.ok) return { error: parsed.errors.email === "required" ? copy.errors.required : copy.errors.email, field: "email" };
+    const access = parseStaffAccess(formData);
+    if (!access) return { error: copy.errors.role, field: "role" };
     // Asked first, so only an owner can use up the tries for that address.
-    if ((await loadMembership(ownerId))?.role !== "owner") return { error: copy.errors["not-owner"], email: typed };
+    if ((await loadMembership(ownerId))?.role !== "owner") return { error: copy.errors["not-owner"] };
     const limited = await refusedByLimit("inviteStaff", { account: ownerId, email: parsed.input });
-    if (limited) return { error: limited, email: typed };
-    const result = await inviteToTeam({ ownerId, email: parsed.input, now: new Date() });
-    if (!result.ok) return { error: copy.errors[result.reason], email: typed };
+    if (limited) return { error: limited };
+    const result = await inviteToTeam({ ownerId, email: parsed.input, access, now: new Date() });
+    if (!result.ok) return { error: copy.errors[result.reason], field: result.reason.startsWith("email") ? "email" : undefined };
     refresh();
-    // Saved but not emailed is still a failure the owner must act on: an error, with the address kept to send again.
-    if (!result.emailed) return { error: copy.notSent(parsed.input), email: typed };
+    // Saved but not emailed is still a failure the owner must act on: an error, and the form keeps the address to send again.
+    if (!result.emailed) return { error: copy.notSent(parsed.input) };
     return { notice: copy.sent(parsed.input) };
   },
 );
@@ -58,6 +58,23 @@ export const withdrawInviteAction = withErrorReporting(
     if (!result.ok) return { error: copy.errors[result.reason] };
     refresh();
     return { notice: copy.withdrawn };
+  },
+);
+
+/** Gives a staff member another role (MED-64). */
+export const changeRoleAction = withErrorReporting(
+  { operation: "organizations.change_staff_role_action" },
+  async (userId: string, _previous: TeamFormState, formData: FormData): Promise<TeamFormState> => {
+    const ownerId = await requireUserId();
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { error: blocked };
+    const copy = PARTNER_WORKSPACE_COPY[await getLocale()].team;
+    const access = parseStaffAccess(formData);
+    if (!access) return { error: copy.errors.role, field: "role" };
+    const result = await changeTeamAccess({ ownerId, userId, access });
+    if (!result.ok) return { error: copy.errors[result.reason] };
+    refresh();
+    return { notice: copy.roleSaved };
   },
 );
 

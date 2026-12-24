@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { BusyTable } from "@/app/(partner)/partner/reports/_components/busy-table";
 import { Bar, Figures, ReportSection } from "@/app/(partner)/partner/reports/_components/figures";
 import { ReportFilters } from "@/app/(partner)/partner/reports/_components/report-filters";
@@ -8,6 +7,7 @@ import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { formatCount, formatDay, formatDayRange, formatEtb, formatHour, formatHours, formatShare, formatShortDate, formatTotal, weekdayName } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
+import { may } from "@/lib/organizations/rules";
 import { loadSpaces, requireWorkspace } from "@/lib/organizations/workspace";
 import { parseReportFilter, REPORT_TABLES, reportHref, type ReportFilter } from "@/lib/partner-reports/filter";
 import { share, type Use } from "@/lib/partner-reports/rules";
@@ -85,7 +85,7 @@ function PitchesPart({ report: { byPitch }, locale }: PartProps) {
   );
 }
 
-function UsePart({ report: { use }, locale }: PartProps) {
+function UsePart({ report: { use }, setsHours, locale }: PartProps & { setsHours: boolean }) {
   const copy = PARTNER_REPORTS_COPY[locale].use;
   const row = (label: string, { bookedMinutes, openMinutes }: Use) => {
     const part = share(bookedMinutes, openMinutes);
@@ -117,24 +117,28 @@ function UsePart({ report: { use }, locale }: PartProps) {
       ) : (
         <p className="max-w-prose text-base text-muted">
           {copy.noHours}{" "}
-          <Link href={PARTNER_ROUTES.settings} className={TEXT_LINK}>
-            {copy.setHours}
-          </Link>
+          {setsHours ? (
+            <Link href={PARTNER_ROUTES.settings} className={TEXT_LINK}>
+              {copy.setHours}
+            </Link>
+          ) : null}
         </p>
       )}
     </ReportSection>
   );
 }
 
-function UnpaidPart({ report: { unpaid }, locale }: PartProps) {
+/** The accountant sees who owes, but has no bookings to open (MED-64). */
+function UnpaidPart({ report: { unpaid }, opensBookings, locale }: PartProps & { opensBookings: boolean }) {
   const copy = PARTNER_REPORTS_COPY[locale].unpaid;
   return (
     <ReportSection id="report-unpaid" title={copy.title}>
       {unpaid.length === 0 ? <p className="text-base text-muted">{copy.empty}</p> : null}
       <ul className="divide-y divide-rule border-rule not-empty:border-y">
-        {unpaid.slice(0, UNPAID_SHOWN).map((booking) => (
-          <li key={booking.id}>
-            <Link href={partnerEventPath(booking.eventId)} className="flex min-h-11 items-start justify-between gap-4 py-2.5 hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-ink">
+        {unpaid.slice(0, UNPAID_SHOWN).map((booking) => {
+          const row = "flex min-h-11 items-start justify-between gap-4 py-2.5";
+          const words = (
+            <>
               <span className="grid min-w-0">
                 <span className="text-base font-semibold break-words">{booking.guestName ?? copy.noName}</span>
                 <span className="text-sm break-words text-muted">
@@ -142,9 +146,20 @@ function UnpaidPart({ report: { unpaid }, locale }: PartProps) {
                 </span>
               </span>
               <span className="text-base font-semibold whitespace-nowrap tabular-nums">{formatEtb(booking.owedSantim, locale)}</span>
-            </Link>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li key={booking.id}>
+              {opensBookings ? (
+                <Link href={partnerEventPath(booking.eventId)} className={`${row} hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-ink`}>
+                  {words}
+                </Link>
+              ) : (
+                <p className={row}>{words}</p>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {unpaid.length > UNPAID_SHOWN ? <p className="text-base text-muted">{copy.more(unpaid.length - UNPAID_SHOWN)}</p> : null}
     </ReportSection>
@@ -170,10 +185,9 @@ function Downloads({ filter, locale }: { filter: ReportFilter; locale: Locale })
   );
 }
 
-/** A partner's bookings, money and hours over some days (MED-63), for its owner: staff get a 404. */
+/** A partner's bookings, money and hours over some days (MED-63), for the owner and those they let see it (MED-64). */
 export async function Report({ searchParams }: { searchParams: PageProps<"/partner/reports">["searchParams"] }) {
-  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace(), getLocale()]);
-  if (workspace.role !== "owner") notFound();
+  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace("seeReports"), getLocale()]);
   const { organizationId } = workspace;
   const now = new Date();
   const filter = parseReportFilter(params, now);
@@ -201,7 +215,7 @@ export async function Report({ searchParams }: { searchParams: PageProps<"/partn
         <BookingsPart report={report} locale={locale} />
         <div className="grid gap-10 lg:grid-cols-2">
           <PitchesPart report={report} locale={locale} />
-          <UsePart report={report} locale={locale} />
+          <UsePart report={report} setsHours={may(workspace, "manageVenue")} locale={locale} />
         </div>
         <ReportSection id="report-busy" title={copy.busy.title}>
           {busy ? (
@@ -213,7 +227,7 @@ export async function Report({ searchParams }: { searchParams: PageProps<"/partn
             <p className="text-base text-muted">{copy.busy.empty}</p>
           )}
         </ReportSection>
-        <UnpaidPart report={report} locale={locale} />
+        <UnpaidPart report={report} opensBookings={may(workspace, "takeBookings")} locale={locale} />
         <Downloads filter={filter} locale={locale} />
       </section>
     </div>

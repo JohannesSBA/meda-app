@@ -1,6 +1,6 @@
 import type { BookingStatus, EventRow } from "@/lib/db/schema";
 import { onlinePriceSantim } from "@/lib/events/payment";
-import { hasStarted, MAX_SPOTS_PER_BOOKING, runsEvent } from "@/lib/events/rules";
+import { hasStarted, isOwnEvent, MAX_SPOTS_PER_BOOKING } from "@/lib/events/rules";
 import { MAX_UNPAID_HOLDS } from "@/lib/limits/rules";
 
 /**
@@ -82,14 +82,14 @@ export function decideBooking({
 }): BookingDecision {
   if (!userId) throw new Error("decideBooking needs the person's id");
   if (!event || event.hostBanned) return { ok: false, reason: "not-found" };
-  const runsIt = runsEvent(event, { userId, organizationId });
+  const isTheirs = isOwnEvent(event, { userId, organizationId });
   const isBooked = existing !== null && isLiveBooking(existing, now);
   // A private event (MED-19) takes no bookings on Meda, and outsiders aren't told it exists.
-  if (event.visibility === "private" && !runsIt && !isBooked) return { ok: false, reason: "not-found" };
+  if (event.visibility === "private" && !isTheirs && !isBooked) return { ok: false, reason: "not-found" };
   if (paymentsOff) return { ok: false, reason: "payments-off" };
   if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (hasStarted(event, now)) return { ok: false, reason: "started" };
-  if (runsIt) return { ok: false, reason: "host" };
+  if (isTheirs) return { ok: false, reason: "host" };
   // Guests reported the event (issue #85): no new spots until an admin looks.
   if (event.salesPausedAt) return { ok: false, reason: "sales-paused" };
   // A red flag sent the event to an admin (issue #86): it isn't on sale until one clears it.

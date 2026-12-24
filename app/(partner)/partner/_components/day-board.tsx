@@ -3,7 +3,6 @@ import type { CSSProperties } from "react";
 import { formatEtb, formatHour, formatTime, formatTimeRange } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import { boardHours, type DayBlock } from "@/lib/organizations/day-board";
-import type { OrganizationRole } from "@/lib/organizations/rules";
 import { minutesToTime } from "@/lib/organizations/space-setup-rules";
 import type { loadDayBoard } from "@/lib/organizations/workspace";
 import type { DayEvent } from "@/lib/organizations/workspace-queries";
@@ -85,10 +84,10 @@ function Block({ block, pitch, day, canBook, hours, locale }: BlockProps) {
   );
 }
 
-type DayBoardProps = { board: Awaited<ReturnType<typeof loadDayBoard>>; day: string; role: OrganizationRole; canBook: boolean; locale: Locale };
+type DayBoardProps = { board: Awaited<ReturnType<typeof loadDayBoard>>; day: string; canAddPitches: boolean; canBook: boolean; locale: Locale };
 
 /** Every pitch on one day, side by side on a computer: who has it when, what is still to pay, and the free hours to book. */
-export function DayBoard({ board: { pitches, elsewhere }, day, role, canBook, locale }: DayBoardProps) {
+export function DayBoard({ board: { pitches, elsewhere }, day, canAddPitches, canBook, locale }: DayBoardProps) {
   const copy = PITCH_BOOKING_COPY[locale].day;
   const hours = boardHours(pitches);
   const rows = Array.from({ length: hours.to - hours.from }, (_, index) => hours.from + index);
@@ -96,7 +95,7 @@ export function DayBoard({ board: { pitches, elsewhere }, day, role, canBook, lo
   return (
     <div className="grid gap-8">
       {pitches.length === 0 ? (
-        <p className="max-w-prose text-lg text-muted">{copy.noPitches[role]}</p>
+        <p className="max-w-prose text-lg text-muted">{copy.noPitches[canAddPitches ? "owner" : "staff"]}</p>
       ) : (
         <div style={size} className="[--hour:3.5rem] [--minute:calc(var(--hour)/60)] lg:grid lg:grid-cols-[3.5rem_minmax(0,1fr)]">
           <div aria-hidden="true" className="hidden pt-16 text-xs text-muted tabular-nums lg:block">

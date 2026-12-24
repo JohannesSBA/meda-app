@@ -7,8 +7,10 @@ import { actionClassName } from "@/components/ui/action-styles";
 import { signInPathFor } from "@/lib/auth/return-path";
 import { getSignedInUser, SIGN_IN_PATH, SIGN_UP_PATH } from "@/lib/auth/server";
 import { getLocale } from "@/lib/i18n/server";
+import type { OrganizationRole } from "@/lib/organizations/rules";
 import { loadPartnerInvite } from "@/lib/organizations/service";
 import { PARTNER_INVITE_COPY } from "@/lib/partner-invite-copy";
+import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PARTNER_ROUTES, partnerInvitePath } from "@/lib/routes";
 
 function Message({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
@@ -23,10 +25,13 @@ function Message({ title, body, children }: { title: string; body: string; child
   );
 }
 
+const invitedAs = (role: OrganizationRole) => (role === "owner" ? "owner" : "staff");
+
 /** What the invite is for and the next step: sign up, accept, or why it can't be used. */
 export async function PartnerInviteView({ params }: { params: PageProps<"/partner-invite/[code]">["params"] }) {
   const [{ code }, user, locale] = await Promise.all([params, getSignedInUser(), getLocale()]);
   const copy = PARTNER_INVITE_COPY[locale];
+  const { roles } = PARTNER_WORKSPACE_COPY[locale].team;
   const view = await loadPartnerInvite({ code, user, now: new Date() });
   // The proxy keeps this page's path while they sign up, so they come back here to accept.
   const returnTo = partnerInvitePath(code);
@@ -47,13 +52,13 @@ export async function PartnerInviteView({ params }: { params: PageProps<"/partne
       );
     case "ready":
       return (
-        <Message title={copy.title[view.role](view.organizationName)} body={copy.readyBody[view.role](view.email)}>
+        <Message title={copy.title[invitedAs(view.role)](view.organizationName)} body={copy.readyBody[invitedAs(view.role)](view.email, roles[view.role])}>
           <AcceptInviteForm action={acceptPartnerInviteAction.bind(null, code)} />
         </Message>
       );
     case "sign-up":
       return (
-        <Message title={copy.title[view.role](view.organizationName)} body={copy.signUpBody[view.role](view.email)}>
+        <Message title={copy.title[invitedAs(view.role)](view.organizationName)} body={copy.signUpBody[invitedAs(view.role)](view.email, roles[view.role])}>
           <Link href={signInPathFor(SIGN_UP_PATH, returnTo)} className={actionClassName("primary", "justify-self-start")}>
             {copy.createAccount}
           </Link>

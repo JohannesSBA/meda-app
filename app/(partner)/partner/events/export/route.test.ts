@@ -30,8 +30,8 @@ it("downloads what the list shows for the same address, for a paused partner too
   expect(await response.text()).toContain("Collected (ETB)");
 });
 
-it("leaves money out for staff, and gives nothing to anyone outside a partner", async () => {
-  requireWorkspace.mockResolvedValueOnce({ organizationId: "o1", user: { id: "staff" }, role: "staff", pausedAt: null });
+it("leaves money out for those who don't see the reports, and gives nothing to anyone outside a partner", async () => {
+  requireWorkspace.mockResolvedValueOnce({ organizationId: "o1", user: { id: "staff" }, role: "manager", pausedAt: null });
   expect(await (await get()).text()).not.toContain("Collected");
   requireWorkspace.mockRejectedValueOnce(new Error("not found"));
   await expect(get()).rejects.toThrow("not found");
@@ -39,7 +39,7 @@ it("leaves money out for staff, and gives nothing to anyone outside a partner", 
 });
 
 it("reads nothing after too many downloads in an hour", async () => {
-  requireWorkspace.mockResolvedValue({ organizationId: "o1", user: { id: "staff" }, role: "staff", pausedAt: null });
+  requireWorkspace.mockResolvedValue({ organizationId: "o1", user: { id: "staff" }, role: "manager", pausedAt: null });
   checkLimit.mockResolvedValue({ ok: false, waitMinutes: 12 });
   const response = await get();
   expect(response.status).toBe(429);

@@ -45,6 +45,7 @@ const en = {
     erasing: "Erasing…",
     refusals: {
       "not-partner": "You're no longer part of this account, so nothing was changed.",
+      "not-allowed": "Your role doesn't include this, so nothing was changed. Ask the owner.",
       gone: "This guest's details were already erased.",
       "phone-taken": "Another of your guests has this phone number.",
     } satisfies Record<Refusal, string>,
@@ -93,6 +94,7 @@ export const PARTNER_GUESTS_COPY = defineCopies(en, {
     erasing: "በመሰረዝ ላይ…",
     refusals: {
       "not-partner": "ከእንግዲህ የዚህ መለያ አባል ስላልሆኑ ምንም አልተቀየረም።",
+      "not-allowed": "ይህ በእርስዎ የሥራ ድርሻ ውስጥ ስለማይካተት ምንም አልተቀየረም። ባለቤቱን ይጠይቁ።",
       gone: "የዚህ እንግዳ ዝርዝር አስቀድሞ ተሰርዟል።",
       "phone-taken": "ይህ ስልክ ቁጥር የሌላ እንግዳዎ ነው።",
     },

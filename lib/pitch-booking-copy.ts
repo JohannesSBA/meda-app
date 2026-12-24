@@ -80,6 +80,7 @@ const en = {
   belowPaid: (amount: string) => `They already paid ${amount}. Undo that payment first, or keep the price at least that high.`,
   refusals: {
     "not-partner": "You're no longer part of this account.",
+    "not-allowed": "Your role doesn't include this. Ask the owner.",
     "not-yours": "This booking isn't yours to change.",
     paused: "Meda has paused this account, so you can't add bookings.",
     "no-owner": "This account has no owner right now. Ask Meda to invite one first.",
@@ -159,6 +160,7 @@ export const PITCH_BOOKING_COPY = defineCopies(en, {
   belowPaid: (amount) => `አስቀድመው ${amount} ከፍለዋል። መጀመሪያ ያንን ክፍያ ይቀልብሱ፣ ወይም ዋጋውን ከዚያ አያሳንሱ።`,
   refusals: {
     "not-partner": "ከእንግዲህ የዚህ መለያ አባል አይደሉም።",
+    "not-allowed": "ይህ በእርስዎ የሥራ ድርሻ ውስጥ አይካተትም። ባለቤቱን ይጠይቁ።",
     "not-yours": "ይህን ኪራይ መቀየር አይችሉም።",
     paused: "Meda ይህን መለያ ለጊዜው ስላቆመው ቦታ ማስያዝ አይችሉም።",
     "no-owner": "ይህ መለያ አሁን ባለቤት የለውም። መጀመሪያ Meda ባለቤት እንዲጋብዝ ይጠይቁ።",

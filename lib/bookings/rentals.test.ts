@@ -50,7 +50,7 @@ beforeEach(async () => {
   organizationId = bole.id;
   await db.insert(organizationMembers).values([
     { userId: "owner", organizationId, role: "owner" },
-    { userId: "staff", organizationId, role: "staff" },
+    { userId: "staff", organizationId, role: "manager" },
     { userId: "other", organizationId: other.id, role: "owner" },
   ]);
   const rows = await db.insert(organizationSpaces).values([{ organizationId, name: "Near" }, { organizationId, name: "Far" }]).returning({ id: organizationSpaces.id });

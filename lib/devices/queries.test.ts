@@ -32,8 +32,8 @@ beforeEach(async () => {
   const [{ id: bole }, { id: other }] = await db.insert(organizations).values([{ ...deal, name: "Bole pitch" }, { ...deal, name: "Other pitch" }]).returning({ id: organizations.id });
   await db.insert(organizationMembers).values([
     { userId: "owner", organizationId: bole, role: "owner", joinedAt: NOW },
-    { userId: "staff", organizationId: bole, role: "staff", joinedAt: NOW },
-    { userId: "other-staff", organizationId: other, role: "staff", joinedAt: NOW },
+    { userId: "staff", organizationId: bole, role: "manager", joinedAt: NOW },
+    { userId: "other-staff", organizationId: other, role: "manager", joinedAt: NOW },
   ]);
 });
 afterAll(() => close());

@@ -180,17 +180,21 @@ As the partner's owner and staff:
 - [ ] After accepting, you land on the calendar. `/dashboard`, `/events`, `/my-events`, `/settings` and the home page all lead back to `/partner`.
 - [ ] The calendar switches between month and week. On a computer the week is a grid of hours with events that overlap side by side; on a phone it lists each day, free ones too. Every day also shows its Ethiopian date.
 - [ ] A regular account gets a "not found" page at `/partner` and everything under it.
-- [ ] Add a public event as staff. It shows on the calendar for the owner too, and its public page names the partner as the host.
+- [ ] Add a public event as a manager. It shows on the calendar for the owner too, and its public page names the partner as the host.
 - [ ] A new event starts as "Private". Open its public address (`/events/<id>`) signed out and as another account: "not found". It isn't in search or on the map.
 - [ ] Change it to "Link only" under Details: "Share this event" shows a link to copy. The link opens and books for anyone, and the event still isn't in search or on the map.
 - [ ] Change it to "Public": it shows in search and on the map.
 - [ ] Change it back to "Private" with a guest booked: that guest can still open and cancel, and nobody else can.
-- [ ] As the owner, invite staff in Settings. The email arrives, and the link lets them join as staff. Withdraw an invite: its link stops working.
-- [ ] Staff can change, cancel, message about and check in for an event the owner added. They don't see the deal, "Getting paid" or earnings.
+- [ ] As the owner, invite staff in Settings: without a role it's refused, and the box "Can see the reports and totals" shows only for a manager. The email and the link name the role, and it's theirs after they join. Withdraw an invite: its link stops working.
+- [ ] A manager can change, cancel, message about and check in for an event the owner added. No staff see the deal, "Getting paid", the pitches or the staff list.
+- [ ] MED-64: a receptionist books a pitch and an event's spots, records payments, checks people in and opens Guests. "Add event", the event's details, messages, pictures and cancelling are gone, and `/partner/events/new`, `/partner/money` and `/partner/reports` aren't found.
+- [ ] An accountant sees "Reports" and "Settings" only, and lands on the reports. They add an expense and download each table; "Still to pay" names don't open anything. `/partner/events`, `/partner/bookings` and `/partner/guests` aren't found.
+- [ ] A manager without the reports has "Money" in the menu: every expense and income, no totals. Turn the reports on for them under "Change role": on their next click it's "Reports", with totals there, in Events and on an event's page.
+- [ ] Change someone's role while they have a screen open that the new role doesn't include: saving there is refused, and nothing changes.
 - [ ] Remove a staff member while they have the workspace open: their next click gives "not found".
 - [ ] More than three events on a day show "more", which opens that day's list.
 - [ ] On Events, search by part of a name and by a venue, then add filters: dates, type, recurring event, status. Pages, "Past" and the download keep them, and "Clear search and filters" drops them. With a date, past and upcoming events show together.
-- [ ] Past events say how many guests arrived, and to the owner how much was collected: online payments plus what the team recorded, without refunded or undone ones. Staff don't see amounts, in the list or the download.
+- [ ] Past events say how many guests arrived, and to those who see the reports how much was collected: online payments plus what the team recorded, without refunded or undone ones. Others don't see amounts, in the list or the download.
 - [ ] "Download as a spreadsheet" opens in Excel or Google Sheets with Amharic readable and every matching event, not only the page. An event named `=1+1` shows as that text, not 2. It still works while the partner is paused.
 - [ ] Write notes on an event. The other person in the partner sees them with your name, and they show in the event list. Open the event in two tabs and save in both: the second is refused, shows the first one's words and keeps yours. Guests never see notes.
 - [ ] "Duplicate" on an event opens the form filled in without a date. The new event has no bookings, pictures or notes, and the old one is unchanged. While paused the button is gone.
@@ -202,7 +206,7 @@ As the partner's owner and staff:
 - [ ] As a guest, book it from its link. The booking is confirmed at once and the page says "Pay the organizer 150 ETB" and that the buyer guarantee doesn't cover it. The email says the same.
 - [ ] As staff, "Mark as paid" with an amount and a method. The row says so, and the guest's page says "You've paid". More than the price is refused; less shows what is still to pay. "Undo payment" brings it back to unpaid.
 - [ ] Once someone has booked, changing how guests pay is refused. It stays refused after they cancel, until their recorded payment is undone.
-- [ ] Only the owner sees "Paid to you directly" with the totals. Cancelling an event with money recorded tells the team to give it back.
+- [ ] Only those who see the reports get "Paid to you directly" with the totals. Cancelling an event with money recorded tells the team to give it back.
 - [ ] A guest who paid directly deletes their account: the money still counts in "Received", and "Undo payment" is offered for it under the guests.
 - [ ] A regular account's form never asks how guests pay.
 - [ ] On Guests, search by part of a name and by part of a phone number (0911, +251 911). Each guest shows bookings, check-ins, no-shows and what they paid.
@@ -237,7 +241,7 @@ Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 - [ ] MED-62: open a pitch booking with a deposit and pick "Add a payment". The amount left is filled in, more than that is refused, and the page then lists both payments with the total. Undo one: the rest is due again.
 - [ ] The same booking's "History" says who booked, changed, cancelled and took money, and what the booking was before. A booking added by hand on an event has it under its row.
 - [ ] As the owner, "Money" under "Reports" shows this month: paid by guests, other income, expenses and what is left over. Add an expense and an income, for a pitch and for the whole venue, today and last month. Each lands in its own month, and "Remove" takes it out of the totals.
-- [ ] As staff there is no "Reports" in the menu, and `/partner/reports`, `/partner/reports/export?what=guests` and `/partner/money` aren't found.
+- [ ] As a receptionist there is no "Reports" in the menu, and `/partner/reports`, `/partner/reports/export?what=guests` and `/partner/money` aren't found.
 - [ ] MED-63: as the owner, "Reports" shows this month. "Booked" matches the prices of the games on those days, "Paid by guests", "Expenses" and "Left over" match "Money" for the same month, and "Still to pay" lists the same guests as the calendar.
 - [ ] Pick "Today", "This week", "Last month", then other days and one pitch: every number, chart and download follows. A long stretch shows weeks or months instead of days.
 - [ ] "How full your pitches are" goes down when a closure is removed, and asks for opening hours when no pitch has any. The darkest cell of "Busiest hours" is when most is played.

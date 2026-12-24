@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const signedInUser = vi.fn();
 const blocked = vi.fn();
 const refresh = vi.fn();
-const team = { inviteToTeam: vi.fn(), withdrawInvite: vi.fn(), removeFromTeam: vi.fn(), loadMembership: vi.fn() };
+const team = { inviteToTeam: vi.fn(), withdrawInvite: vi.fn(), removeFromTeam: vi.fn(), changeTeamAccess: vi.fn(), loadMembership: vi.fn() };
 const endStaffDevices = vi.fn();
 vi.mock("@/lib/devices/service", () => ({ endStaffDevices }));
 /** Set to what a person reads once they reached a limit (MED-40). */
@@ -22,11 +22,13 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { inviteStaffAction, removeStaffAction, signOutStaffAction, withdrawInviteAction } = await import("@/app/(partner)/partner/settings/actions");
+const { changeRoleAction, inviteStaffAction, removeStaffAction, signOutStaffAction, withdrawInviteAction } = await import("@/app/(partner)/partner/settings/actions");
 
 function form(email: string): FormData {
   const data = new FormData();
   data.set("email", email);
+  data.set("role", "manager");
+  data.set("seesReports", "yes");
   return data;
 }
 
@@ -40,10 +42,10 @@ beforeEach(() => {
 describe("managing staff", () => {
   it("invites nobody after too many invites, and counts only an owner's", async () => {
     refusedByLimit.mockResolvedValueOnce("Wait");
-    expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Wait", email: "a@b.et" });
+    expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Wait" });
     expect(refusedByLimit).toHaveBeenCalledWith("inviteStaff", { account: "owner", email: "a@b.et" });
-    team.loadMembership.mockResolvedValue({ role: "staff" });
-    expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Only the owner can do that.", email: "a@b.et" });
+    team.loadMembership.mockResolvedValue({ role: "manager" });
+    expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Only the owner can do that." });
     expect(refusedByLimit).toHaveBeenCalledOnce();
     expect(team.inviteToTeam).not.toHaveBeenCalled();
   });
@@ -51,18 +53,35 @@ describe("managing staff", () => {
   it("invites as the signed-in person and says whether the email went out", async () => {
     team.inviteToTeam.mockResolvedValueOnce({ ok: true, emailed: true }).mockResolvedValueOnce({ ok: true, emailed: false });
     expect(await inviteStaffAction(null, form(" Staff@Pitch.et "))).toEqual({ notice: "Invite sent to staff@pitch.et." });
-    expect(team.inviteToTeam).toHaveBeenCalledWith({ ownerId: "owner", email: "staff@pitch.et", now: expect.any(Date) });
+    expect(team.inviteToTeam).toHaveBeenCalledWith({ ownerId: "owner", email: "staff@pitch.et", access: { role: "manager", seesReports: true }, now: expect.any(Date) });
     expect(refresh).toHaveBeenCalledOnce();
-    expect(await inviteStaffAction(null, form("staff@pitch.et"))).toEqual({ error: expect.stringContaining("didn't go out"), email: "staff@pitch.et" });
+    expect(await inviteStaffAction(null, form("staff@pitch.et"))).toEqual({ error: expect.stringContaining("didn't go out") });
   });
 
-  it("keeps what was typed when it's refused", async () => {
-    expect(await inviteStaffAction(null, form(""))).toEqual({ error: "Enter their email address.", email: "", field: "email" });
-    expect(await inviteStaffAction(null, form("nope"))).toMatchObject({ error: expect.stringContaining("name@example.com"), email: "nope", field: "email" });
+  it("says which field to correct", async () => {
+    expect(await inviteStaffAction(null, form(""))).toEqual({ error: "Enter their email address.", field: "email" });
+    expect(await inviteStaffAction(null, form("nope"))).toMatchObject({ error: expect.stringContaining("name@example.com"), field: "email" });
     expect(team.inviteToTeam).not.toHaveBeenCalled();
     team.inviteToTeam.mockResolvedValue({ ok: false, reason: "not-owner" });
-    expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Only the owner can do that.", email: "a@b.et" });
+    expect(await inviteStaffAction(null, form("a@b.et"))).toEqual({ error: "Only the owner can do that." });
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("gives someone the role that was picked, and asks for one when none was (MED-64)", async () => {
+    const none = form("a@b.et");
+    none.delete("role");
+    expect(await inviteStaffAction(null, none)).toEqual({ error: "Choose a role.", field: "role" });
+    expect(await changeRoleAction("staff", null, none)).toEqual({ error: "Choose a role.", field: "role" });
+    team.changeTeamAccess.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: "not-owner" });
+    const accountant = form("");
+    accountant.set("role", "accountant");
+    expect(await changeRoleAction("staff", null, accountant)).toEqual({ notice: "Role saved." });
+    // The reports box is a manager's: an accountant sees them anyway.
+    expect(team.changeTeamAccess).toHaveBeenCalledWith({ ownerId: "owner", userId: "staff", access: { role: "accountant", seesReports: false } });
+    expect(await changeRoleAction("staff", null, accountant)).toEqual({ error: "Only the owner can do that." });
+    blocked.mockResolvedValue("Viewing as someone");
+    expect(await changeRoleAction("staff", null, accountant)).toEqual({ error: "Viewing as someone" });
+    expect(team.changeTeamAccess).toHaveBeenCalledTimes(2);
   });
 
   it("removes and withdraws as the signed-in person", async () => {

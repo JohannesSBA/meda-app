@@ -4,6 +4,7 @@ import { Screen } from "@/app/(partner)/partner/_components/screen";
 import { OwnerSections } from "@/app/(partner)/partner/settings/_components/owner-sections";
 import { getLocale } from "@/lib/i18n/server";
 import { mapTiles } from "@/lib/maps/tiles";
+import { may } from "@/lib/organizations/rules";
 import { loadOwnerSettings, requireWorkspace } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The pitches, the deal, the staff and getting paid are loaded for the owner only, so they never reach staff. */
 async function WorkspaceSettings() {
   const [workspace, locale] = await Promise.all([requireWorkspace(), getLocale()]);
-  if (workspace.role !== "owner") return <SettingsSections isPaid={false} />;
+  if (!may(workspace, "manageVenue")) return <SettingsSections isPaid={false} />;
   const owner = await loadOwnerSettings(workspace.organizationId);
   return <SettingsSections first={<OwnerSections {...owner} tiles={mapTiles()} now={new Date()} locale={locale} />} deleteNote={PARTNER_WORKSPACE_COPY[locale].deleteNote} />;
 }

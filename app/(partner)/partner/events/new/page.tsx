@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** While the partner is paused there is no form: nobody should fill it in only to be refused. */
 async function AddEvent({ searchParams }: Pick<PageProps<"/partner/events/new">, "searchParams">) {
-  const [{ copy }, workspace, locale, canRepeat, canSellOnline, isPublicOpen] = await Promise.all([searchParams, requireWorkspace(), getLocale(), featureEnabled("recurring_events"), featureEnabled("chapa_payments"), isPublicSideOpen()]);
+  const [{ copy }, workspace, locale, canRepeat, canSellOnline, isPublicOpen] = await Promise.all([searchParams, requireWorkspace("runEvents"), getLocale(), featureEnabled("recurring_events"), featureEnabled("chapa_payments"), isPublicSideOpen()]);
   if (workspace.pausedAt) return <p className="text-lg">{PARTNER_WORKSPACE_COPY[locale].newEvent.refusals.paused}</p>;
   const spaces = await loadSpacesInUse(workspace.organizationId);
   const original = typeof copy === "string" ? await loadEventToCopy({ organizationId: workspace.organizationId, eventId: copy }) : null;

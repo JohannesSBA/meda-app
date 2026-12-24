@@ -59,7 +59,7 @@ function GuestRow({ guest, locale }: { guest: WorkspaceGuest; locale: Locale }) 
 
 /** Everyone who has booked with the partner, by name, or those a search matches. */
 export async function GuestsList({ searchParams }: { searchParams: PageProps<"/partner/guests">["searchParams"] }) {
-  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace(), getLocale()]);
+  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace("takeBookings"), getLocale()]);
   const copy = PARTNER_GUESTS_COPY[locale];
   const query = parseSearchQuery(params.q);
   const guests = await loadWorkspaceGuests({ organizationId: workspace.organizationId, query, page: parsePage(params.page), now: new Date() });

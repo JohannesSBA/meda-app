@@ -80,7 +80,7 @@ describe("accepting an invite", () => {
   it("makes the invited person the owner and uses up the link", async () => {
     const { organizationId, code } = await add();
     expect(await acceptInvite(db, { code, user: OWNER, now: LATER })).toEqual({ ok: true, organizationId });
-    expect(await findMembership(db, OWNER.id)).toEqual({ organizationId, organizationName: "Bole pitch", role: "owner", pausedAt: null });
+    expect(await findMembership(db, OWNER.id)).toEqual({ organizationId, organizationName: "Bole pitch", role: "owner", seesReports: false, pausedAt: null });
     expect(await db.select().from(organizationInvites)).toEqual([]);
     expect(await acceptInvite(db, { code, user: { ...OWNER, id: "other" }, now: LATER })).toEqual({ ok: false, reason: "invalid" });
     expect(await acceptInvite(db, { code, user: OWNER, now: LATER })).toEqual({ ok: false, reason: "already-partner" });

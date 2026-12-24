@@ -3,6 +3,7 @@ import type { Database } from "@/lib/db/client";
 import { CONTACT_PHONE_UNIQUE_INDEX, organizationContacts, type OrganizationContactRow } from "@/lib/db/schema";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { lockWorkspace } from "@/lib/organizations/queries";
+import { may } from "@/lib/organizations/rules";
 import { isUuid } from "@/lib/uuid";
 
 /** A partner's own guests (MED-34), whose details its team can correct or erase (MED-36). */
@@ -31,7 +32,7 @@ export async function saveContact(db: Database, { organizationId, contact, now }
 }
 
 /** `gone`: not this partner's guest, or their details were erased. */
-export type ContactChangeResult = { ok: true } | { ok: false; reason: "not-partner" | "gone" };
+export type ContactChangeResult = { ok: true } | { ok: false; reason: "not-partner" | "not-allowed" | "gone" };
 type ContactChange = { contactId: string; actorId: string; now: Date };
 
 /** Changes one of the actor's partner's guests, unless their details were erased. Works while the partner is paused. */
@@ -39,6 +40,7 @@ async function changeContact(db: Database, { contactId, actorId, now }: ContactC
   return db.transaction(async (tx) => {
     const workspace = await lockWorkspace(tx, actorId);
     if (!workspace) return { ok: false, reason: "not-partner" };
+    if (!may(workspace, "takeBookings")) return { ok: false, reason: "not-allowed" };
     if (!isUuid(contactId)) return { ok: false, reason: "gone" };
     const changed = await tx
       .update(organizationContacts)

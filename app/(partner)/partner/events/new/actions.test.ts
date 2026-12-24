@@ -7,7 +7,7 @@ const blocked = vi.fn();
 /** Set to what a person reads once they reached a limit (MED-40). */
 const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
 vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
-vi.mock("@/lib/organizations/workspace", () => ({ loadMembership: async () => ({ role: "staff" }) }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadMembership: async () => ({ role: "manager" }) }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));

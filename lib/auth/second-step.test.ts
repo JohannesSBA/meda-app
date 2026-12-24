@@ -120,7 +120,7 @@ describe("the second step (MED-44)", () => {
     const [{ id: organizationId }] = await test.db.insert(organizations).values({ name: "Arena", dealAmountSantim: 1, dealPeriod: "month" }).returning({ id: organizations.id });
     await test.db.insert(organizationMembers).values({ userId: "guest", organizationId, role: "owner" });
     expect((await loadSecondStep("guest")).use).toBe("offered");
-    await test.db.update(organizationMembers).set({ role: "staff" }).where(eq(organizationMembers.userId, "guest"));
+    await test.db.update(organizationMembers).set({ role: "manager" }).where(eq(organizationMembers.userId, "guest"));
     expect((await loadSecondStep("guest")).use).toBe("not-offered");
   });
 });

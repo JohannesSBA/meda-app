@@ -7,7 +7,7 @@ import type { GuestBooking, GuestDetails } from "@/lib/organizations/guest-queri
 const load = { loadWorkspaceGuests: vi.fn(), loadWorkspaceGuest: vi.fn() };
 const editGuestAction = vi.fn();
 const eraseGuestAction = vi.fn();
-vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace: async () => ({ organizationId: "o1", role: "staff" }), ...load }));
+vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace: async () => ({ organizationId: "o1", role: "manager" }), ...load }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("next/navigation", () => ({
   notFound: () => {

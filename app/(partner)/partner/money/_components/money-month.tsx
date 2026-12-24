@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { ChevronDownIcon } from "@/app/(app)/_components/icons";
+import { ReportSections } from "@/app/(partner)/partner/_components/report-sections";
 import { RemoveMoney } from "@/app/(partner)/partner/money/_components/remove-money";
 import { removeMoneyAction } from "@/app/(partner)/partner/money/actions";
 import { TEXT_LINK } from "@/app/auth/_components/field-styles";
@@ -14,6 +14,7 @@ import type { MoneyEntry } from "@/lib/money/queries";
 import { MONEY_KINDS } from "@/lib/money/rules";
 import { loadMoneyMonth } from "@/lib/money/service";
 import { addDays, addMonths, parseMonth } from "@/lib/organizations/calendar";
+import { may } from "@/lib/organizations/rules";
 import { requireWorkspace } from "@/lib/organizations/workspace";
 import { newMoneyPath, partnerMoneyPath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
@@ -49,10 +50,10 @@ function Entry({ entry, locale }: { entry: MoneyEntry; locale: Locale }) {
   );
 }
 
-/** One month of a partner's money (MED-62), for its owner: staff get a 404. */
+/** One month of a partner's money (MED-62). Only those who see the reports get the totals (MED-64). */
 export async function MoneyMonth({ searchParams }: { searchParams: PageProps<"/partner/money">["searchParams"] }) {
-  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace(), getLocale()]);
-  if (workspace.role !== "owner") notFound();
+  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace("recordMoney"), getLocale()]);
+  const seesTotals = may(workspace, "seeReports");
   const copy = MONEY_COPY[locale];
   const now = new Date();
   const month = parseMonth(params.month, now);
@@ -66,6 +67,7 @@ export async function MoneyMonth({ searchParams }: { searchParams: PageProps<"/p
   ];
   return (
     <div className="grid gap-8">
+      {seesTotals ? <ReportSections current="money" locale={locale} /> : null}
       <section aria-labelledby="money-month" className="grid gap-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <div className="flex items-center gap-1">
@@ -97,15 +99,17 @@ export async function MoneyMonth({ searchParams }: { searchParams: PageProps<"/p
             ))}
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-4">
-          {sums.map(({ label, santim }) => (
-            <div key={label} className="grid content-start gap-0.5">
-              <dt className="text-base text-muted">{label}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{formatTotal(santim, locale)}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="max-w-prose text-base text-muted">{copy.totals.note}</p>
+        {seesTotals ? (
+          <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-4">
+            {sums.map(({ label, santim }) => (
+              <div key={label} className="grid content-start gap-0.5">
+                <dt className="text-base text-muted">{label}</dt>
+                <dd className="text-2xl font-semibold tabular-nums">{formatTotal(santim, locale)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <p className="max-w-prose text-base text-muted">{seesTotals ? copy.totals.note : copy.noTotals}</p>
       </section>
       <section aria-labelledby="money-list" className="grid gap-3">
         <h2 id="money-list" className="text-2xl font-semibold">

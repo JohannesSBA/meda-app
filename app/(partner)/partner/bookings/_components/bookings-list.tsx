@@ -16,7 +16,7 @@ import { PARTNER_ROUTES, partnerEventPath } from "@/lib/routes";
 
 /** Bookings across all the partner's events. */
 export async function BookingsList({ searchParams }: { searchParams: PageProps<"/partner/bookings">["searchParams"] }) {
-  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace(), getLocale()]);
+  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace("takeBookings"), getLocale()]);
   const copy = PARTNER_WORKSPACE_COPY[locale];
   const manage = MANAGE_COPY[locale];
   const path = PARTNER_ROUTES.bookings;

@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function PartnerCheckIn({ params }: { params: PageProps<"/partner/events/[eventId]/check-in">["params"] }) {
-  await requireWorkspace();
+  await requireWorkspace("takeBookings");
   return <CheckInScreen params={params} backPath={partnerEventPath} />;
 }
 

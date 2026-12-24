@@ -61,6 +61,10 @@ test.describe("partner invites", () => {
       await ownerPage.goto("/partner/settings");
       await ownerPage.getByLabel("Staff member's email").fill(email);
       await ownerPage.getByRole("button", { name: "Send invite" }).click();
+      await expect(ownerPage.getByText("Choose a role.")).toBeVisible();
+      await expect(ownerPage.getByLabel("Staff member's email")).toHaveValue(email);
+      await ownerPage.getByRole("radio", { name: "Receptionist" }).check();
+      await ownerPage.getByRole("button", { name: "Send invite" }).click();
       await expect(toast(ownerPage, `Invite sent to ${email}.`)).toBeVisible();
 
       const link = (await readEmail(email, new RegExp(`^Join ${partner.name} on Meda$`))).match(/https?:\/\/\S+/)?.[0] ?? "";
@@ -68,6 +72,7 @@ test.describe("partner invites", () => {
       const staff = await staffContext.newPage();
       await staff.goto(link);
       await expect(staff.getByRole("heading", { name: `Join ${partner.name} on Meda` })).toBeVisible();
+      await expect(staff.getByText(/Your role: Receptionist\./)).toBeVisible();
       await staff.getByRole("link", { name: "Create account" }).click();
       await signUp(staff, { name: "Dawit Staff", email, password: "staff-password" });
 
@@ -109,7 +114,7 @@ test.describe("partner invites", () => {
       const code = `e2e-${randomUUID()}`;
       await db
         .insert(schema.organizationInvites)
-        .values({ organizationId: partner.id, email, role: "staff", codeHash: hashInviteCode(code), createdAt: new Date(Date.now() - DAY), expiresAt: new Date(Date.now() + DAY), ...dates });
+        .values({ organizationId: partner.id, email, role: "manager", codeHash: hashInviteCode(code), createdAt: new Date(Date.now() - DAY), expiresAt: new Date(Date.now() + DAY), ...dates });
       return { email, path: `/partner-invite/${code}` };
     };
     const open = async (email: string, path: string) => {

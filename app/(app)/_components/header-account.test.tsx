@@ -50,7 +50,7 @@ describe("HeaderAccount", () => {
 
   it("gives a partner account only what its workspace has", async () => {
     signedInUser.mockResolvedValue({ id: "u1", name: "Abebe Bikila", email: "abebe@example.com", image: null });
-    loadMembership.mockResolvedValueOnce({ organizationId: "o1", organizationName: "Bole pitch", role: "staff", pausedAt: null });
+    loadMembership.mockResolvedValueOnce({ organizationId: "o1", organizationName: "Bole pitch", role: "manager", pausedAt: null });
 
     const html = renderToStaticMarkup(await HeaderAccount());
 

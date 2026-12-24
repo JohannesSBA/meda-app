@@ -34,7 +34,7 @@ beforeEach(async () => {
   const [bole, other] = await db.insert(organizations).values([{ ...DEAL, name: "Bole pitch", pausedAt: NOW }, { ...DEAL, name: "Other" }]).returning({ id: organizations.id });
   organizationId = bole.id;
   await db.insert(organizationMembers).values([
-    { userId: "staff", organizationId, role: "staff" },
+    { userId: "staff", organizationId, role: "manager" },
     { userId: "other-owner", organizationId: other.id, role: "owner" },
   ]);
   contactId = (await save(KEBEDE)).id;

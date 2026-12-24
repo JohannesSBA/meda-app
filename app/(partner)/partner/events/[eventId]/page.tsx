@@ -8,6 +8,7 @@ import { LoadingRows } from "@/app/(partner)/partner/_components/screen";
 import { actionClassName } from "@/components/ui/action-styles";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
+import { may } from "@/lib/organizations/rules";
 import { loadRental, requireWorkspace } from "@/lib/organizations/workspace";
 import { PARTNER_EVENTS_COPY } from "@/lib/partner-events-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const PATHS = { back: () => PARTNER_ROUTES.events, checkIn: partnerCheckInPath, settings: PARTNER_ROUTES.settings };
 
 async function PartnerEvent({ params }: { params: PageProps<"/partner/events/[eventId]">["params"] }) {
-  const [{ eventId }, workspace, locale] = await Promise.all([params, requireWorkspace(), getLocale()]);
+  const [{ eventId }, workspace, locale] = await Promise.all([params, requireWorkspace("takeBookings"), getLocale()]);
   const rental = await loadRental({ organizationId: workspace.organizationId, eventId });
   if (rental) return <RentalScreen {...rental} workspace={workspace} locale={locale} />;
   const canAdd = workspace.pausedAt === null;
@@ -29,10 +30,10 @@ async function PartnerEvent({ params }: { params: PageProps<"/partner/events/[ev
       params={params}
       paths={PATHS}
       backLabel={PARTNER_WORKSPACE_COPY[locale].event.back}
-      showsMoney={workspace.role === "owner"}
+      showsMoney={may(workspace, "seeReports")}
       byHand={{ canAdd }}
       extraAction={
-        canAdd ? (
+        canAdd && may(workspace, "runEvents") ? (
           <Link href={copyEventPath(eventId)} className={actionClassName("quiet")}>
             {PARTNER_EVENTS_COPY[locale].duplicate}
           </Link>

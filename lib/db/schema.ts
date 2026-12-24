@@ -69,7 +69,7 @@ export const events = pgTable(
      */
     organizerId: text("organizer_id"),
     /**
-     * The partner running it (MED-18): everyone in the partner manages it (`runsEvent` in lib/events/rules.ts), and
+     * The partner running it (MED-18): its team runs it, each by their role (`runsEvent` in lib/events/rules.ts), and
      * `organizerId` is the partner's owner, who is paid for it. Null for everyone else's events.
      */
     organizationId: uuid("organization_id").references((): AnyPgColumn => organizations.id, { onDelete: "restrict" }),
@@ -975,11 +975,14 @@ export const organizationMembers = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     role: text("role", { enum: ORGANIZATION_ROLES }).notNull(),
+    /** Whether the owner lets this manager see the reports (MED-64). The other roles always do or never do. */
+    seesReports: boolean("sees_reports").notNull().default(false),
     joinedAt: timestamp("joined_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
     index("organization_members_organization_idx").on(table.organizationId),
     check("organization_members_role_known", sql`${table.role} in (${oneOf(ORGANIZATION_ROLES)})`),
+    check("organization_members_reports_managers", sql`not ${table.seesReports} or ${table.role} = 'manager'`),
   ],
 );
 
@@ -997,6 +1000,8 @@ export const organizationInvites = pgTable(
     /** Lowercase. */
     email: text("email").notNull(),
     role: text("role", { enum: ORGANIZATION_ROLES }).notNull(),
+    /** Whether the owner lets this manager see the reports (MED-64). The other roles always do or never do. */
+    seesReports: boolean("sees_reports").notNull().default(false),
     codeHash: text("code_hash").notNull(),
     /** When this address was first invited. An account older than this isn't a partner account. */
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -1008,6 +1013,7 @@ export const organizationInvites = pgTable(
     index("organization_invites_organization_idx").on(table.organizationId),
     check("organization_invites_email_lowercase", sql`${table.email} = lower(${table.email})`),
     check("organization_invites_role_known", sql`${table.role} in (${oneOf(ORGANIZATION_ROLES)})`),
+    check("organization_invites_reports_managers", sql`not ${table.seesReports} or ${table.role} = 'manager'`),
   ],
 );
 

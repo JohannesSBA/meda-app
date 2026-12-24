@@ -53,7 +53,7 @@ const HOST_PATHS: ManagePaths = { back: eventPath, checkIn: checkInPath, setting
 
 /**
  * Loads the event for whoever runs it; anyone else gets the not-found screen. The partner workspace
- * (MED-18) shows it too, with its own `paths`, its own way back, and the money only to the owner.
+ * (MED-18) shows it too, with its own `paths`, its own way back, and the money only to those who see the reports.
  */
 export async function ManageScreen({
   params,
@@ -82,14 +82,16 @@ export async function ManageScreen({
   const view = await loadManageView({ eventId, hostId: user.id, now });
   if (!view) notFound();
 
-  const { event, attendees, spotsTaken, paymentsWithoutBooking, series, spaces, history } = view;
+  const { event, canChangeEvent, attendees, spotsTaken, paymentsWithoutBooking, series, spaces, history } = view;
   const space = spaces.find(({ id }) => id === event.spaceId);
   const owner: PictureOwner = { kind: "event", id: event.id };
   const [locale, money, pictures, canRepeat, isPublicOpen] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner), featureEnabled("recurring_events"), isPublicSideOpen()]);
   /** How the series goes on from this date, when the later ones can change with it (MED-54). */
   const followed = series && event.seriesDate && !isLeftOver(series, event.seriesDate) ? patternFrom(series, event.seriesDate) : null;
   const copy = MANAGE_COPY[locale];
-  const editable = !event.cancelledAt && !hasStarted(event, now);
+  const isAhead = !event.cancelledAt && !hasStarted(event, now);
+  /** A partner's receptionist sees who's coming, but doesn't change the event (MED-64). */
+  const editable = isAhead && canChangeEvent;
   const canChangeBookings = byHand !== undefined && !event.cancelledAt && !hasFinished(event, now);
   const words = HAND_BOOKING_COPY[locale];
   const live = attendees.filter((row) => isLiveBooking(row, now));
@@ -139,7 +141,7 @@ export async function ManageScreen({
       ) : null}
 
       {/* Partners never see the public page, so this is where they get its link (MED-19). There is none while the public side is off. */}
-      {event.organizationId && editable && isPublicOpen ? (
+      {event.organizationId && isAhead && isPublicOpen ? (
         <section aria-labelledby="share-title" className="grid gap-3">
           <h2 id="share-title" className="text-2xl font-semibold">
             {copy.share.title}
@@ -292,7 +294,7 @@ export async function ManageScreen({
         </section>
       ) : null}
 
-      {event.cancelledAt ? null : (
+      {event.cancelledAt || !canChangeEvent ? null : (
         <section aria-labelledby="pictures-title" className="grid gap-3">
           <h2 id="pictures-title" className="text-2xl font-semibold">
             {PICTURES_COPY[locale].title}

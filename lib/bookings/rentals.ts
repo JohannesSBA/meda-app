@@ -7,6 +7,7 @@ import { bookings, directPayments, events, organizationContacts, organizations, 
 import type { Locale } from "@/lib/i18n/locales";
 import { saveContact, type ContactInput } from "@/lib/organizations/contacts";
 import { lockWorkspace } from "@/lib/organizations/queries";
+import { may } from "@/lib/organizations/rules";
 import { findVenuePlace } from "@/lib/organizations/space-setup";
 import { checkSpaceFree } from "@/lib/organizations/spaces";
 import { sumPayments, type DirectPaymentInput, type RecordedPayment } from "@/lib/payments/direct-rules";
@@ -36,7 +37,7 @@ async function holdSpace(tx: Database, { organizationId, rental, exceptEventIds,
   return taken && { ok: false, reason: "space-taken", message: taken.spaceId ?? "" };
 }
 
-export type BookRentalResult = { ok: true; eventId: string } | SpaceTaken | { ok: false; reason: "not-partner" | "paused" | "no-owner" | "no-place" };
+export type BookRentalResult = { ok: true; eventId: string } | SpaceTaken | { ok: false; reason: "not-partner" | "not-allowed" | "paused" | "no-owner" | "no-place" };
 
 /** Books the pitch for a guest, saving them as one of the partner's own, with what they paid already. */
 export async function bookRental(
@@ -46,6 +47,7 @@ export async function bookRental(
   return db.transaction(async (tx) => {
     const workspace = await lockWorkspace(tx, actorId);
     if (!workspace) return { ok: false, reason: "not-partner" };
+    if (!may(workspace, "takeBookings")) return { ok: false, reason: "not-allowed" };
     if (workspace.pausedAt) return { ok: false, reason: "paused" };
     if (!workspace.ownerId) return { ok: false, reason: "no-owner" };
     const { organizationId } = workspace;

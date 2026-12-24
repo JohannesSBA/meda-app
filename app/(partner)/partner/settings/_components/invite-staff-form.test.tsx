@@ -9,7 +9,7 @@ type Action = (previous: TeamFormState, formData: FormData) => Promise<TeamFormS
 
 describe("InviteStaffForm", () => {
   it("keeps a problem with the typed address beside the field, not in a toast", async () => {
-    const action = vi.fn<Action>(async () => ({ error: "Enter their email address.", email: "", field: "email" }));
+    const action = vi.fn<Action>(async () => ({ error: "Enter their email address.", field: "email" }));
     renderWithToaster(<InviteStaffForm action={action} />);
     await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
 
@@ -22,7 +22,7 @@ describe("InviteStaffForm", () => {
   it("shows any other refusal, and a sent invite, as a toast", async () => {
     const action = vi
       .fn<Action>()
-      .mockResolvedValueOnce({ error: "Only the owner can do that.", email: "a@b.et" })
+      .mockResolvedValueOnce({ error: "Only the owner can do that." })
       .mockResolvedValueOnce({ notice: "Invite sent to a@b.et." });
     renderWithToaster(<InviteStaffForm action={action} />);
     await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
@@ -34,7 +34,7 @@ describe("InviteStaffForm", () => {
   });
 
   it("shows an invite whose email didn't go out as an error, keeping the address to send again", async () => {
-    const action = vi.fn<Action>(async () => ({ error: "The invite for a@b.et is saved, but the email didn't go out. Send it again to retry.", email: "a@b.et" }));
+    const action = vi.fn<Action>(async () => ({ error: "The invite for a@b.et is saved, but the email didn't go out. Send it again to retry." }));
     renderWithToaster(<InviteStaffForm action={action} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Staff member's email" }), "a@b.et");
     await userEvent.click(screen.getByRole("button", { name: "Send invite" }));

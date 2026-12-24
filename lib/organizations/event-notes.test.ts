@@ -25,7 +25,7 @@ beforeAll(async () => {
   otherId = other.id;
   await db.insert(organizationMembers).values([
     { userId: "owner", organizationId, role: "owner" },
-    { userId: "staff", organizationId, role: "staff" },
+    { userId: "staff", organizationId, role: "manager" },
     { userId: "other", organizationId: otherId, role: "owner" },
   ]);
   const past = { title: "Old", kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 9, longitude: 38, startsAt: new Date("2026-12-01T12:00:00Z"), durationMinutes: 60, priceSantim: 0, capacity: 10, organizerId: "owner" } as const;

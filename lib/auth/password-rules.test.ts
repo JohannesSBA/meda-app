@@ -41,7 +41,7 @@ describe("passwordProblem", () => {
 it("asks for 12 characters from admins and people in a partner, 8 from everyone else", async () => {
   await test.db.insert(users).values([person("regular"), { ...person("boss"), role: "admin" as const }, person("staff")]);
   const [partner] = await test.db.insert(organizations).values({ name: "Arena", dealAmountSantim: 100, dealPeriod: "month" }).returning();
-  await test.db.insert(organizationMembers).values({ organizationId: partner.id, userId: "staff", role: "staff" });
+  await test.db.insert(organizationMembers).values({ organizationId: partner.id, userId: "staff", role: "manager" });
   const lengths = await Promise.all(["regular", "boss", "staff"].map(async (id) => (await findPasswordOwner(` ${id}@Example.com`))?.minLength));
   expect(lengths).toEqual([8, 12, 12]);
   expect(await findPasswordOwner("nobody@example.com")).toBeNull();

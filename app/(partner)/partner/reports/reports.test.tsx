@@ -65,8 +65,17 @@ it("says so when there is nothing yet, and how to see how full the pitches are",
   expect(screen.getByRole("link", { name: "Set opening hours" })).toHaveAttribute("href", "/partner/settings");
 });
 
-it("is not found for staff", async () => {
-  load.requireWorkspace.mockResolvedValue({ organizationId: "o1", role: "staff" });
+it("is only for those who see the reports", async () => {
+  load.requireWorkspace.mockRejectedValue(new Error("not found"));
   await expect(open()).rejects.toThrow("not found");
+  expect(load.requireWorkspace).toHaveBeenCalledWith("seeReports");
   expect(load.loadReport).not.toHaveBeenCalled();
+});
+
+it("shows the accountant who owes, without bookings they can't open (MED-64)", async () => {
+  load.requireWorkspace.mockResolvedValue({ organizationId: "o1", role: "accountant", seesReports: false });
+  await open();
+  const section = screen.getByRole("region", { name: "Still to pay" });
+  expect(section).toHaveTextContent(/ETB/);
+  expect(section.querySelector("a")).toBeNull();
 });

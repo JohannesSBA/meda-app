@@ -13,7 +13,7 @@ vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError }));
 vi.mock("@/lib/organizations/queries", () => ({ findMembership, findDeal: vi.fn() }));
 vi.mock("@/lib/organizations/service", () => ({ emailInvite }));
-vi.mock("@/lib/organizations/team", () => ({ inviteStaff, withdrawStaffInvite, listTeam: vi.fn(), removeStaff: vi.fn() }));
+vi.mock("@/lib/organizations/team", () => ({ changeStaffAccess: vi.fn(), inviteStaff, withdrawStaffInvite, listTeam: vi.fn(), removeStaff: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not found");
@@ -27,7 +27,7 @@ vi.mock("next/navigation", () => ({
 const { inviteToTeam, requireWorkspace, sendPartnersToWorkspace, withdrawInvite } = await import("@/lib/organizations/workspace");
 
 const USER = { id: "u1", name: "Sara", email: "sara@pitch.et" };
-const MEMBERSHIP = { organizationId: "o1", organizationName: "Bole pitch", role: "staff", pausedAt: null };
+const MEMBERSHIP = { organizationId: "o1", organizationName: "Bole pitch", role: "manager", seesReports: false, pausedAt: null };
 const NOW = new Date("2026-12-22T12:00:00Z");
 
 beforeEach(() => {
@@ -43,6 +43,14 @@ describe("who gets into the workspace", () => {
     await expect(requireWorkspace()).rejects.toThrow("not found");
     signedInUser.mockResolvedValue(null);
     await expect(requireWorkspace()).rejects.toThrow("redirected to /auth/sign-in");
+  });
+
+  it("gives a 404 to a member whose role doesn't include the screen (MED-64)", async () => {
+    expect(await requireWorkspace("runEvents")).toMatchObject({ role: "manager" });
+    await expect(requireWorkspace("seeReports")).rejects.toThrow("not found");
+    findMembership.mockResolvedValue({ ...MEMBERSHIP, seesReports: true });
+    expect(await requireWorkspace("seeReports")).toMatchObject({ seesReports: true });
+    await expect(requireWorkspace("manageVenue")).rejects.toThrow("not found");
   });
 
   it("sends partners away from regular pages, and nobody else", async () => {
@@ -66,9 +74,9 @@ describe("staff invites", () => {
     const invite = { email: "new@pitch.et", code: "abc", organizationName: "Bole pitch" };
     inviteStaff.mockResolvedValueOnce({ ok: true, invite }).mockResolvedValueOnce({ ok: false, reason: "not-owner" });
     emailInvite.mockResolvedValue(true);
-    const request = { ownerId: "u1", email: invite.email, now: NOW };
+    const request = { ownerId: "u1", email: invite.email, access: { role: "receptionist", seesReports: false } as const, now: NOW };
     expect(await inviteToTeam(request)).toEqual({ ok: true, emailed: true });
-    expect(emailInvite).toHaveBeenCalledWith("u1", "staff", invite);
+    expect(emailInvite).toHaveBeenCalledWith("u1", "receptionist", invite);
     expect(await inviteToTeam(request)).toEqual({ ok: false, reason: "not-owner" });
     expect(emailInvite).toHaveBeenCalledOnce();
   });

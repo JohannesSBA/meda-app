@@ -48,9 +48,9 @@ describe("partner invite page", () => {
   });
 
   it("tells staff they join, not own", async () => {
-    await show({ state: "ready", role: "staff", organizationName: "Bole pitch", email: "owner@pitch.et" });
+    await show({ state: "ready", role: "manager", organizationName: "Bole pitch", email: "owner@pitch.et" });
     expect(screen.getByRole("heading", { name: "Join Bole pitch on Meda" })).toBeInTheDocument();
-    expect(screen.getByText(/Accept to join the staff/)).toBeInTheDocument();
+    expect(screen.getByText(/Accept to join the staff\. Your role: Manager\./)).toBeInTheDocument();
   });
 
   it.each([

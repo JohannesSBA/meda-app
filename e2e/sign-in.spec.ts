@@ -155,7 +155,7 @@ test("a partner's team stays within three devices, and the owner can sign staff 
   const { db, schema } = database;
   const [owner, staff] = [await addAccount(), await addAccount()];
   const [{ id: organizationId }] = await db.insert(schema.organizations).values({ name: `Pitch ${owner.id}`, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
-  await db.insert(schema.organizationMembers).values([{ userId: owner.id, organizationId, role: "owner" }, { userId: staff.id, organizationId, role: "staff" }]);
+  await db.insert(schema.organizationMembers).values([{ userId: owner.id, organizationId, role: "owner" }, { userId: staff.id, organizationId, role: "manager" }]);
   const phone = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
   const laptop = "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0";
 

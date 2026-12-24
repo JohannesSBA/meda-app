@@ -10,6 +10,8 @@ import { addisAbabaDate } from "@/lib/time";
 /** `name: null` is a guest whose details the partner erased. */
 type SeedContact = { name: string | null; phone: string | null; email?: string; notes?: string };
 
+type SeedAccess = { role: OrganizationRole; /** Only for managers. */ seesReports?: true };
+
 type SeedPartner = {
   name: string;
   deal: Pick<OrganizationRow, "dealAmountSantim" | "dealPeriod">;
@@ -18,9 +20,9 @@ type SeedPartner = {
   daysOnMeda: number;
   notes?: string;
   paused?: true;
-  people: Partial<Record<OrganizationRole, PersonKey>>;
-  /** `code` opens the invite at /partner-invite/<code>. */
-  invite?: { email: string; role: OrganizationRole; code: string };
+  team: readonly (SeedAccess & { person: PersonKey })[];
+  /** Each `code` opens an invite at /partner-invite/<code>. */
+  invites?: readonly (SeedAccess & { email: string; code: string })[];
   contacts?: Record<string, SeedContact>;
   /** Its pitches and rooms; `retired` ones are no longer used. */
   spaces?: Record<string, { name: string; retired?: true; hourlyRateSantim?: number; /** Open from 6 AM until midnight, and closed on Mondays. */ hasHours?: true; /** Closed for a morning this many days from now. */ closure?: { reason: string; inDays: number } }>;
@@ -35,8 +37,17 @@ export const PARTNERS = {
     paidUntil: 18,
     daysOnMeda: 60,
     notes: "Two pitches. Pays by bank transfer on the first of the month.",
-    people: { owner: "tigist", staff: "samuel" },
-    invite: { email: "new-staff@example.com", role: "staff", code: "seed-staff-invite" },
+    team: [
+      { person: "tigist", role: "owner" },
+      { person: "samuel", role: "manager", seesReports: true },
+      { person: "rahel", role: "receptionist" },
+      { person: "dawit", role: "accountant" },
+    ],
+    invites: [
+      { email: "new-manager@example.com", role: "manager", seesReports: true, code: "seed-manager-invite" },
+      { email: "new-receptionist@example.com", role: "receptionist", code: "seed-receptionist-invite" },
+      { email: "new-accountant@example.com", role: "accountant", code: "seed-accountant-invite" },
+    ],
     contacts: {
       kebede: { name: "Kebede Worku", phone: "+251911000101", notes: "Books for his office team. Prefers the far pitch." },
       almaz: { name: "Almaz Girma", phone: "+251911000102", email: "almaz@example.com" },
@@ -50,14 +61,14 @@ export const PARTNERS = {
     },
     place: { area: "Bole", latitude: 8.9956, longitude: 38.7869 },
   },
-  paused: { name: "Sarbet Futsal Hall", deal: { dealAmountSantim: 4_800_000, dealPeriod: "year" }, paidUntil: -25, daysOnMeda: 390, paused: true, people: { owner: "bereket" } },
+  paused: { name: "Sarbet Futsal Hall", deal: { dealAmountSantim: 4_800_000, dealPeriod: "year" }, paidUntil: -25, daysOnMeda: 390, paused: true, team: [{ person: "bereket", role: "owner" }] },
   invited: {
     name: "Entoto Running School",
     deal: { dealAmountSantim: 300_000, dealPeriod: "month" },
     paidUntil: null,
     daysOnMeda: 2,
-    people: {},
-    invite: { email: "new-owner@example.com", role: "owner", code: "seed-owner-invite" },
+    team: [],
+    invites: [{ email: "new-owner@example.com", role: "owner", code: "seed-owner-invite" }],
   },
 } as const satisfies Record<string, SeedPartner>;
 
@@ -111,10 +122,10 @@ export const partners: SeedArea = {
     );
     await db.insert(organizationMembers).values(
       all.flatMap(([key, partner]) =>
-        (Object.entries(partner.people) as [OrganizationRole, PersonKey][]).map(([role, person]) => ({
+        partner.team.map(({ person, ...access }) => ({
           userId: PEOPLE[person].id,
           organizationId: partnerId(key),
-          role,
+          ...access,
           joinedAt: daysFrom(now, -PEOPLE[person].daysOnMeda),
         })),
       ),
@@ -142,10 +153,8 @@ export const partners: SeedArea = {
       }),
     );
     await db.insert(organizationInvites).values(
-      all.flatMap(([key, { invite }]) =>
-        invite
-          ? [{ id: seedId(`partner-invite:${key}`), organizationId: partnerId(key), email: invite.email, role: invite.role, codeHash: hashInviteCode(invite.code), createdAt: daysFrom(now, -2), expiresAt: daysFrom(now, INVITE_DAYS_LEFT) }]
-          : [],
+      all.flatMap(([key, { invites }]) =>
+        (invites ?? []).map(({ code, ...invite }) => ({ id: seedId(`partner-invite:${code}`), organizationId: partnerId(key), ...invite, codeHash: hashInviteCode(code), createdAt: daysFrom(now, -2), expiresAt: daysFrom(now, INVITE_DAYS_LEFT) })),
       ),
     );
   },
