@@ -6,7 +6,7 @@ import { askSecondStepLaterAction } from "@/app/(partner)/partner/second-step-ac
 import { loadSecondStep } from "@/lib/auth/second-step";
 import { SECOND_STEP_COPY } from "@/lib/auth/second-step-copy";
 import { ASK_LATER_COOKIE } from "@/lib/auth/second-step-ask";
-import { SECOND_STEP_SETUP_PATH } from "@/lib/auth/server";
+import { SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
 import { requireWorkspace } from "@/lib/organizations/workspace";
 
@@ -25,7 +25,7 @@ export async function AskSecondStep() {
         <p className="max-w-prose text-base text-muted">{copy.body}</p>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link href={SECOND_STEP_SETUP_PATH} className={actionClassName("primary")}>
+        <Link href={SIGNED_IN_ROUTES.setUpSecondStep} className={actionClassName("primary")}>
           {copy.setUp}
         </Link>
         <form action={askSecondStepLaterAction}>

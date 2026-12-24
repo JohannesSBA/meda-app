@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const access = vi.hoisted(() => ({ isAdmin: vi.fn(), isAdminAccount: vi.fn() }));
 vi.mock("@/lib/admin/access", () => access);
 const getSignedInSession = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/auth/server", () => ({ getSignedInSession, SECOND_STEP_SETUP_PATH: "/auth/second-step/set-up" }));
+vi.mock("@/lib/auth/server", () => ({ getSignedInSession }));
 
 const { default: AdminLayout } = await import("@/app/(app)/admin/layout");
 

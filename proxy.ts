@@ -71,5 +71,6 @@ export const config = {
     "/tickets/:path*",
     "/join/:path*",
     "/partner/:path*",
+    "/auth/second-step/set-up/:path*",
   ],
 };
