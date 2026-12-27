@@ -19,12 +19,12 @@ export type HostCard = {
   hasPublicProfile: boolean;
 };
 
-/** Events that have ended and guests checked in, over the events `mine` picks. Guests a partner added by hand don't count: it could add any number (MED-34). */
+/** Events that have ended, leaving out pitches rented to one guest (MED-61), and guests checked in, over the events `mine` picks. Guests a partner added by hand don't count: it could add any number (MED-34). */
 async function trackRecord(db: Database, mine: SQL, now: Date): Promise<Pick<HostCard, "eventsHosted" | "guestsCheckedIn">> {
   const [hosted] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(events)
-    .where(and(mine, isNull(events.cancelledAt), finishedSql(now)));
+    .where(and(mine, eq(events.isRental, false), isNull(events.cancelledAt), finishedSql(now)));
   const [guests] = await db
     .select({ count: sql<number>`coalesce(sum(${bookings.spots}), 0)::int` })
     .from(bookings)

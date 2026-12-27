@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { events, organizations, organizationSpaces, spaceClosures, spaceHours, type OrganizationSpaceRow, type SpaceClosureRow, type SpaceHoursRow } from "@/lib/db/schema";
 import { closureSlot, type Slot } from "@/lib/organizations/space-rules";
@@ -13,6 +13,16 @@ import { isUuid } from "@/lib/uuid";
 export async function listSpaceHours(db: Database, spaceIds: readonly string[]): Promise<Map<string, SpaceHoursRow[]>> {
   const rows = spaceIds.length > 0 ? await db.select().from(spaceHours).where(inArray(spaceHours.spaceId, [...spaceIds])).orderBy(asc(spaceHours.weekday)) : [];
   return Map.groupBy(rows, (row) => row.spaceId);
+}
+
+/** Closures of these pitches that touch the time from `from` to `to`. */
+export async function listClosuresBetween(db: Database, { spaceIds, from, to }: { spaceIds: readonly string[]; from: Date; to: Date }): Promise<SpaceClosureRow[]> {
+  if (spaceIds.length === 0) return [];
+  return db
+    .select()
+    .from(spaceClosures)
+    .where(and(inArray(spaceClosures.spaceId, [...spaceIds]), lt(spaceClosures.startsAt, to), gt(spaceClosures.endsAt, from)))
+    .orderBy(asc(spaceClosures.startsAt));
 }
 
 export type SpaceDetails = { space: OrganizationSpaceRow; hours: SpaceHoursRow[]; /** Those not over yet, soonest first. */ closures: SpaceClosureRow[] };

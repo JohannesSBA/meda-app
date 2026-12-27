@@ -20,13 +20,15 @@ type PlaceKey = keyof typeof PLACES;
 
 type SeedEvent = {
   title: string;
-  kind: EventKindName;
+  kind: EventKindName | "Pitch booking";
   place: PlaceKey;
   /** For a partner's event, its owner. */
   host: PersonKey;
   partner?: PartnerKey;
   /** Which of the partner's pitches it is on. */
   space?: SpaceKey;
+  /** The whole pitch booked by one guest (MED-61). */
+  rental?: true;
   /** Public unless a partner hides it. */
   visibility?: EventVisibility;
   /** Paid online unless a partner takes the money itself. */
@@ -64,6 +66,12 @@ export const EVENTS = {
   arenaTraining: { title: "Under-15 training", kind: "Training", place: "bole", host: "tigist", partner: "arena", space: "near", visibility: "link", when: [2, 13], minutes: 90, priceSantim: 0, capacity: 24 },
   arenaPickup: { title: "Friday pickup night", kind: "Pickup game", place: "bole", host: "tigist", partner: "arena", space: "far", visibility: "link", payment: "direct", when: [4, 17], minutes: 90, priceSantim: 15_000, capacity: 20 },
   arenaPast: { title: "Weekend futsal cup", kind: "Tournament", place: "bole", host: "tigist", partner: "arena", space: "near", when: [-3, 8], minutes: 240, priceSantim: 0, capacity: 40 },
+  // Pitches booked whole by one guest
+  rentalDue: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "near", rental: true, visibility: "private", payment: "direct", when: [0, 11], minutes: 120, priceSantim: 300_000, capacity: 1 },
+  rentalPaid: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "far", rental: true, visibility: "private", payment: "direct", when: [0, 16], minutes: 60, priceSantim: 120_000, capacity: 1 },
+  rentalFree: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "near", rental: true, visibility: "private", when: [1, 13], minutes: 60, priceSantim: 0, capacity: 1 },
+  rentalPast: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "far", rental: true, visibility: "private", payment: "direct", when: [-2, 17], minutes: 90, priceSantim: 180_000, capacity: 1 },
+  rentalCancelled: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "far", rental: true, visibility: "private", payment: "direct", when: [2, 15], minutes: 60, priceSantim: 120_000, capacity: 1, cancelled: true },
   pausedFutsal: { title: "Evening futsal", kind: "5-a-side", place: "sarbet", host: "bereket", partner: "paused", when: [3, 17], minutes: 60, priceSantim: 0, capacity: 12 },
   // On right now, for checking guests in
   liveTournament: { title: "5-a-side tournament", kind: "Tournament", place: "bole", host: "selam", when: "now", minutes: 180, priceSantim: 15_000, capacity: 40 },
@@ -105,6 +113,7 @@ function storyRow(key: EventKey, now: Date) {
     organizerId: event.bannedHostLeft ? "seed-deleted-host" : PEOPLE[event.host].id,
     organizationId: event.partner ? partnerId(event.partner) : null,
     spaceId: event.space ? spaceId(event.space) : null,
+    isRental: event.rental ?? false,
     visibility: event.visibility ?? "public",
     payment: event.payment ?? "online",
     createdAt: daysFrom(startsAt, -20),

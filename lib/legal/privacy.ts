@@ -34,7 +34,7 @@ export const PRIVACY: LegalDocument = {
             "For 90 days, to spot attacks: that your account signed in from a new browser, that a limit refused something you tried, and changes to your password, bank account, second step or place in a partner's team. This never holds your email or internet address, and goes when you delete your account.",
             "If you turn on the second step when signing in: the secret your app makes codes from and your unused backup codes, both encrypted, and how many wrong codes were typed in a row.",
             "While you browse, how many pages your internet address asked for in the last minute, so nobody can overload Meda. This stays in memory and is never saved.",
-            "If a partner, such as a pitch, books you by hand because you called or walked in: your name, your phone number and email if you gave them, the partner's notes, and which of its events you were booked for and came to. You don't need a Meda account for this, and Meda never contacts you.",
+            "If a partner, such as a pitch, books you by hand because you called or walked in: your name, your phone number and email if you gave them, the partner's notes, which of its events you were booked for and came to, and which of its pitches you booked and when. You don't need a Meda account for this, and Meda never contacts you.",
             "Your language choice.",
           ],
         },

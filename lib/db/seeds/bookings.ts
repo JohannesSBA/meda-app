@@ -81,16 +81,25 @@ export const HAND_BOOKINGS: readonly { event: EventKey; contact: ContactKey; spo
   { event: "arenaPast", contact: "kebede", spots: 4, state: "checked-in" },
   { event: "arenaPast", contact: "walkIn", spots: 1, state: "checked-in" },
   { event: "arenaPast", contact: "erased", spots: 2, state: "confirmed" },
+  { event: "rentalDue", contact: "kebede", spots: 1, state: "confirmed" },
+  { event: "rentalPaid", contact: "almaz", spots: 1, state: "confirmed" },
+  { event: "rentalFree", contact: "walkIn", spots: 1, state: "confirmed" },
+  { event: "rentalPast", contact: "kebede", spots: 1, state: "confirmed" },
+  { event: "rentalCancelled", contact: "almaz", spots: 1, state: "cancelled" },
 ];
 
-/** What guests paid the arena directly for its pickup night, as its team recorded it. */
-const DIRECT_PAYMENTS: readonly { booking: string; amountSantim: number; method: DirectPaymentMethod; undone?: true }[] = [
+/** What guests paid the arena directly, for its pickup night unless `event` says otherwise, as its team recorded it. */
+const DIRECT_PAYMENTS: readonly { event?: EventKey; booking: string; amountSantim: number; method: DirectPaymentMethod; undone?: true }[] = [
   { booking: "yonas", amountSantim: 30_000, method: "cash" },
   // Cancelled after paying: the arena still has the money.
   { booking: "abel", amountSantim: 15_000, method: "mobile_money" },
   // Part of what five spots cost
   { booking: "contact:kebede", amountSantim: 50_000, method: "bank_transfer" },
   { booking: "contact:almaz", amountSantim: 15_000, method: "cash", undone: true },
+  // A deposit, then two whole pitches
+  { event: "rentalDue", booking: "contact:kebede", amountSantim: 100_000, method: "mobile_money" },
+  { event: "rentalPaid", booking: "contact:almaz", amountSantim: 120_000, method: "cash" },
+  { event: "rentalPast", booking: "contact:kebede", amountSantim: 180_000, method: "bank_transfer" },
 ];
 
 function bookingId({ event, guest }: SeedBooking): string {
@@ -161,12 +170,12 @@ function paymentRow(booking: SeedBooking, status: PaymentStatus, now: Date): typ
   };
 }
 
-function directPaymentRow({ booking, amountSantim, method, undone }: (typeof DIRECT_PAYMENTS)[number], now: Date): typeof directPayments.$inferInsert {
+function directPaymentRow({ event = "arenaPickup", booking, amountSantim, method, undone }: (typeof DIRECT_PAYMENTS)[number], now: Date): typeof directPayments.$inferInsert {
   const createdAt = minutesFrom(now, -90);
   return {
-    id: seedId(`direct-payment:${booking}`),
-    eventId: eventId("arenaPickup"),
-    bookingId: seedId(`booking:arenaPickup:${booking}`),
+    id: seedId(`direct-payment:${event}:${booking}`),
+    eventId: eventId(event),
+    bookingId: seedId(`booking:${event}:${booking}`),
     amountSantim,
     method,
     recordedBy: PEOPLE.samuel.id,

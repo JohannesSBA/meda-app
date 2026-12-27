@@ -23,7 +23,7 @@ export function accountIds(rows: readonly { userId: string | null }[]): string[]
 /** The fields of an event that booking decisions need. */
 export type BookableEvent = Pick<
   EventRow,
-  "id" | "organizerId" | "organizationId" | "startsAt" | "durationMinutes" | "priceSantim" | "payment" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "visibility" | "salesPausedAt" | "reviewHeldAt"
+  "id" | "organizerId" | "organizationId" | "startsAt" | "durationMinutes" | "priceSantim" | "payment" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "visibility" | "salesPausedAt" | "reviewHeldAt" | "spaceId" | "isRental"
 > & {
   /** An admin banned the host (issue #80): the event is hidden and can't be booked. */
   hostBanned?: boolean;
@@ -56,6 +56,8 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
       visibility: events.visibility,
       salesPausedAt: events.salesPausedAt,
       reviewHeldAt: events.reviewHeldAt,
+      spaceId: events.spaceId,
+      isRental: events.isRental,
       hostBanned: hostBannedSql(),
       partnerPaused: partnerPausedSql(),
     })

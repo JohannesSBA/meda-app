@@ -108,6 +108,11 @@ export const events = pgTable(
     reviewFlags: text("review_flags", { enum: REVIEW_FLAGS }).array().notNull().default(sql`'{}'::text[]`),
     /** The partner's pitch or room it is on (MED-58), if any. No two events that go ahead overlap on one (`checkSpaceFree`). */
     spaceId: uuid("space_id"),
+    /**
+     * A whole pitch booked by one guest (MED-61, lib/bookings/rentals.ts), rather than an event people book spots
+     * at: it has one booking, for one spot at the whole price, and only the partner sees it.
+     */
+    isRental: boolean("is_rental").notNull().default(false),
     /** The recurring event it is a date of (MED-53), if any. */
     seriesId: uuid("series_id").references((): AnyPgColumn => eventSeries.id, { onDelete: "restrict" }),
     /** The day its series planned it for, in Addis Ababa. It stays when this date is moved, so the series never makes that day twice. */
@@ -133,6 +138,7 @@ export const events = pgTable(
     check("events_series_whole", sql`(${table.seriesId} is null) = (${table.seriesDate} is null)`),
     check("events_series_edited_needs_series", sql`${table.seriesEditedAt} is null or ${table.seriesId} is not null`),
     check("events_series_needs_partner", sql`${table.seriesId} is null or ${table.organizationId} is not null`),
+    check("events_rental_shape", sql`not ${table.isRental} or (${table.spaceId} is not null and ${table.visibility} = 'private' and ${table.capacity} = 1 and ${table.seriesId} is null)`),
     check("events_visibility_valid", sql`${table.visibility} in ('private', 'link', 'public')`),
     check("events_hidden_needs_partner", sql`${table.visibility} = 'public' or ${table.organizationId} is not null`),
     check("events_payment_valid", sql`${table.payment} in ('online', 'direct')`),

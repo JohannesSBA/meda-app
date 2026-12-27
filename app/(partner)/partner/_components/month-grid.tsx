@@ -5,6 +5,7 @@ import { formatTime } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import type { CalendarDay } from "@/lib/organizations/workspace-queries";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
+import { eventName } from "@/lib/pitch-booking-copy";
 import { partnerEventPath } from "@/lib/routes";
 
 type DayProps = { day: string; month: string; today: string; entry: CalendarDay | undefined; spaceId: string | null; locale: Locale };
@@ -16,7 +17,7 @@ function Day({ day, month, today, entry, spaceId, locale }: DayProps) {
     <li
       className={`${entry && !isOutside ? "grid" : "hidden"} content-start gap-2 border-b border-rule py-4 md:grid md:min-h-32 md:gap-1 md:border-r md:p-2 ${isOutside ? "md:bg-ink/3" : ""}`}
     >
-      <DayLabel day={day} calendar="month" isToday={day === today} isOutside={isOutside} locale={locale} />
+      <DayLabel day={day} calendar="month" isToday={day === today} isOutside={isOutside} spaceId={spaceId} locale={locale} />
       {entry ? (
         <>
           <ul className="grid gap-2 md:gap-1">
@@ -27,8 +28,8 @@ function Day({ day, month, today, entry, spaceId, locale }: DayProps) {
                   className="grid grid-cols-[5.5rem_1fr] gap-x-3 rounded-md bg-pitch/10 px-3 py-2 hover:bg-pitch/20 focus-visible:outline-2 focus-visible:outline-ink md:grid-cols-1 md:px-2 md:py-1 md:text-sm"
                 >
                   <span className="tabular-nums md:text-xs">{formatTime(event.startsAt.toISOString(), locale)}</span>
-                  <span className="line-clamp-2 min-w-0 font-semibold break-words">{event.title}</span>
-                  <span className="col-start-2 text-sm text-muted tabular-nums md:col-start-1 md:text-xs">{PARTNER_WORKSPACE_COPY[locale].spotsBooked(event.spotsTaken, event.capacity)}</span>
+                  <span className="line-clamp-2 min-w-0 font-semibold break-words">{eventName(event, locale)}</span>
+                  <span className="col-start-2 text-sm text-muted tabular-nums md:col-start-1 md:text-xs">{event.isRental ? event.spaceName : PARTNER_WORKSPACE_COPY[locale].spotsBooked(event.spotsTaken, event.capacity)}</span>
                 </Link>
               </li>
             ))}

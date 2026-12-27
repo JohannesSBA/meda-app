@@ -8,6 +8,7 @@ import { finishedSql } from "@/lib/events/queries";
 import { formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { lockOwned } from "@/lib/organizations/queries";
+import { slotName } from "@/lib/pitch-booking-copy";
 import { isUuid } from "@/lib/uuid";
 import { closureSlot, findClashes, slotEnd, SPACE_LIMITS, type Clash, type Slot } from "@/lib/organizations/space-rules";
 
@@ -91,7 +92,7 @@ export async function listClashes(db: Database, { spaceId, slots, exceptEventIds
   const from = new Date(Math.min(...slots.map(({ startsAt }) => startsAt.getTime())));
   const to = new Date(Math.max(...slots.map(slotEnd)));
   const placed = await db
-    .select({ title: events.title, startsAt: events.startsAt, durationMinutes: events.durationMinutes })
+    .select({ title: events.title, isRental: events.isRental, startsAt: events.startsAt, durationMinutes: events.durationMinutes })
     .from(events)
     .where(and(eq(events.spaceId, spaceId), isNull(events.cancelledAt), lt(events.startsAt, to), sql`not ${finishedSql(from)}`, exceptEventIds.length > 0 ? notInArray(events.id, exceptEventIds) : undefined))
     .orderBy(asc(events.startsAt), asc(events.id));
@@ -125,5 +126,5 @@ export async function checkSpaceFree(
     const endsAt = new Date(slotEnd(clash.with)).toISOString();
     return { spaceId: say.spaceClosed(space.name, `${formatShortDate(endsAt, locale)}, ${formatTime(endsAt, locale)}`, clash.with.title) };
   }
-  return { spaceId: say.spaceTaken(space.name, `${formatShortDate(startsAt, locale)}, ${formatTimeRange(startsAt, clash.with.durationMinutes, locale)}`, clash.with.title) };
+  return { spaceId: say.spaceTaken(space.name, `${formatShortDate(startsAt, locale)}, ${formatTimeRange(startsAt, clash.with.durationMinutes, locale)}`, slotName(clash.with, locale)) };
 }

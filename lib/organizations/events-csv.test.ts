@@ -17,7 +17,7 @@ const EVENT: ListedEvent = {
   salesPausedAt: null,
   reviewHeldAt: null,
   visibility: "link",
-  seriesId: null,
+  seriesId: null, isRental: false, renterName: null,
   spotsTaken: 4,
   spaceName: "Pitch 1",
   arrived: 3,

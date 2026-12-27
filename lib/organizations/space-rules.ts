@@ -11,8 +11,8 @@ export function parseSpaceName(typed: FormDataEntryValue | null): { ok: true; na
   return name.length > SPACE_LIMITS.nameMax ? { ok: false, reason: "too-long" } : { ok: true, name };
 }
 
-/** A stretch of time on a pitch: an event, or a closure titled with its reason (MED-60). */
-export type Slot = Pick<EventSeriesRow, "title" | "durationMinutes"> & { startsAt: Date; isClosure?: true };
+/** A stretch of time on a pitch: an event, a pitch booked by one guest (MED-61), or a closure titled with its reason (MED-60). `slotName` is what to call it. */
+export type Slot = Pick<EventSeriesRow, "title" | "durationMinutes"> & { startsAt: Date; isClosure?: true; isRental?: boolean };
 export type Clash = { slot: Slot; with: Slot };
 
 export function slotEnd({ startsAt, durationMinutes }: Slot): number {

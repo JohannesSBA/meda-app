@@ -1,10 +1,11 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { useActionState, useState } from "react";
 import type { PayoutFormState } from "@/app/(app)/settings/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { submitInPlace } from "@/components/ui/submit-in-place";
 import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { ChapaBank } from "@/lib/payments/chapa";
@@ -24,16 +25,8 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
   const [bankCode, setBankCode] = useState("");
   const [accountName, setAccountName] = useState("");
 
-  // Submitted by hand rather than through `action`, because React resets a form after its action
-  // runs, and a reset puts a controlled <select> back on its first option without telling React.
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    startTransition(() => formAction(data));
-  }
-
   return (
-    <form onSubmit={submit} className="grid gap-4" noValidate>
+    <form onSubmit={submitInPlace(formAction)} className="grid gap-4" noValidate>
       <div className="grid gap-2">
         <label htmlFor="payout-bank" className={LABEL}>
           {copy.bank}

@@ -89,7 +89,7 @@ describe("a closure", () => {
 
   it("is refused while an event or another closure is in the way", async () => {
     const event = await host();
-    expect(await shut()).toEqual({ ok: false, reason: "taken", by: { title: "Office league", startsAt: game.startsAt, durationMinutes: 90 } });
+    expect(await shut()).toEqual({ ok: false, reason: "taken", by: { title: "Office league", startsAt: game.startsAt, durationMinutes: 90, isRental: false } });
     if (event.ok) await cancelEvent({ eventId: event.eventId, hostId: "staff", now: NOW });
     expect(await shut()).toEqual({ ok: true });
     expect(await shut({ reason: "Again" })).toMatchObject({ ok: false, reason: "taken", by: { title: "New turf" } });

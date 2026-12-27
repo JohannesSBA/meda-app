@@ -337,6 +337,13 @@
       "when": 1798335213218,
       "tag": "0047_security_events",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798386820870,
+      "tag": "0048_add_pitch_rentals",
+      "breakpoints": true
     }
   ]
 }

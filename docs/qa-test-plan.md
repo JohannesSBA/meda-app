@@ -215,6 +215,10 @@ As the partner's owner and staff:
 - [ ] The calendar and Events narrow to one pitch, and moving between weeks and pages keeps it.
 - [ ] In Settings, the owner saves where the venue is, and opens a pitch's "Hours, rate and closures". A rate, hours for each day, and "Use Monday's hours every day" stay after a reload; half a day or closing before opening is refused. Staff get a "not found" page there.
 - [ ] Close a pitch for two days: no event can be added or moved there until the closure ends or is removed. A closure over an event is refused and names the event.
+- [ ] In the calendar, "Day" shows every pitch side by side (one under the other on a phone): bookings with what is still to pay, closures with their reason, and the free hours. Hours that are over aren't offered. Tapping a date in the month or week opens that day.
+- [ ] Tap a free hour: the form has the pitch, date, time and price filled in, and the price follows the pitch and length until you type one. Book it for a name and number with a deposit. The booking opens and says what is still to pay, and that hour is no longer free.
+- [ ] Try to book the same hour again, and an hour in a closure: both are refused and say why. Move a booking to another pitch and time, change its price, record and undo a payment, then cancel it: the hour is free again.
+- [ ] A pitch booking is in Bookings and in the guest's history, not in Events. Staff can do all of this; a paused partner can't add one.
 
 Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 
