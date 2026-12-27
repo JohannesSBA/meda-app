@@ -1,10 +1,14 @@
 import { appUrl } from "@/lib/app-url";
 import { accountChangeEmail, buildCodeEmail } from "@/lib/auth/emails";
 import { bookingConfirmedEmail } from "@/lib/bookings/emails";
+import { buildNotice } from "@/lib/build-report";
 import type { EmailMessage } from "@/lib/email/send-email";
+import { ownerEmail } from "@/lib/email/owner-email";
+import { alertNotice } from "@/lib/errors/alert-notice";
 import { eventCancelledEmail, eventChangedEmail, hostMessageEmail } from "@/lib/events/emails";
 import { inviteEmail } from "@/lib/organizations/emails";
 import { paymentReceiptEmail } from "@/lib/payments/emails";
+import { ADMIN_ROUTES } from "@/lib/routes";
 
 const to = "sample@example.com";
 const name = "Tirunesh";
@@ -27,6 +31,9 @@ export function emailSamples(): Record<string, Record<string, EmailMessage>> {
   const receipt = { to, name, event: FOOTBALL, amountSantim: 30_000, txRef: "meda-sample-1", link: ticket };
   const change = { to, resetLink: appUrl("/auth/forgot-password"), contactLink: appUrl("/contact") };
   const invite = { to, organizationName: "Bole Arena", link: appUrl("/partner-invite/sample") };
+
+  const owner = { to: [to], environment: "production" };
+  const now = new Date("2027-01-16T13:00:00Z");
 
   return {
     buildCodeEmail: {
@@ -65,6 +72,30 @@ export function emailSamples(): Record<string, Record<string, EmailMessage>> {
     inviteEmail: {
       owner: inviteEmail({ ...invite, role: "owner" }),
       staff: inviteEmail({ ...invite, role: "receptionist" }),
+    },
+    ownerEmail: {
+      "error-alert": ownerEmail({
+        ...owner,
+        notice: alertNotice({
+          incidentId: "4f1c9a02",
+          context: { operation: "payments.settle", userId: "sample-user", request: { method: "POST", path: "/api/payments/chapa/webhook" }, details: { txRef: "meda-sample-1" } },
+          summary: { name: "Error", message: "Chapa answered 503", stack: "Error: Chapa answered 503\n    at verify (lib/payments/chapa.ts:120:11)\n    at async confirmPayment (lib/payments/checkout.ts:165:20)" },
+          occurredAt: now,
+          config: { environment: "production", throttleMs: 900_000 },
+        }),
+      }),
+      "build-failed": ownerEmail({ ...owner, notice: buildNotice({ exitCode: 1, durationMs: 41_600, outputTail: ["Type error: Property 'event' is missing.", "Next.js build worker exited with code: 1"], commit: "abc1234", finishedAt: now }) }),
+      "build-succeeded": ownerEmail({ ...owner, notice: buildNotice({ exitCode: 0, durationMs: 41_600, outputTail: [], commit: "abc1234", finishedAt: now }) }),
+      "sales-paused": ownerEmail({
+        ...owner,
+        notice: {
+          status: "look",
+          subject: `Sales paused: guests reported ${FOOTBALL.title}`,
+          text: "3 or more guests who booked reported this event. Sales are paused and its payout is held.",
+          facts: [{ label: "Event", value: `${FOOTBALL.title} (sample-event)` }],
+          action: { label: "Look at the reports", path: ADMIN_ROUTES.reports },
+        },
+      }),
     },
   };
 }

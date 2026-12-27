@@ -10,7 +10,9 @@ import { getDb } from "@/lib/db/client";
 import { logger, withErrorReporting } from "@/lib/errors";
 import { cancelAndTellGuests } from "@/lib/events/service";
 import type { EditRefusal } from "@/lib/events/manage-rules";
+import type { EmailFact } from "@/lib/email/layout";
 import { notifyOwner } from "@/lib/notify-owner";
+import { ADMIN_ROUTES } from "@/lib/routes";
 
 /**
  * The admin page's actions (issue #80). Each one checks its own rules, writes Meda's
@@ -30,8 +32,9 @@ export const loadAdminOverview = withErrorReporting(
   },
 );
 
-async function tellOwner(subject: string, text: string): Promise<void> {
-  await notifyOwner({ subject, text }, { logger });
+/** Tells the owner what an admin did, and why when they had to say. */
+async function tellOwner(subject: string, text: string, facts: EmailFact[] = []): Promise<void> {
+  await notifyOwner({ status: "info", subject, text, facts, action: { label: "Open the admin page", path: ADMIN_ROUTES.home } }, { logger });
 }
 
 export type AccountActionResult =
@@ -52,7 +55,7 @@ export const banAccount = withErrorReporting(
     if (account.ban) return { ok: false, reason: "already-banned" };
 
     const saved = await saveBan(db, { userId, label: account.name, reason, adminId, now });
-    if (saved.ok) await tellOwner(`Admin banned ${account.name}`, `Admin ${adminId} banned ${account.name} (${userId}).\nReason: ${reason}`);
+    if (saved.ok) await tellOwner(`Admin banned ${account.name}`, `Admin ${adminId} banned ${account.name} (${userId}).`, [{ label: "Reason", value: reason }]);
     return saved;
   },
 );
@@ -92,7 +95,7 @@ export const deleteAccountAsAdmin = withErrorReporting(
       return deleteAccountData(tx, { userId, now });
     });
     if (refundDue.length > 0) await reportRefundsOwed(userId, refundDue);
-    await tellOwner("Admin deleted an account", `Admin ${adminId} deleted account ${userId}.\nReason: ${reason}`);
+    await tellOwner("Admin deleted an account", `Admin ${adminId} deleted account ${userId}.`, [{ label: "Reason", value: reason }]);
     return { ok: true };
   },
 );
@@ -115,7 +118,10 @@ export const deleteEventAsAdmin = withErrorReporting(
       cancel: (db) => cancelEventAsAdmin(db, { eventId, adminId, reason, confirms: (title) => confirmsName(confirm, title), now }),
     });
     if (!result.ok) return { ok: false, reason: result.reason };
-    await tellOwner(`Admin deleted the event ${result.title ?? eventId}`, `Admin ${adminId} deleted the event ${result.title ?? ""} (${eventId}). ${result.cancelledGuestIds.length} guests with an account told.\nReason: ${reason}`);
+    await tellOwner(`Admin deleted the event ${result.title ?? eventId}`, `Admin ${adminId} deleted the event ${result.title ?? ""} (${eventId}).`, [
+      { label: "Reason", value: reason },
+      { label: "Guests told", value: String(result.cancelledGuestIds.length) },
+    ]);
     return { ok: true, guests: result.cancelledGuestIds.length };
   },
 );

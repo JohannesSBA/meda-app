@@ -6,7 +6,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { loadEnvConfig } from "@next/env";
 import { readAppEnv } from "@/lib/app-env";
-import { buildReportEmail, createOutputTail } from "@/lib/build-report";
+import { buildNotice, createOutputTail } from "@/lib/build-report";
 import { logger } from "@/lib/errors/logger";
 import { notifyOwner } from "@/lib/notify-owner";
 
@@ -46,14 +46,14 @@ async function main() {
   });
 
   if (readAppEnv() !== "test") {
-    const email = buildReportEmail({
+    const notice = buildNotice({
       exitCode,
       durationMs: Date.now() - started,
       outputTail: tail.lines(),
       commit: currentCommit(),
       finishedAt: new Date(),
     });
-    const result = await notifyOwner(email, { logger });
+    const result = await notifyOwner(notice, { logger });
     logger.info("build.finished", { exitCode, email: result });
   }
   process.exit(exitCode);

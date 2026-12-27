@@ -5,7 +5,7 @@ import { notifyOwner } from "@/lib/notify-owner";
 function setup(env: Record<string, string | undefined>, fetchImpl?: typeof fetch) {
   const logs: LogEntry[] = [];
   const logger = createLogger((entry) => logs.push(entry));
-  const run = () => notifyOwner({ subject: "Build succeeded", text: "Body" }, { env, logger, fetchImpl });
+  const run = () => notifyOwner({ status: "info", subject: "Build succeeded", text: "Body" }, { env, logger, fetchImpl });
   return { run, logs };
 }
 
@@ -21,7 +21,8 @@ describe("notifyOwner", () => {
     const body = JSON.parse(String(init?.body));
     expect(body.To).toEqual([{ Email: "ops@meda.et" }]);
     expect(body.Subject).toBe("[Meda local] Build succeeded");
-    expect(body.Text).toBe("Body");
+    expect(body.Text).toMatch(/^For your information: Build succeeded\n\nBody\n/);
+    expect(body.HTML).toContain("Build succeeded</h1>");
   });
 
   it("goes through Resend in production", async () => {

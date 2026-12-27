@@ -12,6 +12,8 @@ export type EmailBlock =
   | { kind: "facts"; facts: readonly EmailFact[] }
   /** Someone else's words, set apart so they can't pass for Meda's. */
   | { kind: "quote"; text: string }
+  /** Printed output, such as a stack trace, kept as it was. */
+  | { kind: "log"; label: string; text: string }
   /** The one thing to do next. */
   | { kind: "button"; label: string; url: string }
   /** A quieter link, below the button. */
@@ -22,20 +24,25 @@ export type EmailFact = { label: string; value: string | readonly string[] };
 export type EmailContent = {
   to: string | string[];
   subject: string;
+  /** A word or two above the heading, such as "Failed". */
+  status?: string;
   heading: string;
   blocks: readonly EmailBlock[];
   /** Why this person got the email, for the footer. */
   reason: string;
+  /** Whether the footer says how to reach Meda. Left out of emails to the people who run it. */
+  contact?: boolean;
 };
 
 /** Builds an email's HTML and plain text from one description, so the two can't say different things. */
-export function renderEmail({ to, subject, heading, blocks, reason }: EmailContent): EmailMessage {
-  const contactUrl = appUrl(legalPath("contact"));
+export function renderEmail({ to, subject, status, heading, blocks, reason, contact = true }: EmailContent): EmailMessage {
+  const contactUrl = contact ? appUrl(legalPath("contact")) : null;
+  const footer = contactUrl ? `${reason}\nContact ${BRAND}: ${contactUrl}` : reason;
   return {
     to,
     subject: oneLine(subject),
-    text: [heading, ...blocks.map(blockAsText), `${reason}\nContact ${BRAND}: ${contactUrl}`, BRAND].join("\n\n"),
-    html: page({ heading, body: blocks.map(blockAsHtml).join("\n"), reason, contactUrl }),
+    text: [status ? `${status}: ${heading}` : heading, ...blocks.map(blockAsText), footer, BRAND].join("\n\n"),
+    html: page({ status, heading, body: blocks.map(blockAsHtml).join("\n"), reason, contactUrl }),
   };
 }
 
@@ -73,6 +80,8 @@ function blockAsText(block: EmailBlock): string {
         .join("\n");
     case "quote":
       return block.text.split(/\r?\n/).map((line) => `> ${line}`).join("\n");
+    case "log":
+      return `${block.label}:\n${block.text}`;
     case "button":
     case "link":
       return `${block.label}: ${webAddress(block.url)}`;
@@ -105,6 +114,11 @@ function blockAsHtml(block: EmailBlock): string {
       return `<table style="width:100%;margin:0 0 24px;border-collapse:collapse;font-size:16px;line-height:1.5">${block.facts.map(factAsRow).join("")}</table>`;
     case "quote":
       return `<blockquote class="rule" style="${PARAGRAPH};padding:2px 0 2px 16px;border-left:4px solid ${light.rule}">${lines(block.text)}</blockquote>`;
+    case "log":
+      return [
+        `<h2 style="margin:0 0 8px;font-size:16px;line-height:1.5;font-weight:700">${escapeHtml(block.label)}</h2>`,
+        `<pre class="rule" style="margin:0 0 24px;padding:12px;border:1px solid ${light.rule};border-radius:8px;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(block.text)}</pre>`,
+      ].join("\n");
     case "button": {
       const url = escapeHtml(webAddress(block.url));
       return [
@@ -127,10 +141,13 @@ const DARK_STYLE = `@media (prefers-color-scheme: dark) {
 .paper, .ink { color: ${dark.ink} !important; }
 .muted { color: ${dark.muted} !important; }
 .rule { border-color: ${dark.rule} !important; }
+.status { color: ${dark.clay} !important; }
 .action { background: ${dark.clay} !important; color: ${dark["on-clay"]} !important; }
 }`;
 
-function page({ heading, body, reason, contactUrl }: { heading: string; body: string; reason: string; contactUrl: string }): string {
+type Page = { status?: string; heading: string; body: string; reason: string; contactUrl: string | null };
+
+function page({ status, heading, body, reason, contactUrl }: Page): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -145,9 +162,9 @@ function page({ heading, body, reason, contactUrl }: { heading: string; body: st
 <table role="presentation" class="paper" style="width:100%;border-collapse:collapse;background:${light.paper};color:${light.ink};${FONT}"><tr><td align="center" style="padding:32px 20px">
 <table role="presentation" style="width:100%;max-width:560px;border-collapse:collapse;text-align:left"><tr><td>
 <p style="margin:0 0 32px;font-size:22px;line-height:40px;font-weight:700"><img src="${escapeHtml(appUrl(LOGO_PATH))}" alt="" width="40" height="40" style="width:40px;height:40px;margin-right:12px;border:0;border-radius:8px;vertical-align:middle">${escapeHtml(BRAND)}</p>
-<h1 style="margin:0 0 20px;font-size:28px;line-height:1.2;font-weight:700;overflow-wrap:anywhere">${escapeHtml(heading)}</h1>
+${status ? `<p class="status" style="margin:0 0 8px;font-size:16px;line-height:1.5;font-weight:700;color:${light.clay}">${escapeHtml(status)}</p>\n` : ""}<h1 style="margin:0 0 20px;font-size:28px;line-height:1.2;font-weight:700;overflow-wrap:anywhere">${escapeHtml(heading)}</h1>
 ${body}
-<p class="muted rule" style="margin:32px 0 0;padding-top:20px;border-top:1px solid ${light.rule};font-size:14px;line-height:1.5;color:${light.muted}">${lines(reason)}<br><a class="muted" href="${escapeHtml(contactUrl)}" style="color:${light.muted}">Contact ${escapeHtml(BRAND)}</a></p>
+<p class="muted rule" style="margin:32px 0 0;padding-top:20px;border-top:1px solid ${light.rule};font-size:14px;line-height:1.5;color:${light.muted}">${lines(reason)}${contactUrl ? `<br><a class="muted" href="${escapeHtml(contactUrl)}" style="color:${light.muted}">Contact ${escapeHtml(BRAND)}</a>` : ""}</p>
 </td></tr></table>
 </td></tr></table>
 </body>

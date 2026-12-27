@@ -57,14 +57,14 @@ export function emailAppStarted(
   return notifyOwner(
     {
       subject: `App started${details.commit ? ` (${details.commit})` : ""}`,
-      text: [
-        `Meda started at ${now().toISOString()}.`,
-        "",
-        `Environment: ${details.environment}`,
-        `Runtime: ${details.runtime}`,
-        `Email: ${details.email}`,
-        ...(details.commit ? [`Commit: ${details.commit}`] : []),
-      ].join("\n"),
+      status: "info",
+      text: `Meda started at ${now().toISOString()}.`,
+      facts: [
+        { label: "Environment", value: details.environment },
+        { label: "Runtime", value: details.runtime },
+        { label: "Email", value: details.email },
+        ...(details.commit ? [{ label: "Commit", value: details.commit }] : []),
+      ],
     },
     { env, logger, fetchImpl },
   );
