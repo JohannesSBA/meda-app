@@ -64,6 +64,9 @@ test.describe("partners", () => {
 
       await admin.reload();
       await expect(admin.getByText("Sara Owner")).toBeVisible();
+      const setup = admin.getByRole("region", { name: "Setup" });
+      await expect(setup.getByText(/^Joined .*, nothing set up yet$/)).toBeVisible();
+      await expect(setup.getByRole("listitem")).toHaveText([/What they do/, /Pitches/, /Venue's place/, /Team/, /First booking or event/]);
       await admin.getByRole("button", { name: /^Mark paid until/ }).click();
       await expect(latestToast(admin)).toHaveText("Payment recorded.");
       await admin.getByRole("button", { name: "Pause partner" }).click();

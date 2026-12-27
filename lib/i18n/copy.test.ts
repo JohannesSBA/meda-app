@@ -39,6 +39,7 @@ import { INVITE_STEPS_COPY } from "@/lib/invite-steps-copy";
 import { PARTNER_SETTINGS_COPY } from "@/lib/partner-settings-copy";
 import { SECURITY_LOG_COPY } from "@/lib/security-log/copy";
 import { STAFF_WELCOME_COPY } from "@/lib/staff-welcome-copy";
+import { SETUP_PROGRESS_COPY } from "@/lib/setup-progress-copy";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
@@ -80,6 +81,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   PARTNER_INVITE_COPY,
   PAYMENT_RETURN_COPY,
   PARTNER_SETUP_COPY,
+  SETUP_PROGRESS_COPY,
   STAFF_WELCOME_COPY,
   SECURITY_LOG_COPY,
   PARTNER_SETTINGS_COPY,
