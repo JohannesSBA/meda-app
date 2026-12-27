@@ -146,6 +146,7 @@ public/         static assets
 - Tailwind utility classes only. No CSS modules, styled-components or inline `style` unless a value is truly dynamic.
 - Design tokens (colors, fonts, spacing) live in `app/globals.css` under `@theme`. Don't hard-code hex values in components.
 - Build mobile first; support dark mode. [GUESS]
+- **The logo** (MED-90) is `Brand` in `components/ui/brand.tsx`: the mark and Meda's name, sized by the text around them, green on paper and cream in dark mode, with one person in clay. Crowded headers pass `compact`, which shows the mark alone on phones. Use it wherever the name stands for Meda, never the word alone. `app/icon.svg` draws the same shapes (a test compares them); `app/favicon.ico`, `app/apple-icon.png` and `public/app-icon-*.png` are pictures of it, so make them again if the logo changes.
 - Merge conditional classes with a helper (`cn()` in `lib/utils.ts`). [GUESS: clsx + tailwind-merge]
 
 ## 8. Frontend design: use the design-taste-frontend skill
