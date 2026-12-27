@@ -96,6 +96,58 @@ test.describe("partner setup", () => {
     await removePartner(partner);
   });
 
+  test("an owner adds three pitches and types the hours once (MED-77)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    await addPeople(db, person(partner.ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: partner.ownerId, organizationId: partner.id, role: "owner" });
+    await db.insert(schema.organizationSetups).values({ organizationId: partner.id, offers: "pitches" });
+
+    await withWizardOn(async () => {
+      const { context, page } = await on(browser, partner.ownerId);
+      await page.goto("/partner");
+      await expect(page).toHaveURL(/\/partner\/setup\/pitches$/);
+      await page.getByLabel("Name of the pitch or hall").fill("Near pitch");
+      await page.getByLabel("Price for an hour (ETB)").fill("free");
+      await page.getByLabel("Opens").fill("09:00");
+      await page.getByRole("button", { name: "Add pitch" }).click();
+      await expect(page.getByText(/^Enter a price above 0/)).toBeVisible();
+      await expect(page.getByLabel("Name of the pitch or hall")).toHaveValue("Near pitch");
+      await expect(page.getByLabel("Opens")).toHaveValue("09:00");
+      await page.getByLabel("Price for an hour (ETB)").fill("1500");
+      await page.getByRole("button", { name: "Add pitch" }).click();
+
+      const list = page.getByRole("region", { name: "Your pitches" });
+      await expect(list.getByText(/^9:00\sAM to 10:00\sPM every day$/)).toHaveCount(1);
+      for (const [name, latest] of [
+        ["Far pitch", "Near pitch"],
+        ["Hall", "Far pitch"],
+      ]) {
+        const another = page.getByRole("region", { name: `Add another like ${latest}` });
+        await another.getByLabel("Name of the pitch or hall").fill(name);
+        await another.getByRole("button", { name: "Add", exact: true }).click();
+        await expect(list.getByText(name, { exact: true })).toBeVisible();
+      }
+      await expect(list.getByText(/^9:00\sAM to 10:00\sPM every day$/)).toHaveCount(3);
+
+      await list.getByRole("link", { name: "Change Hall" }).click();
+      await page.getByRole("button", { name: "Set different hours for some days" }).click();
+      await page.getByLabel("Sunday: opens").fill("");
+      await page.getByLabel("Sunday: closes").fill("");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(list.getByText(/^Mon to Sat: 9:00\sAM to 10:00\sPM$/)).toBeVisible();
+
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page).toHaveURL(/\/partner\/setup\/place$/);
+      // A Wednesday far ahead: every pitch offers its free hours from when it opens.
+      await page.goto("/partner?day=2099-12-23");
+      for (const name of ["Near pitch", "Far pitch", "Hall"]) await expect(page.getByRole("link", { name: new RegExp(`${name}.*[^0-9]9:00\\sAM`) })).toBeVisible();
+      await context.close();
+    });
+    await removePartner(partner);
+  });
+
   test("an owner can finish later, and staff never see the wizard", async ({ browser }) => {
     test.slow();
     const { db, schema } = database;
