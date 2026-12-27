@@ -74,6 +74,9 @@ open http://localhost:8025
 
 Leave `EMAIL_PROVIDER` and `MAILPIT_URL` empty for the defaults. `EMAIL_PROVIDER=none` turns email off.
 
+To see every email Meda sends without doing what sends it, run `npm run emails:preview`: it fills Mailpit with each one,
+using made-up data. The logo in them shows while the app runs. It refuses to send anywhere but Mailpit.
+
 In production (`APP_ENV=production`), email goes through Resend: create a key at [resend.com/api-keys](https://resend.com/api-keys) and set
 `RESEND_API_KEY`. The default sender (`onboarding@resend.dev`) only delivers to the Resend account's own
 address, so verify a domain and set `AUTH_EMAIL_FROM`, `APP_EMAIL_FROM` and `ERROR_ALERT_EMAIL_FROM` before real users.
