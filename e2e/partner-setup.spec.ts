@@ -5,8 +5,8 @@ import { addPeople, person } from "@/lib/db/test-people";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
 import { openTestDatabase } from "./database";
 import { withFlagToItself } from "./feature-flags";
-import { toast } from "./toasts";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 /** A new partner's owner sets up in a few steps, and goes on where they left off (MED-76). */
 test.describe("partner setup", () => {
@@ -349,6 +349,55 @@ test.describe("partner setup", () => {
       await context.close();
     });
     await removePartner(partner);
+  });
+
+  test("staff are welcomed with what their role can do, and each link opens (MED-82)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    await db.update(schema.organizations).set({ area: "Bole", latitude: 8.99, longitude: 38.78 }).where(eq(schema.organizations.id, partner.id));
+    await db.insert(schema.organizationSpaces).values({ organizationId: partner.id, name: "Near pitch" });
+    const roles = [
+      { role: "manager", tasks: ["Book a pitch", "Add an event", "Write down an expense"], opens: "Calendar" },
+      { role: "receptionist", tasks: ["Book a pitch", "Find a guest", "Check people in"], opens: "Calendar" },
+      { role: "accountant", tasks: ["See the reports", "Write down an expense", "Download the numbers"], opens: "Reports" },
+    ] as const;
+    const emailOf = (role: string) => `${role}-${partner.tag}@example.com`;
+    await db
+      .insert(schema.organizationInvites)
+      .values(roles.map(({ role }) => ({ organizationId: partner.id, role, email: emailOf(role), codeHash: hashInviteCode(`${role}-${partner.tag}`), createdAt: new Date(Date.now() - HOUR), expiresAt: new Date(Date.now() + HOUR) })));
+
+    await withWizardOn(async () => {
+      for (const { role, tasks, opens } of roles) {
+        const context = await browser.newContext();
+        await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+        await signInAs(context, { name: "Dawit Staff", email: emailOf(role) });
+        const page = await context.newPage();
+        await page.goto(`/partner-invite/${role}-${partner.tag}`);
+        await page.getByRole("button", { name: "Accept invite" }).click();
+        await expect(page).toHaveURL(/\/partner\/welcome$/);
+        await expect(page.getByRole("heading", { level: 1, name: `Welcome to ${partner.name}` })).toBeVisible();
+        await expect(page.getByText(new RegExp(`^You're an? ${role} here`))).toBeVisible();
+        const links = page.getByRole("region", { name: "What you'll do most" }).getByRole("link");
+        await expect(links).toHaveCount(tasks.length);
+        for (const [index, task] of tasks.entries()) {
+          await expect(links.nth(index)).toContainText(task);
+          await links.nth(index).click();
+          await expect(page).not.toHaveURL(/\/partner\/welcome$/);
+          await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(`Welcome to ${partner.name}`);
+          await expect(page.getByText("This page could not be found.")).toHaveCount(0);
+          await page.goto("/partner/welcome");
+        }
+        await page.getByRole("link", { name: `Open the ${opens.toLowerCase()}` }).click();
+        await expect(page.getByRole("heading", { level: 1, name: opens })).toBeVisible();
+        await page.goto("/partner/settings");
+        await page.getByRole("link", { name: "See what you can do here" }).click();
+        await expect(page).toHaveURL(/\/partner\/welcome$/);
+        await context.close();
+      }
+    });
+    await removePartner(partner);
+    await db.delete(schema.users).where(inArray(schema.users.email, roles.map(({ role }) => emailOf(role))));
   });
 
   test("an owner can finish later, and staff never see the wizard", async ({ browser }) => {

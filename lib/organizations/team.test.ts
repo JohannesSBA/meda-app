@@ -67,7 +67,7 @@ describe("a partner's staff", () => {
     const code = await invitedCode();
     expect((await listTeam(db, bole)).invites).toMatchObject([{ email: EMAIL, ...MANAGER }]);
     const user = { id: "new", email: EMAIL, emailVerified: true, createdAt: NOW };
-    expect(await acceptInvite(db, { code, user, now: NOW })).toEqual({ ok: true, organizationId: bole });
+    expect(await acceptInvite(db, { code, user, now: NOW })).toEqual({ ok: true, organizationId: bole, role: "manager" });
     expect(await db.select({ kind: securityEvents.kind, userId: securityEvents.userId }).from(securityEvents)).toContainEqual({ kind: "staff-added", userId: user.id });
     expect(await findMembership(db, "new")).toMatchObject({ ...MANAGER, organizationName: "Bole pitch" });
     const team = await listTeam(db, bole);
