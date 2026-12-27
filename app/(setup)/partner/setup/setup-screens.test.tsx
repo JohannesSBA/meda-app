@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const requireSetup = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/organizations/setup-service", () => ({ requireSetup }));
 const loadPitchesWithHours = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/organizations/workspace", () => ({ loadPitchesWithHours }));
+const loadVenuePlace = vi.hoisted(() => vi.fn());
+vi.mock("@/app/(setup)/partner/setup/place-actions", () => ({ savePlaceStepAction: vi.fn() }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadPitchesWithHours, loadVenuePlace }));
 vi.mock("@/app/(setup)/partner/setup/pitch-actions", () => ({ addPitchLikeAction: vi.fn(), savePitchAction: vi.fn() }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/app/(setup)/partner/setup/actions", () => ({ leaveSetupStepAction: vi.fn(), putOffSetupAction: vi.fn(), saveOffersAction: vi.fn() }));
@@ -95,6 +97,24 @@ describe("the setup wizard's screens (MED-76)", () => {
     expect(await show("pitches", { pitch: "new" })).toContain("Add pitch");
     // Someone else's, or one retired meanwhile: the list.
     expect(await show("pitches", { pitch: "z" })).toContain("Your pitches");
+  });
+
+  it("asks where the venue is, and says what skipping it means for pitches (MED-78)", async () => {
+    loadVenuePlace.mockResolvedValue(null);
+    setUp({ offers: "pitches", done: ["welcome"] });
+    const html = await show("place");
+    expect(html).toContain("Use my location");
+    expect(html).toContain("Save and continue");
+    expect(html).toContain("pitches can&#x27;t be booked until you set it");
+    setUp({ offers: "events", done: ["welcome"] });
+    expect(await show("place")).not.toContain("be booked until");
+    loadVenuePlace.mockResolvedValue({ area: "Bole", latitude: 8.99, longitude: 38.78, isSaved: true });
+    setUp({ offers: "pitches", done: ["welcome", "place"] });
+    const saved = await show("place");
+    expect(saved).toContain('value="Bole"');
+    // Saving goes on, so there is no second button for it.
+    expect(saved).not.toContain(">Continue<");
+    expect(saved).not.toContain("Skip for now");
   });
 
   it("turns away unknown steps and ones that don't fit", async () => {

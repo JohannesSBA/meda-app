@@ -5,12 +5,12 @@ import { redirect } from "next/navigation";
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
-import { NEW_EVENT_LIMITS } from "@/lib/events/new-event";
 import { formatShortDate, formatTimeRange } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
+import { readPlace, type PlaceFormState } from "@/lib/organizations/place-form";
 import type { ClosureChange } from "@/lib/organizations/space-setup";
-import { CLOSURE_LIMITS, CLOSURE_PROBLEM_FIELD, parseClosure, parsePlace, parseSpaceSetup, type ClosureValues, type PlaceErrors, type PlaceValues, type SetupErrors, type SetupValues } from "@/lib/organizations/space-setup-rules";
+import { CLOSURE_LIMITS, CLOSURE_PROBLEM_FIELD, parseClosure, parseSpaceSetup, type ClosureValues, type SetupErrors, type SetupValues } from "@/lib/organizations/space-setup-rules";
 import type { SpaceChange } from "@/lib/organizations/spaces";
 import { changePitchSetup, changeVenuePlace, closePitch, reopenPitch } from "@/lib/organizations/workspace";
 import { slotName } from "@/lib/pitch-booking-copy";
@@ -20,7 +20,6 @@ import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 /** What each form shows after a submit: `field` names the input an error is about. A refusal keeps what was typed, when there is something to keep. */
 export type SetupFormState = { notice: string } | { error: string; field?: "rate"; errors?: SetupErrors; values?: SetupValues } | null;
 export type ClosureFormState = { notice: string } | { error: string; field?: keyof ClosureValues; values?: ClosureValues } | null;
-export type PlaceFormState = { notice: string } | { error?: string; errors?: { [Field in keyof PlaceErrors]?: string }; values?: PlaceValues } | null;
 
 /** The signed-in person's id. Whether they own the partner is checked where the change is made. */
 async function requireUserId(): Promise<string> {
@@ -97,15 +96,11 @@ export const savePlaceAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
     const locale = await getLocale();
-    const { place, errors } = SPACE_SETUP_COPY[locale];
-    const parsed = parsePlace(formData);
-    if (!parsed.ok) {
-      const { area, pin } = parsed.errors;
-      return { errors: { area: area === "too-long" ? errors.area[area](NEW_EVENT_LIMITS.areaMax) : area && errors.area[area], pin: pin && errors.pin }, values: parsed.values };
-    }
+    const parsed = readPlace(formData, locale);
+    if (!parsed.ok) return parsed.state;
     const saved = await changeVenuePlace({ ownerId, place: parsed.place });
     if (!saved.ok) return { error: PARTNER_SPACES_COPY[locale].errors.refusals["not-owner"], values: parsed.values };
     refresh();
-    return { notice: place.done };
+    return { notice: SPACE_SETUP_COPY[locale].place.done };
   },
 );

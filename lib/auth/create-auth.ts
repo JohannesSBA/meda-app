@@ -8,7 +8,7 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { eq } from "drizzle-orm";
 import { isBanned } from "@/lib/admin/queries";
-import { CODE_PURPOSES, type CodePurpose } from "@/lib/auth/codes";
+import { CODE_MINUTES, CODE_PURPOSES, type CodePurpose } from "@/lib/auth/codes";
 import type { AuthConfig } from "@/lib/auth/config";
 import { CODE_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/forms";
 import { makeBackupCodes } from "@/lib/auth/second-step-codes";
@@ -19,7 +19,6 @@ import { accounts, sessions, twoFactors, users, verifications } from "@/lib/db/s
 
 const DAY_SECONDS = 24 * 60 * 60;
 const SESSION_SECONDS = 7 * DAY_SECONDS;
-export const CODE_MINUTES = 5;
 const WRONG_CODES_ALLOWED = 3;
 
 export const COOKIE_PREFIX = "meda";
