@@ -16,7 +16,7 @@ describe("mapTiles", () => {
     expect(tiles.url).toBe("https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=abc%20123");
     expect(tiles.attribution).toMatch(/^Powered by <a href="https:\/\/www.geoapify.com\/">Geoapify<\/a>/);
     expect(tiles.attribution).toContain("OpenMapTiles");
-    // Sent even from account screens whose pages are no-referrer, so the key's domain check passes.
+    // Sent even from account screens whose pages are same-origin, so the key's domain check passes.
     expect(tiles.referrerPolicy).toBe("strict-origin");
     expect(tiles.attribution).toContain("OpenStreetMap</a> contributors");
   });

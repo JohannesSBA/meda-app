@@ -3,10 +3,11 @@ import { Suspense } from "react";
 import { PartnerInviteView } from "@/app/(app)/partner-invite/[code]/_components/partner-invite-view";
 import { getLocale } from "@/lib/i18n/server";
 import { PARTNER_INVITE_COPY } from "@/lib/partner-invite-copy";
+import { PRIVATE_REFERRER_POLICY } from "@/lib/security-headers";
 
 // The code is a secret: keep it out of search engines and other sites' referrers.
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: PARTNER_INVITE_COPY[await getLocale()].metaTitle, robots: { index: false, follow: false }, referrer: "no-referrer" };
+  return { title: PARTNER_INVITE_COPY[await getLocale()].metaTitle, robots: { index: false, follow: false }, referrer: PRIVATE_REFERRER_POLICY };
 }
 
 /** The link emailed to a partner's owner (MED-17). Open to signed-out visitors, who need to sign up first. */

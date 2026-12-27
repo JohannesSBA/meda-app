@@ -44,8 +44,14 @@ export function siteHeaders({ isDevServer }: { isDevServer: boolean }): Header[]
   ];
 }
 
+/**
+ * Tells other sites nothing about the page someone came from. Not "no-referrer": with that, a form
+ * sent before the page's scripts have loaded carries `Origin: null`, and Next.js refuses it.
+ */
+export const PRIVATE_REFERRER_POLICY = "same-origin";
+
 /** Also sent with screens that show or take account details: never leak the path to other sites, never cached. */
 export const ACCOUNT_SCREEN_HEADERS: Header[] = [
-  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "Referrer-Policy", value: PRIVATE_REFERRER_POLICY },
   { key: "Cache-Control", value: "private, no-store" },
 ];

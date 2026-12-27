@@ -3,11 +3,12 @@ import { Suspense } from "react";
 import { InviteView } from "@/app/(app)/join/[code]/_components/invite-view";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { getLocale } from "@/lib/i18n/server";
+import { PRIVATE_REFERRER_POLICY } from "@/lib/security-headers";
 
 // The invite code is a secret: keep it out of search engines and other sites' referrers.
 export async function generateMetadata(): Promise<Metadata> {
   const copy = GROUPS_COPY[await getLocale()];
-  return { title: copy.join.metaTitle, robots: { index: false, follow: false }, referrer: "no-referrer" };
+  return { title: copy.join.metaTitle, robots: { index: false, follow: false }, referrer: PRIVATE_REFERRER_POLICY };
 }
 
 /** A group's invite link (issue #34): shows the group and lets a signed-in person join it. */

@@ -46,7 +46,7 @@ test.describe("host an event", () => {
     // The map loads Leaflet; tapping it drops the pin.
     await page.getByRole("application", { name: /tap to place/ }).click({ position: { x: 120, y: 120 } });
     await expect(page.getByText(/^Pinned at /)).toBeVisible();
-    // This screen's own policy is no-referrer, but tiles still send the site's origin, which a
+    // This screen's own policy is same-origin, but tiles still send the site's origin, which a
     // domain-restricted tile key (Geoapify, #62) needs.
     expect(tileReferrers.length).toBeGreaterThan(0);
     expect(new Set(tileReferrers)).toEqual(new Set([`${new URL(page.url()).origin}/`]));
