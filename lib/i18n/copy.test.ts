@@ -29,6 +29,7 @@ import { MONEY_COPY } from "@/lib/money-copy";
 import { PARTNER_REPORTS_COPY } from "@/lib/partner-reports-copy";
 import { PITCH_BOOKING_COPY } from "@/lib/pitch-booking-copy";
 import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
+import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
@@ -67,6 +68,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   PARTNER_GUESTS_COPY,
   PARTNER_INVITE_COPY,
   PAYMENT_RETURN_COPY,
+  PARTNER_SETUP_COPY,
   PARTNER_SPACES_COPY,
   SPACE_SETUP_COPY,
   PITCH_BOOKING_COPY,

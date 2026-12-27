@@ -1,6 +1,7 @@
 import type { MoneyKind } from "@/lib/money/rules";
 // Relative, not "@/": next.config.ts imports this file, and its loader doesn't resolve the alias.
 import { LEGAL_SLUGS, type LegalSlug } from "./legal/types";
+import type { SetupStep } from "./organizations/setup-rules";
 
 /**
  * Paths of the screens a signed-in person moves between. Client components import this,
@@ -50,7 +51,14 @@ export const PARTNER_ROUTES = {
   exportReport: `${SIGNED_IN_ROUTES.partner}/reports/export`,
   settings: `${SIGNED_IN_ROUTES.partner}/settings`,
   notifications: `${SIGNED_IN_ROUTES.partner}/notifications`,
+  /** Setting up a new partner (MED-76). Opens the first step still to do. */
+  setup: `${SIGNED_IN_ROUTES.partner}/setup`,
 } as const;
+
+/** One step of setting up a new partner. */
+export function partnerSetupPath(step: SetupStep): string {
+  return `${PARTNER_ROUTES.setup}/${step}`;
+}
 
 /** One event in the workspace: its bookings, and everything to change it. */
 export function partnerEventPath(eventId: string): string {

@@ -175,6 +175,15 @@ Turn on "Partner accounts" at `/admin/feature-flags` first.
 - [ ] Pause and resume show on the list, and every change is in the log at `/admin`.
 - [ ] With the flag off, partners can't be added and invites say partner accounts aren't open yet.
 
+Setting up, with "Partner setup wizard" turned on too (MED-76). Turn it off again to test the rest of this section, or press "Finish later":
+
+- [ ] Accept an owner's invite: you land on "Welcome" with the partner's name and "Step 1 of 5", without the workspace menu. "Continue" without an answer asks for one.
+- [ ] Pick "Run events": the pitches step is gone and it says "Step 2 of 4". "Back" shows your answer, and picking "Both" brings the pitches step back.
+- [ ] Sign in on another device: you go on at the same step. Add a pitch in Settings, then open the calendar: the wizard goes on after the pitches step, which says it's done.
+- [ ] "Skip for now" goes to the next step, and after the last one to the calendar. "Finish later" goes there at once. Neither sends you back to the wizard later.
+- [ ] Staff, and the owner of a partner that already has a pitch or an event, land on the calendar as before. Staff get "not found" at `/partner/setup`.
+- [ ] As an admin viewing as a new owner, `/partner` shows the calendar.
+
 As the partner's owner and staff:
 
 - [ ] After accepting, you land on the calendar. `/dashboard`, `/events`, `/my-events`, `/settings` and the home page all lead back to `/partner`.

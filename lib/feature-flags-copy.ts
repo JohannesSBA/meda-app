@@ -13,6 +13,7 @@ const en = {
     partner_workspace: { name: "Partner accounts", description: "Adding partners, inviting their owners and accepting those invites. Existing partners and their deals stay as they are when this is off." },
     recurring_events: { name: "Recurring events", description: "Partners setting up an event that repeats. Dates already made stay when this is off." },
     public_marketplace: { name: "Public marketplace", description: "Browsing and booking events, host profiles, open sign-up and events by regular accounts. When this is off, only partners, people they invite, guests who already booked and admins get in." },
+    partner_onboarding: { name: "Partner setup wizard", description: "Walks the owner of a new partner through setting it up, one step at a time. When this is off, they start on the calendar." },
   } satisfies Record<FeatureKey, { name: string; description: string }>,
 };
 const am = {
@@ -28,6 +29,7 @@ const am = {
     partner_workspace: { name: "የአጋር መለያዎች", description: "አጋሮችን መጨመር፣ ባለቤቶቻቸውን መጋበዝና ግብዣዎቹን መቀበል። ይህ ሲጠፋ ያሉ አጋሮችና ስምምነቶቻቸው እንዳሉ ይቆያሉ።" },
     recurring_events: { name: "ተደጋጋሚ ዝግጅቶች", description: "አጋሮች የሚደጋገም ዝግጅት ሲያዘጋጁ። ይህ ሲጠፋ አስቀድመው የተፈጠሩ ቀኖች ይቆያሉ።" },
     public_marketplace: { name: "ለሁሉም ክፍት ገበያ", description: "ዝግጅቶችን መፈለግና ቦታ መያዝ፣ የአዘጋጆች መገለጫዎች፣ ለሁሉም ክፍት ምዝገባ እና የመደበኛ መለያዎች ዝግጅቶች። ይህ ሲጠፋ አጋሮች፣ እነሱ የጋበዟቸው ሰዎች፣ አስቀድመው ቦታ የያዙ እንግዶችና አስተዳዳሪዎች ብቻ ይገባሉ።" },
+    partner_onboarding: { name: "የአጋር ማዋቀሪያ መመሪያ", description: "የአዲስ አጋር ባለቤትን ደረጃ በደረጃ እየመራ አጋሩን ያዋቅራል። ይህ ሲጠፋ ከቀን መቁጠሪያው ይጀምራሉ።" },
   },
 };
 export const FEATURE_FLAGS_COPY = defineCopies(en, am);

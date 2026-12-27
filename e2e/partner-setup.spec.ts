@@ -1,0 +1,129 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Browser } from "@playwright/test";
+import { eq, inArray } from "drizzle-orm";
+import { addPeople, person } from "@/lib/db/test-people";
+import { hashInviteCode } from "@/lib/organizations/invite-code";
+import { openTestDatabase } from "./database";
+import { withFlagToItself } from "./feature-flags";
+import { signInAs } from "./session";
+
+/** A new partner's owner sets up in a few steps, and goes on where they left off (MED-76). */
+test.describe("partner setup", () => {
+  const database = openTestDatabase();
+  test.afterAll(() => database.close());
+
+  const HOUR = 60 * 60 * 1000;
+
+  /** Always in this order, so that two tests never wait for each other's flag. */
+  async function withWizardOn(run: () => Promise<void>) {
+    const { featureFlags } = database.schema;
+    await withFlagToItself(database, "partner_workspace", () =>
+      withFlagToItself(database, "partner_onboarding", async () => {
+        await database.db.update(featureFlags).set({ enabled: true }).where(inArray(featureFlags.key, ["partner_workspace", "partner_onboarding"]));
+        await run();
+      }),
+    );
+  }
+
+  async function addPartner() {
+    const { db, schema } = database;
+    const tag = randomUUID().slice(0, 8);
+    const name = `Pitch ${tag}`;
+    const [{ id }] = await db.insert(schema.organizations).values({ name, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
+    return { id, name, tag, ownerId: `owner-${tag}`, staffId: `staff-${tag}` };
+  }
+
+  async function removePartner({ id, ownerId, staffId }: { id: string; ownerId: string; staffId: string }) {
+    const { db, schema } = database;
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, id));
+    await db.delete(schema.users).where(inArray(schema.users.id, [ownerId, staffId]));
+  }
+
+  /** The same person on another device each time. */
+  async function on(browser: Browser, id: string) {
+    const context = await browser.newContext();
+    await signInAs(context, { id, name: `Name ${id}` });
+    return { context, page: await context.newPage() };
+  }
+
+  test("a new owner answers the first question, and goes on from another device", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    const code = `code-${partner.tag}`;
+    const email = `${partner.ownerId}@example.com`;
+    await db
+      .insert(schema.organizationInvites)
+      .values({ organizationId: partner.id, role: "owner", email, codeHash: hashInviteCode(code), createdAt: new Date(Date.now() - HOUR), expiresAt: new Date(Date.now() + HOUR) });
+
+    await withWizardOn(async () => {
+      const phone = await on(browser, partner.ownerId);
+      await phone.page.goto(`/partner-invite/${code}`);
+      await phone.page.getByRole("button", { name: "Accept invite" }).click();
+      await expect(phone.page).toHaveURL(/\/partner\/setup\/welcome$/);
+      await expect(phone.page.getByRole("heading", { level: 1, name: `Welcome, ${partner.name}` })).toBeVisible();
+      await expect(phone.page.getByText("Step 1 of 5")).toBeVisible();
+
+      await phone.page.getByRole("button", { name: "Continue" }).click();
+      await expect(phone.page.getByText("Choose what you do, or skip this for now.")).toBeVisible();
+      await phone.page.getByRole("radio", { name: "Run events" }).check();
+      await phone.page.getByRole("button", { name: "Continue" }).click();
+      // Someone who only runs events isn't asked for pitches.
+      await expect(phone.page).toHaveURL(/\/partner\/setup\/place$/);
+      await expect(phone.page.getByText("Step 2 of 4")).toBeVisible();
+      await phone.context.close();
+
+      const laptop = await on(browser, partner.ownerId);
+      await laptop.page.goto("/dashboard");
+      await expect(laptop.page).toHaveURL(/\/partner\/setup\/place$/);
+      await laptop.page.getByRole("link", { name: "Back" }).click();
+      await expect(laptop.page.getByRole("radio", { name: "Run events" })).toBeChecked();
+      await laptop.page.goto("/partner/setup/pitches");
+      await expect(laptop.page).toHaveURL(/\/partner\/setup\/place$/);
+      for (const [step, title] of [
+        ["team", "Does anyone else work here?"],
+        ["first", "Put something on your calendar"],
+      ]) {
+        await laptop.page.getByRole("button", { name: "Skip for now" }).click();
+        await expect(laptop.page).toHaveURL(new RegExp(`/partner/setup/${step}$`));
+        await expect(laptop.page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      }
+      await laptop.page.getByRole("button", { name: "Skip for now" }).click();
+      await expect(laptop.page).toHaveURL(/\/partner$/);
+      await expect(laptop.page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+      await laptop.context.close();
+    });
+    await removePartner(partner);
+  });
+
+  test("an owner can finish later, and staff never see the wizard", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    await addPeople(db, person(partner.ownerId, "Sara Owner"), person(partner.staffId, "Dawit Staff"));
+    await db.insert(schema.organizationMembers).values([
+      { userId: partner.ownerId, organizationId: partner.id, role: "owner" },
+      { userId: partner.staffId, organizationId: partner.id, role: "manager" },
+    ]);
+
+    await withWizardOn(async () => {
+      const staff = await on(browser, partner.staffId);
+      await staff.page.goto("/partner");
+      await expect(staff.page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+      await staff.page.goto("/partner/setup");
+      await expect(staff.page.getByText("This page could not be found.")).toBeVisible();
+      await staff.context.close();
+
+      const owner = await on(browser, partner.ownerId);
+      await owner.page.goto("/partner");
+      await expect(owner.page).toHaveURL(/\/partner\/setup\/welcome$/);
+      await owner.page.getByRole("button", { name: "Finish later" }).click();
+      await expect(owner.page).toHaveURL(/\/partner$/);
+      await owner.page.reload();
+      await expect(owner.page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+      await expect(owner.page).toHaveURL(/\/partner$/);
+      await owner.context.close();
+    });
+    await removePartner(partner);
+  });
+});
