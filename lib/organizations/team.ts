@@ -5,6 +5,7 @@ import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { insertInvite, refusingTakenEmail, type Refused, type SentInvite } from "@/lib/organizations/changes";
 import { emailHasAccount, lockOwned } from "@/lib/organizations/queries";
 import { TEAM_MAX, type OrganizationRole } from "@/lib/organizations/rules";
+import { saveSecurityEvent } from "@/lib/security-log/queries";
 
 /** A partner's staff (MED-18): only its owner invites and removes them. Each change locks the organization row first. */
 
@@ -79,9 +80,11 @@ export async function removeStaff(db: Database, { ownerId, userId }: { ownerId: 
   return db.transaction(async (tx) => {
     const organization = await lockOwned(tx, ownerId);
     if (!organization) return { ok: false, reason: "not-owner" };
-    await tx
+    const removed = await tx
       .delete(organizationMembers)
-      .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.organizationId, organization.id), eq(organizationMembers.role, "staff")));
+      .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.organizationId, organization.id), eq(organizationMembers.role, "staff")))
+      .returning({ userId: organizationMembers.userId });
+    if (removed.length > 0) await saveSecurityEvent(tx, { kind: "staff-removed", userId, now: new Date() });
     return { ok: true };
   });
 }

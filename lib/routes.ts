@@ -92,6 +92,8 @@ export const ADMIN_ROUTES = {
   reviews: "/admin/reviews",
   /** Pitches and organizations with a deal, and their owners' invites (MED-17). */
   partners: "/admin/partners",
+  /** How often limits refused someone, and changes to accounts (MED-47). */
+  security: "/admin/security",
 } as const;
 
 /** One partner's deal and owner, for admins. */

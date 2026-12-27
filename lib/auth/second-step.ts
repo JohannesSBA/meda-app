@@ -9,6 +9,7 @@ import type { SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { organizationMembers, sessions, users } from "@/lib/db/schema";
 import { checkLimit } from "@/lib/limits/service";
+import { recordRefusal } from "@/lib/security-log/service";
 
 /**
  * The second step when signing in (MED-44): a code from an authenticator app after the password.
@@ -76,5 +77,8 @@ export async function passSecondStep(code: SecondStepCode) {
   const limit = await checkLimit("secondStep", {});
   if (!limit.ok) return limit;
   const request = { body: { code: code.value }, headers: await headers() };
-  return code.kind === "app" ? callAuth(getAuth().api.verifyTOTP(request)) : callAuth(getAuth().api.verifyBackupCode(request));
+  const passed = await (code.kind === "app" ? callAuth(getAuth().api.verifyTOTP(request)) : callAuth(getAuth().api.verifyBackupCode(request)));
+  // Better Auth's own limit for an account, which doesn't say whose it is.
+  if (!passed.ok && passed.code === "ACCOUNT_TEMPORARILY_LOCKED") recordRefusal("secondStep");
+  return passed;
 }
