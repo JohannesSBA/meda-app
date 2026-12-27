@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
 import type { Database } from "@/lib/db/client";
 import { directPayments, events, moneyEntries, organizationMembers, organizations, organizationSpaces, payments } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
-import { addMoneyEntry, bookingIncomeSantim, listMoneyEntries, removeMoneyEntry } from "@/lib/money/queries";
+import { bookingIncomeSantim, listMoneyEntries } from "@/lib/money/queries";
 import { monthPeriod, type MoneyEntryInput } from "@/lib/money/rules";
 
 const NOW = new Date("2026-12-24T12:00:00Z");
@@ -19,9 +19,13 @@ let otherId: string;
 let pitch: string;
 let othersPitch: string;
 
-const add = (entry: Partial<MoneyEntryInput> = {}, ownerId = "owner") => addMoneyEntry(db, { ownerId, entry: { ...water, ...entry }, now: NOW });
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+const { recordMoney, removeMoney } = await import("@/lib/money/service");
+
+const add = (entry: Partial<MoneyEntryInput> = {}, ownerId = "owner") => recordMoney({ ownerId, entry: { ...water, ...entry }, now: NOW });
 const list = (id = organizationId) => listMoneyEntries(db, { organizationId: id, period });
-const remove = (entryId: string, ownerId = "owner") => removeMoneyEntry(db, { ownerId, entryId, now: NOW });
+const remove = (entryId: string, ownerId = "owner") => removeMoney({ ownerId, entryId, now: NOW });
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());

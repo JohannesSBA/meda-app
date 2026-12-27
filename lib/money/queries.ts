@@ -2,42 +2,32 @@ import { and, desc, eq, gte, isNull, lt, sql, sum } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { directPayments, events, moneyEntries, organizationSpaces, payments, users, type MoneyEntryRow } from "@/lib/db/schema";
 import type { MoneyEntryInput } from "@/lib/money/rules";
-import { lockWorkspace } from "@/lib/organizations/queries";
 import { isUuid } from "@/lib/uuid";
 
 /** What a partner spent and earned (MED-62). Only its owner reads or changes this. */
 
-export type AddMoneyResult = { ok: true } | { ok: false; reason: "not-owner" | "no-space" };
-
-export async function addMoneyEntry(db: Database, { ownerId, entry, now }: { ownerId: string; entry: MoneyEntryInput; now: Date }): Promise<AddMoneyResult> {
-  return db.transaction(async (tx) => {
-    const workspace = await lockWorkspace(tx, ownerId);
-    if (workspace?.role !== "owner") return { ok: false, reason: "not-owner" };
-    const { organizationId } = workspace;
-    if (entry.spaceId !== null) {
-      const own = isUuid(entry.spaceId) && (await tx.$count(organizationSpaces, and(eq(organizationSpaces.id, entry.spaceId), eq(organizationSpaces.organizationId, organizationId))));
-      if (!own) return { ok: false, reason: "no-space" };
-    }
-    await tx.insert(moneyEntries).values({ ...entry, organizationId, recordedBy: ownerId, createdAt: now });
-    return { ok: true };
-  });
+/** Whether a pitch belongs to the partner. */
+export async function ownsSpace(db: Database, { organizationId, spaceId }: { organizationId: string; spaceId: string }): Promise<boolean> {
+  return isUuid(spaceId) && (await db.$count(organizationSpaces, and(eq(organizationSpaces.id, spaceId), eq(organizationSpaces.organizationId, organizationId)))) > 0;
 }
 
-export type RemoveMoneyResult = { ok: true } | { ok: false; reason: "not-owner" | "already-removed" };
+type EntryInsert = { organizationId: string; entry: MoneyEntryInput; recordedBy: string; now: Date };
 
-/** Takes an entry out of every total. Its row stays, with who removed it. */
-export async function removeMoneyEntry(db: Database, { ownerId, entryId, now }: { ownerId: string; entryId: string; now: Date }): Promise<RemoveMoneyResult> {
-  return db.transaction(async (tx) => {
-    const workspace = await lockWorkspace(tx, ownerId);
-    if (workspace?.role !== "owner") return { ok: false, reason: "not-owner" };
-    if (!isUuid(entryId)) return { ok: false, reason: "already-removed" };
-    const removed = await tx
-      .update(moneyEntries)
-      .set({ removedAt: now, removedBy: ownerId })
-      .where(and(eq(moneyEntries.id, entryId), eq(moneyEntries.organizationId, workspace.organizationId), isNull(moneyEntries.removedAt)))
-      .returning({ id: moneyEntries.id });
-    return removed.length > 0 ? { ok: true } : { ok: false, reason: "already-removed" };
-  });
+export async function insertMoneyEntry(db: Database, { organizationId, entry, recordedBy, now }: EntryInsert): Promise<void> {
+  await db.insert(moneyEntries).values({ ...entry, organizationId, recordedBy, createdAt: now });
+}
+
+type EntryRemoval = { organizationId: string; entryId: string; removedBy: string; now: Date };
+
+/** Takes an entry out of every total. Its row stays, with who removed it. False when there was nothing left to remove. */
+export async function markMoneyEntryRemoved(db: Database, { organizationId, entryId, removedBy, now }: EntryRemoval): Promise<boolean> {
+  if (!isUuid(entryId)) return false;
+  const removed = await db
+    .update(moneyEntries)
+    .set({ removedAt: now, removedBy })
+    .where(and(eq(moneyEntries.id, entryId), eq(moneyEntries.organizationId, organizationId), isNull(moneyEntries.removedAt)))
+    .returning({ id: moneyEntries.id });
+  return removed.length > 0;
 }
 
 /** The days from `from` up to but not including `to`, and the moments they start. */
