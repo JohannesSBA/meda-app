@@ -2,6 +2,7 @@ import type { Instrumentation } from "next";
 import { readAppEnv } from "@/lib/app-env";
 import { emailAppStarted, logAppStarted, shouldEmailAppStart } from "@/lib/app-start";
 import { readAuthConfig } from "@/lib/auth/config";
+import { readPoolSize } from "@/lib/db/config";
 import { logger, reportError } from "@/lib/errors";
 
 /** Next calls this once when each server runtime starts (`next dev`, `next start` or the Docker image). */
@@ -9,6 +10,7 @@ export function register() {
   try {
     readAppEnv();
     readAuthConfig();
+    readPoolSize(process.env);
   } catch (error) {
     // Throwing here would leave Next.js running and answering 500 to everyone. Exiting fails the deploy.
     logger.error("app.settings_invalid", { error });

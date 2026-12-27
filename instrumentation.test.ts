@@ -75,7 +75,7 @@ describe("onRequestError", () => {
     expect(JSON.parse(String(init?.body)).subject).toBe("[Meda production] App started (c37fdfc)");
   });
 
-  it("refuses to start with an unknown APP_ENV, in production without an address, or without a sign-in secret", async () => {
+  it("refuses to start with an unknown APP_ENV, in production without an address, without a sign-in secret, or with a bad pool size", async () => {
     vi.spyOn(process, "exit").mockImplementation((code) => {
       throw new Error(`exit ${code}`);
     });
@@ -94,6 +94,11 @@ describe("onRequestError", () => {
     vi.stubEnv("BETTER_AUTH_SECRET", "");
     expect(() => register()).toThrow("exit 1");
     expect(console.error).toHaveBeenLastCalledWith(expect.stringContaining("BETTER_AUTH_SECRET is not set"));
+
+    vi.stubEnv("BETTER_AUTH_SECRET", "a-secret-that-is-32-characters-long!");
+    vi.stubEnv("DATABASE_POOL_SIZE", "many");
+    expect(() => register()).toThrow("exit 1");
+    expect(console.error).toHaveBeenLastCalledWith(expect.stringContaining("DATABASE_POOL_SIZE must be"));
   });
 
   it("does not email when the app starts for tests", async () => {
