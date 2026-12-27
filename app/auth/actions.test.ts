@@ -133,7 +133,7 @@ describe("signInAction", () => {
   });
 
   it("asks for a real email before trying anything", async () => {
-    expect(await signInAction(null, form({ email: "a.b.et", password: "secret" }))).toEqual({ error: errors.emailInvalid, values: { email: "a.b.et" } });
+    expect(await signInAction(null, form({ email: "a.b.et", password: "secret" }))).toEqual({ error: errors.emailInvalid, field: "email", values: { email: "a.b.et" } });
     expect(countSignedOutTry).not.toHaveBeenCalled();
     expect(api.signInEmail).not.toHaveBeenCalled();
   });
@@ -243,7 +243,7 @@ describe("verifyEmailAction", () => {
 
   it("asks again for a code that isn't 6 digits", async () => {
     pending.set("verify-email", "abebe@example.com");
-    expect(await verifyEmailAction(null, form({ code: "12a" }))).toEqual({ error: errors.codeInvalid, values: {} });
+    expect(await verifyEmailAction(null, form({ code: "12a" }))).toEqual({ error: errors.codeInvalid, field: "code", values: {} });
     expect(api.verifyEmailOTP).not.toHaveBeenCalled();
   });
 

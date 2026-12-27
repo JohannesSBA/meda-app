@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 /**
  * New payments switched off (MED-16) while guests, hosts and admins use the real screens. The flag
@@ -73,7 +74,7 @@ test.describe("with new payments switched off", () => {
 
     await setPayments(false);
     await book.click();
-    await expect(page.getByText(UNAVAILABLE)).toBeVisible();
+    await expect(toast(page, UNAVAILABLE)).toBeVisible();
     expect(await bookingsFor(eventId)).toEqual([]);
     expect(await paymentsFor(eventId)).toEqual([]);
   });
@@ -118,7 +119,7 @@ test.describe("with new payments switched off", () => {
     await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto("/admin/refunds");
     await page.getByRole("article").filter({ hasText: txRef }).getByRole("button", { name: "Refund with Chapa" }).click();
-    await expect(page.getByRole("status")).toHaveText("Chapa is refunding it. Check back later to confirm it's done.");
+    await expect(toast(page, "Chapa is refunding it. Check back later to confirm it's done.")).toBeVisible();
     const [saved] = await database.db.select().from(payments).where(eq(payments.id, owed.id));
     expect(saved.status).toBe("refund_pending");
   });
@@ -175,7 +176,7 @@ test.describe("with new payments switched off", () => {
     await row.getByText("Mark as paid").click();
     await row.getByLabel("Amount (ETB)").fill("3000");
     await row.getByRole("button", { name: "Save payment" }).click();
-    await expect(row.getByRole("alert")).toHaveText("That's more than this booking costs.");
+    await expect(toast(page, "That's more than this booking costs.")).toBeVisible();
     await row.getByLabel("Amount (ETB)").fill("300");
     await row.getByLabel("Paid by").selectOption("Mobile money");
     await row.getByRole("button", { name: "Save payment" }).click();

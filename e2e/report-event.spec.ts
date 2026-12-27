@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { person } from "@/lib/db/test-people";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 /** Guests report an event; enough reports pause it, and an admin dismisses them (issue #85). */
 test.describe("reporting an event", () => {
@@ -74,7 +75,7 @@ test.describe("reporting an event", () => {
     await expect(row).toContainText("3 reports, 3 from guests who booked");
     await expect(row).toContainText("The venue says there is no such concert.");
     await row.getByRole("button", { name: `Dismiss the reports on ${title} and reopen sales` }).click();
-    await expect(adminPage.getByRole("status").filter({ hasText: "Reports dismissed." })).toBeVisible();
+    await expect(toast(adminPage, "Reports dismissed.")).toBeVisible();
     await expect(adminPage.getByRole("article", { name: title })).toHaveCount(0);
     await admin.close();
 

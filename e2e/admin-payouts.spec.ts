@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { addPeople } from "@/lib/db/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 /** Payouts held for an admin's look (issue #82): released or stopped at /admin/payouts. */
 test.describe("admin payouts", () => {
@@ -47,12 +48,12 @@ test.describe("admin payouts", () => {
     await expect(row).toContainText("380 ETB to the host (Meda's fee 20 ETB)");
     // They signed in an hour ago, so nothing moves until they type their password again (MED-45).
     await row.getByRole("button", { name: `Release the payout for ${title}` }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toContainText("Nothing was done yet.");
+    await expect(page.getByText(/^Nothing was done yet\./)).toBeVisible();
     await page.getByLabel("Your password").fill("admin-password");
     await page.getByRole("button", { name: "Confirm password" }).click();
-    await expect(page.getByRole("status")).toHaveText("Password confirmed. You can go ahead.");
+    await expect(toast(page, "Password confirmed. You can go ahead.")).toBeVisible();
     await row.getByRole("button", { name: `Release the payout for ${title}` }).click();
-    await expect(page.getByRole("status")).toHaveText("Payout released. It goes out with the next payout run.");
+    await expect(toast(page, "Payout released. It goes out with the next payout run.")).toBeVisible();
     await expect(page.getByRole("article", { name: title })).toHaveCount(0);
 
     const [payout] = await database.db.select().from(database.schema.hostPayouts).where(eq(database.schema.hostPayouts.eventId, eventId));

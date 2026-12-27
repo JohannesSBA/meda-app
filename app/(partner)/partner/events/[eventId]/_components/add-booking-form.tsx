@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
+import { ActionToast } from "@/components/ui/toaster";
 import type { AddBookingState } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { GuestField } from "@/app/(partner)/partner/_components/guest-field";
 import { ActionButton } from "@/components/ui/action-button";
@@ -39,7 +39,7 @@ export function AddBookingForm({ action }: AddBookingFormProps) {
       <GuestField name="notes" hint={copy.notesHint} refused={refused}>
         {(props) => <textarea rows={2} maxLength={HAND_BOOKING_LIMITS.notesMax} {...props} />}
       </GuestField>
-      <FormStatus state={state} />
+      <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? copy.adding : copy.submit}
       </ActionButton>

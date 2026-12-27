@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { renderWithToaster, findToast } from "@/lib/test-toasts";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
@@ -23,20 +24,20 @@ beforeEach(() => {
 
 describe("UserMenu", () => {
   it("shows initials until the person has a profile picture", () => {
-    render(<UserMenu user={user} />);
+    renderWithToaster(<UserMenu user={user} />);
     expect(openButton()).toHaveTextContent("AB");
     expect(openButton()).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("navigation", { name: header.menuLabel })).not.toBeInTheDocument();
   });
 
   it("shows the profile picture when there is one", () => {
-    const { container } = render(<UserMenu user={{ ...user, image: "https://images.example.com/abebe.jpg" }} />);
+    const { container } = renderWithToaster(<UserMenu user={{ ...user, image: "https://images.example.com/abebe.jpg" }} />);
     expect(container.querySelector("img")).toHaveAttribute("src", "https://images.example.com/abebe.jpg");
     expect(openButton()).not.toHaveTextContent("AB");
   });
 
   it("opens to the account links, each pointing at its page", async () => {
-    render(<UserMenu user={user} />);
+    renderWithToaster(<UserMenu user={user} />);
     await userEvent.click(openButton());
 
     expect(screen.getByRole("button", { name: header.closeMenu })).toHaveAttribute("aria-expanded", "true");
@@ -54,21 +55,21 @@ describe("UserMenu", () => {
   });
 
   it("leads a partner account only to its workspace (MED-18)", async () => {
-    render(<UserMenu user={user} isPartner />);
+    renderWithToaster(<UserMenu user={user} isPartner />);
     await userEvent.click(openButton());
     const nav = screen.getByRole("navigation", { name: header.menuLabel });
     expect(within(nav).getAllByRole("link").every((link) => link.getAttribute("href")?.startsWith("/partner"))).toBe(true);
   });
 
   it("adds the admin page for admins only (issue #80)", async () => {
-    render(<UserMenu user={user} isAdmin />);
+    renderWithToaster(<UserMenu user={user} isAdmin />);
     await userEvent.click(openButton());
     const nav = screen.getByRole("navigation", { name: header.menuLabel });
     expect(within(nav).getByRole("link", { name: menu.admin })).toHaveAttribute("href", "/admin");
   });
 
   it("closes on Escape and gives focus back to the button", async () => {
-    render(<UserMenu user={user} />);
+    renderWithToaster(<UserMenu user={user} />);
     await userEvent.click(openButton());
     await userEvent.keyboard("{Escape}");
 
@@ -77,7 +78,7 @@ describe("UserMenu", () => {
   });
 
   it("closes on a click outside, and stays open on a click inside", async () => {
-    render(
+    renderWithToaster(
       <>
         <UserMenu user={user} />
         <p>Elsewhere</p>
@@ -92,7 +93,7 @@ describe("UserMenu", () => {
   });
 
   it("closes when a link is followed", async () => {
-    render(<UserMenu user={user} />);
+    renderWithToaster(<UserMenu user={user} />);
     await userEvent.click(openButton());
     await userEvent.click(screen.getByRole("link", { name: menu.settings }));
 
@@ -101,17 +102,17 @@ describe("UserMenu", () => {
 
   it("logs out through the sign-out action and shows its error if it fails", async () => {
     signOutAction.mockResolvedValue({ error: "We couldn't sign you out." });
-    render(<UserMenu user={user} />);
+    renderWithToaster(<UserMenu user={user} />);
     await userEvent.click(openButton());
     await userEvent.click(screen.getByRole("button", { name: menu.signOut }));
 
     expect(signOutAction).toHaveBeenCalledTimes(1);
-    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't sign you out.");
+    expect(await findToast("We couldn't sign you out.")).toBeInTheDocument();
   });
 
   it("speaks the reader's language from the page's locale", async () => {
     const am = DASHBOARD_COPY.am;
-    render(
+    renderWithToaster(
       <LocaleProvider locale="am">
         <UserMenu user={user} />
       </LocaleProvider>,

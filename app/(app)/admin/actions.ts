@@ -1,13 +1,14 @@
 "use server";
 
 import { notFound, redirect } from "next/navigation";
-import type { AdminNotice } from "@/lib/admin-copy";
+import { ADMIN_COPY, type AdminNotice } from "@/lib/admin-copy";
 import { PASSWORD_NEEDED } from "@/lib/admin-password-copy";
 import { isAdmin } from "@/lib/admin/access";
 import { banAccount, deleteAccountAsAdmin, deleteEventAsAdmin, startViewingAs, unbanAccount } from "@/lib/admin/service";
 import { hasRecentPassword } from "@/lib/auth/recent-password";
 import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
+import { getLocale } from "@/lib/i18n/server";
 import { changeHostSelling, parseHostSellingChange, type HostSellingChange } from "@/lib/hosts/service";
 import { ADMIN_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 
@@ -21,6 +22,18 @@ async function requireAdminId(): Promise<string> {
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";
+}
+
+/**
+ * What a ban or delete form shows when the admin left out the reason or mistyped the name: the
+ * message stays beside that field (AGENTS.md §17). Anything else goes back to the search with a notice.
+ */
+export type AdminFieldState = { error: string; field: "reason" | "confirm" } | null;
+
+/** A refusal about the reason or the typed name, as a field error; any other result, back to the search. */
+async function fieldErrorOrNotice(formData: FormData, notice: AdminNotice): Promise<AdminFieldState> {
+  if (notice === "reason" || notice === "confirm") return { error: ADMIN_COPY[await getLocale()].notices[notice], field: notice };
+  showNotice(formData, notice);
 }
 
 /** Back to the search the admin was on, with what happened. */
@@ -38,11 +51,11 @@ async function requireRecentPassword(formData: FormData): Promise<void> {
 
 /** Bans an account (issue #80). Admins only. */
 export const banAccountAction = withErrorReporting(
-  (formData: FormData) => ({ operation: "admin.ban_action", details: { target: formData.get("userId") } }),
-  async (formData: FormData): Promise<void> => {
+  (...[, formData]: [AdminFieldState, FormData]) => ({ operation: "admin.ban_action", details: { target: formData.get("userId") } }),
+  async (_previous: AdminFieldState, formData: FormData): Promise<AdminFieldState> => {
     const adminId = await requireAdminId();
     const result = await banAccount({ adminId, userId: field(formData, "userId"), reason: formData.get("reason"), now: new Date() });
-    showNotice(formData, result.ok ? "banned" : result.reason);
+    return fieldErrorOrNotice(formData, result.ok ? "banned" : result.reason);
   },
 );
 
@@ -58,8 +71,8 @@ export const unbanAccountAction = withErrorReporting(
 
 /** Deletes an account after the admin typed its name. Admins only. */
 export const deleteAccountAction = withErrorReporting(
-  (formData: FormData) => ({ operation: "admin.delete_account_action", details: { target: formData.get("userId") } }),
-  async (formData: FormData): Promise<void> => {
+  (...[, formData]: [AdminFieldState, FormData]) => ({ operation: "admin.delete_account_action", details: { target: formData.get("userId") } }),
+  async (_previous: AdminFieldState, formData: FormData): Promise<AdminFieldState> => {
     const adminId = await requireAdminId();
     await requireRecentPassword(formData);
     const result = await deleteAccountAsAdmin({
@@ -69,14 +82,14 @@ export const deleteAccountAction = withErrorReporting(
       reason: formData.get("reason"),
       now: new Date(),
     });
-    showNotice(formData, result.ok ? "account-deleted" : result.reason);
+    return fieldErrorOrNotice(formData, result.ok ? "account-deleted" : result.reason);
   },
 );
 
 /** Deletes an event after the admin typed its title. Admins only. */
 export const deleteEventAction = withErrorReporting(
-  (formData: FormData) => ({ operation: "admin.delete_event_action", details: { eventId: formData.get("eventId") } }),
-  async (formData: FormData): Promise<void> => {
+  (...[, formData]: [AdminFieldState, FormData]) => ({ operation: "admin.delete_event_action", details: { eventId: formData.get("eventId") } }),
+  async (_previous: AdminFieldState, formData: FormData): Promise<AdminFieldState> => {
     const adminId = await requireAdminId();
     const result = await deleteEventAsAdmin({
       adminId,
@@ -85,7 +98,7 @@ export const deleteEventAction = withErrorReporting(
       reason: formData.get("reason"),
       now: new Date(),
     });
-    showNotice(formData, result.ok ? "event-deleted" : result.reason === "not-host" ? "no-event" : result.reason);
+    return fieldErrorOrNotice(formData, result.ok ? "event-deleted" : result.reason === "not-host" ? "no-event" : result.reason);
   },
 );
 

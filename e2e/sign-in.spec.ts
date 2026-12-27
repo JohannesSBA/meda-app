@@ -4,6 +4,7 @@ import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { countSessions, signInAs } from "./session";
+import { latestToast, toast } from "./toasts";
 
 const database = openTestDatabase();
 test.afterAll(() => database.close());
@@ -26,7 +27,7 @@ async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
-const alert = (page: Page) => page.getByRole("main").getByRole("alert");
+const alert = (page: Page) => latestToast(page);
 
 test("signs in with a password, goes back to the page asked for, and signs out for good", async ({ context, page }) => {
   const person = await addAccount();
@@ -121,7 +122,7 @@ test("a new password signs out the person's other devices", async ({ browser, pa
   await page.getByLabel("Current password").fill(PASSWORD);
   await page.getByLabel("New password").fill("a-newer-password");
   await page.getByRole("button", { name: "Change password" }).click();
-  await expect(page.getByText("Password changed. Your other devices are signed out.")).toBeVisible();
+  await expect(toast(page, "Password changed. Your other devices are signed out.")).toBeVisible();
   expect(await countSessions(person.id)).toBe(1);
   await page.goto("/dashboard");
   await expect(page.getByRole("button", { name: "Open your account menu" })).toBeVisible();
@@ -168,7 +169,7 @@ test("a partner's team stays within three devices, and the owner can sign staff 
   await expect(devices.getByRole("listitem")).toHaveCount(3);
   await expect(devices.getByRole("listitem").filter({ hasText: "This device" })).toContainText("Computer, Firefox");
   await devices.getByRole("button", { name: /^Sign out Phone, Chrome/ }).first().click();
-  await expect(devices.getByText("Signed out.")).toBeVisible();
+  await expect(toast(fourth, "Signed out.")).toBeVisible();
   await expect(devices.getByRole("listitem")).toHaveCount(2);
   expect(await countSessions(owner.id)).toBe(2);
 
@@ -177,7 +178,7 @@ test("a partner's team stays within three devices, and the owner can sign staff 
   expect(await countSessions(staff.id)).toBe(3);
   await fourth.goto("/partner/settings");
   await fourth.getByRole("button", { name: `Sign ${staff.name} out everywhere` }).click();
-  await expect(fourth.getByText("Signed out on all their devices.")).toBeVisible();
+  await expect(toast(fourth, "Signed out on all their devices.")).toBeVisible();
   expect(await countSessions(staff.id)).toBe(0);
   expect(await countSessions(owner.id)).toBe(2);
 });
@@ -217,7 +218,9 @@ test("an admin views Meda as someone and gets their own account back, and a ban 
   const banner = page.getByRole("region", { name: "Viewing as someone else" });
   await expect(banner).toContainText(`You're viewing Meda as ${person.name}.`);
   await banner.getByRole("button", { name: "Stop viewing" }).click();
-  await expect(page).toHaveURL(/\/admin\?notice=stopped-viewing$/);
+  // The message is a toast, which takes ?notice= back out of the address (issue #102).
+  await expect(toast(page, "You're back in your own account.")).toBeVisible();
+  await expect(page).toHaveURL(/\/admin$/);
   await expect(banner).toHaveCount(0);
 
   await page.goto(search);
@@ -225,7 +228,7 @@ test("an admin views Meda as someone and gets their own account back, and a ban 
   await card.getByText("Ban", { exact: true }).first().click();
   await card.getByLabel(/reason/i).first().fill("Fake events");
   await card.getByRole("button", { name: /^Ban/ }).click();
-  await expect(page).toHaveURL(/notice=banned/);
+  await expect(toast(page, "Account banned. They have been signed out.")).toBeVisible();
   expect(await countSessions(person.id)).toBe(0);
   await theirPage.goto("/dashboard");
   await expect(theirPage).toHaveURL(/\/auth\/sign-in/);
