@@ -181,6 +181,7 @@ Setting up, with "Partner setup wizard" turned on too (MED-76). Turn it off agai
 - [ ] Pick "Run events": the pitches step is gone and it says "Step 2 of 4". "Back" shows your answer, and picking "Both" brings the pitches step back.
 - [ ] Sign in on another device: you go on at the same step. Add a pitch in Settings, then open the calendar: the wizard goes on after the pitches step, which says it's done.
 - [ ] MED-77: on the pitches step, add a pitch with a price and the same hours every day, then two more by name only: all three show the same price and hours. A wrong price or an empty name is marked and keeps the rest as typed. "Change" on one, then "Set different hours for some days", changes only that one. Each pitch's free hours show on the calendar's day.
+- [ ] MED-78: on the place step, press "Use my location" on a phone, allow it, type the area and save: it goes on, and Settings shows the same place. Refuse the location: it says so, and tapping the map works. It says that pitches can't be booked without a place, but not to a partner that only runs events.
 - [ ] "Skip for now" goes to the next step, and after the last one to the calendar. "Finish later" goes there at once. Neither sends you back to the wizard later.
 - [ ] Staff, and the owner of a partner that already has a pitch or an event, land on the calendar as before. Staff get "not found" at `/partner/setup`.
 - [ ] As an admin viewing as a new owner, `/partner` shows the calendar.

@@ -7,8 +7,17 @@ import { stepBeside, type PartnerOffer, type SetupStep } from "@/lib/organizatio
 import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
 import { partnerSetupPath } from "@/lib/routes";
 
+type StepNavProps = {
+  step: SetupStep;
+  offers: PartnerOffer | null;
+  isDone: boolean;
+  /** False when the step has its own button to go on with. */
+  hasButton?: boolean;
+  locale: Locale;
+};
+
 /** The way to the steps on either side: going on from one that's done, or skipping one that isn't. */
-export function StepNav({ step, offers, isDone, locale }: { step: SetupStep; offers: PartnerOffer | null; isDone: boolean; locale: Locale }) {
+export function StepNav({ step, offers, isDone, hasButton = true, locale }: StepNavProps) {
   const copy = PARTNER_SETUP_COPY[locale];
   const before = stepBeside(step, offers, -1);
   const isLast = stepBeside(step, offers, 1) === null;
@@ -19,7 +28,7 @@ export function StepNav({ step, offers, isDone, locale }: { step: SetupStep; off
           {copy.back}
         </Link>
       ) : null}
-      <StepButton action={leaveSetupStepAction.bind(null, step)} label={isDone ? (isLast ? copy.finish : copy.next) : copy.skip} look={isDone ? "primary" : "quiet"} />
+      {hasButton ? <StepButton action={leaveSetupStepAction.bind(null, step)} label={isDone ? (isLast ? copy.finish : copy.next) : copy.skip} look={isDone ? "primary" : "quiet"} /> : null}
     </div>
   );
 }

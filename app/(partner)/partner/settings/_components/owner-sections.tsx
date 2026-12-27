@@ -3,6 +3,7 @@ import { ChangeRoleForm } from "@/app/(partner)/partner/settings/_components/cha
 import { InviteStaffForm } from "@/app/(partner)/partner/settings/_components/invite-staff-form";
 import { TeamButton } from "@/app/(partner)/partner/settings/_components/team-button";
 import { changeRoleAction, inviteStaffAction, removeStaffAction, signOutStaffAction, withdrawInviteAction } from "@/app/(partner)/partner/settings/actions";
+import { savePlaceAction } from "@/app/(partner)/partner/settings/setup-actions";
 import { DEVICES_COPY } from "@/lib/devices/copy";
 import { PlaceForm } from "@/app/(partner)/partner/settings/_components/place-form";
 import { Spaces } from "@/app/(partner)/partner/settings/_components/spaces";
@@ -100,7 +101,7 @@ export function OwnerSections({ deal, spaces, place, tiles, team, now, locale }:
         <Spaces spaces={spaces} locale={locale} />
       </Section>
       <Section id="settings-place-title" title={SPACE_SETUP_COPY[locale].place.title}>
-        <PlaceForm place={place} tiles={tiles} />
+        <PlaceForm place={place} tiles={tiles} action={savePlaceAction} />
       </Section>
       <Section id="settings-staff-title" title={copy.team.title}>
         <Team {...team} now={now} locale={locale} />
