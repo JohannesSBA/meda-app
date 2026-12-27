@@ -62,7 +62,7 @@ describe("startSecondStepAction", () => {
   });
 
   it("starts nothing for people it isn't for, who have it already, or without the password", async () => {
-    expect(await startSecondStepAction(null, form())).toEqual({ error: errors.passwordRequired });
+    expect(await startSecondStepAction(null, form())).toEqual({ error: errors.passwordRequired, field: "password" });
     step.loadSecondStep.mockResolvedValue({ isOn: true, use: "required" });
     expect(await startSecondStepAction(null, form({ password: "secret" }))).toEqual({ error: copy.already });
     step.loadSecondStep.mockResolvedValue({ isOn: false, use: "not-offered" });
@@ -88,7 +88,7 @@ describe("confirmSecondStepAction", () => {
   });
 
   it("leaves it off for a wrong or half-typed code", async () => {
-    expect(await confirmSecondStepAction(null, form({ code: "12" }))).toEqual({ error: errors.secondStepWrong });
+    expect(await confirmSecondStepAction(null, form({ code: "12" }))).toEqual({ error: errors.secondStepWrong, field: "code" });
     expect(step.confirmSecondStep).not.toHaveBeenCalled();
     step.confirmSecondStep.mockResolvedValue({ ok: false, code: "INVALID_CODE", status: 401 });
     expect(await confirmSecondStepAction(null, form({ code: "123456" }))).toEqual({ error: errors.secondStepWrong });
@@ -99,7 +99,7 @@ describe("confirmSecondStepAction", () => {
 describe("renewBackupCodesAction", () => {
   it("shows new codes for the right password only", async () => {
     expect(await renewBackupCodesAction(null, form({ password: "secret" }))).toEqual({ backupCodes: ["b"] });
-    expect(await renewBackupCodesAction(null, form())).toEqual({ error: errors.passwordRequired });
+    expect(await renewBackupCodesAction(null, form())).toEqual({ error: errors.passwordRequired, field: "password" });
     step.renewBackupCodes.mockResolvedValue(wrongPassword);
     expect(await renewBackupCodesAction(null, form({ password: "wrong" }))).toHaveProperty("error");
   });

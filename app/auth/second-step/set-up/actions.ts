@@ -34,7 +34,7 @@ const passwordIn = (formData: FormData) => {
   return typeof password === "string" ? password : "";
 };
 
-export type StartState = { started: NewSecondStep } | { error: string } | null;
+export type StartState = { started: NewSecondStep } | { error: string; field?: string } | null;
 
 /** Step one: the password, answered with the secret for the person's app and their backup codes. */
 export const startSecondStepAction = withErrorReporting(
@@ -48,13 +48,13 @@ export const startSecondStepAction = withErrorReporting(
     if (isOn) return { error: SECOND_STEP_COPY[locale].setUp.already };
     if (use === "not-offered") return { error: SECOND_STEP_COPY[locale].setUp.notOffered };
     const password = passwordIn(formData);
-    if (!password) return { error: AUTH_COPY[locale].errors.passwordRequired };
+    if (!password) return { error: AUTH_COPY[locale].errors.passwordRequired, field: "password" };
     const started = await startSecondStep(user, password);
     return started.ok ? { started: started.data } : { error: await explain(started, "start_second_step", user.id) };
   },
 );
 
-export type ConfirmState = { confirmed: true } | { error: string } | null;
+export type ConfirmState = { confirmed: true } | { error: string; field?: string } | null;
 
 /** Step two: a code from the app proves it works, and turns the second step on. */
 export const confirmSecondStepAction = withErrorReporting(
@@ -66,7 +66,7 @@ export const confirmSecondStepAction = withErrorReporting(
     const locale = await getLocale();
     if ((await loadSecondStep(user.id)).isOn) return { error: SECOND_STEP_COPY[locale].setUp.already };
     const parsed = parseCode(formData, locale);
-    if (!parsed.ok) return { error: AUTH_COPY[locale].errors.secondStepWrong };
+    if (!parsed.ok) return { error: AUTH_COPY[locale].errors.secondStepWrong, field: "code" };
     const confirmed = await confirmSecondStep(user, parsed.input.otp);
     if (!confirmed.ok) return { error: await explain(confirmed, "confirm_second_step", user.id) };
     await tellAboutAccountChange(user, "second-step-on");
@@ -74,7 +74,7 @@ export const confirmSecondStepAction = withErrorReporting(
   },
 );
 
-export type NewCodesState = { backupCodes: string[] } | { error: string } | null;
+export type NewCodesState = { backupCodes: string[] } | { error: string; field?: string } | null;
 
 export const renewBackupCodesAction = withErrorReporting(
   { operation: "auth.renew_backup_codes" },
@@ -83,13 +83,13 @@ export const renewBackupCodesAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
     const password = passwordIn(formData);
-    if (!password) return { error: AUTH_COPY[await getLocale()].errors.passwordRequired };
+    if (!password) return { error: AUTH_COPY[await getLocale()].errors.passwordRequired, field: "password" };
     const renewed = await renewBackupCodes(user, password);
     return renewed.ok ? { backupCodes: renewed.data } : { error: await explain(renewed, "renew_backup_codes", user.id) };
   },
 );
 
-export type TurnOffState = { off: true } | { error: string } | null;
+export type TurnOffState = { off: true } | { error: string; field?: string } | null;
 
 /** Turns the second step off. Never for an admin, who can't work without it. */
 export const turnOffSecondStepAction = withErrorReporting(
@@ -101,7 +101,7 @@ export const turnOffSecondStepAction = withErrorReporting(
     const locale = await getLocale();
     if ((await loadSecondStep(user.id)).use === "required") return { error: SECOND_STEP_COPY[locale].setUp.adminKeeps };
     const password = passwordIn(formData);
-    if (!password) return { error: AUTH_COPY[locale].errors.passwordRequired };
+    if (!password) return { error: AUTH_COPY[locale].errors.passwordRequired, field: "password" };
     const turnedOff = await turnOffSecondStep(user, password);
     if (!turnedOff.ok) return { error: await explain(turnedOff, "turn_off_second_step", user.id) };
     await tellAboutAccountChange(user, "second-step-off");
