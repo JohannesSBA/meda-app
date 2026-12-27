@@ -4,12 +4,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 const signedInUser = vi.fn();
 const blocked = vi.fn();
 const leaveIfSetupIsOff = vi.fn();
+const goOnFromStep = vi.fn();
 const changeVenuePlace = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
-vi.mock("@/lib/organizations/setup-service", () => ({ leaveIfSetupIsOff }));
+vi.mock("@/lib/organizations/setup-service", () => ({ goOnFromStep, leaveIfSetupIsOff }));
 vi.mock("@/lib/organizations/workspace", () => ({ changeVenuePlace }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -31,6 +32,7 @@ beforeEach(() => {
   signedInUser.mockResolvedValue({ id: "owner" });
   blocked.mockResolvedValue(null);
   changeVenuePlace.mockResolvedValue({ ok: true });
+  goOnFromStep.mockResolvedValue({ ok: true, next: "team" });
 });
 
 it("saves where the venue is and goes on (MED-78)", async () => {

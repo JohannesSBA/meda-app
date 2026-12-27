@@ -34,7 +34,7 @@ describe("the setup wizard's actions (MED-76)", () => {
   it("saves what the partner does and goes to the next step", async () => {
     service.answerOffers.mockResolvedValue({ ok: true, next: "place" });
     await expect(saveOffersAction(null, answer("events"))).rejects.toThrow(/redirected to \/partner\/setup\/place$/);
-    expect(service.answerOffers).toHaveBeenCalledWith({ ownerId: "owner", offers: "events" });
+    expect(service.answerOffers).toHaveBeenCalledWith({ ownerId: "owner", offers: "events", now: expect.any(Date) });
   });
 
   it("asks for an answer when none, or none of ours, was given", async () => {
@@ -43,11 +43,13 @@ describe("the setup wizard's actions (MED-76)", () => {
   });
 
   it("goes on from a step, and to the calendar, which says it's done, after the last one", async () => {
-    service.goOnFromStep.mockResolvedValueOnce({ ok: true, next: "first" }).mockResolvedValueOnce({ ok: true, next: null });
+    service.goOnFromStep.mockResolvedValueOnce({ ok: true, next: "first" }).mockResolvedValueOnce({ ok: true, next: "done" }).mockResolvedValueOnce({ ok: true, next: null });
     await expect(leaveSetupStepAction("team")).rejects.toThrow(/\/partner\/setup\/first$/);
     await expect(leaveSetupStepAction("first")).rejects.toThrow(/redirected to \/partner\?setup=done$/);
+    // A step they came back to after setting up.
+    await expect(leaveSetupStepAction("place")).rejects.toThrow(/redirected to \/partner$/);
     await expect(leaveSetupStepAction("bank" as SetupStep)).rejects.toThrow(/redirected to \/partner\/setup$/);
-    expect(service.goOnFromStep).toHaveBeenCalledTimes(2);
+    expect(service.goOnFromStep).toHaveBeenCalledTimes(3);
   });
 
   it("goes to the calendar when put off, and when the wizard was turned off meanwhile", async () => {

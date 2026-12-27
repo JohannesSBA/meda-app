@@ -5,6 +5,7 @@ import { addPeople, person } from "@/lib/db/test-people";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
 import { openTestDatabase } from "./database";
 import { withFlagToItself } from "./feature-flags";
+import { toast } from "./toasts";
 import { signInAs } from "./session";
 
 /** A new partner's owner sets up in a few steps, and goes on where they left off (MED-76). */
@@ -87,7 +88,7 @@ test.describe("partner setup", () => {
       await expect(laptop.page).toHaveURL(/\/partner\/setup\/first$/);
       await expect(laptop.page.getByRole("heading", { level: 1, name: "Put something on your calendar" })).toBeVisible();
       await laptop.page.getByRole("button", { name: "I don't have one yet" }).click();
-      const ready = laptop.page.getByRole("region", { name: "Messages" }).getByText(/^Your calendar is ready/);
+      const ready = toast(laptop.page, /^Your calendar is ready/);
       await expect(ready).toBeVisible();
       await expect(laptop.page).toHaveURL(/\/partner$/);
       await laptop.page.reload();
@@ -263,7 +264,7 @@ test.describe("partner setup", () => {
       await expect(page.getByLabel("Starts at")).not.toHaveValue("");
       await page.getByLabel("Guest's name").fill("Kebede");
       await page.getByRole("button", { name: "Book pitch" }).click();
-      await expect(page.getByRole("region", { name: "Messages" }).getByText(/^Your calendar is ready/)).toBeVisible();
+      await expect(toast(page, /^Your calendar is ready/)).toBeVisible();
       await expect(page).toHaveURL(`/partner?day=${day}`);
       await expect(page.getByRole("link", { name: /Kebede/ })).toBeVisible();
       await context.close();
@@ -299,6 +300,52 @@ test.describe("partner setup", () => {
       await page.getByRole("button", { name: "Add event" }).click();
       await expect(page).toHaveURL("/partner?day=2099-12-25");
       await expect(page.getByRole("link", { name: /Friday futsal/ })).toBeVisible();
+      await context.close();
+    });
+    await removePartner(partner);
+  });
+
+  test("what was skipped waits on the calendar until it's done, or hidden (MED-81)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    await addPeople(db, person(partner.ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: partner.ownerId, organizationId: partner.id, role: "owner" });
+    await db.insert(schema.organizationSpaces).values({ organizationId: partner.id, name: "Near pitch" });
+    await db.insert(schema.organizationSetups).values({ organizationId: partner.id, offers: "pitches" });
+
+    await withWizardOn(async () => {
+      const { context, page } = await on(browser, partner.ownerId);
+      await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+      await page.goto("/partner/setup/place");
+      await page.getByRole("button", { name: "Skip for now" }).click();
+      await page.getByRole("button", { name: "Just me" }).click();
+      await page.getByRole("button", { name: "I don't have one yet" }).click();
+      const list = page.getByRole("region", { name: "Left to set up" });
+      await expect(list.getByRole("link")).toHaveText(["Set where your venue is", "Put something on the calendar", "Protect your account with a code from your phone"]);
+
+      await list.getByRole("button", { name: "Hide what's left to set up" }).click();
+      await expect(list).toHaveCount(0);
+      await page.goto("/partner/settings");
+      await page.getByRole("button", { name: "Show it on the calendar" }).click();
+      await expect(list).toBeVisible();
+
+      await page.goto("/partner/settings");
+      const place = page.getByRole("region", { name: "Where you are" });
+      await place.getByLabel("Area").fill("Bole");
+      await place.locator("summary").click();
+      await place.getByLabel("Latitude").fill("8.99");
+      await place.getByLabel("Longitude").fill("38.78");
+      await place.getByRole("button", { name: "Save" }).click();
+      await expect(toast(page, "Saved.")).toBeVisible();
+      await page.goto("/partner");
+      await expect(list.getByText("3 of 5 done")).toBeVisible();
+      await expect(list.getByRole("link", { name: "Set where your venue is" })).toHaveCount(0);
+
+      // A step opened from the list comes back to the calendar.
+      await list.getByRole("link", { name: "Put something on the calendar" }).click();
+      await page.getByRole("button", { name: "I don't have one yet" }).click();
+      await expect(page).toHaveURL(/\/partner$/);
       await context.close();
     });
     await removePartner(partner);

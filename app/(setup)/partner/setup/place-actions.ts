@@ -1,15 +1,15 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { goOn } from "@/app/(setup)/partner/setup/go-on";
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { getLocale } from "@/lib/i18n/server";
 import { readPlace, type PlaceFormState } from "@/lib/organizations/place-form";
-import { leaveIfSetupIsOff } from "@/lib/organizations/setup-service";
+import { goOnFromStep, leaveIfSetupIsOff } from "@/lib/organizations/setup-service";
 import { changeVenuePlace } from "@/lib/organizations/workspace";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
-import { partnerSetupPath } from "@/lib/routes";
 
 /** Saves where the venue is and goes on with the setup wizard (MED-78). */
 export const savePlaceStepAction = withErrorReporting(
@@ -25,6 +25,6 @@ export const savePlaceStepAction = withErrorReporting(
     if (!parsed.ok) return parsed.state;
     const saved = await changeVenuePlace({ ownerId: user.id, place: parsed.place });
     if (!saved.ok) return { error: PARTNER_SPACES_COPY[locale].errors.refusals["not-owner"], values: parsed.values };
-    return redirect(partnerSetupPath("team"));
+    return goOn(await goOnFromStep({ ownerId: user.id, step: "place", now: new Date() }));
   },
 );

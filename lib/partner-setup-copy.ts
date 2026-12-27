@@ -1,5 +1,5 @@
 import { defineCopies } from "@/lib/i18n/copy";
-import type { PartnerOffer } from "@/lib/organizations/setup-rules";
+import type { PartnerOffer, SetupItem } from "@/lib/organizations/setup-rules";
 
 /** Words in the setup wizard for a new partner's owner (MED-76). */
 const en = {
@@ -62,6 +62,24 @@ const en = {
   },
   /** A toast on the calendar, right after the last step. */
   finished: "Your calendar is ready. You can change what you set up in Settings.",
+  /** What's left, above the calendar and in Settings. */
+  list: {
+    title: "Left to set up",
+    progress: (done: number, of: number) => `${done} of ${of} done`,
+    done: "Done",
+    hide: "Hide",
+    hideName: "Hide what's left to set up",
+    items: {
+      welcome: "Say what you do",
+      pitches: "Add your pitches",
+      place: "Set where your venue is",
+      team: "Invite your team",
+      first: "Put something on the calendar",
+      "second-step": "Protect your account with a code from your phone",
+    } satisfies Record<SetupItem["item"], string>,
+    hidden: "You hid the list of what's left to set up.",
+    show: "Show it on the calendar",
+  },
   steps: {
     pitches: { title: "Add your pitches", body: "Start with one. The next can copy its price and hours." },
     place: { title: "Where are you?", body: "Guests see this on their bookings. If you're at the venue now, use your location." },
@@ -127,6 +145,23 @@ export const PARTNER_SETUP_COPY = defineCopies(en, {
     none: "ገና የለኝም",
   },
   finished: "ቀን መቁጠሪያዎ ዝግጁ ነው። ያስገቡትን በቅንብሮች ውስጥ መቀየር ይችላሉ።",
+  list: {
+    title: "ለማዋቀር የቀሩ",
+    progress: (done, of) => `ከ${of} ${done} ተጠናቀዋል`,
+    done: "ተጠናቋል",
+    hide: "ደብቅ",
+    hideName: "ለማዋቀር የቀሩትን ደብቅ",
+    items: {
+      welcome: "ምን እንደሚሠሩ ይንገሩን",
+      pitches: "ሜዳዎችዎን ይጨምሩ",
+      place: "ቦታዎ የት እንደሆነ ያስገቡ",
+      team: "ሠራተኞችዎን ይጋብዙ",
+      first: "በቀን መቁጠሪያው ላይ አንድ ነገር ያስገቡ",
+      "second-step": "መለያዎን ከስልክዎ በሚመጣ ኮድ ይጠብቁ",
+    },
+    hidden: "ለማዋቀር የቀሩትን ዝርዝር ደብቀውታል።",
+    show: "በቀን መቁጠሪያው ላይ አሳይ",
+  },
   steps: {
     pitches: { title: "ሜዳዎችዎን ይጨምሩ", body: "በአንድ ይጀምሩ። ቀጣዩ ዋጋውንና ሰዓቱን መቅዳት ይችላል።" },
     place: { title: "የት ነው ያላችሁት?", body: "ቦታ የያዙ እንግዶች ይህን ያያሉ። አሁን እዚያ ከሆኑ አካባቢዎን ይጠቀሙ።" },

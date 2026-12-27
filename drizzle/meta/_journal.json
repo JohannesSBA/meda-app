@@ -379,6 +379,13 @@
       "when": 1798399053249,
       "tag": "0053_offline_check_in",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798407600823,
+      "tag": "0054_add_setup_list_hidden",
+      "breakpoints": true
     }
   ]
 }

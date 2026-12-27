@@ -12,13 +12,15 @@ export const SETUP_STEPS = ["welcome", "pitches", "place", "team", "first"] as c
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 export type Setup = {
-  /** Whether the owner answered or skipped anything yet. */
+  /** Whether the owner answered, skipped or put off anything yet. */
   isStarted: boolean;
   offers: PartnerOffer | null;
   /** Steps the partner's own data shows as done, whoever did them and wherever. */
   done: readonly SetupStep[];
   skipped: readonly SetupStep[];
   closedAt: Date | null;
+  /** When the owner hid the list of what's left (MED-81). */
+  listHiddenAt: Date | null;
 };
 
 export function isSetupStep(value: string): value is SetupStep {
@@ -45,8 +47,28 @@ export function stepBeside(step: SetupStep, offers: PartnerOffer | null, by: 1 |
   return steps[steps.indexOf(step) + by] ?? null;
 }
 
-/** Whether the owner still has setting up to do. A partner that had a pitch or an event before the wizard never does. */
+/** A partner that had a pitch or an event before the wizard. Its owner is never led through it, but can open a step from the list (MED-81). */
+export function isExempt({ isStarted, done }: Pick<Setup, "isStarted" | "done">): boolean {
+  return !isStarted && (done.includes("pitches") || done.includes("first"));
+}
+
+/** Whether the owner still has setting up to do. */
 export function isSetupOpen(setup: Setup): boolean {
-  if (setup.closedAt || openStep(setup) === null) return false;
-  return setup.isStarted || !(setup.done.includes("pitches") || setup.done.includes("first"));
+  return !setup.closedAt && openStep(setup) !== null && !isExempt(setup);
+}
+
+/** One line of the list of what's left: a step of the wizard, or the second sign-in step (MED-44). */
+export type SetupItem = { item: SetupStep | "second-step"; isDone: boolean };
+
+/**
+ * What the calendar shows the owner of a partner that is through with the wizard (MED-81): every step, ticked or
+ * not, and nothing at all once they're all done. "Just me" answers the team step, so a skipped one isn't left.
+ * A partner that never used the wizard sees only what it needs. `secondStep` is null when it isn't offered.
+ */
+export function setupList(setup: Setup, secondStep: { isOn: boolean } | null): SetupItem[] {
+  const { isStarted, offers, done, skipped } = setup;
+  const isPlaceMissing = done.includes("pitches") && !done.includes("place");
+  const steps = isStarted ? stepsFor(offers).filter((step) => done.includes(step) || !(step === "team" && skipped.includes(step))) : isPlaceMissing ? (["place"] as const) : [];
+  const items: SetupItem[] = [...steps.map((step) => ({ item: step, isDone: done.includes(step) })), ...(secondStep ? [{ item: "second-step" as const, isDone: secondStep.isOn }] : [])];
+  return items.some(({ isDone }) => !isDone) ? items : [];
 }
