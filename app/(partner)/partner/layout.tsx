@@ -43,7 +43,7 @@ async function WorkspaceFrame({ children }: { children: ReactNode }) {
 export default function WorkspaceLayout({ children }: LayoutProps<"/partner">) {
   return (
     <Suspense fallback={<AppHeaderFrame />}>
-      <LocaleFrame>
+      <LocaleFrame toastsAboveTabBar>
         <FeatureFlagsFrame>
           <Suspense fallback={null}>
             <ViewingAsBanner />

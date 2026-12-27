@@ -2,6 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTH_COPY } from "@/lib/auth/copy";
+import { UrlToast } from "@/components/ui/toaster";
 
 const signedInUser = vi.hoisted(() => vi.fn());
 const sessionCookie = vi.hoisted(() => vi.fn());
@@ -71,10 +72,10 @@ describe("PendingEmailIntro", () => {
 });
 
 describe("PasswordChangedNotice", () => {
-  it("confirms a finished reset", async () => {
+  it("confirms a finished reset with a toast that takes the flag out of the address", async () => {
     const notice = await PasswordChangedNotice({ searchParams: Promise.resolve({ password: "changed" }) });
 
-    expect(renderToStaticMarkup(notice)).toContain(AUTH_COPY.en.signIn.passwordChanged);
+    expect(notice).toMatchObject({ type: UrlToast, props: { kind: "success", text: AUTH_COPY.en.signIn.passwordChanged, param: "password" } });
   });
 
   it("stays hidden otherwise", async () => {

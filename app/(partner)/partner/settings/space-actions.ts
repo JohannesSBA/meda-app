@@ -12,7 +12,8 @@ import { addPitch, renamePitch, restorePitch, retirePitch } from "@/lib/organiza
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 
 /** What a pitch's form shows after a submit. `name` keeps what was typed. */
-export type SpaceFormState = { notice: string } | { error: string; name?: string } | null;
+/** `field` marks an error about the typed name itself: it shows beside the field, not in a toast. */
+export type SpaceFormState = { notice: string } | { error: string; name?: string; field?: "name" } | null;
 
 type Copy = (typeof PARTNER_SPACES_COPY)["en"];
 
@@ -35,7 +36,7 @@ function answer(result: SpaceChange, notice: string, copy: Copy): { notice: stri
 /** Runs a change that takes the name from the form, which a refusal leaves as typed. */
 async function withName(formData: FormData, copy: Copy, run: (name: string) => Promise<SpaceChange>, noticeFor: (name: string) => string): Promise<SpaceFormState> {
   const parsed = parseSpaceName(formData.get("name"));
-  const state = parsed.ok ? answer(await run(parsed.name), noticeFor(parsed.name), copy) : { error: parsed.reason === "required" ? copy.errors.required : copy.errors["too-long"](SPACE_LIMITS.nameMax) };
+  const state = parsed.ok ? answer(await run(parsed.name), noticeFor(parsed.name), copy) : { error: parsed.reason === "required" ? copy.errors.required : copy.errors["too-long"](SPACE_LIMITS.nameMax), field: "name" as const };
   return "error" in state ? { ...state, name: typedName(formData) } : state;
 }
 

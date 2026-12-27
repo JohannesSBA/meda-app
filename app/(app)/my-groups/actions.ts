@@ -38,7 +38,7 @@ export const createGroupAction = withErrorReporting(
 
     const parsed = parseNewGroup(formData, await getLocale());
     if (!parsed.ok) {
-      return { error: parsed.error, values: { name: typed(formData, "name"), kind: typed(formData, "kind"), area: typed(formData, "area") } };
+      return { error: parsed.error, field: parsed.field, values: { name: typed(formData, "name"), kind: typed(formData, "kind"), area: typed(formData, "area") } };
     }
 
     const limited = await refusedByLimit("newGroup", { account: user.id });

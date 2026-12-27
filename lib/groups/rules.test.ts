@@ -28,11 +28,12 @@ describe("parseNewGroup", () => {
   });
 
   it("explains what's wrong", () => {
-    expect(parseNewGroup(form({ name: " ", kind: "team" }))).toEqual({ ok: false, error: "Give the group a name." });
+    expect(parseNewGroup(form({ name: " ", kind: "team" }))).toEqual({ ok: false, error: "Give the group a name.", field: "name" });
     expect(parseNewGroup(form({ name: "x".repeat(61), kind: "team" }))).toMatchObject({ ok: false });
     expect(parseNewGroup(form({ name: "Lions", kind: "league" }))).toEqual({
       ok: false,
       error: "Choose what kind of group it is.",
+      field: "kind",
     });
     expect(parseNewGroup(form({ name: "Lions", kind: "team", area: "y".repeat(61) }))).toMatchObject({ ok: false });
   });

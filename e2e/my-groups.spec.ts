@@ -4,6 +4,7 @@ import { inArray } from "drizzle-orm";
 import { addPeople } from "@/lib/db/test-people";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 // Group names are unique across Meda (issue #77), so each worker uses its own.
 const tag = randomUUID().slice(0, 6);
@@ -52,7 +53,7 @@ test.describe("signed-in", () => {
     await page.getByRole("textbox", { name: "Group name" }).fill(` ${RUN_CLUB.toUpperCase()} `);
     await page.getByRole("radio", { name: /Regular meetup/ }).check();
     await page.getByRole("button", { name: "Start the group" }).click();
-    await expect(page.getByText("That name is taken. Try another.")).toBeVisible();
+    await expect(toast(page, "That name is taken. Try another.")).toBeVisible();
     await expect(page).toHaveURL(/\/my-groups$/);
   });
 
@@ -144,7 +145,7 @@ test.describe("invites and group games", () => {
     const outsider = await outsiderContext.newPage();
     await outsider.goto(gamePath);
     await outsider.getByRole("button", { name: "Book 1 spot" }).click();
-    await expect(outsider.getByText("Only members of this group can book this event.")).toBeVisible();
+    await expect(toast(outsider, "Only members of this group can book this event.")).toBeVisible();
 
     await Promise.all([organizer.close(), friendContext.close(), outsiderContext.close()]);
   });

@@ -168,6 +168,8 @@ describe("reportEventAction (issue #85)", () => {
 
   it("explains a refusal, and sends signed-out visitors to sign in", async () => {
     signedInUser.mockResolvedValue({ id: "guest", name: "Guest", email: "guest@example.com" });
+    reportEvent.mockResolvedValue({ ok: false, reason: "invalid" });
+    expect(await reportEventAction({ sent: false, error: null }, form({ eventId }))).toEqual({ sent: false, error: "Choose what's wrong with the event.", field: "reason" });
     reportEvent.mockResolvedValue({ ok: false, reason: "already-reported" });
     expect(await reportEventAction({ sent: false, error: null }, form({ eventId, reason: "fake" }))).toEqual({ sent: false, error: "You already reported this event." });
     signedInUser.mockResolvedValue(null);
