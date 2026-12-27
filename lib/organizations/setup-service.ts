@@ -1,0 +1,56 @@
+import "server-only";
+import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
+import { getSignedInSession } from "@/lib/auth/server";
+import { getDb } from "@/lib/db/client";
+import { withErrorReporting } from "@/lib/errors";
+import { featureEnabled } from "@/lib/feature-flags/service";
+import { findSetup, leaveStep, putOffSetup, saveOffers } from "@/lib/organizations/setup";
+import { isSetupOpen, type PartnerOffer, type SetupStep } from "@/lib/organizations/setup-rules";
+import { requireWorkspace, type Workspace } from "@/lib/organizations/workspace";
+import { PARTNER_ROUTES } from "@/lib/routes";
+
+/** Setting up a new partner, for its screens and actions (MED-76). */
+
+const loadSetup = cache(
+  withErrorReporting(
+    (organizationId: string) => ({ operation: "organizations.setup", details: { organizationId } }),
+    (organizationId: string) => findSetup(getDb(), organizationId),
+  ),
+);
+
+/** Whether this is an owner who still has setting up to do. Nobody sets up a paused partner. */
+export async function isSettingUp({ role, pausedAt, organizationId }: Pick<Workspace, "role" | "pausedAt" | "organizationId">): Promise<boolean> {
+  if (role !== "owner" || pausedAt || !(await featureEnabled("partner_onboarding"))) return false;
+  return isSetupOpen(await loadSetup(organizationId));
+}
+
+/** Sends an owner who is still setting up to the wizard. An admin viewing as them stays, because they couldn't put it off. */
+export async function sendOwnerToSetup(): Promise<void> {
+  if (!(await isSettingUp(await requireWorkspace()))) return;
+  if (!(await getSignedInSession())?.impersonatedBy) redirect(PARTNER_ROUTES.setup);
+}
+
+/** The partner and how far it is, for the wizard's screens. A 404 for staff and while the wizard is off; a paused partner's owner goes to the calendar, which says so. */
+export async function requireSetup() {
+  const workspace = await requireWorkspace("manageVenue");
+  if (!(await featureEnabled("partner_onboarding"))) notFound();
+  if (workspace.pausedAt) redirect(PARTNER_ROUTES.calendar);
+  return { workspace, setup: await loadSetup(workspace.organizationId) };
+}
+
+/** `ownerId` is the signed-in person; each change checks that they own a partner. */
+export const answerOffers = withErrorReporting(
+  ({ ownerId }: { ownerId: string; offers: PartnerOffer }) => ({ operation: "organizations.save_offers", userId: ownerId }),
+  (request: { ownerId: string; offers: PartnerOffer }) => saveOffers(getDb(), request),
+);
+
+export const goOnFromStep = withErrorReporting(
+  ({ ownerId, step }: { ownerId: string; step: SetupStep; now: Date }) => ({ operation: "organizations.leave_setup_step", userId: ownerId, details: { step } }),
+  (request: { ownerId: string; step: SetupStep; now: Date }) => leaveStep(getDb(), request),
+);
+
+export const finishSetupLater = withErrorReporting(
+  ({ ownerId }: { ownerId: string; now: Date }) => ({ operation: "organizations.put_off_setup", userId: ownerId }),
+  (request: { ownerId: string; now: Date }) => putOffSetup(getDb(), request),
+);

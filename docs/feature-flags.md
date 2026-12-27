@@ -68,6 +68,8 @@ Keep checkout, bank lookup/subaccount setup, and related new-payment UI under on
 - Admins still see all of it, to check it before turning it on. The home page shows only once the flag is on.
 - What hosts chose is kept: events saved as public or link-only show again once the flag is on. Shared caches can keep the map's pins for up to a minute after it is turned off.
 
+**`partner_onboarding` off** (MED-76) sends new partners' owners to the calendar, and `/partner/setup` is "not found". Their answers and skipped steps are kept, and an owner who wasn't through goes on there once it is on. It does nothing while `partner_workspace` is off.
+
 **Admins**: `npm run admin -- grant <email>` makes an account an admin and `npm run admin -- remove <email>` takes that away, on the database in `DATABASE_URL`. The person must have signed up and confirmed their email. It applies to their next page, and works when every admin has lost access.
 
 ## Rollout runbook

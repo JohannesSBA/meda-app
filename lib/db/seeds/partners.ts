@@ -1,9 +1,10 @@
 import { inArray } from "drizzle-orm";
-import { events, organizationContacts, organizationInvites, organizationMembers, organizations, organizationSpaces, spaceClosures, spaceHours, type OrganizationRow } from "@/lib/db/schema";
+import { events, organizationContacts, organizationInvites, organizationMembers, organizations, organizationSetups, organizationSpaces, spaceClosures, spaceHours, type OrganizationRow } from "@/lib/db/schema";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
 import type { OrganizationRole } from "@/lib/organizations/rules";
+import type { PartnerOffer, SetupStep } from "@/lib/organizations/setup-rules";
 import { addisAbabaDate } from "@/lib/time";
 
 /** Guests a partner added by hand. `null` where they gave no number. */
@@ -28,6 +29,8 @@ type SeedPartner = {
   spaces?: Record<string, { name: string; retired?: true; hourlyRateSantim?: number; /** Open from 6 AM until midnight, and closed on Mondays. */ hasHours?: true; /** Closed for a morning this many days from now. */ closure?: { reason: string; inDays: number } }>;
   /** Where the venue is. */
   place?: Pick<OrganizationRow, "area" | "latitude" | "longitude">;
+  /** What its owner answered and skipped in the setup wizard, and whether they are through with it. */
+  setup?: { offers: PartnerOffer; skipped?: readonly SetupStep[]; closed?: true };
 };
 
 export const PARTNERS = {
@@ -60,8 +63,18 @@ export const PARTNERS = {
       gravel: { name: "Old gravel pitch", retired: true },
     },
     place: { area: "Bole", latitude: 8.9956, longitude: 38.7869 },
+    setup: { offers: "both", closed: true },
   },
-  paused: { name: "Sarbet Futsal Hall", deal: { dealAmountSantim: 4_800_000, dealPeriod: "year" }, paidUntil: -25, daysOnMeda: 390, paused: true, team: [{ person: "bereket", role: "owner" }] },
+  paused: { name: "Sarbet Futsal Hall", deal: { dealAmountSantim: 4_800_000, dealPeriod: "year" }, paidUntil: -25, daysOnMeda: 390, paused: true, team: [{ person: "bereket", role: "owner" }], setup: { offers: "events", skipped: ["place", "team"], closed: true } },
+  /** Signing in as its owner opens the setup wizard at the third step. */
+  settingUp: {
+    name: "Gerji Football Ground",
+    deal: { dealAmountSantim: 300_000, dealPeriod: "month" },
+    paidUntil: 29,
+    daysOnMeda: 3,
+    team: [{ person: "meron", role: "owner" }],
+    setup: { offers: "pitches", skipped: ["pitches"] },
+  },
   invited: {
     name: "Entoto Running School",
     deal: { dealAmountSantim: 300_000, dealPeriod: "month" },
@@ -119,6 +132,9 @@ export const partners: SeedArea = {
           updatedAt: createdAt,
         };
       }),
+    );
+    await db.insert(organizationSetups).values(
+      all.flatMap(([key, { setup, daysOnMeda }]) => (setup ? [{ organizationId: partnerId(key), offers: setup.offers, skippedSteps: [...(setup.skipped ?? [])], closedAt: setup.closed ? daysFrom(now, -daysOnMeda + 1) : null }] : [])),
     );
     await db.insert(organizationMembers).values(
       all.flatMap(([key, partner]) =>

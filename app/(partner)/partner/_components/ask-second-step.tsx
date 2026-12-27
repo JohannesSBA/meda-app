@@ -8,12 +8,14 @@ import { SECOND_STEP_COPY } from "@/lib/auth/second-step-copy";
 import { ASK_LATER_COOKIE } from "@/lib/auth/second-step-ask";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
+import { isSettingUp } from "@/lib/organizations/setup-service";
 import { requireWorkspace } from "@/lib/organizations/workspace";
 
-/** Asks a partner's owner to turn the second step on (MED-44). They can say not now, and are asked again after a month. */
+/** Asks a partner's owner to turn the second step on (MED-44). They can say not now, and are asked again after a month. It waits until they are through with setting up (MED-76). */
 export async function AskSecondStep() {
   const [workspace, locale, jar] = await Promise.all([requireWorkspace(), getLocale(), cookies()]);
   if (workspace.role !== "owner" || jar.has(ASK_LATER_COOKIE)) return null;
+  if (await isSettingUp(workspace)) return null;
   if ((await loadSecondStep(workspace.user.id)).isOn) return null;
   const copy = SECOND_STEP_COPY[locale].ask;
   return (
