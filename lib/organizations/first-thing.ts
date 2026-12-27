@@ -29,7 +29,8 @@ function isEmpty(screen: FirstScreen, { done, hasOwnEvent, hasBooking, hasMoney 
     bookings: !hasBooking,
     guests: !hasBooking,
     money: !hasMoney,
-    reports: !hasBooking && !hasMoney,
+    // How full the pitches are and the busy hours come from events nobody booked too.
+    reports: !done.includes("first") && !hasMoney,
   }[screen];
 }
 

@@ -30,6 +30,11 @@ describe("firstThing (MED-83)", () => {
     expect(start("bookings", "receptionist", { offers: "events", done: ["first"], hasOwnEvent: true })).toBe("open-events");
   });
 
+  it("keeps the report once an event fills a pitch, also when nobody booked it", () => {
+    expect(firstThing("reports", { ...NEW, done: ["pitches", "place", "first"], hasOwnEvent: true }, as("owner"), false)).toBeNull();
+    expect(firstThing("reports", { ...NEW, hasMoney: true }, as("owner"), false)).toBeNull();
+  });
+
   it("goes once there was something, and offers only what a paused partner still can", () => {
     const facts: StartedFacts = { offers: "both", done: ["pitches", "place", "first"], hasOwnEvent: true, hasBooking: true, hasMoney: true };
     for (const screen of SCREENS) {
