@@ -28,7 +28,7 @@ export function StepNav({ step, offers, isDone, hasButton = true, locale }: Step
           {copy.back}
         </Link>
       ) : null}
-      {hasButton ? <StepButton action={leaveSetupStepAction.bind(null, step)} label={isDone ? (isLast ? copy.finish : copy.next) : copy.skip} look={isDone ? "primary" : "quiet"} /> : null}
+      {hasButton ? <StepButton action={leaveSetupStepAction.bind(null, step)} label={isDone ? (isLast ? copy.finish : copy.next) : isLast ? copy.first.none : copy.skip} look={isDone ? "primary" : "quiet"} /> : null}
     </div>
   );
 }

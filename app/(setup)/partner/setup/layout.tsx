@@ -4,6 +4,7 @@ import { ViewingAsBanner } from "@/app/(app)/_components/viewing-as-banner";
 import { WorkspaceHeader } from "@/app/(partner)/partner/_components/workspace-header";
 import { LocaleFrame } from "@/app/_components/locale-frame";
 import { ReaderSiteFooter } from "@/app/_components/site-footer";
+import { FeatureFlagsFrame } from "@/components/feature-flags/frame";
 import { requireWorkspace } from "@/lib/organizations/workspace";
 
 async function SetupFrame({ children }: { children: ReactNode }) {
@@ -22,10 +23,12 @@ export default function SetupLayout({ children }: LayoutProps<"/partner/setup">)
   return (
     <Suspense fallback={<AppHeaderFrame />}>
       <LocaleFrame>
-        <Suspense fallback={null}>
-          <ViewingAsBanner />
-        </Suspense>
-        <SetupFrame>{children}</SetupFrame>
+        <FeatureFlagsFrame>
+          <Suspense fallback={null}>
+            <ViewingAsBanner />
+          </Suspense>
+          <SetupFrame>{children}</SetupFrame>
+        </FeatureFlagsFrame>
       </LocaleFrame>
     </Suspense>
   );

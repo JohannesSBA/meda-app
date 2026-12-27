@@ -71,6 +71,20 @@ export function partnerSetupPitchPath(pitch: string): string {
 /** The team step of the setup wizard with the invite form open (MED-79). */
 export const PARTNER_SETUP_INVITE = `${partnerSetupPath("team")}?invite=yes`;
 
+/** What a partner can start its calendar with. */
+export const FIRST_THINGS = ["booking", "event"] as const;
+export type FirstThing = (typeof FIRST_THINGS)[number];
+
+/** The last step of the setup wizard with one of the two forms open, for a partner that does both (MED-80). */
+export function partnerSetupFirstPath(thing: FirstThing): string {
+  return `${partnerSetupPath("first")}?${new URLSearchParams({ add: thing })}`;
+}
+
+/** The calendar right after setting up, on `day` when something was added there. It says that setup is done (MED-80). */
+export function setupDonePath(day?: string): string {
+  return `${PARTNER_ROUTES.calendar}?${new URLSearchParams({ ...(day ? { day } : {}), setup: "done" })}`;
+}
+
 /** One event in the workspace: its bookings, and everything to change it. */
 export function partnerEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;

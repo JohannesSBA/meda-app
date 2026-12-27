@@ -8,7 +8,7 @@ import { reportError, withErrorReporting } from "@/lib/errors";
 import { listBookingHistory } from "@/lib/bookings/history";
 import { findRental } from "@/lib/bookings/rentals";
 import { addDays, dayStart, monthWeeks, weekdayOf, weekDays, type CalendarSpan } from "@/lib/organizations/calendar";
-import { pitchDay } from "@/lib/organizations/day-board";
+import { firstFree, pitchDay } from "@/lib/organizations/day-board";
 import { editContact, eraseContact, type ContactInput } from "@/lib/organizations/contacts";
 import { findWorkspaceGuest, listGuestBookings, listWorkspaceGuests } from "@/lib/organizations/guest-queries";
 import { findEventNote, saveEventNote, type NoteInput } from "@/lib/organizations/event-notes";
@@ -18,12 +18,13 @@ import { may, type Permission, type StaffAccess } from "@/lib/organizations/rule
 import { emailInvite } from "@/lib/organizations/service";
 import { addSpace, listSpaces, renameSpace, restoreSpace, retireSpace } from "@/lib/organizations/spaces";
 import { addClosure, addSpaceLike, findSpaceDetails, findVenuePlace, listClosuresBetween, listSpaceHours, removeClosure, saveSpaceSetup, saveVenuePlace, saveWholeSpace } from "@/lib/organizations/space-setup";
-import type { ClosureInput, SpaceSetup, VenuePlace } from "@/lib/organizations/space-setup-rules";
+import { minutesToTime, type ClosureInput, type SpaceSetup, type VenuePlace } from "@/lib/organizations/space-setup-rules";
 import { changeStaffAccess, inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
 import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { listBlockedDates } from "@/lib/series/extend";
 import { findSeries, listLeftOverDates } from "@/lib/series/queries";
+import { addisAbabaDate } from "@/lib/time";
 import { isUuid } from "@/lib/uuid";
 
 /** The partner workspace for its screens and actions (MED-18). */
@@ -119,6 +120,22 @@ export const loadDayBoard = withErrorReporting(
     return { pitches, elsewhere: events.filter((event) => event.spaceId === null) };
   },
 );
+
+/** How many days ahead the next free hour is looked for: a week shows every weekday's hours. */
+const FREE_HOUR_DAYS = 7;
+
+/** The next hour that a pitch is free, for the setup wizard's first booking (MED-80). Null when nothing is free this week. */
+export async function loadNextFreeHour({ organizationId, now }: { organizationId: string; now: Date }): Promise<{ spaceId: string; day: string; time: string; minutes: number } | null> {
+  const today = addisAbabaDate(now);
+  for (let ahead = 0; ahead < FREE_HOUR_DAYS; ahead += 1) {
+    const day = addDays(today, ahead);
+    const { pitches } = await loadDayBoard({ organizationId, spaceId: null, day, now });
+    const start = dayStart(day);
+    const free = start && firstFree(pitches, (now.getTime() - start.getTime()) / 60_000);
+    if (free) return { spaceId: free.pitch.space.id, day, time: minutesToTime(free.from), minutes: free.minutes };
+  }
+  return null;
+}
 
 /** One of the partner's pitches booked by a guest (MED-61), with who did what to it (MED-62), or null when it isn't one or isn't theirs. */
 export const loadRental = withErrorReporting(

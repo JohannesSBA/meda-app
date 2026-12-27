@@ -28,8 +28,8 @@ type NewEventFormProps = {
   tiles: MapTiles;
   /** Today's date in Addis Ababa, the earliest the date picker offers. */
   minDate: string;
-  /** Starting values, when editing an event that exists (issue #32) or copying one (MED-57). */
-  initial?: Record<NewEventField, string>;
+  /** Starting values, when editing an event that exists (issue #32), copying one (MED-57) or adding a partner's first one at its venue (MED-80). */
+  initial?: Partial<Record<NewEventField, string>>;
   /** Button words; "Publish event" by default. */
   submitLabels?: { idle: string; pending: string };
   /** The group this is a game of, when an organizer schedules one from the group's page (issue #34). */

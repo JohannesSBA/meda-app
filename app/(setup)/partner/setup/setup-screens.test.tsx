@@ -1,15 +1,18 @@
 // @vitest-environment node
-import { renderToStaticMarkup } from "react-dom/server";
+import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireSetup = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/organizations/setup-service", () => ({ requireSetup }));
 const loadPitchesWithHours = vi.hoisted(() => vi.fn());
-const loadTeam = vi.hoisted(() => vi.fn());
+const [loadTeam, loadBookingChoices, loadSpacesInUse, loadNextFreeHour] = vi.hoisted(() => [vi.fn(), vi.fn(), vi.fn(), vi.fn()]);
 const loadVenuePlace = vi.hoisted(() => vi.fn());
 vi.mock("@/app/(setup)/partner/setup/place-actions", () => ({ savePlaceStepAction: vi.fn() }));
-vi.mock("@/lib/organizations/workspace", () => ({ loadPitchesWithHours, loadTeam, loadVenuePlace }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadPitchesWithHours, loadTeam, loadVenuePlace, loadBookingChoices, loadSpacesInUse, loadNextFreeHour }));
 vi.mock("@/app/(setup)/partner/setup/team-actions", () => ({ inviteFromSetupAction: vi.fn(), withdrawFromSetupAction: vi.fn() }));
+vi.mock("@/app/(setup)/partner/setup/first-actions", () => ({ addFirstEventAction: vi.fn(), bookFirstPitchAction: vi.fn() }));
+vi.mock("@/lib/feature-flags/service", () => ({ featureEnabled: async () => true }));
+vi.mock("@/lib/public-side", () => ({ isPublicSideOpen: async () => true }));
 vi.mock("@/app/(setup)/partner/setup/pitch-actions", () => ({ addPitchLikeAction: vi.fn(), savePitchAction: vi.fn() }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/app/(setup)/partner/setup/actions", () => ({ leaveSetupStepAction: vi.fn(), putOffSetupAction: vi.fn(), saveOffersAction: vi.fn() }));
@@ -27,7 +30,11 @@ const { default: SetupStepPage } = await import("@/app/(setup)/partner/setup/[st
 
 const FRESH = { isStarted: false, offers: null, done: [] as string[], skipped: [] as string[], closedAt: null };
 const setUp = (setup: Partial<Record<keyof typeof FRESH, unknown>>) => requireSetup.mockResolvedValue({ workspace: { organizationName: "Bole pitch" }, setup: { ...FRESH, ...setup } });
-const show = async (step: string, search = {}) => renderToStaticMarkup(await SetupStepPage({ params: Promise.resolve({ step }), searchParams: Promise.resolve(search) }));
+/** Waits for the parts of the page that load something themselves. */
+const show = async (step: string, search = {}) => {
+  const { prelude } = await prerender(await SetupStepPage({ params: Promise.resolve({ step }), searchParams: Promise.resolve(search) }));
+  return (await new Response(prelude).text()).replaceAll("<!-- -->", "");
+};
 
 beforeEach(() => setUp({}));
 
@@ -57,7 +64,7 @@ describe("the setup wizard's screens (MED-76)", () => {
 
   it("skips a step that isn't done and continues from one that is", async () => {
     setUp({ offers: "both", done: ["welcome"] });
-    expect(await show("first")).toContain("Skip for now");
+    expect(await show("place")).toContain("Skip for now");
     setUp({ offers: "both", done: ["welcome", "first"] });
     const html = await show("first");
     expect(html).toContain("already done this");
@@ -66,11 +73,49 @@ describe("the setup wizard's screens (MED-76)", () => {
     expect(html).toContain('href="/partner/setup/team"');
   });
 
-  it("offers a first booking or event to fit what they do", async () => {
-    setUp({ offers: "pitches" });
-    expect(await show("first")).not.toContain("Add an event");
-    setUp({ offers: "events" });
-    expect(await show("first")).not.toContain("Book a pitch");
+  describe("the first booking or event (MED-80)", () => {
+    const pitch = { id: "p1", name: "Pitch 1", hourlyRateSantim: 150_000 };
+    beforeEach(() => {
+      loadBookingChoices.mockResolvedValue({ spaces: [pitch], hasPlace: true });
+      loadSpacesInUse.mockResolvedValue([pitch]);
+      loadVenuePlace.mockResolvedValue({ area: "Bole", latitude: 8.99, longitude: 38.78, isSaved: true });
+      loadNextFreeHour.mockResolvedValue({ spaceId: "p1", day: "2099-12-23", time: "09:00", minutes: 60 });
+    });
+
+    it("fills in the next free hour for a partner that rents out pitches", async () => {
+      setUp({ offers: "pitches" });
+      const html = await show("first");
+      expect(html).toContain('value="2099-12-23"');
+      expect(html).toContain('value="09:00"');
+      expect(html).toContain("have one yet");
+      expect(html).not.toContain("Add an event");
+    });
+
+    it("leads back to the step that a booking still needs", async () => {
+      setUp({ offers: "pitches" });
+      loadBookingChoices.mockResolvedValue({ spaces: [], hasPlace: false });
+      expect(await show("first")).toContain('href="/partner/setup/pitches"');
+      loadBookingChoices.mockResolvedValue({ spaces: [pitch], hasPlace: false });
+      expect(await show("first")).toContain('href="/partner/setup/place"');
+    });
+
+    it("starts an event at the partner's own venue", async () => {
+      setUp({ offers: "events" });
+      const html = await show("first");
+      expect(html).toContain('value="Bole pitch"');
+      expect(html).toContain('value="Bole"');
+      expect(html).toContain("Repeats");
+      expect(html).not.toContain("pitch booking");
+    });
+
+    it("lets a partner that does both pick, and change its mind", async () => {
+      setUp({ offers: "both" });
+      const choice = await show("first");
+      expect(choice).toContain('href="/partner/setup/first?add=booking"');
+      expect(choice).toContain('href="/partner/setup/first?add=event"');
+      expect(await show("first", { add: "booking" })).toContain("Add an event instead");
+      expect(await show("first", { add: "event" })).toContain("Write down a pitch booking instead");
+    });
   });
 
   it("asks for the first pitch, then offers another like the latest one (MED-77)", async () => {
