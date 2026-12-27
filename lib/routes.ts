@@ -68,6 +68,9 @@ export function partnerSetupPitchPath(pitch: string): string {
   return `${partnerSetupPath("pitches")}?${new URLSearchParams({ pitch })}`;
 }
 
+/** The team step of the setup wizard with the invite form open (MED-79). */
+export const PARTNER_SETUP_INVITE = `${partnerSetupPath("team")}?invite=yes`;
+
 /** One event in the workspace: its bookings, and everything to change it. */
 export function partnerEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;

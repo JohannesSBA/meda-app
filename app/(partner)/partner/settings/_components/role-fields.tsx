@@ -19,11 +19,14 @@ export function RoleFields({ access, error = null }: RoleFieldsProps) {
       {STAFF_ROLES.map((role) => (
         <div key={role}>
           <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
-            <input type="radio" name="role" value={role} defaultChecked={access?.role === role} aria-describedby={`${id}-${role}`} className="mt-1 size-5 shrink-0 accent-clay" />
+            <input type="radio" name="role" value={role} defaultChecked={access?.role === role} aria-describedby={`${id}-${role} ${id}-${role}-limits`} className="mt-1 size-5 shrink-0 accent-clay" />
             <span className="grid">
               <span className="text-base font-semibold">{copy.roles[role]}</span>
               <span id={`${id}-${role}`} className="text-base text-muted">
                 {copy.roleHints[role]}
+              </span>
+              <span id={`${id}-${role}-limits`} className="text-sm text-muted">
+                {copy.roleLimits[role]}
               </span>
             </span>
           </label>

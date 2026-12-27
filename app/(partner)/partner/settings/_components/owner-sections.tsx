@@ -1,5 +1,6 @@
 import { Section } from "@/app/(app)/settings/_components/settings-sections";
 import { ChangeRoleForm } from "@/app/(partner)/partner/settings/_components/change-role-form";
+import { InviteRow, roleText } from "@/app/(partner)/partner/settings/_components/invite-row";
 import { InviteStaffForm } from "@/app/(partner)/partner/settings/_components/invite-staff-form";
 import { TeamButton } from "@/app/(partner)/partner/settings/_components/team-button";
 import { changeRoleAction, inviteStaffAction, removeStaffAction, signOutStaffAction, withdrawInviteAction } from "@/app/(partner)/partner/settings/actions";
@@ -13,7 +14,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import type { MapTiles } from "@/lib/maps/tiles";
 import type { Deal } from "@/lib/organizations/queries";
 import type { KnownPlace } from "@/lib/organizations/space-setup";
-import { dealState, type Access } from "@/lib/organizations/rules";
+import { dealState } from "@/lib/organizations/rules";
 import type { StaffInvite, TeamMember } from "@/lib/organizations/team";
 import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
@@ -31,11 +32,6 @@ function DealSummary({ deal, now, locale }: { deal: Deal; now: Date; locale: Loc
       <p className="text-base text-muted">{copy.note}</p>
     </>
   );
-}
-
-function roleText({ role, seesReports }: Access, locale: Locale): string {
-  const { roles, withReports } = PARTNER_WORKSPACE_COPY[locale].team;
-  return seesReports ? `${roles[role]}, ${withReports}` : roles[role];
 }
 
 function Team({ members, invites, now, locale }: { members: TeamMember[]; invites: StaffInvite[]; now: Date; locale: Locale }) {
@@ -72,17 +68,7 @@ function Team({ members, invites, now, locale }: { members: TeamMember[]; invite
           </li>
         ))}
         {invites.map((invite) => (
-          <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 py-3 sm:flex-nowrap">
-            <div className="min-w-0">
-              <p className="text-lg font-medium break-words">{invite.email}</p>
-              <p className="text-base text-muted">
-                {roleText(invite, locale)} · {invite.expiresAt.getTime() <= now.getTime() ? copy.expired : copy.invited(formatDay(addisAbabaDate(invite.expiresAt), locale))}
-              </p>
-            </div>
-            <div className="shrink-0">
-              <TeamButton action={withdrawInviteAction.bind(null, invite.id)} label={copy.withdraw} name={copy.withdrawFor(invite.email)} />
-            </div>
-          </li>
+          <InviteRow key={invite.id} invite={invite} withdraw={withdrawInviteAction} now={now} locale={locale} />
         ))}
       </ul>
       <InviteStaffForm action={inviteStaffAction} />

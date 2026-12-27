@@ -5,9 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const requireSetup = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/organizations/setup-service", () => ({ requireSetup }));
 const loadPitchesWithHours = vi.hoisted(() => vi.fn());
+const loadTeam = vi.hoisted(() => vi.fn());
 const loadVenuePlace = vi.hoisted(() => vi.fn());
 vi.mock("@/app/(setup)/partner/setup/place-actions", () => ({ savePlaceStepAction: vi.fn() }));
-vi.mock("@/lib/organizations/workspace", () => ({ loadPitchesWithHours, loadVenuePlace }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadPitchesWithHours, loadTeam, loadVenuePlace }));
+vi.mock("@/app/(setup)/partner/setup/team-actions", () => ({ inviteFromSetupAction: vi.fn(), withdrawFromSetupAction: vi.fn() }));
 vi.mock("@/app/(setup)/partner/setup/pitch-actions", () => ({ addPitchLikeAction: vi.fn(), savePitchAction: vi.fn() }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/app/(setup)/partner/setup/actions", () => ({ leaveSetupStepAction: vi.fn(), putOffSetupAction: vi.fn(), saveOffersAction: vi.fn() }));
@@ -55,13 +57,13 @@ describe("the setup wizard's screens (MED-76)", () => {
 
   it("skips a step that isn't done and continues from one that is", async () => {
     setUp({ offers: "both", done: ["welcome"] });
-    expect(await show("team")).toContain("Skip for now");
-    setUp({ offers: "both", done: ["welcome", "team"] });
-    const html = await show("team");
+    expect(await show("first")).toContain("Skip for now");
+    setUp({ offers: "both", done: ["welcome", "first"] });
+    const html = await show("first");
     expect(html).toContain("already done this");
-    expect(html).toContain("Continue");
+    expect(html).toContain("Go to the calendar");
     expect(html).not.toContain("Skip for now");
-    expect(html).toContain('href="/partner/setup/place"');
+    expect(html).toContain('href="/partner/setup/team"');
   });
 
   it("offers a first booking or event to fit what they do", async () => {
@@ -115,6 +117,36 @@ describe("the setup wizard's screens (MED-76)", () => {
     // Saving goes on, so there is no second button for it.
     expect(saved).not.toContain(">Continue<");
     expect(saved).not.toContain("Skip for now");
+  });
+
+  it("asks whether anyone else works here before asking for an address (MED-79)", async () => {
+    const owner = { userId: "o", name: "Sara", email: "sara@example.com", role: "owner", seesReports: true };
+    loadTeam.mockResolvedValue({ members: [owner], invites: [] });
+    setUp({ offers: "pitches", done: ["welcome"] });
+    const question = await show("team");
+    expect(question).toContain("Just me");
+    expect(question).toContain('href="/partner/setup/team?invite=yes"');
+    expect(question).not.toContain("Skip for now");
+    expect(question).not.toContain('name="email"');
+
+    const form = await show("team", { invite: "yes" });
+    expect(form).toContain("Use an address without a Meda account.");
+    expect(form).toContain("Answers the phone, takes bookings and payments");
+    expect(form).toContain("see the calendar, bookings or guest list.");
+    expect(form).toContain("Skip for now");
+  });
+
+  it("lists the team with their roles, and lets the owner invite the next one", async () => {
+    const member = (role: string, name: string) => ({ userId: name, name, email: `${name.toLowerCase()}@example.com`, role, seesReports: role === "manager" });
+    const invites = [{ id: "i", email: "desk@example.com", role: "receptionist", seesReports: false, expiresAt: new Date("2200-01-01") }];
+    loadTeam.mockResolvedValue({ members: [member("owner", "Sara"), member("manager", "Abel")], invites });
+    setUp({ offers: "pitches", done: ["welcome", "team"] });
+    const html = await show("team");
+    expect(html).toContain("Manager, sees the reports");
+    expect(html).toContain("desk@example.com");
+    expect(html).not.toContain("sara@example.com");
+    expect(html).toContain("Invite someone else");
+    expect(html).toContain("Continue");
   });
 
   it("turns away unknown steps and ones that don't fit", async () => {

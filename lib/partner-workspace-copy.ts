@@ -75,9 +75,15 @@ const en = {
     withReports: "sees the reports",
     role: "Role",
     roleHints: {
-      manager: "Events, bookings, guests, and writing down expenses and income.",
-      receptionist: "Bookings, guests, their payments and check-in.",
-      accountant: "Reports and money only. No calendar or guest list.",
+      manager: "Runs events, takes bookings, and writes down expenses and income.",
+      receptionist: "Answers the phone, takes bookings and payments, and checks guests in.",
+      accountant: "Reads the reports, and writes down expenses and income.",
+    } satisfies Record<StaffRole, string>,
+    /** What the role doesn't get, which `may` in lib/organizations/rules.ts decides. */
+    roleLimits: {
+      manager: "Can't see the reports, unless you allow it.",
+      receptionist: "Can't see the reports or expenses, or add events.",
+      accountant: "Can't see the calendar, bookings or guest list.",
     } satisfies Record<StaffRole, string>,
     seesReports: "Can see the reports and totals",
     changeRole: "Change role",
@@ -185,9 +191,14 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
     withReports: "ሪፖርቶችን ያያል",
     role: "የሥራ ድርሻ",
     roleHints: {
-      manager: "ዝግጅቶች፣ የተያዙ ቦታዎች፣ እንግዶች፣ እንዲሁም ወጪና ገቢ መመዝገብ።",
-      receptionist: "የተያዙ ቦታዎች፣ እንግዶች፣ ክፍያዎቻቸውና መግቢያ ላይ መቀበል።",
-      accountant: "ሪፖርቶችና ገንዘብ ብቻ። ቀን መቁጠሪያና የእንግዶች ዝርዝር የለም።",
+      manager: "ዝግጅቶችን ያዘጋጃል፣ ቦታ ያስይዛል፣ ወጪና ገቢም ይመዘግባል።",
+      receptionist: "ስልክ ይመልሳል፣ ቦታ ያስይዛል፣ ክፍያ ይቀበላል፣ እንግዶችንም መግቢያ ላይ ይቀበላል።",
+      accountant: "ሪፖርቶችን ያያል፣ ወጪና ገቢም ይመዘግባል።",
+    },
+    roleLimits: {
+      manager: "እርስዎ ካልፈቀዱ ሪፖርቶችን አያይም።",
+      receptionist: "ሪፖርቶችንና ወጪዎችን አያይም፣ ዝግጅትም አይጨምርም።",
+      accountant: "ቀን መቁጠሪያውን፣ የተያዙ ቦታዎችንና የእንግዶች ዝርዝርን አያይም።",
     },
     seesReports: "ሪፖርቶችንና ድምሮችን ማየት ይችላል",
     changeRole: "የሥራ ድርሻ ቀይር",
