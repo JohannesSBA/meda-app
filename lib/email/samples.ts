@@ -22,7 +22,7 @@ const EVERY_WEEK = [FOOTBALL, ...[23, 30].map((day) => ({ ...FOOTBALL, startsAt:
 
 /**
  * Every email the app sends, with made-up data, for `npm run emails:preview`. Keyed by the function
- * that builds it, one entry per version; `samples.test.ts` fails when a builder has no sample.
+ * that builds it, one entry per version; `tests/repo.tests/email-samples.test.ts` fails when a builder has no sample.
  */
 export function emailSamples(): Record<string, Record<string, EmailMessage>> {
   const ticket = appUrl("/tickets/sample");

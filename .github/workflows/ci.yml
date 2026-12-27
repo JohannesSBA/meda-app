@@ -132,7 +132,7 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The tests read and write a real Postgres (e2e/database.ts).
+    # The tests read and write a real Postgres (tests/support/browser/database.ts).
     services: *postgres
     steps:
       - uses: actions/checkout@v7

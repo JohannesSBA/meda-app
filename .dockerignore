@@ -10,11 +10,9 @@ node_modules
 .taste-skill
 coverage
 docs
-e2e
 playwright-report
 playwright.config.ts
 test-results
+tests
 Dockerfile
 compose.yaml
-**/*.test.ts
-**/*.test.tsx

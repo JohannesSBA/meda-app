@@ -6,7 +6,7 @@ import type { SetupStep } from "./organizations/setup-rules";
 /**
  * Paths of the screens a signed-in person moves between. Client components import this,
  * so it must stay free of server-only code. `proxy.ts` keeps its own literal matcher
- * (Next reads it statically); `proxy.test.ts` checks the two agree.
+ * (Next reads it statically); `tests/routes.tests/proxy.test.ts` checks the two agree.
  */
 export const SIGNED_IN_ROUTES = {
   dashboard: "/dashboard",
