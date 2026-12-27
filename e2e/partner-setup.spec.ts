@@ -148,6 +148,49 @@ test.describe("partner setup", () => {
     await removePartner(partner);
   });
 
+  test("an owner sets the place from where they stand, or by hand when location is off (MED-78)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    await addPeople(db, person(partner.ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: partner.ownerId, organizationId: partner.id, role: "owner" });
+    await db.insert(schema.organizationSetups).values({ organizationId: partner.id, offers: "pitches", skippedSteps: ["pitches"] });
+    const savedPlace = async () => {
+      const [{ area, latitude, longitude }] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, partner.id));
+      return { area, latitude, longitude };
+    };
+
+    await withWizardOn(async () => {
+      const { context, page } = await on(browser, partner.ownerId);
+      await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+      await page.goto("/partner/setup/place");
+      await expect(page.getByText(/^If you skip this, pitches can't be booked/)).toBeVisible();
+      await page.getByRole("button", { name: "Use my location" }).click();
+      await expect(page.getByText("We couldn't get your location. Tap the map instead.")).toBeVisible();
+      await page.locator("summary").click();
+      await page.getByLabel("Latitude").fill("8.99");
+      await page.getByLabel("Longitude").fill("38.78");
+      await page.getByRole("button", { name: "Save and continue" }).click();
+      await expect(page.getByText("Add the area.")).toBeVisible();
+      await page.getByLabel("Area").fill("Bole");
+      await page.getByRole("button", { name: "Save and continue" }).click();
+      await expect(page).toHaveURL(/\/partner\/setup\/team$/);
+      expect(await savedPlace()).toEqual({ area: "Bole", latitude: 8.99, longitude: 38.78 });
+
+      await context.grantPermissions(["geolocation"]);
+      await context.setGeolocation({ latitude: 9.03, longitude: 38.75 });
+      await page.getByRole("link", { name: "Back" }).click();
+      await expect(page.getByLabel("Area")).toHaveValue("Bole");
+      await page.getByRole("button", { name: "Use my location" }).click();
+      await expect(page.getByText("Pinned at 9.03000, 38.75000")).toBeVisible();
+      await page.getByRole("button", { name: "Save and continue" }).click();
+      await expect(page).toHaveURL(/\/partner\/setup\/team$/);
+      expect(await savedPlace()).toEqual({ area: "Bole", latitude: 9.03, longitude: 38.75 });
+      await context.close();
+    });
+    await removePartner(partner);
+  });
+
   test("an owner can finish later, and staff never see the wizard", async ({ browser }) => {
     test.slow();
     const { db, schema } = database;

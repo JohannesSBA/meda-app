@@ -6,14 +6,14 @@ import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
 import { PARTNER_ROUTES } from "@/lib/routes";
 
 type SettingsStepProps = {
-  /** Pitches have their form in the wizard (MED-77). */
-  step: Exclude<SetupStep, "welcome" | "pitches">;
+  /** Pitches and the place have their form in the wizard (MED-77, MED-78). */
+  step: Exclude<SetupStep, "welcome" | "pitches" | "place">;
   offers: PartnerOffer | null;
   isDone: boolean;
   locale: Locale;
 };
 
-/** Where the step's form is today. Each step gets its own form in the wizard instead (MED-78 to MED-80). */
+/** Where the step's form is today. Each step gets its own form in the wizard instead (MED-79, MED-80). */
 function placesToDoIt(step: SettingsStepProps["step"], offers: PartnerOffer | null, locale: Locale): { href: string; label: string }[] {
   const copy = PARTNER_SETUP_COPY[locale].steps;
   if (step !== "first") return [{ href: PARTNER_ROUTES.settings, label: copy[step].open }];

@@ -292,6 +292,12 @@ export const reopenPitch = withErrorReporting(
   (request: SpaceRequest & { closureId: string }) => removeClosure(getDb(), request),
 );
 
+/** Where the venue is, or a suggestion from its latest event, for the setup wizard (MED-78). */
+export const loadVenuePlace = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.venue_place", details: { organizationId } }),
+  (organizationId: string) => findVenuePlace(getDb(), organizationId),
+);
+
 export const changeVenuePlace = withErrorReporting(
   ({ ownerId }: { ownerId: string; place: VenuePlace }) => ({ operation: "organizations.save_venue_place", userId: ownerId }),
   (request: { ownerId: string; place: VenuePlace }) => saveVenuePlace(getDb(), request),
