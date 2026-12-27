@@ -1,5 +1,5 @@
 {
-  "id": "bccf7579-da78-4a54-812d-85bb10dc129c",
+  "id": "33f190ca-2480-4dd8-a117-2768fc8b4fa4",
   "prevId": "b8da756f-cb96-4d24-8a67-413f01c0257c",
   "version": "7",
   "dialect": "postgresql",
@@ -3280,7 +3280,7 @@
         },
         "organization_invites_role_known": {
           "name": "organization_invites_role_known",
-          "value": "\"organization_invites\".\"role\" in ('owner', 'manager', 'receptionist', 'accountant')"
+          "value": "\"organization_invites\".\"role\" in ('owner', 'manager', 'receptionist', 'accountant', 'staff')"
         },
         "organization_invites_reports_managers": {
           "name": "organization_invites_reports_managers",
@@ -3377,7 +3377,7 @@
       "checkConstraints": {
         "organization_members_role_known": {
           "name": "organization_members_role_known",
-          "value": "\"organization_members\".\"role\" in ('owner', 'manager', 'receptionist', 'accountant')"
+          "value": "\"organization_members\".\"role\" in ('owner', 'manager', 'receptionist', 'accountant', 'staff')"
         },
         "organization_members_reports_managers": {
           "name": "organization_members_reports_managers",
