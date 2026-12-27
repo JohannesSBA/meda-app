@@ -53,6 +53,8 @@ export const PARTNER_ROUTES = {
   notifications: `${SIGNED_IN_ROUTES.partner}/notifications`,
   /** Setting up a new partner (MED-76). Opens the first step still to do. */
   setup: `${SIGNED_IN_ROUTES.partner}/setup`,
+  /** What someone on the staff can do, shown when they join (MED-82). */
+  welcome: `${SIGNED_IN_ROUTES.partner}/welcome`,
 } as const;
 
 /** One step of setting up a new partner. */

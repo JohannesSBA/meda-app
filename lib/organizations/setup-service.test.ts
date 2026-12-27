@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { isSettingUp, leaveIfSetupIsOff, loadSetupList, requireSetup, sendOwnerToSetup } = await import("@/lib/organizations/setup-service");
+const { isSettingUp, leaveIfSetupIsOff, loadSetupList, loadStaffWelcome, requireSetup, sendOwnerToSetup } = await import("@/lib/organizations/setup-service");
 
 const OWNER = { organizationId: "o1", role: "owner", pausedAt: null, user: { id: "u1" } } as never as Workspace;
 const FRESH = { isStarted: false, offers: null, done: [], skipped: [], closedAt: null, listHiddenAt: null };
@@ -94,5 +94,24 @@ describe("what's left to set up (MED-81)", () => {
     expect(await loadSetupList({ ...OWNER, pausedAt: new Date() })).toBeNull();
     featureEnabled.mockResolvedValue(false);
     expect(await loadSetupList(OWNER)).toBeNull();
+  });
+});
+
+describe("welcoming staff (MED-82)", () => {
+  const STAFF = { ...OWNER, organizationName: "Bole pitch", role: "receptionist", seesReports: false } as Workspace;
+
+  it("gives staff their role, their tasks and the screen they work from", async () => {
+    requireWorkspace.mockResolvedValue(STAFF);
+    findSetup.mockResolvedValue({ ...FRESH, offers: "pitches", done: ["pitches"] });
+    expect(await loadStaffWelcome()).toEqual({ organizationName: "Bole pitch", role: "receptionist", opens: "calendar", tasks: ["find-guest", "check-in"], missing: ["place"] });
+    requireWorkspace.mockResolvedValue({ ...STAFF, role: "accountant" });
+    expect(await loadStaffWelcome()).toMatchObject({ role: "accountant", opens: "reports", missing: [] });
+  });
+
+  it("isn't there for the owner, or while the flag is off", async () => {
+    await expect(loadStaffWelcome()).rejects.toThrow("not found");
+    requireWorkspace.mockResolvedValue(STAFF);
+    featureEnabled.mockResolvedValue(false);
+    await expect(loadStaffWelcome()).rejects.toThrow("not found");
   });
 });

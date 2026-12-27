@@ -5,6 +5,8 @@ const signedInUser = vi.fn();
 const blocked = vi.fn();
 const loadPartnerInvite = vi.fn();
 const acceptPartnerInvite = vi.fn();
+const featureEnabled = vi.fn();
+vi.mock("@/lib/feature-flags/service", () => ({ featureEnabled }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in", SIGN_UP_PATH: "/auth/sign-up" }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
@@ -30,6 +32,7 @@ async function show(view: object, user: typeof USER | null = USER) {
 beforeEach(() => {
   vi.clearAllMocks();
   blocked.mockResolvedValue(null);
+  featureEnabled.mockResolvedValue(true);
   signedInUser.mockResolvedValue(USER);
 });
 
@@ -69,9 +72,16 @@ describe("partner invite page", () => {
 
 describe("accepting", () => {
   it("accepts as the signed-in person and opens the workspace", async () => {
-    acceptPartnerInvite.mockResolvedValue({ ok: true });
+    acceptPartnerInvite.mockResolvedValue({ ok: true, role: "owner" });
     await expect(acceptPartnerInviteAction("abc")).rejects.toThrow(/^redirected to \/partner$/);
     expect(acceptPartnerInvite).toHaveBeenCalledWith({ code: "abc", user: USER, now: expect.any(Date) });
+  });
+
+  it("welcomes staff with what they can do, while the setup screens are on (MED-82)", async () => {
+    acceptPartnerInvite.mockResolvedValue({ ok: true, role: "receptionist" });
+    await expect(acceptPartnerInviteAction("abc")).rejects.toThrow("redirected to /partner/welcome");
+    featureEnabled.mockResolvedValue(false);
+    await expect(acceptPartnerInviteAction("abc")).rejects.toThrow(/^redirected to \/partner$/);
   });
 
   it("says why it was refused", async () => {

@@ -8,7 +8,7 @@ import { formatEtb } from "@/lib/format";
 import { hashInviteCode, newInviteCode } from "@/lib/organizations/invite-code";
 import type { DealInput } from "@/lib/organizations/partner-form";
 import { emailHasAccount, findInvite, findMembership, lockOrganization } from "@/lib/organizations/queries";
-import { decideInvite, INVITE_DAYS, nextPaidUntil, type InviteDecision, type InviteUser, type Access } from "@/lib/organizations/rules";
+import { decideInvite, INVITE_DAYS, nextPaidUntil, type InviteDecision, type InviteUser, type Access, type OrganizationRole } from "@/lib/organizations/rules";
 import { saveSecurityEvent } from "@/lib/security-log/queries";
 
 /**
@@ -201,7 +201,7 @@ export type AcceptRefusal = Exclude<InviteDecision, "ready" | "sign-up"> | "inva
 export async function acceptInvite(
   db: Database,
   { code, user, now }: { code: string; user: InviteUser & { id: string }; now: Date },
-): Promise<{ ok: true; organizationId: string } | Refused<AcceptRefusal>> {
+): Promise<{ ok: true; organizationId: string; role: OrganizationRole } | Refused<AcceptRefusal>> {
   return db.transaction(async (tx) => {
     if (!(await readFeatureFlag(tx, "partner_workspace"))) return { ok: false, reason: "feature-disabled" };
     if (await findMembership(tx, user.id)) return { ok: false, reason: "already-partner" };
@@ -219,6 +219,6 @@ export async function acceptInvite(
     await tx.delete(organizationInvites).where(eq(organizationInvites.id, invite.id));
     if (invite.role !== "owner") await saveSecurityEvent(tx, { kind: "staff-added", userId: user.id, now });
     if (invite.role === "owner") await handEventsToOwner(tx, { organizationId: invite.organizationId, ownerId: user.id });
-    return { ok: true, organizationId: invite.organizationId };
+    return { ok: true, organizationId: invite.organizationId, role: invite.role };
   });
 }

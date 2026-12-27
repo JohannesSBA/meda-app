@@ -36,6 +36,17 @@ export function stepsFor(offers: PartnerOffer | null): readonly SetupStep[] {
   return offers === "events" ? SETUP_STEPS.filter((step) => step !== "pitches") : SETUP_STEPS;
 }
 
+/** Whether the partner rents out pitches. One that never said, and has events but no pitch, doesn't. */
+export function rentsPitches({ offers, done }: Pick<Setup, "offers" | "done">): boolean {
+  return offers === null ? done.includes("pitches") || !done.includes("first") : offers !== "events";
+}
+
+/** What keeps a pitch from being booked. Where the partner's latest event was stands in for a place nobody saved: `findVenuePlace`. */
+export function missingForBooking(done: Setup["done"]): ("pitches" | "place")[] {
+  const isMissing = { pitches: !done.includes("pitches"), place: !done.includes("place") && !done.includes("first") };
+  return (["pitches", "place"] as const).filter((step) => isMissing[step]);
+}
+
 /** The first step neither done nor skipped: where the owner goes on. Null when nothing is left. */
 export function openStep({ offers, done, skipped }: Pick<Setup, "offers" | "done" | "skipped">): SetupStep | null {
   return stepsFor(offers).find((step) => !done.includes(step) && !skipped.includes(step)) ?? null;

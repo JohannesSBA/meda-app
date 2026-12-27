@@ -8,6 +8,7 @@ import { withErrorReporting } from "@/lib/errors";
 import { featureEnabled } from "@/lib/feature-flags/service";
 import { findSetup, leaveStep, putOffSetup, saveOffers, setListHidden } from "@/lib/organizations/setup";
 import { isSetupOpen, setupList, type PartnerOffer, type SetupItem, type SetupStep } from "@/lib/organizations/setup-rules";
+import { firstScreen, staffWelcome } from "@/lib/organizations/staff-welcome";
 import { requireWorkspace, type Workspace } from "@/lib/organizations/workspace";
 import { PARTNER_ROUTES } from "@/lib/routes";
 
@@ -46,6 +47,20 @@ export async function requireSetup() {
   if (!(await featureEnabled("partner_onboarding"))) notFound();
   if (workspace.pausedAt) redirect(PARTNER_ROUTES.calendar);
   return { workspace, setup: await loadSetup(workspace.organizationId) };
+}
+
+/** Whether staff get the screen that says what they can do (MED-82). The owner has the wizard. */
+export async function hasStaffWelcome({ role }: Pick<Workspace, "role">): Promise<boolean> {
+  return role !== "owner" && (await featureEnabled("partner_onboarding"));
+}
+
+/** Who is welcomed to which partner, and what they can do there. A 404 for the owner and while the wizard is off. */
+export async function loadStaffWelcome() {
+  const workspace = await requireWorkspace();
+  const { role, seesReports, pausedAt, organizationId, organizationName } = workspace;
+  if (role === "owner" || !(await hasStaffWelcome(workspace))) notFound();
+  const access = { role, seesReports };
+  return { organizationName, role, opens: firstScreen(access), ...staffWelcome(access, await loadSetup(organizationId), pausedAt !== null) };
 }
 
 /** For a wizard action that saves through the workspace's own functions, which know nothing of the flag: to the calendar when it was turned off since the form opened. */
