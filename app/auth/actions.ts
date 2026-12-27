@@ -11,7 +11,9 @@ import { countSignedOutTry, rememberBrowser } from "@/lib/auth/known-browser";
 import { findPasswordOwner, passwordProblem } from "@/lib/auth/password-rules";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
 import { rememberReturnPath } from "@/lib/auth/return-cookie";
-import { FORGOT_PASSWORD_PATH, getAuth, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
+import { AFTER_SIGN_IN_PATH, FORGOT_PASSWORD_PATH, getAuth, getSignedInUser, PASSWORD_CHANGED_PATH, RESET_PASSWORD_PATH, SECOND_STEP_PATH, SIGN_UP_PATH, VERIFY_EMAIL_PATH } from "@/lib/auth/server";
+import { passSecondStep } from "@/lib/auth/second-step";
+import { readSecondStepCode } from "@/lib/auth/second-step-codes";
 import { maySignUp } from "@/lib/auth/sign-up-access";
 import type { CodePurpose } from "@/lib/auth/codes";
 import { getDb } from "@/lib/db/client";
@@ -52,7 +54,7 @@ export const signInAction = withErrorReporting(
     const locale = await getLocale();
     const values = { email: typed(formData, "email") };
     const parsed = parseSignIn(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values };
     const { email } = parsed.input;
     const limit = await countSignedOutTry("signIn", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
@@ -61,6 +63,8 @@ export const signInAction = withErrorReporting(
     const signedIn = await callAuth(getAuth().api.signInEmail({ body: parsed.input, headers: await headers() }));
     if (signedIn.ok) {
       await limit.giveBack();
+      // Not signed in yet: the code comes first, and the page to return to waits with it.
+      if ("twoFactorRedirect" in signedIn.data) redirect(SECOND_STEP_PATH);
       await rememberBrowser(email);
       redirect(await finishSignIn(signedIn.data.token));
     }
@@ -75,16 +79,31 @@ export const signInAction = withErrorReporting(
   },
 );
 
+/** The code after a right password, from the person's app or one of their backup codes (MED-44). */
+export const secondStepAction = withErrorReporting(
+  { operation: "auth.second_step" },
+  async (_previous: AuthFormState, formData: FormData): Promise<AuthFormState> => {
+    const locale = await getLocale();
+    if (await getSignedInUser()) redirect(AFTER_SIGN_IN_PATH);
+    const code = readSecondStepCode(formData.get("code"));
+    if (!code) return { error: AUTH_COPY[locale].errors.secondStepInvalid, values: {} };
+    const passed = await passSecondStep(code);
+    if (!passed.ok) return { error: await explain("second_step", passed, locale), values: {} };
+    await rememberBrowser(passed.data.user.email);
+    redirect(await finishSignIn(passed.data.token));
+  },
+);
+
 export const signUpAction = withErrorReporting(
   { operation: "auth.sign_up" },
   async (_previous: AuthFormState, formData: FormData): Promise<AuthFormState> => {
     const locale = await getLocale();
     const values = { name: typed(formData, "name"), email: typed(formData, "email") };
     const parsed = parseSignUp(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values };
     const { name, email, password } = parsed.input;
     const problem = passwordProblem(password, { name, email, minLength: PASSWORD_MIN_LENGTH }, locale);
-    if (problem) return { error: problem, values };
+    if (problem) return { error: problem, field: "password", values };
     const limit = await checkLimit("signUp", { email });
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values };
     if (!(await maySignUp({ email, now: new Date() }))) return { error: AUTH_COPY[locale].errors.inviteOnly, values };
@@ -112,7 +131,7 @@ export const verifyEmailAction = withErrorReporting(
     if (!email) redirect(SIGN_UP_PATH);
 
     const parsed = parseCode(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values: {} };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values: {} };
     const limit = await countSignedOutTry("useCode", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values: {} };
 
@@ -150,7 +169,7 @@ export const requestPasswordResetAction = withErrorReporting(
     const locale = await getLocale();
     const values = { email: typed(formData, "email") };
     const parsed = parseEmailOnly(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values };
 
     await rememberReturnPath(formData);
     const sent = await sendCode(parsed.input.email, "forget-password");
@@ -169,7 +188,7 @@ export const resetPasswordAction = withErrorReporting(
     if (!email) redirect(FORGOT_PASSWORD_PATH);
 
     const parsed = parseResetPassword(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values: {} };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values: {} };
     const limit = await countSignedOutTry("useCode", email);
     if (!limit.ok) return { error: tooManyTriesMessage(limit.waitMinutes, locale), values: {} };
 
@@ -178,7 +197,7 @@ export const resetPasswordAction = withErrorReporting(
     if (!checked.ok) return { error: await explain("reset_password", checked, locale), values: {} };
     const owner = await findPasswordOwner(email);
     const problem = owner && passwordProblem(parsed.input.password, owner, locale);
-    if (problem) return { error: problem, values: {} };
+    if (problem) return { error: problem, field: "password", values: {} };
 
     const reset = await callAuth(getAuth().api.resetPasswordEmailOTP({ body: { email, ...parsed.input } }));
     if (!reset.ok) return { error: await explain("reset_password", reset, locale), values: {} };

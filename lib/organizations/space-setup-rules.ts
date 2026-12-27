@@ -73,6 +73,16 @@ export type ClosureInput = Pick<SpaceClosureRow, "reason" | "startsAt" | "endsAt
 export const CLOSURE_FIELDS = ["reason", "fromDate", "fromTime", "toDate", "toTime"] as const;
 export type ClosureValues = Record<(typeof CLOSURE_FIELDS)[number], string>;
 type ClosureProblem = "reason-required" | "reason-too-long" | "start-invalid" | "end-invalid" | "order" | "past" | "too-long";
+/** The input each problem is shown under. */
+export const CLOSURE_PROBLEM_FIELD = {
+  "reason-required": "reason",
+  "reason-too-long": "reason",
+  "start-invalid": "fromDate",
+  "end-invalid": "toDate",
+  order: "toDate",
+  past: "toDate",
+  "too-long": "toDate",
+} as const satisfies Record<ClosureProblem, keyof ClosureValues>;
 
 /** When a pitch can't be used. It may have started already, but not ended. */
 export function parseClosure(formData: FormData, now: Date): { ok: true; closure: ClosureInput; values: ClosureValues } | { ok: false; reason: ClosureProblem; values: ClosureValues } {

@@ -82,7 +82,7 @@ const en = {
     removeWarning: (name: string) => `${name} loses access right away. The events they added stay.`,
     removeConfirm: (name: string) => `Remove ${name}`,
     sent: (email: string) => `Invite sent to ${email}.`,
-    notSent: (email: string) => `The invite for ${email} is saved, but the email didn't go out. Enter the address again to retry.`,
+    notSent: (email: string) => `The invite for ${email} is saved, but the email didn't go out. Send it again to retry.`,
     withdrawn: "Invite withdrawn.",
     removed: "Removed from your staff.",
     errors: {
@@ -175,7 +175,7 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
     removeWarning: (name) => `${name} ወዲያውኑ መግባት ያቆማሉ። የጨመሯቸው ዝግጅቶች ይቆያሉ።`,
     removeConfirm: (name) => `${name}ን አስወግድ`,
     sent: (email) => `ግብዣው ወደ ${email} ተልኳል።`,
-    notSent: (email) => `የ${email} ግብዣ ተቀምጧል፣ ነገር ግን ኢሜይሉ አልተላከም። እንደገና ለመሞከር አድራሻውን ያስገቡ።`,
+    notSent: (email) => `የ${email} ግብዣ ተቀምጧል፣ ነገር ግን ኢሜይሉ አልተላከም። እንደገና ለመሞከር ደግመው ይላኩት።`,
     withdrawn: "ግብዣው ተሰርዟል።",
     removed: "ከሠራተኞችዎ ተወግዷል።",
     errors: {

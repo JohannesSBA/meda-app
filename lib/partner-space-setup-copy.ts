@@ -49,7 +49,7 @@ const en = {
     rate: "Enter a price above 0, such as 1500 or 1500.50, or leave it empty.",
     half: "Fill in both times, or leave both empty.",
     order: "The closing time must be after the opening time.",
-    summary: "Check the times marked below.",
+    summary: "Check the marked times.",
     area: { required: "Add the area.", "too-long": (max: number) => `Keep it under ${max} characters.` },
     pin: "Drop a pin on the map.",
     closure: {
@@ -114,7 +114,7 @@ export const SPACE_SETUP_COPY = defineCopies(en, {
     rate: "ከ0 በላይ ዋጋ ያስገቡ፣ ለምሳሌ 1500 ወይም 1500.50፤ ወይም ባዶ ይተዉት።",
     half: "ሁለቱንም ሰዓቶች ይሙሉ ወይም ሁለቱንም ባዶ ይተዉ።",
     order: "የመዝጊያው ሰዓት ከመክፈቻው በኋላ መሆን አለበት።",
-    summary: "ከታች ምልክት የተደረገባቸውን ሰዓቶች ያረጋግጡ።",
+    summary: "ምልክት የተደረገባቸውን ሰዓቶች ያረጋግጡ።",
     area: { required: "አካባቢውን ያስገቡ።", "too-long": (max) => `ከ${max} ፊደላት በታች ያድርጉት።` },
     pin: "ካርታው ላይ ምልክት ያድርጉ።",
     closure: {

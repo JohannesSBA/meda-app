@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Calendar } from "@/app/(partner)/partner/_components/calendar";
+import { AskSecondStep } from "@/app/(partner)/partner/_components/ask-second-step";
 import { Screen } from "@/app/(partner)/partner/_components/screen";
 import { getLocale } from "@/lib/i18n/server";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -14,6 +15,7 @@ export default async function PartnerCalendarPage({ searchParams }: PageProps<"/
   const copy = PARTNER_WORKSPACE_COPY[await getLocale()];
   return (
     <Screen title={copy.calendar.title} loading={copy.loading}>
+      <AskSecondStep />
       <Calendar searchParams={searchParams} />
     </Screen>
   );

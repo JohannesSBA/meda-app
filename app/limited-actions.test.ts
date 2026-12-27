@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { readActions } from "@/lib/test-actions";
 
 /** Calls that count a try themselves (lib/limits/service.ts, or a helper that asks it first). */
-const LIMITED = /\b(checkLimit|countSignedOutTry|refusedByLimit|goToCheckout|sendCode|confirmPassword|confirmRecentPassword|changeAccountPassword)\(/;
+const LIMITED = /\b(checkLimit|countSignedOutTry|refusedByLimit|goToCheckout|sendCode|confirmPassword|confirmRecentPassword|changeAccountPassword|passSecondStep|startSecondStep|confirmSecondStep|turnOffSecondStep|renewBackupCodes)\(/;
 
 /** Why each of these has no limit. "MED-n" is the Linear issue that gives it one. */
 const UNLIMITED: [reason: string, names: string[]][] = [
-  ["only sets a cookie or ends the visitor's own session or view", ["setLocaleAction", "signOutAction", "stopViewingAsAction"]],
+  ["only sets a cookie or ends the visitor's own session or view", ["setLocaleAction", "askSecondStepLaterAction", "signOutAction", "stopViewingAsAction"]],
   ["refuses anyone but an admin", ["app/(app)/admin/", "app/api/admin/"]],
   ["needs a signature or the scheduler's secret, and refusing one would lose a payment or a job", ["app/api/payments/chapa/webhook/", "app/api/cron/"]],
   ["changes only the person's own rows, and doing it again changes nothing more", ["markNotificationReadAction", "markAllNotificationsReadAction", "acceptHostTermsAction", "signOutDevicesAction", "removeProfilePictureAction", "updateNameAction"]],

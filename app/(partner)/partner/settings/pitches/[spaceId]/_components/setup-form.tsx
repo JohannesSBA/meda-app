@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { FormStatus } from "@/app/(app)/settings/_components/form-status";
 import { saveSetupAction } from "@/app/(partner)/partner/settings/setup-actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { ActionToast } from "@/components/ui/toaster";
 import { weekdayName } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { WEEKDAYS, type SetupValues, type TypedHours, type Weekday } from "@/lib/organizations/space-setup-rules";
@@ -21,6 +22,7 @@ export function SetupForm({ spaceId, saved }: { spaceId: string; saved: SetupVal
   // Held here, so Monday's hours can be copied and a refused submit keeps every time as typed.
   const [hours, setHours] = useState<TypedHours>(saved.hours);
   const errors = state && "errors" in state ? state.errors : undefined;
+  const rateError = errors?.rate ? say.rate : null;
   const change = (weekday: Weekday, times: Partial<TypedHours[Weekday]>) => setHours((now) => ({ ...now, [weekday]: { ...now[weekday], ...times } }));
 
   return (
@@ -29,15 +31,11 @@ export function SetupForm({ spaceId, saved }: { spaceId: string; saved: SetupVal
         <label htmlFor="rate" className={LABEL}>
           {copy.rate.label}
         </label>
-        <input id="rate" name="rate" type="text" inputMode="decimal" autoComplete="off" value={rate} onChange={(event) => setRate(event.target.value)} aria-invalid={errors?.rate ? true : undefined} aria-describedby={errors?.rate ? "rate-hint rate-error" : "rate-hint"} className={`${FIELD} tabular-nums sm:max-w-60`} />
+        <input id="rate" name="rate" type="text" inputMode="decimal" autoComplete="off" value={rate} onChange={(event) => setRate(event.target.value)} {...fieldErrorProps("rate", rateError, "rate-hint")} className={`${FIELD} tabular-nums sm:max-w-60`} />
         <p id="rate-hint" className="max-w-prose text-sm text-muted">
           {copy.rate.hint}
         </p>
-        {errors?.rate ? (
-          <p id="rate-error" className={ERROR}>
-            {say.rate}
-          </p>
-        ) : null}
+        <FieldError of="rate" message={rateError} />
       </div>
       <fieldset className="grid gap-3" aria-describedby="hours-hint">
         <legend className={`${LABEL} mb-1`}>{copy.hoursTitle}</legend>
@@ -86,7 +84,7 @@ export function SetupForm({ spaceId, saved }: { spaceId: string; saved: SetupVal
           {copy.copyMonday}
         </button>
       </fieldset>
-      <FormStatus state={state} />
+      <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.submit}
       </ActionButton>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { AdminReasonForm } from "@/app/(app)/admin/_components/admin-reason-form";
 import { ConfirmPasswordForm } from "@/app/(app)/admin/_components/confirm-password-form";
 import { banAccountAction, changeHostSellingAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } from "@/app/(app)/admin/actions";
 import type { HostSellingChange } from "@/lib/hosts/service";
@@ -8,7 +9,6 @@ import { ActionButton } from "@/components/ui/action-button";
 import { FEATURE_FLAGS_COPY } from "@/lib/feature-flags-copy";
 import { ADMIN_COPY, ADMIN_DONE_NOTICES, parseAdminNotice } from "@/lib/admin-copy";
 import type { AdminAccount, AdminEvent, AdminLogEntry } from "@/lib/admin/queries";
-import { ADMIN_REASON_MAX } from "@/lib/admin/rules";
 import { isAdmin } from "@/lib/admin/access";
 import { loadAdminOverview } from "@/lib/admin/service";
 import { PASSWORD_NEEDED } from "@/lib/admin-password-copy";
@@ -19,6 +19,7 @@ import { formatShortDate, formatTime } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { ADMIN_ROUTES, eventPath } from "@/lib/routes";
+import { UrlToast } from "@/components/ui/toaster";
 
 type Copy = (typeof ADMIN_COPY)[Locale];
 
@@ -47,25 +48,6 @@ function ActionPanel({ summary, label, help, children }: { summary: string; labe
         {children}
       </div>
     </details>
-  );
-}
-
-function ReasonField({ copy }: { copy: Copy }) {
-  return (
-    <label className="grid gap-1 text-base font-medium">
-      {copy.reason}
-      <textarea name="reason" required maxLength={ADMIN_REASON_MAX} rows={2} className={`${FIELD} py-3`} />
-      <span className="text-sm font-normal text-muted">{copy.reasonHint}</span>
-    </label>
-  );
-}
-
-function ConfirmField({ copy, name }: { copy: Copy; name: string }) {
-  return (
-    <label className="grid gap-1 text-base font-medium">
-      {copy.confirm(name)}
-      <input name="confirm" required autoComplete="off" spellCheck={false} className={FIELD} />
-    </label>
   );
 }
 
@@ -136,14 +118,7 @@ function AccountRow({ account, adminId, query, copy, locale, now }: { account: A
               </form>
             ) : (
               <ActionPanel summary={c.ban} label={c.banLabel(account.name)} help={c.banHelp}>
-                <form action={banAccountAction} className="grid gap-3">
-                  <input type="hidden" name="userId" value={account.userId} />
-                  <input type="hidden" name="q" value={query} />
-                  <ReasonField copy={copy} />
-                  <ActionButton type="submit" className="justify-self-start">
-                    {c.banSubmit}
-                  </ActionButton>
-                </form>
+                <AdminReasonForm action={banAccountAction} hidden={{ userId: account.userId, q: query }} submit={c.banSubmit} />
               </ActionPanel>
             )}
             {account.payoutAccount?.splitApproved ? (
@@ -165,15 +140,7 @@ function AccountRow({ account, adminId, query, copy, locale, now }: { account: A
               </SellingForm>
             )}
             <ActionPanel summary={c.delete} label={c.deleteLabel(account.name)} help={c.deleteHelp}>
-              <form action={deleteAccountAction} className="grid gap-3">
-                <input type="hidden" name="userId" value={account.userId} />
-                <input type="hidden" name="q" value={query} />
-                <ReasonField copy={copy} />
-                <ConfirmField copy={copy} name={account.name} />
-                <ActionButton type="submit" className="justify-self-start">
-                  {c.deleteSubmit}
-                </ActionButton>
-              </form>
+              <AdminReasonForm action={deleteAccountAction} hidden={{ userId: account.userId, q: query }} confirmName={account.name} submit={c.deleteSubmit} />
             </ActionPanel>
           </div>
         )}
@@ -204,15 +171,7 @@ function EventRow({ event, query, copy, locale, now }: { event: AdminEvent; quer
         </div>
         {event.cancelledAt || started ? null : (
           <ActionPanel summary={c.delete} label={c.deleteLabel(event.title)} help={c.deleteHelp}>
-            <form action={deleteEventAction} className="grid gap-3">
-              <input type="hidden" name="eventId" value={event.id} />
-              <input type="hidden" name="q" value={query} />
-              <ReasonField copy={copy} />
-              <ConfirmField copy={copy} name={event.title} />
-              <ActionButton type="submit" className="justify-self-start">
-                {c.deleteSubmit}
-              </ActionButton>
-            </form>
+            <AdminReasonForm action={deleteEventAction} hidden={{ eventId: event.id, q: query }} confirmName={event.title} submit={c.deleteSubmit} />
           </ActionPanel>
         )}
       </article>
@@ -265,14 +224,7 @@ export async function AdminOverview({ searchParams }: { searchParams: Promise<Re
         </ActionButton>
       </form>
 
-      {notice ? (
-        <p
-          role={ADMIN_DONE_NOTICES.has(notice) ? "status" : "alert"}
-          className={`rounded-md border px-4 py-3 text-base ${ADMIN_DONE_NOTICES.has(notice) ? "border-rule bg-paper" : "border-clay/40 bg-clay/8 text-clay"}`}
-        >
-          {copy.notices[notice]}
-        </p>
-      ) : null}
+      {notice ? <UrlToast kind={ADMIN_DONE_NOTICES.has(notice) ? "success" : "error"} text={copy.notices[notice]} param="notice" /> : null}
 
       {accounts.length > 0 || passwordAsked ? <ConfirmPasswordForm needed={passwordNeeded} asked={passwordAsked} minutes={RECENT_PASSWORD_MINUTES} hasNotice={notice !== null} /> : null}
 

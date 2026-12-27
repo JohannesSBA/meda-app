@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
 import { person } from "@/lib/db/test-people";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 /** Admins change how a host sells (issue #83): pay at checkout, and the new-host limit. */
 test.describe("host selling on the admin page", () => {
@@ -42,7 +43,7 @@ test.describe("host selling on the admin page", () => {
     await expect(row()).toContainText("New-host limit on");
 
     await row().getByRole("button", { name: `Pay ${hostName} at checkout instead of after each event` }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Their ticket money now goes to their bank account at checkout." })).toBeVisible();
+    await expect(toast(page, "Their ticket money now goes to their bank account at checkout.")).toBeVisible();
     await expect(row()).toContainText("Paid at checkout");
     // Paid at checkout means no limit; the button to lift it stays for when that's revoked.
     await expect(row()).toContainText("New-host limit lifted");
@@ -50,7 +51,7 @@ test.describe("host selling on the admin page", () => {
     await row().getByRole("button", { name: `Hold ${hostName}'s ticket money until after each event` }).click();
     await expect(row()).toContainText("Paid after each event");
     await row().getByRole("button", { name: `Lift the new-host limit for ${hostName}` }).click();
-    await expect(page.getByRole("status").filter({ hasText: "New-host limit lifted." })).toBeVisible();
+    await expect(toast(page, "New-host limit lifted.")).toBeVisible();
     await expect(row().getByRole("button", { name: `Put the new-host limit back for ${hostName}` })).toBeVisible();
 
     await expect(page.getByText(`Approved paying at checkout for ${hostName}`).first()).toBeVisible();

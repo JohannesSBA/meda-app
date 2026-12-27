@@ -17,7 +17,7 @@ beforeEach(async () => {
   const { db } = database;
   await db.delete(featureFlagChanges);
   await db.delete(users);
-  await db.insert(users).values([{ id: "admin", name: "Admin", email: "admin@example.com", role: "admin" }, { id: "regular", name: "Regular", email: "regular@example.com" }]);
+  await db.insert(users).values([{ id: "admin", name: "Admin", email: "admin@example.com", role: "admin", twoFactorEnabled: true }, { id: "regular", name: "Regular", email: "regular@example.com" }]);
   await db.update(featureFlags).set({ enabled: false, version: 0 });
   session.mockResolvedValue({ user: { id: "admin" }, impersonatedBy: null });
 });

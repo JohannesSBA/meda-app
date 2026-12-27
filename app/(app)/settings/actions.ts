@@ -14,6 +14,7 @@ import { getSignedInSession, getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/se
 import type { SessionUser } from "@/lib/auth/session";
 import { tooManyTriesMessage } from "@/lib/limits/answer";
 import { BANK_CHANGE_HOLD_HOURS } from "@/lib/payouts/release";
+import type { PayoutAccountField } from "@/lib/payouts/rules";
 import { addPayoutAccount } from "@/lib/payouts/service";
 import { acceptHostTerms } from "@/lib/hosts/service";
 import { getDb } from "@/lib/db/client";
@@ -28,7 +29,8 @@ import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { getLocale } from "@/lib/i18n/server";
 
 /** What a settings form shows after a submit. `values` keeps what was typed (never passwords). */
-export type SettingsFormState = { notice: string } | { error: string; values?: { name?: string } } | null;
+/** `field` names the input an error is about: it shows beside that field, not in a toast. */
+export type SettingsFormState = { notice: string } | { error: string; field?: string; values?: { name?: string } } | null;
 
 async function requireUser(): Promise<SessionUser> {
   const user = await getSignedInUser();
@@ -58,7 +60,7 @@ export const updateNameAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked, values: { name: typed(formData, "name") } };
     const parsed = parseName(formData, locale);
-    if (!parsed.ok) return { error: parsed.error, values: { name: typed(formData, "name") } };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field, values: { name: typed(formData, "name") } };
 
     const change = await renameAccount(parsed.input.name);
     if (!change.ok) {
@@ -77,11 +79,11 @@ export const changePasswordAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
     const parsed = parseChangePassword(formData, locale);
-    if (!parsed.ok) return { error: parsed.error };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field };
 
     const owner = await findPasswordOwner(user.email);
     const problem = owner && passwordProblem(parsed.input.newPassword, owner, locale);
-    if (problem) return { error: problem };
+    if (problem) return { error: problem, field: "newPassword" };
 
     const change = await changeAccountPassword(user, parsed.input);
     if (!change.ok) return { error: await explainFailure(change, "change_password", user.id) };
@@ -99,7 +101,7 @@ export const deleteAccountAction = withErrorReporting(
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
     const parsed = parseDeleteAccount(formData, locale);
-    if (!parsed.ok) return { error: parsed.error };
+    if (!parsed.ok) return { error: parsed.error, field: parsed.field };
 
     const confirmed = await confirmPassword(user, parsed.input.password);
     if (!confirmed.ok) return { error: await explainFailure(confirmed, "delete_account", user.id) };
@@ -136,7 +138,10 @@ export const signOutDevicesAction = withErrorReporting(
 );
 
 /** What the bank account form shows after a submit. The form keeps what was typed; the account number is never sent back. */
-export type PayoutFormState = { notice: string } | { error: string } | null;
+export type PayoutFormState =
+  | { notice: string }
+  | { error: string; field?: string; fieldErrors?: Partial<Record<PayoutAccountField, string>> }
+  | null;
 
 /** Registers the host's bank account with Chapa for their share of paid events (issue #59), once they typed their password (MED-45). */
 export const addPayoutAccountAction = withErrorReporting(
@@ -150,7 +155,7 @@ export const addPayoutAccountAction = withErrorReporting(
     // Only a partner's owner is paid (MED-18), so its staff have no payout account to set up.
     if ((await loadMembership(user.id))?.role === "staff") return { error: PARTNER_WORKSPACE_COPY[locale].team.errors["not-owner"] };
     const password = typed(formData, "password");
-    if (!password) return { error: AUTH_COPY[locale].errors.passwordRequired };
+    if (!password) return { error: AUTH_COPY[locale].errors.passwordRequired, field: "password" };
     const confirmed = await confirmPassword(user, password);
     if (!confirmed.ok) return { error: await explainFailure(confirmed, "add_payout_account", user.id) };
 
@@ -163,8 +168,11 @@ export const addPayoutAccountAction = withErrorReporting(
       return { notice: result.replaced ? copy.replaced(BANK_CHANGE_HOLD_HOURS) : copy.saved };
     }
     if (result.reason === "too-many-tries") return { error: tooManyTriesMessage(result.waitMinutes, locale) };
-    const error = result.reason === "invalid" ? result.fields.map((field) => copy.errors[field]).join(" ") : copy.errors[result.reason];
-    return { error };
+    if (result.reason === "invalid") {
+      const fieldErrors = Object.fromEntries(result.fields.map((field) => [field, copy.errors[field]]));
+      return { error: result.fields.map((field) => copy.errors[field]).join(" "), fieldErrors };
+    }
+    return { error: copy.errors[result.reason] };
   },
 );
 

@@ -43,7 +43,7 @@ describe("confirmPasswordAction (MED-45)", () => {
   });
 
   it("explains a missing or wrong password, or too many tries, without reporting it", async () => {
-    expect(await confirmPasswordAction(null, form())).toEqual({ error: "Enter your password." });
+    expect(await confirmPasswordAction(null, form())).toEqual({ error: "Enter your password.", field: "password" });
     expect(confirmRecentPassword).not.toHaveBeenCalled();
     confirmRecentPassword.mockResolvedValue({ ok: false, code: "INVALID_PASSWORD", status: 400 });
     expect(await confirmPasswordAction(null, form("wrong"))).toEqual({ error: "That's not your current password." });

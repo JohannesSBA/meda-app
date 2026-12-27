@@ -10,15 +10,15 @@ import { formatShortDate, formatTimeRange } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
 import type { ClosureChange } from "@/lib/organizations/space-setup";
-import { CLOSURE_LIMITS, parseClosure, parsePlace, parseSpaceSetup, type ClosureValues, type PlaceErrors, type PlaceValues, type SetupErrors, type SetupValues } from "@/lib/organizations/space-setup-rules";
+import { CLOSURE_LIMITS, CLOSURE_PROBLEM_FIELD, parseClosure, parsePlace, parseSpaceSetup, type ClosureValues, type PlaceErrors, type PlaceValues, type SetupErrors, type SetupValues } from "@/lib/organizations/space-setup-rules";
 import type { SpaceChange } from "@/lib/organizations/spaces";
 import { changePitchSetup, changeVenuePlace, closePitch, reopenPitch } from "@/lib/organizations/workspace";
 import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 
-/** What each form shows after a submit. A refusal keeps what was typed, when there is something to keep. */
-export type SetupFormState = { notice: string } | { error: string; errors?: SetupErrors; values?: SetupValues } | null;
-export type ClosureFormState = { notice: string } | { error: string; values?: ClosureValues } | null;
+/** What each form shows after a submit: `field` names the input an error is about. A refusal keeps what was typed, when there is something to keep. */
+export type SetupFormState = { notice: string } | { error: string; field?: "rate"; errors?: SetupErrors; values?: SetupValues } | null;
+export type ClosureFormState = { notice: string } | { error: string; field?: keyof ClosureValues; values?: ClosureValues } | null;
 export type PlaceFormState = { notice: string } | { error?: string; errors?: { [Field in keyof PlaceErrors]?: string }; values?: PlaceValues } | null;
 
 /** The signed-in person's id. Whether they own the partner is checked where the change is made. */
@@ -52,7 +52,10 @@ export const saveSetupAction = withErrorReporting(
     const locale = await getLocale();
     const copy = SPACE_SETUP_COPY[locale];
     const parsed = parseSpaceSetup(formData);
-    if (!parsed.ok) return { error: Object.keys(parsed.errors.hours).length > 0 ? copy.errors.summary : copy.errors.rate, errors: parsed.errors, values: parsed.values };
+    if (!parsed.ok) {
+      const { errors, values } = parsed;
+      return Object.keys(errors.hours).length > 0 ? { error: copy.errors.summary, errors, values } : { error: copy.errors.rate, field: "rate", errors, values };
+    }
     return answer(await changePitchSetup({ ownerId, spaceId, setup: parsed.setup }), copy.setup.done, locale);
   },
 );
@@ -68,7 +71,7 @@ export const addClosureAction = withErrorReporting(
     const parsed = parseClosure(formData, new Date());
     if (!parsed.ok) {
       const { reason, values } = parsed;
-      return { error: reason === "reason-too-long" ? errors.closure[reason](CLOSURE_LIMITS.reasonMax) : errors.closure[reason], values };
+      return { error: reason === "reason-too-long" ? errors.closure[reason](CLOSURE_LIMITS.reasonMax) : errors.closure[reason], field: CLOSURE_PROBLEM_FIELD[reason], values };
     }
     const state = answer(await closePitch({ ownerId, spaceId, closure: parsed.closure }), closures.done, locale);
     return "error" in state ? { ...state, values: parsed.values } : state;

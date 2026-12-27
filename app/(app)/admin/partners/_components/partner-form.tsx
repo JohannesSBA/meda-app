@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { ADMIN_PARTNERS_COPY } from "@/lib/admin-partners-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { PARTNER_LIMITS, type DealField, type PartnerField, type PartnerFormState } from "@/lib/organizations/partner-form";
@@ -45,11 +46,7 @@ export function PartnerForm({ action, initial }: PartnerFormProps) {
 
   return (
     <form action={formAction} className="grid max-w-2xl gap-5" noValidate>
-      {state ? (
-        <p role="alert" className={ERROR_BOX}>
-          {copy.formErrors[state.formError]}
-        </p>
-      ) : null}
+      <ActionToast state={state} read={(result) => result && { kind: "error", text: copy.formErrors[result.formError] }} />
       <div className="grid gap-2">
         <label htmlFor="name" className={LABEL}>
           {copy.form.name}

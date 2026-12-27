@@ -45,9 +45,9 @@ it("saves as the signed-in person", async () => {
 });
 
 it("says what is wrong and keeps what was typed, without saving", async () => {
-  expect(await saveSetupAction("p1", null, form({ rate: "free" }))).toMatchObject({ error: expect.stringContaining("above 0"), values: { rate: "free" } });
-  expect(await saveSetupAction("p1", null, form({ "opens-1": "08:00" }))).toMatchObject({ error: "Check the times marked below.", errors: { hours: { 1: "half" } } });
-  expect(await addClosureAction("p1", null, form({ ...closure, reason: "" }))).toMatchObject({ error: "Say what the closure is for.", values: { toDate: "2099-01-02" } });
+  expect(await saveSetupAction("p1", null, form({ rate: "free" }))).toMatchObject({ error: expect.stringContaining("above 0"), field: "rate", values: { rate: "free" } });
+  expect(await saveSetupAction("p1", null, form({ "opens-1": "08:00" }))).toMatchObject({ error: "Check the marked times.", errors: { hours: { 1: "half" } } });
+  expect(await addClosureAction("p1", null, form({ ...closure, reason: "" }))).toMatchObject({ error: "Say what the closure is for.", field: "reason", values: { toDate: "2099-01-02" } });
   expect(await savePlaceAction(null, form({ area: "Bole" }))).toMatchObject({ errors: { pin: "Drop a pin on the map." }, values: { area: "Bole" } });
   for (const change of Object.values(changes)) expect(change).not.toHaveBeenCalled();
 });
