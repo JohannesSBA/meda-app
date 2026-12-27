@@ -53,6 +53,14 @@ test("signs in with a password, goes back to the page asked for, and signs out f
   await expect(page).toHaveURL(/\/auth\/sign-in/);
 });
 
+test("signs in when the form is sent before the page's scripts have loaded", async ({ page }) => {
+  const person = await addAccount();
+  await page.route("**/_next/static/**/*.js*", (route) => route.abort());
+  await page.goto("/auth/sign-in");
+  await signIn(page, person.email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
 test("signing in again goes to the dashboard, not to a page from the menu", async ({ page }) => {
   const person = await addAccount();
   await page.goto("/auth/sign-in?next=%2Fmy-groups");
