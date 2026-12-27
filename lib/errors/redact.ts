@@ -54,7 +54,12 @@ function redactValue(value: unknown, depth: number, seen: WeakSet<object>): unkn
     return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString();
   }
   if (value instanceof Error) {
-    return { name: value.name, message: value.message };
+    return {
+      name: value.name,
+      message: value.message,
+      ...("code" in value && typeof value.code === "string" ? { code: value.code } : {}),
+      ...(value.cause !== undefined ? { cause: redactValue(value.cause, depth + 1, seen) } : {}),
+    };
   }
   if (Array.isArray(value)) {
     return value.map((item) => redactValue(item, depth + 1, seen));

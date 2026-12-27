@@ -46,6 +46,22 @@ describe("redact", () => {
     });
   });
 
+  it("follows an error's causes down to the first one, with its code", () => {
+    const refused = Object.assign(new Error("remaining connection slots are reserved"), { code: "53300", detail: "Tirunesh" });
+    const error = new Error("Failed to get session", { cause: new Error("Failed query", { cause: refused }) });
+    expect(redact(error)).toEqual({
+      name: "Error",
+      message: "Failed to get session",
+      cause: { name: "Error", message: "Failed query", cause: { name: "Error", message: refused.message, code: "53300" } },
+    });
+  });
+
+  it("survives a loop of causes", () => {
+    const loop = new Error("loop");
+    loop.cause = loop;
+    expect(redact(loop)).toEqual({ name: "Error", message: "loop", cause: "[circular]" });
+  });
+
   it("describes an invalid date instead of throwing", () => {
     expect(redact({ when: new Date("bad") })).toEqual({ when: "Invalid Date" });
   });

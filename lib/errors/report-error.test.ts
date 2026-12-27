@@ -76,6 +76,16 @@ describe("createErrorReporter", () => {
     expect(emails[0].text).toContain("select * from guests where name ilike $1");
   });
 
+  it("emails Postgres's own reason when a query fails behind another error", async () => {
+    const { report, emails } = setup();
+    const refused = Object.assign(new Error("remaining connection slots are reserved"), { code: "53300" });
+    const failed = new DrizzleQueryError("select 1 where token = $1", ["session-token"], refused);
+    await report(new Error("Failed to get session", { cause: failed }), { operation: "route:/api/feature-flags" });
+    expect(emails[0].text).toContain("remaining connection slots are reserved");
+    expect(emails[0].text).toContain("53300");
+    expect(emails[0].text).not.toContain("session-token");
+  });
+
   it("emails the same error once per throttle window but logs every occurrence", async () => {
     const { report, logs, emails, advance } = setup();
 

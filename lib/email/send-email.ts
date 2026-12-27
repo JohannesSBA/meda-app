@@ -27,6 +27,9 @@ export class EmailSendError extends Error {
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const SEND_TIMEOUT_MS = 10_000;
 
+/** Resend refuses a subject with a line break, which the message of a failed query has. */
+const onOneLine = (subject: string) => subject.replace(/\s+/g, " ").trim();
+
 type ResendOptions = {
   apiKey: string;
   from: string;
@@ -53,7 +56,7 @@ export function createResendSender({
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ from, ...message }),
+        body: JSON.stringify({ from, ...message, subject: onOneLine(message.subject) }),
         // A slow provider must not hold up the request that is reporting the error.
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -119,7 +122,7 @@ export function createMailpitSender({
         body: JSON.stringify({
           From: toMailpitAddress(from),
           To: recipients.map(toMailpitAddress),
-          Subject: subject,
+          Subject: onOneLine(subject),
           Text: text,
           ...(html ? { HTML: html } : {}),
         }),
