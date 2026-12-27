@@ -21,6 +21,7 @@
     "db:check": "drizzle-kit check",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "tsx scripts/seed.ts",
+    "emails:preview": "tsx --conditions=react-server scripts/preview-emails.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

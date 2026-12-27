@@ -14,7 +14,7 @@ vi.mock("@/lib/admin/queries", () => ({ isBanned }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 const getSession = vi.hoisted(() => vi.fn());
 const createAuth = vi.hoisted(() => vi.fn(() => ({ api: { getSession } })));
-vi.mock("@/lib/auth/create-auth", () => ({ COOKIE_PREFIX: "meda", CODE_MINUTES: 5, createAuth }));
+vi.mock("@/lib/auth/create-auth", () => ({ COOKIE_PREFIX: "meda", createAuth }));
 
 const { getAuth, getSignedInSession, getSignedInUser, hasSessionCookie } = await import("@/lib/auth/server");
 

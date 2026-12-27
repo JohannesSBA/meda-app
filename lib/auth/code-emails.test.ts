@@ -11,27 +11,12 @@ vi.mock("@/lib/errors", async () => {
   return { withErrorReporting: createWithErrorReporting(reportError) };
 });
 
-const { buildCodeEmail, emailCode } = await import("@/lib/auth/code-emails");
+const { emailCode } = await import("@/lib/auth/code-emails");
 const code = { email: "abebe@example.com", code: "123456" };
 
 beforeEach(() => {
   vi.clearAllMocks();
   createEmailSender.mockReturnValue(send);
-});
-
-describe("buildCodeEmail", () => {
-  it.each([
-    ["email-verification", "123456 is your Meda confirmation code", "confirm your email"],
-    ["forget-password", "123456 is your Meda password reset code", "reset your Meda password"],
-  ] as const)("says what a %s code is for and how long it works", (purpose, subject, words) => {
-    const email = buildCodeEmail({ ...code, purpose });
-    expect(email).toMatchObject({ to: "abebe@example.com", subject });
-    for (const body of [email.text, email.html]) {
-      expect(body).toContain("123456");
-      expect(body).toContain(words);
-      expect(body).toContain("It expires in 5 minutes.");
-    }
-  });
 });
 
 describe("emailCode", () => {

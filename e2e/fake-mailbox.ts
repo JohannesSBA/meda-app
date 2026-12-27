@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /**
  * A stand-in for Mailpit, so the tests can read the emails the app sends (AGENTS.md §14: vendors
@@ -9,7 +9,7 @@ import { expect } from "@playwright/test";
 export const FAKE_MAILBOX_PORT = Number(process.env.E2E_MAILBOX_PORT ?? 3198);
 export const FAKE_MAILBOX_URL = `http://localhost:${FAKE_MAILBOX_PORT}`;
 
-type Email = { subject: string; text: string };
+type Email = { subject: string; text: string; html: string };
 
 export function startFakeMailbox(): Promise<Server> {
   const inboxes = new Map<string, Email[]>();
@@ -25,8 +25,8 @@ export function startFakeMailbox(): Promise<Server> {
       request.setEncoding("utf8");
       request.on("data", (chunk) => (raw += chunk));
       request.on("end", () => {
-        const { To, Subject, Text } = JSON.parse(raw) as { To: { Email: string }[]; Subject: string; Text: string };
-        for (const { Email: address } of To) inboxes.set(address, [...(inboxes.get(address) ?? []), { subject: Subject, text: Text }]);
+        const { To, Subject, Text, HTML = "" } = JSON.parse(raw) as { To: { Email: string }[]; Subject: string; Text: string; HTML?: string };
+        for (const { Email: address } of To) inboxes.set(address, [...(inboxes.get(address) ?? []), { subject: Subject, text: Text, html: HTML }]);
         json(200, { ID: `e2e-${Date.now()}` });
       });
       return;
@@ -41,8 +41,8 @@ export function startFakeMailbox(): Promise<Server> {
   });
 }
 
-/** Waits for an email to this address whose subject matches, and returns the newest one's text. */
-export async function readEmail(to: string, subject: RegExp): Promise<string> {
+/** Waits for an email to this address whose subject matches, and returns the newest one. */
+async function findEmail(to: string, subject: RegExp): Promise<Email> {
   let found: Email | undefined;
   await expect
     .poll(
@@ -55,5 +55,16 @@ export async function readEmail(to: string, subject: RegExp): Promise<string> {
       { message: `an email to ${to} with a subject like ${subject}` },
     )
     .toBe(true);
-  return found?.text ?? "";
+  if (!found) throw new Error(`No email to ${to} with a subject like ${subject}`);
+  return found;
+}
+
+/** The plain text of the newest email to this address whose subject matches. */
+export async function readEmail(to: string, subject: RegExp): Promise<string> {
+  return (await findEmail(to, subject)).text;
+}
+
+/** Shows the newest email to this address whose subject matches in the page, as an inbox would. */
+export async function openEmail(page: Page, to: string, subject: RegExp): Promise<void> {
+  await page.setContent((await findEmail(to, subject)).html);
 }
