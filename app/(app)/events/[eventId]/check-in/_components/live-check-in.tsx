@@ -22,7 +22,7 @@ const REFRESH_MS = 60_000;
 export function LiveCheckIn({ event, title, guests, owner }: { event: DeskEvent; title: string; guests: DoorGuest[]; owner: string | null }) {
   const locale = useLocale();
   const router = useRouter();
-  const [isPageKept, setIsPageKept] = useState<boolean | null>(owner ? null : false);
+  const [isPageKept, setIsPageKept] = useState<boolean | null>(null);
   const [isListKept, setIsListKept] = useState(true);
 
   useEffect(() => {
@@ -53,6 +53,6 @@ export function LiveCheckIn({ event, title, guests, owner }: { event: DeskEvent;
     return () => clearInterval(timer);
   }, [eventId, router]);
 
-  const keeping: Keeping = isPageKept === null ? "saving" : isPageKept && isListKept ? "ready" : "no";
+  const keeping: Keeping = !owner ? "viewing" : isPageKept === null ? "saving" : isPageKept && isListKept ? "ready" : "no";
   return <CheckInDesk event={event} guests={guests} keeping={keeping} createReader={createQrReader} onChange={() => router.refresh()} />;
 }

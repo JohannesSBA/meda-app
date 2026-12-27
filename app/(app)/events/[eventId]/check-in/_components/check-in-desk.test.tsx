@@ -114,6 +114,15 @@ describe("CheckInDesk without internet (MED-91)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("lets nobody in while an admin views Meda as the host", async () => {
+    updateDoor({ canReach: false });
+    renderWithToaster(<CheckInDesk event={event} guests={guests} keeping="viewing" createReader={createReader} />);
+    fireEvent.click(screen.getByRole("button", { name: "Check in Abebe Bikila" }));
+    expect(await findToast(/You're viewing Meda as this host/)).toBeInTheDocument();
+    expect(doorState().unsent).toEqual([]);
+    expect(screen.getByText("1 of 4 spots checked in")).toBeInTheDocument();
+  });
+
   it("lets staff decide on a ticket that isn't on the list", async () => {
     updateDoor({ canReach: false });
     show();

@@ -9,8 +9,11 @@ import { DOOR_COPY } from "@/lib/offline-copy";
 import type { DoorState } from "@/lib/tickets/door-store";
 import { sendArrivals } from "@/lib/tickets/send-arrivals";
 
-/** Whether this phone could check people in without internet: `saving` until it knows. */
-export type Keeping = "saving" | "ready" | "no";
+/**
+ * Whether this device can check people in without internet: `saving` until it knows, `no` when it
+ * can only until the page closes, `viewing` when it may not because an admin views Meda as the host.
+ */
+export type Keeping = "saving" | "ready" | "no" | "viewing";
 
 /** Says whether there's internet, whether this phone can do without, and how many arrivals it still has to send. */
 export function DoorStatus({ eventId, path, savedAt, keeping, door }: { eventId: string; path: string; savedAt: string; keeping: Keeping; door: DoorState }) {
@@ -30,11 +33,11 @@ export function DoorStatus({ eventId, path, savedAt, keeping, door }: { eventId:
     <section aria-label={copy.statusLabel} className={["grid gap-3 rounded-lg p-4 text-base", door.canReach ? "ring-1 ring-rule" : "bg-clay/10"].join(" ")}>
       <div role="status" className="grid gap-1">
         {door.canReach ? (
-          <p className="text-muted">{keeping === "ready" ? copy.ready(time) : keeping === "no" ? copy.notKept : copy.saving}</p>
+          <p className="text-muted">{keeping === "ready" ? copy.ready(time) : keeping === "saving" ? copy.saving : keeping === "viewing" ? copy.viewing : copy.notKept}</p>
         ) : (
           <>
             <p className="font-semibold">{copy.offlineTitle}</p>
-            <p>{keeping === "ready" ? copy.offlineBody(time) : copy.offlineNotKept}</p>
+            <p>{keeping === "ready" ? copy.offlineBody(time) : keeping === "viewing" ? copy.viewing : copy.offlineNotKept}</p>
           </>
         )}
         {door.trouble === "signed-out" ? (

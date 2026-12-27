@@ -139,6 +139,8 @@ export function CheckInDesk({
         if (result.kind === "signed-out") return show({ kind: "error", text: doorCopy.signedOut });
         if (result.kind === "refused") return show({ kind: "error", text: result.message ?? copy.refusals["not-host"] });
       }
+      // The server refuses an admin viewing Meda as the host. Without it, this has to.
+      if (keeping === "viewing") return show({ kind: "error", text: doorCopy.viewing });
       await decideHere(arrival);
     } finally {
       setBusy(false);

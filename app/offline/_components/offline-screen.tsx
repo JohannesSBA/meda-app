@@ -82,6 +82,7 @@ export function OfflineScreen() {
 function SavedDesk({ list }: { list: SavedList }) {
   const { canReach } = useDoorState();
   const { eventId, path, endsAt, locale } = list;
+  const [guests, setGuests] = useState(list.guests);
   useEffect(() => {
     void sendArrivals(eventId);
   }, [eventId]);
@@ -99,7 +100,14 @@ function SavedDesk({ list }: { list: SavedList }) {
           </a>
         </div>
       ) : null}
-      <CheckInDesk event={{ eventId, path, endsAt, savedAt: new Date(list.savedAt).toISOString() }} guests={list.guests} keeping="ready" createReader={createReader} />
+      <CheckInDesk
+        event={{ eventId, path, endsAt, savedAt: new Date(list.savedAt).toISOString() }}
+        guests={guests}
+        keeping="ready"
+        createReader={createReader}
+        // Another tab may have let them in, so read who is in from the saved list again.
+        onChange={() => setGuests((before) => readLists().find((one) => one.eventId === eventId)?.guests ?? before)}
+      />
     </>
   );
 }

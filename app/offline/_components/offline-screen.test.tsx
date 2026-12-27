@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OfflineScreen } from "@/app/offline/_components/offline-screen";
-import { saveList, saveTicket, updateDoor } from "@/lib/tickets/door-store";
+import { forgetArrivals, keepArrival, markOnList, saveList, saveTicket, updateDoor } from "@/lib/tickets/door-store";
 import type { SavedList, SavedTicket } from "@/lib/tickets/offline";
 
 const HOUR = 60 * 60 * 1000;
@@ -50,6 +50,21 @@ describe("OfflineScreen", () => {
     saveList(list);
     open(list.path);
     expect(await screen.findByRole("link", { name: "Open the live page" })).toHaveAttribute("href", "/partner/events/e/check-in?wait");
+  });
+
+  it("still shows a guest as in after another tab let them in and sent it", async () => {
+    saveList(list);
+    open(list.path);
+    await screen.findByText("0 of 1 spots checked in");
+    act(() => void keepArrival({ id: "1", eventId: "e", at: Date.now(), endsAt: list.endsAt, ticket: { bookingId: "a" } }));
+    expect(screen.getByText("1 of 1 spots checked in")).toBeInTheDocument();
+    act(() => {
+      markOnList("e", new Map([["a", new Date().toISOString()]]));
+      forgetArrivals(["1"]);
+      updateDoor();
+    });
+    expect(screen.getByText("Every arrival is sent.")).toBeInTheDocument();
+    expect(screen.getByText("1 of 1 spots checked in")).toBeInTheDocument();
   });
 
   it("shows a saved ticket with its QR code", async () => {
