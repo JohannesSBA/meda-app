@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { AcceptInviteState } from "@/app/(app)/partner-invite/[code]/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { PARTNER_INVITE_COPY } from "@/lib/partner-invite-copy";
 
@@ -15,11 +16,7 @@ export function AcceptInviteForm({ action }: { action: (previous: AcceptInviteSt
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? copy.accepting : copy.accept}
       </ActionButton>
-      {state ? (
-        <p role="alert" className="text-base font-medium text-clay">
-          {state.error}
-        </p>
-      ) : null}
+      <ActionToast state={state} />
     </form>
   );
 }

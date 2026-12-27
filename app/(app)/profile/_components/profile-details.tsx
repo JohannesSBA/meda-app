@@ -20,6 +20,7 @@ import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import { loadCovers } from "@/lib/pictures/service";
 import { PROFILE_COPY } from "@/lib/profile-copy";
 import { loadProfileOverview } from "@/lib/profile/overview";
+import { canUsePublicSide } from "@/lib/public-side";
 import { EVENT_SEARCH_PATH, groupPath, personPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 const LINK = `${TEXT_LINK} justify-self-start text-base`;
@@ -36,6 +37,7 @@ export async function ProfileDetails() {
   // What's coming up depends on the current time: read it per request, never in a prerender.
   await io();
   const { host, eventsAttended, nextUp, groups } = await loadProfileOverview({ userId: user.id, now: new Date() });
+  const canBrowse = await canUsePublicSide();
   const covers = await loadCovers({ kind: "event", ids: nextUp.map(({ event }) => event.id) });
 
   return (
@@ -90,14 +92,16 @@ export async function ProfileDetails() {
           ) : (
             <div className="grid max-w-prose gap-4 border-t border-rule pt-5">
               <p className="text-lg">{copy.nextUp.empty}</p>
-              <div className="flex flex-wrap gap-3">
-                <Link href={EVENT_SEARCH_PATH} className={actionClassName("primary")}>
-                  {MY_EVENTS_COPY[locale].empty.browse}
-                </Link>
-                <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet")}>
-                  {MY_EVENTS_COPY[locale].empty.host}
-                </Link>
-              </div>
+              {canBrowse ? (
+                <div className="flex flex-wrap gap-3">
+                  <Link href={EVENT_SEARCH_PATH} className={actionClassName("primary")}>
+                    {MY_EVENTS_COPY[locale].empty.browse}
+                  </Link>
+                  <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet")}>
+                    {MY_EVENTS_COPY[locale].empty.host}
+                  </Link>
+                </div>
+              ) : null}
             </div>
           )}
         </section>
@@ -147,8 +151,8 @@ export async function ProfileDetails() {
           <h2 id="public-title" className="text-xl font-semibold">
             {copy.publicProfile.title}
           </h2>
-          <p className="text-base text-muted">{host?.hasPublicProfile ? copy.publicProfile.shown : copy.publicProfile.none}</p>
-          {host?.hasPublicProfile ? (
+          <p className="text-base text-muted">{canBrowse && host?.hasPublicProfile ? copy.publicProfile.shown : copy.publicProfile.none}</p>
+          {canBrowse && host?.hasPublicProfile ? (
             <Link href={personPath(user.id)} className={LINK}>
               {copy.publicProfile.see}
             </Link>

@@ -9,6 +9,9 @@ vi.mock("@/app/(app)/_components/header-account", () => ({
   HeaderAccountPlaceholder: () => null,
 }));
 
+// The search asks whether this visitor can browse; it has its own tests.
+vi.mock("@/app/(app)/_components/header-search", () => ({ HeaderSearch: () => <form role="search" /> }));
+
 // The bell reads the unread count; it has its own tests.
 vi.mock("@/app/(app)/_components/notifications-bell", () => ({
   NotificationsBell: () => <a href="/notifications">Notifications</a>,
@@ -23,12 +26,9 @@ describe("AppHeader", () => {
     expect(screen.getByRole("link", { name: copy.homeLabel })).toHaveAttribute("href", "/");
   });
 
-  it("searches events with a GET form that works without JavaScript", async () => {
+  it("has room for the search", async () => {
     render(await AppHeader());
-    const search = screen.getByRole("search");
-    expect(search).toHaveAttribute("action", "/events");
-    expect(search).toHaveAttribute("method", "get");
-    expect(screen.getByRole("searchbox", { name: copy.searchLabel })).toHaveAttribute("name", "q");
+    expect(screen.getByRole("search")).toBeInTheDocument();
   });
 
   it("links the bell to notifications and holds the account menu", async () => {
@@ -48,7 +48,6 @@ describe("AppHeader", () => {
   it("speaks Amharic when that is the reader's language, and offers English back", async () => {
     vi.mocked(getLocale).mockResolvedValue("am");
     render(await AppHeader());
-    expect(screen.getByRole("searchbox", { name: DASHBOARD_COPY.am.header.searchLabel })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: DASHBOARD_COPY.am.header.language("English") })).toHaveTextContent("English");
   });
 });

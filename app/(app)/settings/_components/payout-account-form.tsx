@@ -1,13 +1,17 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { useActionState, useState } from "react";
 import type { PayoutFormState } from "@/app/(app)/settings/actions";
-import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { submitInPlace } from "@/components/ui/submit-in-place";
+import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { ChapaBank } from "@/lib/payments/chapa";
 import { ACCOUNT_NAME_MAX } from "@/lib/payouts/rules";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
+import { fieldErrorOf } from "@/lib/toasts/queue";
 
 type PayoutAccountFormProps = {
   banks: ChapaBank[];
@@ -21,21 +25,21 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
   const [bankCode, setBankCode] = useState("");
   const [accountName, setAccountName] = useState("");
 
-  // Submitted by hand rather than through `action`, because React resets a form after its action
-  // runs, and a reset puts a controlled <select> back on its first option without telling React.
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    startTransition(() => formAction(data));
-  }
-
   return (
-    <form onSubmit={submit} className="grid gap-4" noValidate>
+    <form onSubmit={submitInPlace(formAction)} className="grid gap-4" noValidate>
       <div className="grid gap-2">
         <label htmlFor="payout-bank" className={LABEL}>
           {copy.bank}
         </label>
-        <select id="payout-bank" name="bankCode" required value={bankCode} onChange={(event) => setBankCode(event.target.value)} className={FIELD}>
+        <select
+          id="payout-bank"
+          name="bankCode"
+          required
+          value={bankCode}
+          onChange={(event) => setBankCode(event.target.value)}
+          {...fieldErrorProps("payout-bank", fieldErrorOf(state, "bankCode"))}
+          className={FIELD}
+        >
           <option value="" disabled>
             {copy.chooseBank}
           </option>
@@ -45,6 +49,7 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
             </option>
           ))}
         </select>
+        <FieldError of="payout-bank" message={fieldErrorOf(state, "bankCode")} />
       </div>
       <div className="grid gap-2">
         <label htmlFor="payout-account-name" className={LABEL}>
@@ -59,8 +64,10 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
           maxLength={ACCOUNT_NAME_MAX}
           value={accountName}
           onChange={(event) => setAccountName(event.target.value)}
+          {...fieldErrorProps("payout-account-name", fieldErrorOf(state, "accountName"))}
           className={FIELD}
         />
+        <FieldError of="payout-account-name" message={fieldErrorOf(state, "accountName")} />
       </div>
       <div className="grid gap-2">
         <label htmlFor="payout-account-number" className={LABEL}>
@@ -74,22 +81,33 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
           autoComplete="off"
           required
           maxLength={30}
-          aria-describedby="payout-account-number-hint"
+          {...fieldErrorProps("payout-account-number", fieldErrorOf(state, "accountNumber"), "payout-account-number-hint")}
           className={`${FIELD} tabular-nums`}
         />
         <p id="payout-account-number-hint" className="text-sm text-muted">
           {copy.accountNumberHint}
         </p>
+        <FieldError of="payout-account-number" message={fieldErrorOf(state, "accountNumber")} />
       </div>
-      {state && "error" in state ? (
-        <p role="alert" className={ERROR_BOX}>
-          {state.error}
+      <div className="grid gap-2">
+        <label htmlFor="payout-password" className={LABEL}>
+          {copy.password}
+        </label>
+        <input
+          id="payout-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          {...fieldErrorProps("payout-password", fieldErrorOf(state, "password"), "payout-password-hint")}
+          className={FIELD}
+        />
+        <p id="payout-password-hint" className="text-sm text-muted">
+          {copy.passwordHint}
         </p>
-      ) : (
-        <p aria-live="polite" className="text-base empty:hidden">
-          {state?.notice}
-        </p>
-      )}
+        <FieldError of="payout-password" message={fieldErrorOf(state, "password")} />
+      </div>
+      <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.submit}
       </ActionButton>

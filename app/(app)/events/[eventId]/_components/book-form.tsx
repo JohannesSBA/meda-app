@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { bookSpotsAction, type BookingFormState } from "@/app/(app)/events/[eventId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { bookingTotalSantim, clampSpots } from "@/lib/events/rules";
 import type { EventPayment } from "@/lib/events/payment";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -64,11 +65,7 @@ export function BookForm({ eventId, priceSantim, payment, spotsLeft }: { eventId
         {pending ? copy.booking : copy.bookFree(spots)}
       </ActionButton>
       <p className="text-base text-muted">{payment === "direct" ? copy.direct.note : copy.note(priceSantim)}</p>
-      {state.error ? (
-        <p role="alert" className="text-base font-medium text-clay">
-          {state.error}
-        </p>
-      ) : null}
+      <ActionToast state={state} />
     </form>
   );
 }

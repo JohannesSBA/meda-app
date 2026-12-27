@@ -5,14 +5,23 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import type { SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
-import { addDays, dayStart, monthWeeks } from "@/lib/organizations/calendar";
+import { listBookingHistory } from "@/lib/bookings/history";
+import { findRental } from "@/lib/bookings/rentals";
+import { addDays, dayStart, monthWeeks, weekdayOf, weekDays, type CalendarSpan } from "@/lib/organizations/calendar";
+import { pitchDay } from "@/lib/organizations/day-board";
 import { editContact, eraseContact, type ContactInput } from "@/lib/organizations/contacts";
 import { findWorkspaceGuest, listGuestBookings, listWorkspaceGuests } from "@/lib/organizations/guest-queries";
+import { findEventNote, saveEventNote, type NoteInput } from "@/lib/organizations/event-notes";
+import type { EventsFilter, WorkspaceView } from "@/lib/organizations/event-filter";
 import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
 import { emailInvite } from "@/lib/organizations/service";
+import { addSpace, listSpaces, renameSpace, restoreSpace, retireSpace } from "@/lib/organizations/spaces";
+import { addClosure, findSpaceDetails, findVenuePlace, listClosuresBetween, listSpaceHours, removeClosure, saveSpaceSetup, saveVenuePlace } from "@/lib/organizations/space-setup";
+import type { ClosureInput, SpaceSetup, VenuePlace } from "@/lib/organizations/space-setup-rules";
 import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
-import { listCalendarDays, listWorkspaceBookings, listWorkspaceEvents, type WorkspaceView } from "@/lib/organizations/workspace-queries";
+import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
+import { listBlockedDates } from "@/lib/series/extend";
 import { findSeries, listLeftOverDates } from "@/lib/series/queries";
 import { isUuid } from "@/lib/uuid";
 
@@ -54,31 +63,103 @@ export async function sendPartnersToWorkspace(path: string = PARTNER_ROUTES.cale
   if (isPartner) redirect(path);
 }
 
-/** The month's weeks with each day's events, for the calendar. */
+type CalendarRequest = { organizationId: string; spaceId: string | null; span: Exclude<CalendarSpan, { day: string }>; now: Date };
+
+/** The weeks of a month, or one week, with each day's events, for the calendar. */
 export const loadCalendar = withErrorReporting(
-  ({ organizationId, month }: { organizationId: string; month: string; now: Date }) => ({ operation: "organizations.calendar", details: { organizationId, month } }),
-  async ({ organizationId, month, now }: { organizationId: string; month: string; now: Date }) => {
-    const weeks = monthWeeks(month);
+  ({ organizationId, span }: CalendarRequest) => ({ operation: "organizations.calendar", details: { organizationId, ...span } }),
+  async ({ organizationId, spaceId, span, now }: CalendarRequest) => {
+    const isWeek = "monday" in span;
+    const weeks = isWeek ? [weekDays(span.monday)] : monthWeeks(span.month);
     const lastWeek = weeks[weeks.length - 1];
     const from = dayStart(weeks[0][0]);
     const to = dayStart(addDays(lastWeek[lastWeek.length - 1], 1));
-    if (!from || !to) throw new RangeError(`Expected a month like 2026-12, got ${month}`);
-    return { weeks, days: await listCalendarDays(getDb(), { organizationId, from, to, now }) };
+    if (!from || !to) throw new RangeError(`Expected a month or a Monday, got ${JSON.stringify(span)}`);
+    return { weeks, days: await listCalendarDays(getDb(), { organizationId, spaceId, from, to, perDay: CALENDAR_DAY_EVENTS[isWeek ? "week" : "month"], now }) };
+  },
+);
+
+/** Every pitch and room the partner has, retired ones last. Asked once per request. */
+export const loadSpaces = cache(
+  withErrorReporting(
+    (organizationId: string) => ({ operation: "organizations.all_spaces", details: { organizationId } }),
+    (organizationId: string) => listSpaces(getDb(), organizationId),
+  ),
+);
+
+type DayRequest = { organizationId: string; spaceId: string | null; day: string; now: Date };
+
+/** A day on each pitch (MED-61): those in use, and a retired one that still had something on. What isn't on a pitch comes apart. */
+export const loadDayBoard = withErrorReporting(
+  ({ organizationId, day }: DayRequest) => ({ operation: "organizations.day_board", details: { organizationId, day } }),
+  async ({ organizationId, spaceId, day, now }: DayRequest) => {
+    const from = dayStart(day);
+    const to = dayStart(addDays(day, 1));
+    if (!from || !to) throw new RangeError(`Expected a day, got ${day}`);
+    const db = getDb();
+    const [spaces, events] = await Promise.all([loadSpaces(organizationId), listDayEvents(db, { organizationId, spaceId, from, to, now })]);
+    const shown = spaces.filter(({ id, retiredAt }) => (spaceId ? id === spaceId : !retiredAt || events.some((event) => event.spaceId === id)));
+    const ids = shown.map(({ id }) => id);
+    const [hours, closures] = await Promise.all([listSpaceHours(db, ids), listClosuresBetween(db, { spaceIds: ids, from, to })]);
+    const pitches = shown.map((space) => ({
+      space,
+      ...pitchDay({
+        dayStart: from,
+        weekday: weekdayOf(day),
+        hours: hours.get(space.id) ?? [],
+        events: events.filter((event) => event.spaceId === space.id),
+        closures: closures.filter((closure) => closure.spaceId === space.id),
+        now,
+      }),
+    }));
+    return { pitches, elsewhere: events.filter((event) => event.spaceId === null) };
+  },
+);
+
+/** One of the partner's pitches booked by a guest (MED-61), with who did what to it (MED-62), or null when it isn't one or isn't theirs. */
+export const loadRental = withErrorReporting(
+  (details: { organizationId: string; eventId: string }) => ({ operation: "organizations.rental", details }),
+  async (request: { organizationId: string; eventId: string }) => {
+    const rental = await findRental(getDb(), request);
+    return rental && { rental, history: (await listBookingHistory(getDb(), request)).get(rental.bookingId) ?? [] };
   },
 );
 
 type ListRequest = { organizationId: string; page: number; now: Date };
 
-type DayOrView = { view: WorkspaceView; seriesId?: string } | { day: string };
-
 export const loadWorkspaceEvents = withErrorReporting(
-  ({ organizationId, page }: ListRequest & { when: DayOrView }) => ({ operation: "organizations.events", details: { organizationId, page } }),
-  async ({ when, ...request }: ListRequest & { when: DayOrView }) => {
-    if ("view" in when) return listWorkspaceEvents(getDb(), { ...request, when });
-    const from = dayStart(when.day);
-    if (!from) throw new RangeError(`Expected a day like 2026-12-22, got ${when.day}`);
-    return listWorkspaceEvents(getDb(), { ...request, when: { from, to: new Date(from.getTime() + 24 * 60 * 60 * 1000) } });
-  },
+  ({ organizationId, page }: ListRequest & { filter: EventsFilter }) => ({ operation: "organizations.events", details: { organizationId, page } }),
+  (request: ListRequest & { filter: EventsFilter }) => listWorkspaceEvents(getDb(), request),
+);
+
+export const loadEventsToExport = withErrorReporting(
+  ({ organizationId }: Omit<ListRequest, "page"> & { filter: EventsFilter }) => ({ operation: "organizations.export_events", details: { organizationId } }),
+  (request: Omit<ListRequest, "page"> & { filter: EventsFilter }) => listAllWorkspaceEvents(getDb(), request),
+);
+
+export const loadFilterChoices = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.filter_choices", details: { organizationId } }),
+  (organizationId: string) => listFilterChoices(getDb(), organizationId),
+);
+
+type EventRequest = { organizationId: string; eventId: string };
+
+/** The event a new one is copied from (MED-57), or null when it isn't the partner's. */
+export const loadEventToCopy = withErrorReporting(
+  (details: EventRequest) => ({ operation: "organizations.event_to_copy", details }),
+  async (request: EventRequest) => (isUuid(request.eventId) ? findWorkspaceEvent(getDb(), request) : null),
+);
+
+/** The team's note about an event, or null when there is none or it isn't theirs. */
+export const loadEventNote = withErrorReporting(
+  (details: EventRequest) => ({ operation: "organizations.event_note", details }),
+  async (request: EventRequest) => (isUuid(request.eventId) ? findEventNote(getDb(), request) : null),
+);
+
+/** `actorId` is the signed-in person; the change itself checks they're in the partner. */
+export const changeEventNote = withErrorReporting(
+  ({ actorId, eventId }: NoteInput) => ({ operation: "organizations.change_event_note", userId: actorId, details: { eventId } }),
+  (request: NoteInput) => saveEventNote(getDb(), request),
 );
 
 /** One of the partner's recurring events (MED-53) with its dates to move or cancel (MED-54), or null when it isn't theirs. */
@@ -86,8 +167,11 @@ export const loadWorkspaceSeries = withErrorReporting(
   ({ organizationId, seriesId }: { organizationId: string; seriesId: string; now: Date }) => ({ operation: "organizations.series", details: { organizationId, seriesId } }),
   async (request: { organizationId: string; seriesId: string; now: Date }) => {
     if (!isUuid(request.seriesId)) return null;
-    const [series, leftOver] = await Promise.all([findSeries(getDb(), request), listLeftOverDates(getDb(), request)]);
-    return series && { ...series, leftOver };
+    const db = getDb();
+    const series = await findSeries(db, request);
+    if (!series) return null;
+    const [leftOver, blocked] = await Promise.all([listLeftOverDates(db, request), listBlockedDates(db, { series, now: request.now })]);
+    return { ...series, leftOver, blocked };
   },
 );
 
@@ -125,13 +209,77 @@ export const eraseGuest = withErrorReporting(
   (request: GuestChange) => eraseContact(getDb(), request),
 );
 
-/** The deal and the staff, for the owner's settings. */
+/** The pitches and rooms something can go on (MED-58), and whether Meda knows where the venue is (MED-60). */
+export const loadBookingChoices = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.booking_choices", details: { organizationId } }),
+  async (organizationId: string) => {
+    const [spaces, place] = await Promise.all([loadSpaces(organizationId), findVenuePlace(getDb(), organizationId)]);
+    return { spaces: spaces.filter((space) => !space.retiredAt), hasPlace: place !== null };
+  },
+);
+
+/** The pitches and rooms an event can go on (MED-58). */
+export const loadSpacesInUse = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.spaces", details: { organizationId } }),
+  async (organizationId: string) => (await loadSpaces(organizationId)).filter((space) => !space.retiredAt),
+);
+
+type SpaceRequest = { ownerId: string; spaceId: string };
+
+/** `ownerId` is the signed-in person; each change checks they own a partner, and that the pitch is its own. */
+export const addPitch = withErrorReporting(
+  ({ ownerId }: { ownerId: string; name: string }) => ({ operation: "organizations.add_space", userId: ownerId }),
+  (request: { ownerId: string; name: string }) => addSpace(getDb(), request),
+);
+
+export const renamePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { name: string }) => ({ operation: "organizations.rename_space", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { name: string }) => renameSpace(getDb(), request),
+);
+
+export const retirePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { now: Date }) => ({ operation: "organizations.retire_space", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { now: Date }) => retireSpace(getDb(), request),
+);
+
+export const restorePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest) => ({ operation: "organizations.restore_space", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest) => restoreSpace(getDb(), request),
+);
+
+/** One of the partner's pitches with its hours and closures (MED-60), or null when it isn't theirs. */
+export const loadSpaceDetails = withErrorReporting(
+  ({ organizationId, spaceId }: { organizationId: string; spaceId: string; now: Date }) => ({ operation: "organizations.space_details", details: { organizationId, spaceId } }),
+  (request: { organizationId: string; spaceId: string; now: Date }) => findSpaceDetails(getDb(), request),
+);
+
+export const changePitchSetup = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { setup: SpaceSetup }) => ({ operation: "organizations.save_space_setup", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { setup: SpaceSetup }) => saveSpaceSetup(getDb(), request),
+);
+
+export const closePitch = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { closure: ClosureInput }) => ({ operation: "organizations.add_closure", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { closure: ClosureInput }) => addClosure(getDb(), request),
+);
+
+export const reopenPitch = withErrorReporting(
+  ({ ownerId, spaceId, closureId }: SpaceRequest & { closureId: string }) => ({ operation: "organizations.remove_closure", userId: ownerId, details: { spaceId, closureId } }),
+  (request: SpaceRequest & { closureId: string }) => removeClosure(getDb(), request),
+);
+
+export const changeVenuePlace = withErrorReporting(
+  ({ ownerId }: { ownerId: string; place: VenuePlace }) => ({ operation: "organizations.save_venue_place", userId: ownerId }),
+  (request: { ownerId: string; place: VenuePlace }) => saveVenuePlace(getDb(), request),
+);
+
+/** The deal, the staff, the pitches and where the venue is, for the owner's settings. */
 export const loadOwnerSettings = withErrorReporting(
   (organizationId: string) => ({ operation: "organizations.owner_settings", details: { organizationId } }),
   async (organizationId: string) => {
     const db = getDb();
-    const [deal, team] = await Promise.all([findDeal(db, organizationId), listTeam(db, organizationId)]);
-    return { deal, team };
+    const [deal, team, spaces, place] = await Promise.all([findDeal(db, organizationId), listTeam(db, organizationId), listSpaces(db, organizationId), findVenuePlace(db, organizationId)]);
+    return { deal, team, spaces, place };
   },
 );
 

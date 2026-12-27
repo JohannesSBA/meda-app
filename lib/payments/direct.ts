@@ -1,42 +1,27 @@
-import { and, asc, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { findBookingById } from "@/lib/bookings/queries";
 import { lockPartnerEvent } from "@/lib/bookings/partner-event";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, payments, type DirectPaymentRow } from "@/lib/db/schema";
-import { decideDirectPayment, dueToPartnerSantim, type DirectPaymentInput, type DirectPaymentRefusal } from "@/lib/payments/direct-rules";
+import { bookings, directPayments } from "@/lib/db/schema";
+import { decideDirectPayment, dueToPartnerSantim, type DirectPaymentInput, type DirectPaymentRefusal, type RecordedPayment } from "@/lib/payments/direct-rules";
+import { paidDirectlySantimSql, paidOnlineSql } from "@/lib/payments/direct-sql";
 import { isUuid } from "@/lib/uuid";
 
 /**
- * What guests paid a partner directly (MED-35), as its team wrote it down. An undone payment keeps
- * its row, so there is always a record of who said what. A booking has at most one that isn't undone.
+ * What guests paid a partner directly (MED-35), as its team wrote it down. A booking can be paid in
+ * parts (MED-62). An undone payment keeps its row, so there is always a record of who said what.
  */
-
-/** Joins `bookings` to its payment that isn't undone. */
-export const standingPayment = and(eq(directPayments.bookingId, bookings.id), isNull(directPayments.undoneAt)) as SQL;
-
-/** Whether the booking is paid for: through Chapa, or in full to the partner. Needs `bookings`, `events` and `directPayments` (by `standingPayment`) in the query. */
-export const bookingPaidSql = sql<boolean>`(
-  exists (select 1 from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid')
-  or coalesce(${directPayments.amountSantim} >= ${events.priceSantim}::bigint * ${bookings.spots}, false)
-)`;
-
-export type RecordedPayment = Pick<DirectPaymentRow, "id" | "amountSantim" | "method">;
 
 /** What guests paid for the event before they deleted their account, and their booking with it. The partner still has the money. */
 export async function listPaymentsWithoutBooking(db: Database, eventId: string): Promise<RecordedPayment[]> {
-  return db
-    .select({ id: directPayments.id, amountSantim: directPayments.amountSantim, method: directPayments.method })
+  const rows = await db
+    .select({ id: directPayments.id, amountSantim: directPayments.amountSantim, method: directPayments.method, createdAt: directPayments.createdAt })
     .from(directPayments)
     .where(and(eq(directPayments.eventId, eventId), isNull(directPayments.bookingId), isNull(directPayments.undoneAt)))
     .orderBy(asc(directPayments.createdAt), asc(directPayments.id));
+  return rows.map(({ createdAt, ...payment }) => ({ ...payment, paidAt: createdAt.toISOString() }));
 }
-
-/** What is paid for the booking in all, through Chapa or to the partner, and not given back. Needs the same joins as `bookingPaidSql`. */
-export const bookingPaidSantimSql = sql<number>`(
-  coalesce((select sum(p.amount_santim) from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid'), 0)
-  + coalesce(${directPayments.amountSantim}, 0)
-)`.mapWith(Number);
 
 export type MarkPaidResult = { ok: true } | { ok: false; reason: DirectPaymentRefusal | "not-yours" };
 
@@ -50,14 +35,9 @@ export async function markPaidDirectly(
     if (!event) return { ok: false, reason: "not-yours" };
     const booking = isUuid(bookingId) ? await findBookingById(tx, bookingId) : null;
     if (booking?.eventId !== eventId) return { ok: false, reason: "no-booking" };
-    // The event's lock keeps a second "mark paid" out until this one is saved.
-    const [state] = await tx
-      .select({ isPaid: sql<boolean>`${directPayments.id} is not null or ${bookingPaidSql}` })
-      .from(bookings)
-      .innerJoin(events, eq(events.id, bookings.eventId))
-      .leftJoin(directPayments, standingPayment)
-      .where(eq(bookings.id, bookingId));
-    const decision = decideDirectPayment({ isLive: isLiveBooking(booking, now), dueSantim: dueToPartnerSantim(event, booking), isPaid: state.isPaid, amountSantim: payment.amountSantim });
+    // The event's lock keeps a second payment out until this one is saved, so together they never pass the price.
+    const [state] = await tx.select({ paidSantim: paidDirectlySantimSql, isPaidOnline: paidOnlineSql }).from(bookings).where(eq(bookings.id, bookingId));
+    const decision = decideDirectPayment({ isLive: isLiveBooking(booking, now), dueSantim: dueToPartnerSantim(event, booking), ...state, amountSantim: payment.amountSantim });
     if (!decision.ok) return decision;
     await tx.insert(directPayments).values({ eventId, bookingId, ...payment, recordedBy: actorId, createdAt: now });
     return { ok: true };

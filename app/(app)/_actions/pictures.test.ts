@@ -4,6 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const signedInUser = vi.fn();
 const service = { uploadPicture: vi.fn(), removePicture: vi.fn(), makeCover: vi.fn() };
 const refresh = vi.fn();
+/** Set to act as an admin viewing Meda as this person (issue #80). */
+const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadMembership: async () => null }));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/pictures/service", () => service);
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
@@ -30,6 +37,20 @@ beforeEach(() => {
 });
 
 describe("picture actions", () => {
+  it("store nothing after too many uploads in an hour", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait");
+    expect(await actions.uploadPictureAction(EVENT, null, form({ picture: new Blob(["x"]) }))).toEqual({ error: "Wait" });
+    expect(refusedByLimit).toHaveBeenCalledWith("uploadPicture", { account: expect.any(String) }, { isPartner: false });
+    expect(service.uploadPicture).not.toHaveBeenCalled();
+  });
+
+  it("change nothing while an admin views Meda as the person (MED-50)", async () => {
+    blockedWhileViewingAs.mockResolvedValue("Viewing");
+    for (const action of Object.values(actions)) expect(await action(EVENT, null, form({ pictureId: "p" }))).toEqual({ error: "Viewing" });
+    for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
+    blockedWhileViewingAs.mockResolvedValue(null);
+  });
+
   it("send signed-out people to sign in", async () => {
     signedInUser.mockResolvedValue(null);
     await expect(actions.uploadPictureAction(EVENT, null, form())).rejects.toThrow("redirect:/auth/sign-in");

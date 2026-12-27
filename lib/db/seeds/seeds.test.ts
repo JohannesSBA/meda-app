@@ -12,6 +12,7 @@ import { isLiveBooking } from "@/lib/bookings/rules";
 import type { EventRow } from "@/lib/db/schema";
 import type { EventBatch, EventCursor } from "@/lib/events/cursor";
 import { searchEvents } from "@/lib/events/queries";
+import { closureSlot, findClashes } from "@/lib/organizations/space-rules";
 import { detectPictureType } from "@/lib/profile/picture-rules";
 
 const NOW = new Date("2027-01-15T09:00:00Z");
@@ -62,6 +63,19 @@ describe("test data makes sense", () => {
     }
   });
 
+  // Some dates count from today and others fall on set weekdays, so each day of the week places them differently.
+  it.each([0, 1, 2, 3, 4, 5, 6])("never has a pitch taken twice, or while it's closed, when seeded %i days later", async (days) => {
+    const later = await createTestDb();
+    try {
+      await seedDatabase(later.db, new Date(NOW.getTime() + days * 24 * 60 * 60 * 1000));
+      const placed = (await later.db.select().from(schema.events)).filter((event) => event.spaceId && !event.cancelledAt);
+      for (const space of new Set(placed.map((event) => event.spaceId))) expect(findClashes(placed.filter((event) => event.spaceId === space), [])).toEqual([]);
+      for (const closure of await later.db.select().from(schema.spaceClosures)) expect(findClashes([closureSlot(closure)], placed.filter((event) => event.spaceId === closure.spaceId))).toEqual([]);
+    } finally {
+      await later.close();
+    }
+  });
+
   it("charges what the spots cost, and only takes money for paid events", async () => {
     const [events, bookings, payments, direct] = await Promise.all([test.db.select().from(schema.events), test.db.select().from(schema.bookings), test.db.select().from(schema.payments), test.db.select().from(schema.directPayments)]);
     const eventById = new Map(events.map((event) => [event.id, event]));
@@ -93,7 +107,7 @@ describe("test data makes sense", () => {
       after = batch.next;
     } while (after);
     expect(found).toContain(eventId("parkYoga"));
-    for (const hidden of ["arenaLeague", "arenaTraining", "heldConference", "membersGame", "bannedRace", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
+    for (const hidden of ["arenaLeague", "arenaTraining", "heldConference", "membersGame", "bannedRace", "bannedHostLeft", "cancelledConcert"] as const) expect(found, hidden).not.toContain(eventId(hidden));
   });
 });
 

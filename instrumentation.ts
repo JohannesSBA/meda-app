@@ -12,7 +12,9 @@ export function register() {
   } catch (error) {
     // Throwing here would leave Next.js running and answering 500 to everyone. Exiting fails the deploy.
     logger.error("app.settings_invalid", { error });
-    process.exit(1);
+    // Next also compiles this file for the Edge runtime, which has no process.exit.
+    if (process.env.NEXT_RUNTIME === "edge") throw error;
+    else process.exit(1);
   }
   logAppStarted(logger);
   // Not awaited: a slow or missing Mailpit must not hold up the server starting.

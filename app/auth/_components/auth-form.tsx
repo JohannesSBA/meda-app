@@ -1,9 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
-import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ReturnPathField } from "@/app/auth/_components/return-path";
 import { ActionButton } from "@/components/ui/action-button";
+import { fieldErrorOf } from "@/lib/toasts/queue";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { ActionToast } from "@/components/ui/toaster";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type AuthFormState } from "@/lib/auth/forms";
@@ -19,10 +22,9 @@ export function AuthForm({ mode, action }: AuthFormProps) {
   const words = AUTH_COPY[useLocale()];
   const copy = mode === "sign-in" ? words.signIn : words.signUp;
   const fields = words.fields;
-  const errorId = `${mode}-error`;
 
   return (
-    <form action={formAction} className="grid gap-5" aria-describedby={state ? errorId : undefined} noValidate>
+    <form action={formAction} className="grid gap-5" noValidate>
       <ReturnPathField />
       {mode === "sign-up" && (
         <div className="grid gap-2">
@@ -36,8 +38,10 @@ export function AuthForm({ mode, action }: AuthFormProps) {
             autoComplete="name"
             required
             defaultValue={state?.values.name}
+            {...fieldErrorProps("name", fieldErrorOf(state, "name"))}
             className={FIELD}
           />
+          <FieldError of="name" message={fieldErrorOf(state, "name")} />
         </div>
       )}
 
@@ -53,8 +57,10 @@ export function AuthForm({ mode, action }: AuthFormProps) {
           autoComplete="email"
           required
           defaultValue={state?.values.email}
+          {...fieldErrorProps("email", fieldErrorOf(state, "email"))}
           className={FIELD}
         />
+        <FieldError of="email" message={fieldErrorOf(state, "email")} />
       </div>
 
       <div className="grid gap-2">
@@ -69,7 +75,7 @@ export function AuthForm({ mode, action }: AuthFormProps) {
           required
           minLength={mode === "sign-up" ? PASSWORD_MIN_LENGTH : undefined}
           maxLength={PASSWORD_MAX_LENGTH}
-          aria-describedby={mode === "sign-up" ? "password-hint" : undefined}
+          {...fieldErrorProps("password", fieldErrorOf(state, "password"), mode === "sign-up" ? "password-hint" : undefined)}
           className={FIELD}
         />
         {mode === "sign-up" && (
@@ -77,13 +83,10 @@ export function AuthForm({ mode, action }: AuthFormProps) {
             {fields.passwordHint}
           </p>
         )}
+        <FieldError of="password" message={fieldErrorOf(state, "password")} />
       </div>
 
-      {state && (
-        <p id={errorId} role="alert" className={ERROR_BOX}>
-          {state.error}
-        </p>
-      )}
+      <ActionToast state={state} />
 
       <ActionButton type="submit" disabled={isPending} className="w-full">
         {isPending ? copy.pending : copy.submit}

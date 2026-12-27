@@ -1,5 +1,6 @@
 import { inArray, or } from "drizzle-orm";
-import { bookings as bookingsTable, directPayments, events as eventsTable, payments, type NewBookingRow } from "@/lib/db/schema";
+import type { BookingChange, BookingWas } from "@/lib/bookings/history-rules";
+import { bookingChanges, bookings as bookingsTable, directPayments, events as eventsTable, payments, type NewBookingRow } from "@/lib/db/schema";
 import { EVENTS, eventId, startOf, type EventKey } from "@/lib/db/seeds/events";
 import { emailOf, PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { contactId, type ContactKey } from "@/lib/db/seeds/partners";
@@ -81,16 +82,32 @@ export const HAND_BOOKINGS: readonly { event: EventKey; contact: ContactKey; spo
   { event: "arenaPast", contact: "kebede", spots: 4, state: "checked-in" },
   { event: "arenaPast", contact: "walkIn", spots: 1, state: "checked-in" },
   { event: "arenaPast", contact: "erased", spots: 2, state: "confirmed" },
+  { event: "rentalDue", contact: "kebede", spots: 1, state: "confirmed" },
+  { event: "rentalPaid", contact: "almaz", spots: 1, state: "confirmed" },
+  { event: "rentalFree", contact: "walkIn", spots: 1, state: "confirmed" },
+  { event: "rentalPast", contact: "kebede", spots: 1, state: "confirmed" },
+  { event: "rentalCancelled", contact: "almaz", spots: 1, state: "cancelled" },
 ];
 
-/** What guests paid the arena directly for its pickup night, as its team recorded it. */
-const DIRECT_PAYMENTS: readonly { booking: string; amountSantim: number; method: DirectPaymentMethod; undone?: true }[] = [
+/** What guests paid the arena directly, for its pickup night unless `event` says otherwise, as its team recorded it. */
+const DIRECT_PAYMENTS: readonly { event?: EventKey; booking: string; amountSantim: number; method: DirectPaymentMethod; part?: 1 | 2; undone?: true }[] = [
   { booking: "yonas", amountSantim: 30_000, method: "cash" },
   // Cancelled after paying: the arena still has the money.
   { booking: "abel", amountSantim: 15_000, method: "mobile_money" },
   // Part of what five spots cost
   { booking: "contact:kebede", amountSantim: 50_000, method: "bank_transfer" },
   { booking: "contact:almaz", amountSantim: 15_000, method: "cash", undone: true },
+  // A deposit, then two whole pitches
+  { event: "rentalDue", booking: "contact:kebede", amountSantim: 100_000, method: "mobile_money" },
+  { event: "rentalPaid", booking: "contact:almaz", amountSantim: 120_000, method: "cash" },
+  { event: "rentalPast", booking: "contact:kebede", amountSantim: 80_000, method: "bank_transfer" },
+  { event: "rentalPast", booking: "contact:kebede", amountSantim: 100_000, method: "other", part: 2 },
+];
+
+/** What the arena's team changed on a booking after making it, and what it was before (MED-62). */
+const CHANGES: readonly { event: EventKey; contact: ContactKey; was: BookingWas }[] = [
+  { event: "rentalDue", contact: "kebede", was: { spaceName: "Far pitch", priceSantim: 240_000 } },
+  { event: "arenaLeague", contact: "kebede", was: { spots: 3 } },
 ];
 
 function bookingId({ event, guest }: SeedBooking): string {
@@ -161,18 +178,33 @@ function paymentRow(booking: SeedBooking, status: PaymentStatus, now: Date): typ
   };
 }
 
-function directPaymentRow({ booking, amountSantim, method, undone }: (typeof DIRECT_PAYMENTS)[number], now: Date): typeof directPayments.$inferInsert {
-  const createdAt = minutesFrom(now, -90);
+function directPaymentRow({ event = "arenaPickup", booking, amountSantim, method, part = 1, undone }: (typeof DIRECT_PAYMENTS)[number], now: Date): typeof directPayments.$inferInsert {
+  const createdAt = minutesFrom(now, part === 1 ? -90 : -20);
   return {
-    id: seedId(`direct-payment:${booking}`),
-    eventId: eventId("arenaPickup"),
-    bookingId: seedId(`booking:arenaPickup:${booking}`),
+    id: seedId(`direct-payment:${event}:${booking}:${part}`),
+    eventId: eventId(event),
+    bookingId: seedId(`booking:${event}:${booking}`),
     amountSantim,
     method,
     recordedBy: PEOPLE.samuel.id,
     createdAt,
     ...(undone ? { undoneAt: minutesFrom(createdAt, 30), undoneBy: PEOPLE.tigist.id } : {}),
   };
+}
+
+/** Everything the arena's team did to its hand bookings: Samuel takes them, and the owner changes or cancels them. */
+function changeRows(now: Date): (typeof bookingChanges.$inferInsert)[] {
+  return HAND_BOOKINGS.flatMap((booking) => {
+    const id = seedId(`booking:${booking.event}:contact:${booking.contact}`);
+    const createdAt = bookedAt(booking, now);
+    const change = CHANGES.find(({ event, contact }) => event === booking.event && contact === booking.contact);
+    const step = (action: BookingChange, minutes: number, changedBy: string, was: BookingWas | null = null) => ({ id: seedId(`booking-change:${id}:${action}`), bookingId: id, action, was, changedBy, createdAt: minutesFrom(createdAt, minutes) });
+    return [
+      step("booked", 0, PEOPLE.samuel.id),
+      ...(change ? [step("changed", 30, PEOPLE.tigist.id, change.was)] : []),
+      ...(booking.state === "cancelled" ? [step("cancelled", 60, PEOPLE.tigist.id)] : []),
+    ];
+  });
 }
 
 export const bookings: SeedArea = {
@@ -192,6 +224,7 @@ export const bookings: SeedArea = {
       ...HAND_BOOKINGS.map((booking) => bookingRow(booking, { id: seedId(`booking:${booking.event}:contact:${booking.contact}`), contactId: contactId(booking.contact) }, now)),
     ]);
     await db.insert(payments).values(BOOKINGS.flatMap((booking) => (booking.payment ? [paymentRow(booking, booking.payment, now)] : [])));
+    await db.insert(bookingChanges).values(changeRows(now));
     await db.insert(directPayments).values(DIRECT_PAYMENTS.map((payment) => directPaymentRow(payment, now)));
   },
 };

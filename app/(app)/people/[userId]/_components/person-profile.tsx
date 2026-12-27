@@ -13,13 +13,14 @@ import { formatMonthYear } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import { HOSTED_VIEW_PARAM, isPersonId, parseHostedView } from "@/lib/people/rules";
 import { loadPublicProfile } from "@/lib/people/service";
+import { canUsePublicSide } from "@/lib/public-side";
 import { PERSON_COPY } from "@/lib/person-copy";
 import { hostedEventsApi, personPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** A host as anyone sees them: who they are, their record on Meda, and their public events. */
 export async function PersonProfile({ params, searchParams }: Pick<PageProps<"/people/[userId]">, "params" | "searchParams">) {
   const [{ userId }, search, viewer, locale] = await Promise.all([params, searchParams, getSignedInUser(), getLocale()]);
-  const person = isPersonId(userId) ? await loadPublicProfile(userId) : null;
+  const person = isPersonId(userId) && (await canUsePublicSide()) ? await loadPublicProfile(userId) : null;
   if (!person) notFound();
 
   const copy = PERSON_COPY[locale];

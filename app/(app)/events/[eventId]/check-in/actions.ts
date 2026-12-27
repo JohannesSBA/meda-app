@@ -2,10 +2,12 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
+import { refusedByLimit } from "@/lib/limits/service";
 import { CHECK_IN_COPY } from "@/lib/ticket-copy";
 import { checkInGuest } from "@/lib/tickets/service";
 
@@ -18,6 +20,11 @@ export const checkInAction = withErrorReporting(
   async (_previous: CheckInState, formData: FormData): Promise<CheckInState> => {
     const user = await getSignedInUser();
     if (!user) redirect(SIGN_IN_PATH);
+    const blocked = await blockedWhileViewingAs();
+    if (blocked) return { tone: "error", message: blocked };
+
+    const limited = await refusedByLimit("checkIn", { account: user.id });
+    if (limited) return { tone: "error", message: limited };
 
     const eventId = String(formData.get("eventId") ?? "");
     const code = formData.get("code");

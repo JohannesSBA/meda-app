@@ -9,6 +9,10 @@ const saveLaterDatesEdit = vi.fn();
 const cancelLaterEvents = vi.fn();
 const refresh = vi.fn();
 const blockedWhileViewingAs = vi.fn(async (): Promise<string | null> => null);
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadMembership: async () => null }));
 vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/events/service", () => ({ saveEventEdit, messageGuests, cancelEvent, saveLaterDatesEdit, cancelLaterEvents }));
@@ -49,6 +53,13 @@ beforeEach(() => {
 });
 
 describe("editEventAction", () => {
+  it("messages nobody after too many messages about one event", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait");
+    expect(await messageGuestsAction("e1", idle, form({ note: "Bring water" }))).toEqual({ tone: "error", message: "Wait" });
+    expect(refusedByLimit).toHaveBeenCalledWith("messageGuests", { accountEvent: "host:e1" }, { isPartner: false });
+    expect(messageGuests).not.toHaveBeenCalled();
+  });
+
   it("saves a valid edit for the signed-in host and refreshes the page", async () => {
     saveEventEdit.mockResolvedValue({ ok: true, notifiedGuestIds: [] });
     expect(await editEventAction("e1", null, form({ ...event, visibility: "link" }))).toBeNull();
@@ -124,7 +135,8 @@ describe("messageGuestsAction", () => {
 
   it("explains an empty or too long note, and refuses non-hosts", async () => {
     messageGuests.mockResolvedValue({ ok: false, reason: "empty" });
-    expect(await messageGuestsAction("e1", idle, form({ note: "" }))).toEqual({ tone: "error", message: "Write a message of up to 500 characters." });
+    expect(await messageGuestsAction("e1", idle, form({ note: "" }))).toEqual({ tone: "error", message: "Write a message of up to 500 characters.", field: "note" });
+    expect(await messageGuestsAction("e1", idle, form({ note: "   " }))).toMatchObject({ field: "note" });
     messageGuests.mockResolvedValue({ ok: false, reason: "not-host" });
     expect((await messageGuestsAction("e1", idle, form({ note: "Hi" }))).tone).toBe("error");
   });
@@ -157,7 +169,7 @@ describe("while an admin views Meda as the host", () => {
 
 describe("cancelEventAction", () => {
   it("refuses without the confirmation box, and cancels nothing", async () => {
-    expect(await cancelEventAction("e1", idle, form({}))).toEqual({ tone: "error", message: "I understand: cancel the event for everyone" });
+    expect(await cancelEventAction("e1", idle, form({}))).toEqual({ tone: "error", message: "Tick the box to show you mean it. Nothing was cancelled.", field: "confirm" });
     expect(cancelEvent).not.toHaveBeenCalled();
   });
 

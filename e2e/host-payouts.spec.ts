@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { toast } from "./toasts";
 
 test.describe("host payouts", () => {
   const database = openTestDatabase();
@@ -46,7 +47,7 @@ test.describe("host payouts", () => {
   });
 
   test("shows a host their earnings, and takes their bank account", async ({ context, page }) => {
-    await signInAs(context, { id: host, name: "Abebe Bikila" });
+    await signInAs(context, { id: host, name: "Abebe Bikila", password: "abebe-password" });
 
     await page.goto(`/events/${eventId}/manage`);
     const money = page.getByRole("region", { name: "Money" });
@@ -64,8 +65,15 @@ test.describe("host payouts", () => {
     await section.getByRole("combobox", { name: "Bank" }).selectOption({ label: "telebirr" });
     await section.getByRole("textbox", { name: "Name on the account" }).fill("Abebe Bikila");
     await section.getByRole("textbox", { name: "Account number" }).fill("12");
+    // An unlocked phone isn't enough: the password is asked for every time (MED-45).
     await section.getByRole("button", { name: "Save bank account" }).click();
-    await expect(section.getByRole("alert")).toHaveText("Enter the account number: 6 to 20 digits.");
+    await expect(section.getByLabel("Your Meda password")).toHaveAccessibleDescription(/Enter your password\./);
+    await section.getByLabel("Your Meda password").fill("not-the-password");
+    await section.getByRole("button", { name: "Save bank account" }).click();
+    await expect(toast(page, "That's not your current password.")).toBeVisible();
+    await section.getByLabel("Your Meda password").fill("abebe-password");
+    await section.getByRole("button", { name: "Save bank account" }).click();
+    await expect(section.getByRole("textbox", { name: "Account number" })).toHaveAccessibleDescription(/Enter the account number: 6 to 20 digits\./);
 
     await section.getByRole("textbox", { name: "Account number" }).fill("0911 234 567");
     await section.getByRole("button", { name: "Save bank account" }).click();
@@ -73,6 +81,16 @@ test.describe("host payouts", () => {
     await expect(section).toContainText("Until Meda verifies you as a host, what guests pay stays with Meda");
 
     const [saved] = await database.db.select().from(database.schema.hostPayoutAccounts).where(eq(database.schema.hostPayoutAccounts.userId, host));
-    expect(saved).toMatchObject({ bankCode: "855", accountLast4: "4567", accountName: "Abebe Bikila" });
+    expect(saved).toMatchObject({ bankCode: "855", accountLast4: "4567", accountName: "Abebe Bikila", replacedAt: null });
+
+    await section.getByText("Use a different account").click();
+    // The form for another account starts empty, password included.
+    await section.getByRole("combobox", { name: "Bank" }).selectOption({ label: "telebirr" });
+    await section.getByRole("textbox", { name: "Name on the account" }).fill("Abebe Bikila");
+    await section.getByLabel("Your Meda password").fill("abebe-password");
+    await section.getByRole("textbox", { name: "Account number" }).fill("0911 000 111");
+    await section.getByRole("button", { name: "Save bank account" }).click();
+    await expect(section).toContainText("Paid to telebirr, account ending 0111");
+    await expect(section).toContainText("This account is new, so Meda sends nothing to it until");
   });
 });

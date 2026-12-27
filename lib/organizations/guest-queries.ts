@@ -1,20 +1,21 @@
 import { and, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { liveBookingSql } from "@/lib/bookings/queries";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, organizationContacts, users, type BookingStatus, type DirectPaymentRow, type EventRow, type OrganizationContactRow } from "@/lib/db/schema";
+import { bookings, events, organizationContacts, users, type BookingStatus, type EventRow, type OrganizationContactRow } from "@/lib/db/schema";
 import { finishedSql } from "@/lib/events/queries";
 import { escapeLike } from "@/lib/events/search";
 import { guestSearch } from "@/lib/organizations/guest-search";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
-import { bookingPaidSantimSql, standingPayment } from "@/lib/payments/direct";
+import type { RecordedPayment } from "@/lib/payments/direct-rules";
+import { bookingPaidSantimSql, recordedPaymentsSql } from "@/lib/payments/direct-sql";
 import { guestNameSql } from "@/lib/people/queries";
 
 /** A partner's guests and what each of them booked (MED-36). Every query is limited to one partner's events. */
 
-const guestIdSql = sql<string>`coalesce(${bookings.userId}, ${bookings.contactId}::text)`;
+export const guestIdSql = sql<string>`coalesce(${bookings.userId}, ${bookings.contactId}::text)`;
 
 /** Leaves out holds that ran out before the guest paid: they never became a booking. */
-function everBookedSql(now: Date): SQL {
+export function everBookedSql(now: Date): SQL {
   return or(isNull(bookings.holdExpiresAt), liveBookingSql("bookings", now)) as SQL;
 }
 
@@ -63,7 +64,6 @@ function guestRows(db: Database, { organizationId, matching, now }: { organizati
     })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
-    .leftJoin(directPayments, standingPayment)
     .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
     .where(and(eq(events.organizationId, organizationId), everBookedSql(now), matching))
@@ -118,8 +118,9 @@ export type GuestBooking = {
   noShow: boolean;
   paidSantim: number;
   /** How they paid the partner, when they paid it directly. */
-  method: DirectPaymentRow["method"] | null;
-  event: Pick<EventRow, "id" | "title" | "startsAt" | "priceSantim">;
+  /** What the partner recorded; empty when it was paid through Chapa. */
+  recorded: RecordedPayment[];
+  event: Pick<EventRow, "id" | "title" | "startsAt" | "priceSantim" | "isRental">;
 };
 
 /** Every event the guest booked with the partner, cancelled bookings too, latest event first. */
@@ -137,12 +138,11 @@ export async function listGuestBookings(
       checkedInAt: bookings.checkedInAt,
       noShow: noShowSql(now),
       paidSantim: bookingPaidSantimSql,
-      method: directPayments.method,
-      event: { id: events.id, title: events.title, startsAt: events.startsAt, priceSantim: events.priceSantim },
+      recorded: recordedPaymentsSql,
+      event: { id: events.id, title: events.title, startsAt: events.startsAt, priceSantim: events.priceSantim, isRental: events.isRental },
     })
     .from(bookings)
     .innerJoin(events, eq(events.id, bookings.eventId))
-    .leftJoin(directPayments, standingPayment)
     .where(and(eq(events.organizationId, organizationId), everBookedSql(now), sql`${guestIdSql} = ${guestId}`))
     .orderBy(desc(events.startsAt), events.id)
     .limit(limit)

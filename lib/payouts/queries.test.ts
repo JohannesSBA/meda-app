@@ -23,14 +23,14 @@ describe("payout accounts", () => {
   it("saves a host's account and replaces it when they add another, which needs approving again", async () => {
     expect(await findPayoutAccount(db, "host")).toBeNull();
     const account = { userId: "host", chapaSubaccountId: "sub-1", bankCode: "128", bankName: "CBE", accountName: "Abebe Bikila", accountLast4: "6789" };
-    await savePayoutAccount(db, { ...account, now: NOW });
+    expect(await savePayoutAccount(db, { ...account, now: NOW })).toEqual({ replaced: false });
     expect(await findPayoutAccount(db, "host")).toMatchObject({ ...account, createdAt: NOW, updatedAt: NOW });
 
-    expect(await findPayoutAccount(db, "host")).toMatchObject({ splitApprovedAt: null });
+    expect(await findPayoutAccount(db, "host")).toMatchObject({ splitApprovedAt: null, replacedAt: null });
     await db.update(hostPayoutAccounts).set({ splitApprovedAt: NOW, splitApprovedBy: "admin" });
     const later = new Date("2026-12-19T10:00:00Z");
     await savePayoutAccount(db, { ...account, chapaSubaccountId: "sub-2", bankCode: "855", bankName: "telebirr", accountLast4: "1111", now: later });
-    expect(await findPayoutAccount(db, "host")).toMatchObject({ chapaSubaccountId: "sub-2", bankName: "telebirr", accountLast4: "1111", createdAt: NOW, updatedAt: later, splitApprovedAt: null, splitApprovedBy: null });
+    expect(await findPayoutAccount(db, "host")).toMatchObject({ chapaSubaccountId: "sub-2", bankName: "telebirr", accountLast4: "1111", createdAt: NOW, updatedAt: later, replacedAt: later, splitApprovedAt: null, splitApprovedBy: null });
     await expect(findPayoutAccount(db, "")).rejects.toThrow("needs the host's id");
   });
 });

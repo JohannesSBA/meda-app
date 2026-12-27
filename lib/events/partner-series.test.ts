@@ -8,6 +8,7 @@ import { createTestDb } from "@/lib/db/test-db";
 import { addPeople, person } from "@/lib/db/test-people";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { HOST_TERMS_VERSION } from "@/lib/hosts/terms";
+import { parseEventsFilter } from "@/lib/organizations/event-filter";
 import { listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import type { SeriesPattern } from "@/lib/series/rules";
 
@@ -134,10 +135,10 @@ it("shows the pattern on each date, and the workspace can list one series", asyn
   await host({ repeats: undefined, input: { ...input, title: "One-off" } });
   const [{ seriesId }] = await allEvents();
   expect((await loadManageView({ eventId: result.eventId, hostId: "owner", now: NOW }))?.series).toMatchObject({ id: seriesId, weekdays: [2, 4], maxDates: 3 });
-  const list = (view: "upcoming" | "past", when = {}) => listWorkspaceEvents(db, { organizationId, when: { view, ...when }, page: 1, now: NOW });
+  const list = (view: "upcoming" | "past", seriesOnly?: string | null) => listWorkspaceEvents(db, { organizationId, filter: { ...parseEventsFilter({ view }), seriesId: seriesOnly ?? null }, page: 1, now: NOW });
   expect((await list("upcoming")).items).toHaveLength(4);
-  expect((await list("upcoming", { seriesId })).items.map((event) => event.title)).toEqual(Array(3).fill(input.title));
-  expect((await list("past", { seriesId })).items).toEqual([]);
+  expect((await list("upcoming", seriesId)).items.map((event) => event.title)).toEqual(Array(3).fill(input.title));
+  expect((await list("past", seriesId)).items).toEqual([]);
 });
 
 describe("the database", () => {

@@ -1,13 +1,15 @@
 import type { HostEventResult } from "@/lib/events/service";
+import type { EventRow } from "@/lib/db/schema";
 import { defineCopies } from "@/lib/i18n/copy";
+import type { Locale } from "@/lib/i18n/locales";
 import type { DealPeriod, OrganizationRole } from "@/lib/organizations/rules";
 
-type EventRefusal = Exclude<Extract<HostEventResult, { ok: false }>["reason"], "not-organizer" | "cannot-sell">;
+type EventRefusal = Exclude<Extract<HostEventResult, { ok: false }>["reason"], "not-organizer" | "cannot-sell" | "space-taken">;
 
 /** Words in the partner workspace (MED-18). */
 const en = {
   metaTitle: (screen: string) => `${screen} · Meda`,
-  nav: { label: "Workspace", calendar: "Calendar", events: "Events", bookings: "Bookings", guests: "Guests", settings: "Settings" },
+  nav: { label: "Workspace", calendar: "Calendar", events: "Events", bookings: "Bookings", guests: "Guests", reports: "Reports", settings: "Settings" },
   loading: "Loading",
   paused: "Meda has paused this account, so you can't add events and guests can't book. You can still see everything and check in guests who already booked.",
   views: { label: "Which events", upcoming: "Upcoming", past: "Past" },
@@ -17,33 +19,33 @@ const en = {
   eventStatus: { cancelled: "Cancelled", review: "Being checked by Meda", salesPaused: "Bookings stopped after reports" },
   calendar: {
     title: "Calendar",
-    previous: "Previous month",
-    next: "Next month",
-    today: "This month",
+    show: "What to show",
+    month: { name: "Month", previous: "Previous month", next: "Next month", today: "This month", empty: "Nothing scheduled this month." },
+    week: { name: "Week", previous: "Previous week", next: "Next week", today: "This week", empty: "Nothing scheduled this week." },
+    day: { name: "Day", previous: "Previous day", next: "Next day", today: "Today" },
     weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     more: (count: number) => `${count} more`,
-    allOn: (day: string) => `See every event on ${day}`,
+    allOn: (day: string) => `See everything on ${day}`,
     todayMark: "Today",
-    empty: "Nothing scheduled this month.",
+    freeDay: "Nothing scheduled",
   },
   events: {
     title: "Events",
     add: "Add event",
     onDay: (day: string) => `Events on ${day}`,
-    allEvents: "All events",
     empty: {
       upcoming: { title: "Nothing coming up", body: "Events you or your staff add show here." },
       past: { title: "No past events yet", body: "Events move here once they end." },
-      day: { title: "Nothing on this day", body: "Pick another day in the calendar." },
     },
   },
   event: { back: "All events", notFound: { title: "This event isn't yours", body: "It may belong to someone else, or it doesn't exist." } },
   newEvent: {
     title: "Add an event",
-    intro: "Set the time, place, price and spots, and choose who can see it.",
+    intro: "Set the time, place, price and spots.",
     submit: { idle: "Add event", pending: "Adding…" },
     refusals: {
       paused: "Meda has paused this account, so you can't add events.",
+      "not-open": "Adding events isn't open to everyone yet. Try again later.",
       "no-owner": "This account has no owner right now. Ask Meda to invite one, then add events.",
       "not-partner": "You're no longer part of this account, so the event wasn't added.",
       "feature-disabled": "Recurring events are turned off right now. Add this one without repeating it, or try again later.",
@@ -81,7 +83,7 @@ const en = {
     removeWarning: (name: string) => `${name} loses access right away. The events they added stay.`,
     removeConfirm: (name: string) => `Remove ${name}`,
     sent: (email: string) => `Invite sent to ${email}.`,
-    notSent: (email: string) => `The invite for ${email} is saved, but the email didn't go out. Enter the address again to retry.`,
+    notSent: (email: string) => `The invite for ${email} is saved, but the email didn't go out. Send it again to retry.`,
     withdrawn: "Invite withdrawn.",
     removed: "Removed from your staff.",
     errors: {
@@ -101,7 +103,7 @@ const en = {
 /** The Amharic is a draft for a native speaker to check. */
 export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   metaTitle: (screen) => `${screen} · Meda`,
-  nav: { label: "የሥራ ቦታ", calendar: "ቀን መቁጠሪያ", events: "ዝግጅቶች", bookings: "የተያዙ", guests: "እንግዶች", settings: "ቅንብሮች" },
+  nav: { label: "የሥራ ቦታ", calendar: "ቀን መቁጠሪያ", events: "ዝግጅቶች", bookings: "የተያዙ", guests: "እንግዶች", reports: "ሪፖርቶች", settings: "ቅንብሮች" },
   loading: "በመጫን ላይ",
   paused: "Meda ይህን መለያ ለጊዜው አቁሞታል፤ ስለዚህ ዝግጅቶችን መጨመር አይችሉም፣ እንግዶችም ቦታ መያዝ አይችሉም። ሁሉንም ነገር ማየትና አስቀድመው ቦታ የያዙ እንግዶችን መቀበል አሁንም ይችላሉ።",
   views: { label: "የትኞቹ ዝግጅቶች", upcoming: "የሚመጡ", past: "ያለፉ" },
@@ -111,33 +113,33 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   eventStatus: { cancelled: "ተሰርዟል", review: "Meda እያጣራው ነው", salesPaused: "ከሪፖርቶች በኋላ ማስያዝ ቆሟል" },
   calendar: {
     title: "ቀን መቁጠሪያ",
-    previous: "ያለፈው ወር",
-    next: "ቀጣዩ ወር",
-    today: "ይህ ወር",
+    show: "ምን ይታይ",
+    month: { name: "ወር", previous: "ያለፈው ወር", next: "ቀጣዩ ወር", today: "ይህ ወር", empty: "በዚህ ወር የታቀደ ነገር የለም።" },
+    week: { name: "ሳምንት", previous: "ያለፈው ሳምንት", next: "ቀጣዩ ሳምንት", today: "ይህ ሳምንት", empty: "በዚህ ሳምንት የታቀደ ነገር የለም።" },
+    day: { name: "ቀን", previous: "ያለፈው ቀን", next: "ቀጣዩ ቀን", today: "ዛሬ" },
     weekdays: ["ሰኞ", "ማክሰ", "ረቡዕ", "ሐሙስ", "ዓርብ", "ቅዳሜ", "እሑድ"],
     more: (count) => `${count} ተጨማሪ`,
-    allOn: (day) => `በ${day} ያሉትን ሁሉንም ዝግጅቶች ይመልከቱ`,
+    allOn: (day) => `በ${day} ያለውን ሁሉ ይመልከቱ`,
     todayMark: "ዛሬ",
-    empty: "በዚህ ወር የታቀደ ነገር የለም።",
+    freeDay: "የታቀደ ነገር የለም",
   },
   events: {
     title: "ዝግጅቶች",
     add: "ዝግጅት ጨምር",
     onDay: (day) => `የ${day} ዝግጅቶች`,
-    allEvents: "ሁሉም ዝግጅቶች",
     empty: {
       upcoming: { title: "የሚመጣ ዝግጅት የለም", body: "እርስዎ ወይም ሠራተኞችዎ የሚጨምሯቸው ዝግጅቶች እዚህ ይታያሉ።" },
       past: { title: "እስካሁን ያለፈ ዝግጅት የለም", body: "ዝግጅቶች ሲያልቁ ወደዚህ ይመጣሉ።" },
-      day: { title: "በዚህ ቀን ምንም የለም", body: "በቀን መቁጠሪያው ላይ ሌላ ቀን ይምረጡ።" },
     },
   },
   event: { back: "ሁሉም ዝግጅቶች", notFound: { title: "ይህ ዝግጅት የእርስዎ አይደለም", body: "የሌላ ሰው ሊሆን ይችላል፣ ወይም የለም።" } },
   newEvent: {
     title: "ዝግጅት ይጨምሩ",
-    intro: "ሰዓቱን፣ ቦታውን፣ ዋጋውን እና የቦታዎችን ብዛት ያስገቡ፤ ማን ማየት እንደሚችልም ይምረጡ።",
+    intro: "ሰዓቱን፣ ቦታውን፣ ዋጋውን እና የቦታዎችን ብዛት ያስገቡ።",
     submit: { idle: "ዝግጅት ጨምር", pending: "በመጨመር ላይ…" },
     refusals: {
       paused: "Meda ይህን መለያ ለጊዜው ስላቆመው ዝግጅቶችን መጨመር አይችሉም።",
+      "not-open": "ዝግጅት መጨመር ገና ለሁሉም አልተከፈተም። በኋላ እንደገና ይሞክሩ።",
       "no-owner": "ይህ መለያ አሁን ባለቤት የለውም። Meda አንድ እንዲጋብዝ ይጠይቁ፣ ከዚያ ዝግጅቶችን ይጨምሩ።",
       "not-partner": "ከእንግዲህ የዚህ መለያ አባል ስላልሆኑ ዝግጅቱ አልተጨመረም።",
       "feature-disabled": "ተደጋጋሚ ዝግጅቶች አሁን ጠፍተዋል። ሳይደጋገም ይጨምሩት፣ ወይም በኋላ እንደገና ይሞክሩ።",
@@ -175,7 +177,7 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
     removeWarning: (name) => `${name} ወዲያውኑ መግባት ያቆማሉ። የጨመሯቸው ዝግጅቶች ይቆያሉ።`,
     removeConfirm: (name) => `${name}ን አስወግድ`,
     sent: (email) => `ግብዣው ወደ ${email} ተልኳል።`,
-    notSent: (email) => `የ${email} ግብዣ ተቀምጧል፣ ነገር ግን ኢሜይሉ አልተላከም። እንደገና ለመሞከር አድራሻውን ያስገቡ።`,
+    notSent: (email) => `የ${email} ግብዣ ተቀምጧል፣ ነገር ግን ኢሜይሉ አልተላከም። እንደገና ለመሞከር ደግመው ይላኩት።`,
     withdrawn: "ግብዣው ተሰርዟል።",
     removed: "ከሠራተኞችዎ ተወግዷል።",
     errors: {
@@ -191,3 +193,12 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   deleteNote: "መለያዎን ቢሰርዙ ዝግጅቶችዎ፣ የተያዙ ቦታዎችና ስምምነትዎ በMeda ይቆያሉ። መጀመሪያ Meda አዲስ ባለቤት እንዲጋብዝ ይጠይቁ።",
   error: { title: "ይህን መጫን አልቻልንም", body: "ምንም አልተቀየረም። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።", retry: "እንደገና ሞክር" },
 });
+
+/** What keeps an event from going ahead or being booked, or null when nothing does. */
+export function eventStatusText(event: Pick<EventRow, "cancelledAt" | "reviewHeldAt" | "salesPausedAt">, locale: Locale): string | null {
+  const copy = PARTNER_WORKSPACE_COPY[locale].eventStatus;
+  if (event.cancelledAt) return copy.cancelled;
+  if (event.reviewHeldAt) return copy.review;
+  if (event.salesPausedAt) return copy.salesPaused;
+  return null;
+}

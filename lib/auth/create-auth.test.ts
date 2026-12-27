@@ -1,10 +1,13 @@
 // @vitest-environment node
+import type { BetterAuthPlugin } from "better-auth";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteAccountData } from "@/lib/account/queries";
 import { callAuth } from "@/lib/auth/call";
 import { codeIdentifier, type CodePurpose } from "@/lib/auth/codes";
 import { createAuth } from "@/lib/auth/create-auth";
-import { accounts, accountBans, sessions, users, verifications } from "@/lib/db/schema";
+import { accounts, accountBans, sessions, twoFactors, users, verifications } from "@/lib/db/schema";
+import { totpCode } from "@/lib/auth/test-totp";
 import { createTestDb } from "@/lib/db/test-db";
 
 vi.mock("server-only", () => ({}));
@@ -150,6 +153,16 @@ describe("passwords", () => {
     expect(await signIn("new-password")).toMatchObject({ ok: true });
   });
 
+  it("a reset code can be checked first and still be used (MED-46)", async () => {
+    await join();
+    const code = await sendCode("forget-password");
+    const check = (otp: string) => callAuth(auth.api.checkVerificationOTP({ body: { email: person.email, otp, type: "forget-password" } }));
+    expect(await check("000000" === code ? "111111" : "000000")).toMatchObject({ ok: false, code: "INVALID_OTP" });
+    expect(await check(code)).toMatchObject({ ok: true });
+    await auth.api.resetPasswordEmailOTP({ body: { email: person.email, otp: code, password: "new-password" } });
+    expect(await signIn("new-password")).toMatchObject({ ok: true });
+  });
+
   it("a change needs the current password and signs out the other browsers", async () => {
     const { browser: phone } = await join();
     const laptop = cookieFrom((await auth.api.signInEmail({ body: person, returnHeaders: true })).headers);
@@ -191,6 +204,34 @@ describe("sessions", () => {
 
     await test.db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) });
     expect(await whoIs(browser)).toBeNull();
+  });
+
+  it("keeps a rough name for the device, and nothing else about it (MED-43)", async () => {
+    await join();
+    const phone = new Headers({ "user-agent": "Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile Safari/537.36", "x-forwarded-for": "196.188.0.1" });
+    const { token } = await auth.api.signInEmail({ body: { email: person.email, password: person.password }, headers: phone });
+    const [stored] = await test.db.select().from(sessions).where(eq(sessions.token, token));
+    expect(stored.device).toBe("phone-chrome");
+    expect(stored.lastSeenAt).toBeInstanceOf(Date);
+    expect(JSON.stringify(stored)).not.toMatch(/196\.188|Android/);
+    const browser = cookieFrom((await auth.api.signInEmail({ body: person, returnHeaders: true })).headers);
+    expect((await auth.api.getSession({ headers: browser }))?.session.lastSeenAt).toBeInstanceOf(Date);
+  });
+
+  it("ends on every device the moment the account is deleted (issue #119)", async () => {
+    const { id, browser: laptop } = await join();
+    const phone = cookieFrom((await auth.api.signInEmail({ body: { email: person.email, password: person.password }, returnHeaders: true })).headers);
+    expect([await whoIs(laptop), await whoIs(phone)]).toEqual([person.email, person.email]);
+    await deleteAccountData(test.db, { userId: id, now: new Date() });
+    expect([await whoIs(laptop), await whoIs(phone)]).toEqual([null, null]);
+  });
+
+  it("reads back when the password was last confirmed (MED-45)", async () => {
+    const { browser } = await join();
+    expect((await auth.api.getSession({ headers: browser }))?.session.passwordConfirmedAt ?? null).toBeNull();
+    const confirmedAt = new Date("2026-12-23T09:00:00Z");
+    await test.db.update(sessions).set({ passwordConfirmedAt: confirmedAt });
+    expect((await auth.api.getSession({ headers: browser }))?.session.passwordConfirmedAt).toEqual(confirmedAt);
   });
 
   it("doesn't let a banned person sign in", async () => {
@@ -242,6 +283,105 @@ describe("viewing as someone", () => {
   });
 });
 
+describe("the second step (MED-44)", () => {
+  const signInFrom = (headers?: Headers) => auth.api.signInEmail({ body: { email: person.email, password: person.password }, headers, returnHeaders: true });
+
+  /** Joins and turns the second step on. */
+  async function joinWithSecondStep() {
+    const joined = await join();
+    const started = await auth.api.enableTwoFactor({ body: { password: person.password, method: "totp" }, headers: joined.browser });
+    if (started.method !== "totp") throw new Error("Expected an app's secret");
+    const key = new URL(started.totpURI).searchParams.get("secret") ?? "";
+    const { headers, response } = await auth.api.verifyTOTP({ body: { code: totpCode(key) }, headers: joined.browser, returnHeaders: true });
+    return { ...joined, key, backupCodes: started.backupCodes, token: response.token, browser: cookieFrom(headers, joined.browser.get("cookie") ?? "") };
+  }
+  /** The browser after a right password: it holds only the cookie that waits for the code. */
+  async function afterPassword(): Promise<Headers> {
+    return cookieFrom((await signInFrom()).headers);
+  }
+  const wrong = (key: string) => (totpCode(key) === "000000" ? "111111" : "000000");
+  const type = (browser: Headers, code: string) => callAuth(auth.api.verifyTOTP({ body: { code }, headers: browser, returnHeaders: true }));
+
+  it("isn't on until a code from the app is right", async () => {
+    const { browser } = await join();
+    await auth.api.enableTwoFactor({ body: { password: person.password, method: "totp" }, headers: browser });
+    expect(await callAuth(auth.api.verifyTOTP({ body: { code: "12345" }, headers: browser }))).toMatchObject({ ok: false, code: "INVALID_CODE" });
+    expect(cookieFrom((await signInFrom()).headers).get("cookie")).toContain("session_token");
+  });
+
+  it("leaves a right password with no session, then a right code signs in", async () => {
+    const { key } = await joinWithSecondStep();
+    await test.db.delete(sessions);
+    const answer = await signInFrom();
+    expect(answer.response).toMatchObject({ twoFactorRedirect: true });
+    expect(JSON.stringify(answer.response)).not.toContain("token");
+    expect(await test.db.select().from(sessions)).toEqual([]);
+    const waiting = cookieFrom(answer.headers);
+    expect(await whoIs(waiting)).toBeNull();
+
+    expect(await type(waiting, wrong(key))).toMatchObject({ ok: false, code: "INVALID_CODE" });
+    const passed = await type(waiting, totpCode(key));
+    if (!passed.ok) throw new Error("Expected the right code to work");
+    expect(await whoIs(cookieFrom(passed.data.headers))).toBe(person.email);
+    // The waiting cookie is used up.
+    expect(await type(waiting, totpCode(key))).toMatchObject({ ok: false, code: "INVALID_TWO_FACTOR_COOKIE" });
+  });
+
+  it("ends a sign-in after five wrong codes, and checks none for the account after ten", async () => {
+    const { key } = await joinWithSecondStep();
+    const first = await afterPassword();
+    for (let tries = 0; tries < 5; tries += 1) expect(await type(first, wrong(key))).toMatchObject({ code: "INVALID_CODE" });
+    expect(await type(first, totpCode(key))).toMatchObject({ ok: false, code: "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE" });
+    const second = await afterPassword();
+    for (let tries = 0; tries < 5; tries += 1) await type(second, wrong(key));
+    expect(await type(await afterPassword(), totpCode(key))).toMatchObject({ ok: false, code: "ACCOUNT_TEMPORARILY_LOCKED" });
+  });
+
+  it("takes each backup code exactly once, even twice at the same moment", async () => {
+    const { backupCodes } = await joinWithSecondStep();
+    expect(backupCodes).toHaveLength(10);
+    const use = async (code: string) => callAuth(auth.api.verifyBackupCode({ body: { code }, headers: await afterPassword() }));
+    expect(await use(backupCodes[0])).toMatchObject({ ok: true });
+    expect(await use(backupCodes[0])).toMatchObject({ ok: false, code: "INVALID_BACKUP_CODE" });
+    const both = await Promise.all([use(backupCodes[1]), use(backupCodes[1])]);
+    expect(both.filter(({ ok }) => ok)).toHaveLength(1);
+  });
+
+  it("stores neither the secret nor the backup codes readable", async () => {
+    const { key, backupCodes } = await joinWithSecondStep();
+    const [stored] = await test.db.select().from(twoFactors);
+    for (const secret of [key, ...backupCodes]) expect(JSON.stringify(stored)).not.toContain(secret);
+  });
+
+  it("can't be walked around with an emailed code, and survives a password reset", async () => {
+    await joinWithSecondStep();
+    const code = await sendCode("email-verification");
+    expect(await callAuth(auth.api.verifyEmailOTP({ body: { email: person.email, otp: code } }))).toMatchObject({ ok: false, code: "SECOND_STEP_NEEDED" });
+    const reset = await sendCode("forget-password");
+    await auth.api.resetPasswordEmailOTP({ body: { email: person.email, otp: reset, password: "new-password" } });
+    expect(await test.db.select().from(sessions)).toEqual([]);
+    expect(await auth.api.signInEmail({ body: { email: person.email, password: "new-password" } })).toMatchObject({ twoFactorRedirect: true });
+  });
+
+  it("stays on when the password changes, and turning it off needs the password", async () => {
+    const { browser } = await joinWithSecondStep();
+    const changed = await auth.api.changePassword({ body: { currentPassword: person.password, newPassword: "new-password", revokeOtherSessions: true }, headers: browser, returnHeaders: true });
+    const now = cookieFrom(changed.headers, browser.get("cookie") ?? "");
+    expect(await whoIs(now)).toBe(person.email);
+    expect(await callAuth(auth.api.disableTwoFactor({ body: { password: "wrong" }, headers: now }))).toMatchObject({ ok: false, code: "INVALID_PASSWORD" });
+    expect(await auth.api.signInEmail({ body: { email: person.email, password: "new-password" } })).toMatchObject({ twoFactorRedirect: true });
+    expect(await callAuth(auth.api.disableTwoFactor({ body: { password: "new-password" }, headers: now }))).toMatchObject({ ok: true });
+    expect(await signIn("new-password")).toMatchObject({ ok: true, data: { user: { email: person.email } } });
+  });
+
+  it("doesn't stop an admin from viewing someone who has it", async () => {
+    const guest = await joinWithSecondStep();
+    const admin = await join({ name: "Hana", email: "hana@example.com", password: "hana-password" });
+    const { headers } = await auth.api.startViewingAs({ body: { userId: guest.id }, headers: admin.browser, returnHeaders: true });
+    expect(await whoIs(cookieFrom(headers, admin.browser.get("cookie") ?? ""))).toBe(person.email);
+  });
+});
+
 describe("requests at the same moment", () => {
   it("create one account for one email", async () => {
     const answers = await Promise.all([callAuth(auth.api.signUpEmail({ body: person })), callAuth(auth.api.signUpEmail({ body: person }))]);
@@ -249,4 +389,10 @@ describe("requests at the same moment", () => {
     expect(await test.db.select().from(users)).toHaveLength(1);
     expect(await test.db.select().from(accounts)).toHaveLength(1);
   });
+});
+
+it("leaves the cookies of a session it only read to proxy.ts", () => {
+  const plugin = (auth.options.plugins as BetterAuthPlugin[]).find(({ id }) => id === "next-cookies");
+  const writesCookies = (path: string) => plugin?.hooks?.after?.some(({ matcher }) => matcher({ path } as Parameters<typeof matcher>[0]));
+  expect([writesCookies("/get-session"), writesCookies("/sign-in/email")]).toEqual([false, true]);
 });

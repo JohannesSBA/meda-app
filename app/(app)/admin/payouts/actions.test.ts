@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const isAdmin = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/admin/access", () => ({ isAdmin }));
+const hasRecentPassword = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/recent-password", () => ({ hasRecentPassword }));
 const signedInUser = vi.fn();
 const reviewHeldPayout = vi.fn();
 const redirect = vi.fn((to: string) => {
@@ -29,6 +31,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   isAdmin.mockImplementation(async (id: string) => id === "admin-1");
   signedInUser.mockResolvedValue({ id: "admin-1" });
+  hasRecentPassword.mockResolvedValue(true);
   reviewHeldPayout.mockResolvedValue({ ok: true });
 });
 
@@ -38,6 +41,13 @@ describe("admin payout review", () => {
     expect(reviewHeldPayout).toHaveBeenCalledWith({ payoutId: PAYOUT, adminId: "admin-1", release: true, now: expect.any(Date) });
     await expect(stopPayoutAction(form())).rejects.toThrow("redirected to /admin/payouts?notice=stopped");
     expect(reviewHeldPayout).toHaveBeenLastCalledWith({ payoutId: PAYOUT, adminId: "admin-1", release: false, now: expect.any(Date) });
+  });
+
+  it("decides nothing until the admin types their password (MED-45)", async () => {
+    hasRecentPassword.mockResolvedValue(false);
+    await expect(releasePayoutAction(form())).rejects.toThrow("redirected to /admin/payouts?notice=password");
+    await expect(stopPayoutAction(form())).rejects.toThrow("redirected to /admin/payouts?notice=password");
+    expect(reviewHeldPayout).not.toHaveBeenCalled();
   });
 
   it("says when someone else decided first", async () => {

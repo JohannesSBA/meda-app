@@ -7,6 +7,7 @@ import { readAuthConfig } from "@/lib/auth/config";
 import { COOKIE_PREFIX, createAuth, type Auth } from "@/lib/auth/create-auth";
 import type { SessionUser, SignedInSession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
+import { isDueToNote, noteSeen } from "@/lib/devices/queries";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** Where signed-out visitors are sent when they open a page that needs an account. */
@@ -17,6 +18,8 @@ export const SIGN_UP_PATH = "/auth/sign-up";
 export const VERIFY_EMAIL_PATH = "/auth/verify-email";
 export const FORGOT_PASSWORD_PATH = "/auth/forgot-password";
 export const RESET_PASSWORD_PATH = "/auth/reset-password";
+/** The code after the password, for people who turned the second step on (MED-44). */
+export const SECOND_STEP_PATH = "/auth/second-step";
 /** Sign-in with a "password changed" note. */
 export const PASSWORD_CHANGED_PATH = "/auth/sign-in?password=changed";
 
@@ -46,7 +49,10 @@ export async function getSignedInSession(): Promise<SignedInSession | null> {
   if (!found) return null;
   // Banning ends a person's sessions. This also stops one that began in the same moment.
   if (await isBanned(getDb(), found.user.id)) return null;
-  return { user: found.user, impersonatedBy: found.session.impersonatedBy ?? null };
+  const { id, impersonatedBy, passwordConfirmedAt, createdAt, lastSeenAt } = found.session;
+  // An admin viewing Meda as someone isn't that person using it.
+  if (!impersonatedBy && lastSeenAt && isDueToNote(lastSeenAt, new Date())) after(() => noteSeen(getDb(), { sessionId: id, now: new Date() }));
+  return { id, user: found.user, impersonatedBy: impersonatedBy ?? null, passwordTypedAt: passwordConfirmedAt ?? createdAt };
 }
 
 /**

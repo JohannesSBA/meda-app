@@ -2,7 +2,7 @@
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, eventSeries, featureFlags, hostPayoutAccounts, notifications, organizationContacts, organizationMembers, organizations, payments, userProfiles, users } from "@/lib/db/schema";
+import { bookings, events, eventNotes, eventSeries, featureFlags, hostPayoutAccounts, notifications, organizationContacts, organizationMembers, organizations, payments, userProfiles, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople, person } from "@/lib/db/test-people";
 import type { EmailMessage } from "@/lib/email/send-email";
@@ -200,12 +200,14 @@ describe("changing the days", () => {
     expect((await dates()).map((row) => row.seriesDate)).toEqual(["2026-12-23", "2026-12-30", "2027-01-06", "2027-01-13", "2027-01-20", "2027-01-27"]);
   });
 
-  it("doesn't bring back a cancelled date, and cancels one that only had a booking before", async () => {
+  it("doesn't bring back a cancelled date, and cancels those that only had a booking before or have a note", async () => {
     success(await cancelEvent({ eventId: (await on("2027-01-05")).id, hostId: "staff", now: NOW }));
     await book("2026-12-31", "abebe", { status: "cancelled", cancelledAt: NOW });
+    await db.insert(eventNotes).values({ eventId: (await on("2027-01-07")).id, body: "Fix the lights first" });
     success(await change("2026-12-29", {}, mondays));
     expect((await on("2027-01-05")).cancelledAt).toEqual(NOW);
     expect((await on("2026-12-31")).cancelledAt).toEqual(NOW);
+    expect((await on("2027-01-07")).cancelledAt).toEqual(NOW);
     expect(await db.select().from(events).where(eq(events.seriesDate, "2027-01-05"))).toHaveLength(1);
     expect(await db.select().from(notifications)).toEqual([]);
   });

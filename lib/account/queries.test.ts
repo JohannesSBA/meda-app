@@ -1,12 +1,14 @@
 // @vitest-environment node
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteAccountData } from "@/lib/account/queries";
+import { hostNotBannedSql } from "@/lib/admin/ban-sql";
 import { CODE_PURPOSES, codeIdentifier } from "@/lib/auth/codes";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
+import { accountBans, bookings, directPayments, eventReports, events, groupMembers, groups, hostLimits, hostMessages, hostPayoutAccounts, hostPayouts, notifications, organizationMembers, organizations, payments, profilePictures, sessions, userProfiles, users, verifications } from "@/lib/db/schema";
 import { addPeople } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
+import { getEventDetails } from "@/lib/events/queries";
 import { createGroup } from "@/lib/groups/queries";
 
 const ME = "user-me";
@@ -26,6 +28,24 @@ afterAll(async () => {
 });
 
 describe("deleteAccountData", () => {
+  it("keeps a banned host's events hidden and closed, but not anyone else's (issue #117)", async () => {
+    await addPeople(db, "banned-host", "good-host");
+    await db.insert(accountBans).values({ userId: "banned-host", reason: "Fake events", bannedBy: "user-leader", bannedAt: NOW });
+    const row = { title: "City night race", kind: "Race", venue: "Meskel Square", area: "Kirkos", latitude: 9.01, longitude: 38.76, startsAt: new Date("2027-01-10T17:00:00Z"), durationMinutes: 90, priceSantim: 0, capacity: 20 };
+    const hosted = await db.insert(events).values([{ ...row, organizerId: "banned-host" }, { ...row, organizerId: "good-host" }]).returning({ id: events.id });
+    const ids = hosted.map(({ id }) => id);
+    const visible = async () => (await db.select({ id: events.id }).from(events).where(and(inArray(events.id, ids), hostNotBannedSql()))).map(({ id }) => id);
+    expect(await visible()).toEqual([ids[1]]);
+
+    await deleteAccountData(db, { userId: "banned-host", now: NOW });
+    await deleteAccountData(db, { userId: "good-host", now: NOW });
+    expect(await db.select().from(accountBans)).toEqual([]);
+    expect(await visible()).toEqual([ids[1]]);
+    expect(await getEventDetails(db, ids[0], NOW)).toMatchObject({ hostBanned: true });
+    expect(await getEventDetails(db, ids[1], NOW)).toMatchObject({ hostBanned: false });
+    await db.delete(events).where(inArray(events.id, ids));
+  });
+
   it("keeps what a partner was paid, without the guest's booking or who recorded it (MED-35)", async () => {
     await addPeople(db, "partner-owner-35", "guest-35", "staff-35");
     const [partner] = await db.insert(organizations).values({ name: "Direct pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });

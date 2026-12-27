@@ -11,6 +11,9 @@ const service = {
   resetGroupInvite: vi.fn(),
 };
 const refresh = vi.fn();
+/** Set to act as an admin viewing Meda as this person (issue #80). */
+const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/groups/service", () => service);
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
@@ -36,6 +39,15 @@ beforeEach(() => {
 });
 
 describe("group page actions", () => {
+  it("change nothing while an admin views Meda as the organizer (MED-50)", async () => {
+    blockedWhileViewingAs.mockResolvedValue("Viewing");
+    for (const action of Object.values(actions)) {
+      expect(await action(GROUP, null, form({ userId: "m", confirm: "yes", name: "Bole Lions", kind: "team" }))).toEqual({ tone: "error", message: "Viewing" });
+    }
+    for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
+    blockedWhileViewingAs.mockResolvedValue(null);
+  });
+
   it("send signed-out people to sign in", async () => {
     signedInUser.mockResolvedValue(null);
     await expect(actions.removeMemberAction(GROUP, null, form({ userId: "m" }))).rejects.toThrow("redirect:/auth/sign-in");

@@ -1,3 +1,4 @@
+import type { MoneyKind } from "@/lib/money/rules";
 // Relative, not "@/": next.config.ts imports this file, and its loader doesn't resolve the alias.
 import { LEGAL_SLUGS, type LegalSlug } from "./legal/types";
 
@@ -26,6 +27,8 @@ export const SIGNED_IN_ROUTES = {
   join: "/join",
   /** Where partner accounts work instead of the pages above (MED-18). */
   partner: "/partner",
+  /** Turning the second sign-in step on and off (MED-44). The code page above it is for people still signing in. */
+  setUpSecondStep: "/auth/second-step/set-up",
 } as const;
 
 /** The partner workspace's screens (MED-18). All need an account in a partner. */
@@ -33,8 +36,18 @@ export const PARTNER_ROUTES = {
   calendar: SIGNED_IN_ROUTES.partner,
   events: `${SIGNED_IN_ROUTES.partner}/events`,
   newEvent: `${SIGNED_IN_ROUTES.partner}/events/new`,
+  /** Downloads the events the list shows. Takes the same params as the list (MED-57). */
+  exportEvents: `${SIGNED_IN_ROUTES.partner}/events/export`,
   bookings: `${SIGNED_IN_ROUTES.partner}/bookings`,
+  /** Books a whole pitch for one guest (MED-61). */
+  newBooking: `${SIGNED_IN_ROUTES.partner}/bookings/new`,
   guests: `${SIGNED_IN_ROUTES.partner}/guests`,
+  /** What the partner earned and spent, for its owner (MED-62). */
+  money: `${SIGNED_IN_ROUTES.partner}/money`,
+  /** What was booked, paid and played, for its owner (MED-63). */
+  reports: `${SIGNED_IN_ROUTES.partner}/reports`,
+  /** Downloads one table of the report. Takes the same params, and `what` (MED-63). */
+  exportReport: `${SIGNED_IN_ROUTES.partner}/reports/export`,
   settings: `${SIGNED_IN_ROUTES.partner}/settings`,
   notifications: `${SIGNED_IN_ROUTES.partner}/notifications`,
 } as const;
@@ -42,6 +55,37 @@ export const PARTNER_ROUTES = {
 /** One event in the workspace: its bookings, and everything to change it. */
 export function partnerEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;
+}
+
+/** A pitch's rate, opening hours and closures, for the owner (MED-60). */
+export function partnerPitchPath(spaceId: string): string {
+  return `${PARTNER_ROUTES.settings}/pitches/${encodeURIComponent(spaceId)}`;
+}
+
+/** The form that books a pitch, from a free hour of a day. `minutes` only when an hour doesn't fit. */
+export function bookPitchPath({ spaceId, day, time, minutes }: { spaceId?: string | null; day?: string; time?: string; minutes?: number }): string {
+  const params = new URLSearchParams(Object.entries({ pitch: spaceId, day, time, minutes }).flatMap(([key, value]) => (value ? [[key, String(value)]] : [])));
+  return params.size > 0 ? `${PARTNER_ROUTES.newBooking}?${params}` : PARTNER_ROUTES.newBooking;
+}
+
+/** Every pitch on one day (MED-61). */
+export function partnerDayPath(day: string, spaceId: string | null = null): string {
+  return `${PARTNER_ROUTES.calendar}?${new URLSearchParams({ day, ...(spaceId ? { pitch: spaceId } : {}) })}`;
+}
+
+/** What the partner earned and spent in a month, "2026-12", or in this one (MED-62). */
+export function partnerMoneyPath(month?: string): string {
+  return month ? `${PARTNER_ROUTES.money}?month=${encodeURIComponent(month)}` : PARTNER_ROUTES.money;
+}
+
+/** The form that writes down an expense or other income. */
+export function newMoneyPath(kind: MoneyKind): string {
+  return `${PARTNER_ROUTES.money}/new?kind=${kind}`;
+}
+
+/** The form for a new event, filled in from one the partner already has (MED-57). */
+export function copyEventPath(eventId: string): string {
+  return `${PARTNER_ROUTES.newEvent}?copy=${encodeURIComponent(eventId)}`;
 }
 
 /** Every date of one of the partner's recurring events (MED-53). */
@@ -78,6 +122,8 @@ export const ADMIN_ROUTES = {
   reviews: "/admin/reviews",
   /** Pitches and organizations with a deal, and their owners' invites (MED-17). */
   partners: "/admin/partners",
+  /** How often limits refused someone, and changes to accounts (MED-47). */
+  security: "/admin/security",
 } as const;
 
 /** One partner's deal and owner, for admins. */

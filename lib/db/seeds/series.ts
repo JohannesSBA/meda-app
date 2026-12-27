@@ -1,13 +1,14 @@
 import { inArray } from "drizzle-orm";
 import { events, eventSeries, type EventSeriesRow } from "@/lib/db/schema";
-import { partnerId } from "@/lib/db/seeds/partners";
+import { partnerId, spaceId, type SpaceKey } from "@/lib/db/seeds/partners";
 import { PEOPLE } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { seriesEvent } from "@/lib/series/queries";
 import { LAST_WEEK, seriesDates } from "@/lib/series/rules";
 import { addisAbabaDate } from "@/lib/time";
 
-type SeedSeries = Omit<EventSeriesRow, "id" | "organizationId" | "venue" | "area" | "latitude" | "longitude" | "startsOn" | "endsOn" | "createdAt"> & {
+type SeedSeries = Omit<EventSeriesRow, "id" | "organizationId" | "venue" | "area" | "latitude" | "longitude" | "startsOn" | "endsOn" | "createdAt" | "spaceId"> & {
+  space: SpaceKey;
   /** Days from today (past when negative). */
   starts: number;
   ends: number | null;
@@ -19,10 +20,10 @@ type SeedSeries = Omit<EventSeriesRow, "id" | "organizationId" | "venue" | "area
 
 /** Recurring events of Bole Sports Arena (MED-53): each way to repeat, each way to end, and what a change can leave behind. */
 const SERIES: Record<string, SeedSeries> = {
-  fiveASide: { title: "Weeknight 5-a-side", kind: "5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2, 4], monthWeek: null, starts: -21, ends: null, maxDates: null, startTime: "18:00", durationMinutes: 90, priceSantim: 12_000, payment: "direct", capacity: 14, visibility: "link", movedDate: 2 },
-  keeperCourse: { title: "Goalkeeper course", kind: "Training", repeats: "weekly", intervalWeeks: 2, weekdays: [1], monthWeek: null, starts: -7, ends: null, maxDates: 6, startTime: "16:30", durationMinutes: 120, priceSantim: 0, payment: "online", capacity: 10, visibility: "private" },
-  familyDay: { title: "Family football day", kind: "Tournament", repeats: "monthly", intervalWeeks: null, weekdays: [6], monthWeek: LAST_WEEK, starts: 3, ends: 160, maxDates: null, startTime: "09:00", durationMinutes: 240, priceSantim: 0, payment: "online", capacity: 60, visibility: "public" },
-  morningFitness: { title: "Morning fitness", kind: "Training", repeats: "weekly", intervalWeeks: 1, weekdays: [1, 3, 5], monthWeek: null, starts: -28, ends: -1, maxDates: null, startTime: "06:30", durationMinutes: 60, priceSantim: 0, payment: "online", capacity: 20, visibility: "link", leftOver: 9 },
+  fiveASide: { title: "Weeknight 5-a-side", space: "near", kind: "5-a-side", repeats: "weekly", intervalWeeks: 1, weekdays: [2, 4], monthWeek: null, starts: -21, ends: null, maxDates: null, startTime: "18:00", durationMinutes: 90, priceSantim: 12_000, payment: "direct", capacity: 14, visibility: "link", movedDate: 2 },
+  keeperCourse: { title: "Goalkeeper course", space: "far", kind: "Training", repeats: "weekly", intervalWeeks: 2, weekdays: [1], monthWeek: null, starts: -7, ends: null, maxDates: 6, startTime: "16:30", durationMinutes: 120, priceSantim: 0, payment: "online", capacity: 10, visibility: "private" },
+  familyDay: { title: "Family football day", space: "near", kind: "Tournament", repeats: "monthly", intervalWeeks: null, weekdays: [6], monthWeek: LAST_WEEK, starts: 3, ends: 160, maxDates: null, startTime: "09:00", durationMinutes: 240, priceSantim: 0, payment: "online", capacity: 60, visibility: "public" },
+  morningFitness: { title: "Morning fitness", space: "near", kind: "Training", repeats: "weekly", intervalWeeks: 1, weekdays: [1, 3, 5], monthWeek: null, starts: -28, ends: -1, maxDates: null, startTime: "06:30", durationMinutes: 60, priceSantim: 0, payment: "online", capacity: 20, visibility: "link", leftOver: 9 },
 };
 
 export const series: SeedArea = {
@@ -34,11 +35,12 @@ export const series: SeedArea = {
     await db.delete(eventSeries).where(isSeeded(eventSeries.organizationId));
   },
   async fill(db, now) {
-    for (const [key, { starts, ends, movedDate, leftOver, ...details }] of Object.entries(SERIES)) {
+    for (const [key, { starts, ends, movedDate, leftOver, space, ...details }] of Object.entries(SERIES)) {
       const row: EventSeriesRow = {
         ...details,
         id: seedId(`series:${key}`),
         organizationId: partnerId("arena"),
+        spaceId: spaceId(space),
         venue: "Bole community pitch",
         area: "Bole",
         latitude: 8.9935,

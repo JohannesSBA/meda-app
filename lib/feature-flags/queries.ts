@@ -24,8 +24,8 @@ export async function listFlagChanges(db: Database, limit: number) {
 
 /** Holds the person's role row until the transaction ends, so a revocation can't slip in before its write. */
 export async function lockAdminRole(tx: Database, userId: string): Promise<boolean> {
-  const [person] = await tx.select({ role: users.role }).from(users).where(eq(users.id, userId)).for("share");
-  return person?.role === "admin";
+  const [person] = await tx.select({ role: users.role, secondStep: users.twoFactorEnabled }).from(users).where(eq(users.id, userId)).for("share");
+  return person?.role === "admin" && person.secondStep;
 }
 
 /** Holds the flag row until the transaction ends, so competing changes run one after the other. */

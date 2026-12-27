@@ -8,4 +8,10 @@ export type SessionUser = {
 };
 
 /** Who is signed in and, while a Meda admin views Meda as them (issue #80), the admin's id. */
-export type SignedInSession = { user: SessionUser; impersonatedBy: string | null };
+export type SignedInSession = {
+  id: string;
+  user: SessionUser;
+  impersonatedBy: string | null;
+  /** When they last typed their password here: signing in, or confirming it since (MED-45). */
+  passwordTypedAt: Date;
+};

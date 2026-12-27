@@ -1,9 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
-import { ERROR_BOX, FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ReturnPathField } from "@/app/auth/_components/return-path";
 import { ActionButton } from "@/components/ui/action-button";
+import { fieldErrorOf } from "@/lib/toasts/queue";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { ActionToast } from "@/components/ui/toaster";
 import { AUTH_COPY } from "@/lib/auth/copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { AuthFormState } from "@/lib/auth/forms";
@@ -20,7 +23,7 @@ export function EmailForm({ action, submitLabel, pendingLabel }: EmailFormProps)
   const locale = useLocale();
 
   return (
-    <form action={formAction} className="grid gap-5" aria-describedby={state ? "email-error" : undefined} noValidate>
+    <form action={formAction} className="grid gap-5" noValidate>
       <ReturnPathField />
       <div className="grid gap-2">
         <label htmlFor="email" className={LABEL}>
@@ -34,14 +37,12 @@ export function EmailForm({ action, submitLabel, pendingLabel }: EmailFormProps)
           autoComplete="email"
           required
           defaultValue={state?.values.email}
+          {...fieldErrorProps("email", fieldErrorOf(state, "email"))}
           className={FIELD}
         />
+        <FieldError of="email" message={fieldErrorOf(state, "email")} />
       </div>
-      {state && (
-        <p id="email-error" role="alert" className={ERROR_BOX}>
-          {state.error}
-        </p>
-      )}
+      <ActionToast state={state} />
       <ActionButton type="submit" disabled={isPending} className="w-full">
         {isPending ? pendingLabel : submitLabel}
       </ActionButton>

@@ -4,6 +4,7 @@ import { EVENT_PAYMENTS, type EventPayment } from "@/lib/events/payment";
 import { EVENT_VISIBILITIES, type EventVisibility } from "@/lib/events/visibility";
 import { addisAbabaToUtc } from "@/lib/time";
 import type { RepeatState } from "@/lib/series/form";
+import { isUuid } from "@/lib/uuid";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
@@ -44,6 +45,8 @@ export type NewEventInput = {
   /** How guests pay (MED-35). Only a partner's form asks; missing keeps an event as it is, and a new one online. */
   payment?: EventPayment;
   capacity: number;
+  /** The partner's pitch or room (MED-58), or null for none. Only a partner's form asks; missing keeps an event as it is. */
+  spaceId?: string | null;
 };
 
 export const NEW_EVENT_FIELDS = [
@@ -59,6 +62,7 @@ export const NEW_EVENT_FIELDS = [
   "priceEtb",
   "payment",
   "capacity",
+  "spaceId",
 ] as const;
 export type NewEventField = (typeof NEW_EVENT_FIELDS)[number];
 
@@ -104,7 +108,8 @@ function wholeNumber(value: string): number | null {
   return /^\d{1,6}$/.test(value) ? Number(value) : null;
 }
 
-function coordinate(value: string, limit: number): number | null {
+/** Degrees within `limit` either way, or null. */
+export function parseCoordinate(value: string, limit: number): number | null {
   if (!/^-?\d{1,3}(\.\d{1,10})?$/.test(value)) return null;
   const number = Number(value);
   return Math.abs(number) <= limit ? number : null;
@@ -134,8 +139,8 @@ export function parseNewEvent(
   if (!values.area) errors.area = say.areaRequired;
   else if (values.area.length > limits.areaMax) errors.area = say.tooLong(limits.areaMax);
 
-  const latitude = coordinate(values.latitude, 90);
-  const longitude = coordinate(values.longitude, 180);
+  const latitude = parseCoordinate(values.latitude, 90);
+  const longitude = parseCoordinate(values.longitude, 180);
   if (latitude === null || longitude === null) errors.latitude = say.pinRequired;
 
   const startsAt = addisAbabaToUtc(values.date, values.time);
@@ -161,6 +166,8 @@ export function parseNewEvent(
     errors.capacity = say.capacityRange(limits.capacityMin, limits.capacityMax);
   }
 
+  if (values.spaceId && !isUuid(values.spaceId)) errors.spaceId = say.spaceGone;
+
   if (Object.keys(errors).length > 0) return { ok: false, state: { errors, values } };
   return {
     ok: true,
@@ -177,6 +184,7 @@ export function parseNewEvent(
       // Nothing to pay means no way to pay it: a free event goes back to the ordinary value.
       payment: priceSantim === 0 ? "online" : EVENT_PAYMENTS.find((payment) => payment === values.payment),
       capacity: capacity as number,
+      ...(formData.has("spaceId") ? { spaceId: values.spaceId || null } : {}),
     },
   };
 }

@@ -1,6 +1,6 @@
-import { events as eventsTable } from "@/lib/db/schema";
+import { eventNotes, events as eventsTable } from "@/lib/db/schema";
 import { GROUPS, type GroupKey } from "@/lib/db/seeds/groups";
-import { partnerId, type PartnerKey } from "@/lib/db/seeds/partners";
+import { partnerId, spaceId, type PartnerKey, type SpaceKey } from "@/lib/db/seeds/partners";
 import { PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { daysFrom, isSeeded, minutesFrom, onDay, seedId, type SeedArea } from "@/lib/db/seeds/shared";
 import { EVENT_KINDS, type EventKindName } from "@/lib/events/categories";
@@ -20,11 +20,15 @@ type PlaceKey = keyof typeof PLACES;
 
 type SeedEvent = {
   title: string;
-  kind: EventKindName;
+  kind: EventKindName | "Pitch booking";
   place: PlaceKey;
   /** For a partner's event, its owner. */
   host: PersonKey;
   partner?: PartnerKey;
+  /** Which of the partner's pitches it is on. */
+  space?: SpaceKey;
+  /** The whole pitch booked by one guest (MED-61). */
+  rental?: true;
   /** Public unless a partner hides it. */
   visibility?: EventVisibility;
   /** Paid online unless a partner takes the money itself. */
@@ -38,6 +42,8 @@ type SeedEvent = {
   membersOnly?: true;
   cancelled?: true;
   salesPaused?: true;
+  /** Its host was banned and then deleted their account; `host` only says who it was made as. */
+  bannedHostLeft?: true;
   /** Why a red flag sent it to an admin; `held` while no admin has cleared it. */
   review?: { flags: readonly ReviewFlag[]; held: boolean };
 };
@@ -53,12 +59,19 @@ export const EVENTS = {
   cancelledConcert: { title: "Rooftop acoustic concert", kind: "Concert", place: "piassa", host: "selam", when: [7, 17], minutes: 180, priceSantim: 60_000, capacity: 80, cancelled: true },
   reportedHike: { title: "Weekend waterfall hike", kind: "Hike", place: "entoto", host: "hanna", when: [8, 4], minutes: 300, priceSantim: 35_000, capacity: 25, salesPaused: true },
   heldConference: { title: "Founders conference", kind: "Conference", place: "sarbet", host: "hanna", when: [12, 6], minutes: 480, priceSantim: 250_000, capacity: 100, review: { flags: ["new-account-high-price", "shared-payout-account", "changed-after-sales"], held: true } },
+  bannedHostLeft: { title: "Rooftop meetup", kind: "Meetup", place: "bole", host: "robel", when: [12, 18], minutes: 240, priceSantim: 0, capacity: 90, bannedHostLeft: true },
   bannedRace: { title: "City night race", kind: "Race", place: "meskel", host: "robel", when: [9, 17], minutes: 120, priceSantim: 50_000, capacity: 200 },
   // Run by partners (partners.ts), in their calendars
-  arenaLeague: { title: "Office league night", kind: "5-a-side", place: "bole", host: "tigist", partner: "arena", visibility: "private", when: [1, 16], minutes: 90, priceSantim: 0, capacity: 14 },
-  arenaTraining: { title: "Under-15 training", kind: "Training", place: "bole", host: "tigist", partner: "arena", visibility: "link", when: [2, 13], minutes: 90, priceSantim: 0, capacity: 24 },
-  arenaPickup: { title: "Friday pickup night", kind: "Pickup game", place: "bole", host: "tigist", partner: "arena", visibility: "link", payment: "direct", when: [4, 17], minutes: 90, priceSantim: 15_000, capacity: 20 },
-  arenaPast: { title: "Weekend futsal cup", kind: "Tournament", place: "bole", host: "tigist", partner: "arena", when: [-3, 8], minutes: 240, priceSantim: 0, capacity: 40 },
+  arenaLeague: { title: "Office league night", kind: "5-a-side", place: "bole", host: "tigist", partner: "arena", space: "far", visibility: "private", when: [1, 16], minutes: 90, priceSantim: 0, capacity: 14 },
+  arenaTraining: { title: "Under-15 training", kind: "Training", place: "bole", host: "tigist", partner: "arena", space: "near", visibility: "link", when: [2, 13], minutes: 90, priceSantim: 0, capacity: 24 },
+  arenaPickup: { title: "Friday pickup night", kind: "Pickup game", place: "bole", host: "tigist", partner: "arena", space: "far", visibility: "link", payment: "direct", when: [4, 17], minutes: 90, priceSantim: 15_000, capacity: 20 },
+  arenaPast: { title: "Weekend futsal cup", kind: "Tournament", place: "bole", host: "tigist", partner: "arena", space: "near", when: [-3, 8], minutes: 240, priceSantim: 0, capacity: 40 },
+  // Pitches booked whole by one guest
+  rentalDue: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "near", rental: true, visibility: "private", payment: "direct", when: [0, 11], minutes: 120, priceSantim: 300_000, capacity: 1 },
+  rentalPaid: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "far", rental: true, visibility: "private", payment: "direct", when: [0, 16], minutes: 60, priceSantim: 120_000, capacity: 1 },
+  rentalFree: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "near", rental: true, visibility: "private", when: [1, 13], minutes: 60, priceSantim: 0, capacity: 1 },
+  rentalPast: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "far", rental: true, visibility: "private", payment: "direct", when: [-2, 17], minutes: 90, priceSantim: 180_000, capacity: 1 },
+  rentalCancelled: { title: "Pitch booking", kind: "Pitch booking", place: "bole", host: "tigist", partner: "arena", space: "far", rental: true, visibility: "private", payment: "direct", when: [2, 15], minutes: 60, priceSantim: 120_000, capacity: 1, cancelled: true },
   pausedFutsal: { title: "Evening futsal", kind: "5-a-side", place: "sarbet", host: "bereket", partner: "paused", when: [3, 17], minutes: 60, priceSantim: 0, capacity: 12 },
   // On right now, for checking guests in
   liveTournament: { title: "5-a-side tournament", kind: "Tournament", place: "bole", host: "selam", when: "now", minutes: 180, priceSantim: 15_000, capacity: 40 },
@@ -97,8 +110,10 @@ function storyRow(key: EventKey, now: Date) {
     durationMinutes: event.minutes,
     priceSantim: event.priceSantim,
     capacity: event.capacity,
-    organizerId: PEOPLE[event.host].id,
+    organizerId: event.bannedHostLeft ? "seed-deleted-host" : PEOPLE[event.host].id,
     organizationId: event.partner ? partnerId(event.partner) : null,
+    spaceId: event.space ? spaceId(event.space) : null,
+    isRental: event.rental ?? false,
     visibility: event.visibility ?? "public",
     payment: event.payment ?? "online",
     createdAt: daysFrom(startsAt, -20),
@@ -107,9 +122,16 @@ function storyRow(key: EventKey, now: Date) {
     cancelledAt: event.cancelled ? daysFrom(startsAt, -10) : null,
     salesPausedAt: event.salesPaused ? daysFrom(now, -1) : null,
     reviewHeldAt: event.review?.held ? daysFrom(startsAt, -19) : null,
+    bannedHostLeftAt: event.bannedHostLeft ? daysFrom(now, -2) : null,
     reviewFlags: [...(event.review?.flags ?? [])],
   };
 }
+
+/** What Bole Sports Arena's team wrote down about its events (MED-57). */
+const NOTES: { event: EventKey; by: PersonKey; body: string }[] = [
+  { event: "arenaLeague", by: "samuel", body: "Kebede's office pays at the end of the month.\nThey want the far pitch." },
+  { event: "arenaPast", by: "tigist", body: "The floodlights on the near pitch went out at half time. Ask the electrician before the next cup." },
+];
 
 /** One plain upcoming event of every type, so each filter finds something and lists fill several pages. */
 function plainRows(now: Date) {
@@ -137,11 +159,12 @@ function plainRows(now: Date) {
 export const events: SeedArea = {
   name: "events",
   async clear(db) {
-    // Bookings, reports, messages and notifications about them go with them.
+    // Bookings, notes, reports, messages and notifications about them go with them.
     await db.delete(eventsTable).where(isSeeded(eventsTable.id));
   },
   async fill(db, now) {
     await db.insert(eventsTable).values((Object.keys(EVENTS) as EventKey[]).map((key) => storyRow(key, now)));
     await db.insert(eventsTable).values(plainRows(now));
+    await db.insert(eventNotes).values(NOTES.map(({ event, by, body }) => ({ eventId: eventId(event), body, updatedBy: PEOPLE[by].id, updatedAt: daysFrom(now, -1) })));
   },
 };

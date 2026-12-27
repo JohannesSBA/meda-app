@@ -10,6 +10,7 @@ import { withErrorReporting } from "@/lib/errors";
 import { getGroupForMember } from "@/lib/groups/queries";
 import { getLocale } from "@/lib/i18n/server";
 import { sendPartnersToWorkspace } from "@/lib/organizations/workspace";
+import { requirePublicSide } from "@/lib/public-side";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { mapTiles } from "@/lib/maps/tiles";
 import { addisAbabaDate } from "@/lib/time";
@@ -26,6 +27,7 @@ async function FormWithToday({ searchParams }: { searchParams: PageProps<"/event
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   if (!user) redirect(SIGN_IN_PATH);
   await sendPartnersToWorkspace(PARTNER_ROUTES.newEvent);
+  await requirePublicSide();
   // From a group's "Schedule an event" (issue #34): only its organizers get the group's fields.
   const groupId = typeof params.group === "string" ? params.group : "";
   const group = groupId ? await findGroup({ groupId, userId: user.id }) : null;

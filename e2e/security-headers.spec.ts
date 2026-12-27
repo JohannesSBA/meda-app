@@ -65,7 +65,7 @@ test.describe("browser protections", () => {
   test("keeps the stricter rules on screens with account details", async ({ context, page }) => {
     await signInAs(context, { id: host, name: "Tirunesh Dibaba" });
     const account = (await page.request.get("/settings")).headers();
-    expect(account["referrer-policy"]).toBe("no-referrer");
+    expect(account["referrer-policy"]).toBe("same-origin");
     expect(account["cache-control"]).toContain("no-store");
     expect((await page.request.get("/events")).headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   });

@@ -80,7 +80,7 @@ describe("claims that must match the code", () => {
 
   it("states the limits on admins viewing Meda as someone, now that it has shipped (#80, part 2)", () => {
     expect(text("how-meda-works", "live")).toMatch(/view Meda as a person sees it/);
-    expect(text("security", "live")).toMatch(/can't pay, book, cancel bookings, add a payout account, change, message or cancel an event you host, change your password or delete your account/);
+    expect(text("security", "live")).toMatch(/can look but can't change anything: they can't pay, book, check guests in/);
   });
 
   it("doesn't promise that a copied ticket code won't scan: only the first check-in is stopped from repeating", () => {
@@ -96,5 +96,10 @@ describe("claims that must match the code", () => {
   it("limits the after-start cutoff to cancelling, so refunds for payments that couldn't be confirmed still stand", () => {
     expect(text("terms", "live")).not.toMatch(/no refunds once the event has started/i);
     expect(text("terms", "live")).toMatch(/That limit applies only to cancelling/);
+  });
+
+  it("tells people the limits on how often (MED-40)", () => {
+    expect(text("how-meda-works", "live")).toMatch(/hold unpaid spots at up to 3 events at once/);
+    expect(text("how-meda-works", "live")).toMatch(/Meda says how long to wait/);
   });
 });

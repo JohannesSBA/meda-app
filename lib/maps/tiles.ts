@@ -14,7 +14,7 @@
 
 /**
  * Tile requests always send the site's origin (not the full page address), even from screens whose
- * own policy is `no-referrer` (account screens, next.config.ts): Geoapify checks it against the key's
+ * own policy is `same-origin` (account screens, next.config.ts): Geoapify checks it against the key's
  * allowed domains, and OpenStreetMap's tile policy asks for it too.
  */
 export const TILE_REFERRER_POLICY = "strict-origin";

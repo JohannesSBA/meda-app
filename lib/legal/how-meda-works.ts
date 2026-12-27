@@ -1,4 +1,5 @@
 import type { LegalDocument } from "@/lib/legal/types";
+import { LIMITS, MAX_UNPAID_HOLDS } from "@/lib/limits/rules";
 
 /**
  * Every rule Meda runs on, in one place: what happens when you book, pay, cancel, host, run a
@@ -11,7 +12,19 @@ export const HOW_MEDA_WORKS: LegalDocument = {
   summary:
     "The rules behind booking, paying, refunds, hosting, groups, account deletion and admin tools. Some parts are still being built; they are marked.",
   sections: [
-    { id: "feature-availability", heading: "Feature availability", status: "live", blocks: [{ kind: "p", text: "Meda admins can pause new online payments and payout-account setup. Free bookings continue. Existing payments are still checked and money owed back can still be refunded while new payments are paused." }] },
+    { id: "feature-availability", heading: "Feature availability", status: "live", blocks: [
+      { kind: "p", text: "Meda is opening in steps. Until the public side is turned on, only partners, the people they invite, and Meda's admins can use it fully:" },
+      {
+        kind: "list",
+        items: [
+          "Search, the map, event pages and hosts' profiles are hidden, whatever a host chose for their event. Guests who already booked can still open, pay for or cancel what they booked.",
+          "You need an invite from a partner or Meda to create an account. If you already have one, you can sign in.",
+          "Only partners can add events.",
+        ],
+      },
+      { kind: "p", text: "The rest of this page describes Meda with its public side on." },
+      { kind: "p", text: "Meda admins can pause new online payments and payout-account setup. Free bookings continue. Existing payments are still checked and money owed back can still be refunded while new payments are paused." },
+    ] },
     {
       id: "accounts",
       heading: "Accounts",
@@ -124,9 +137,10 @@ export const HOW_MEDA_WORKS: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Hosts of paid events add a bank or mobile money account in Settings. Chapa checks the account. Meda keeps only the bank's name, the account name and the last four digits.",
+            "Hosts of paid events add a bank or mobile money account in Settings, with their password. Chapa checks the account. Meda keeps only the bank's name, the account name and the last four digits.",
             "Meda takes a fee from each paid booking. Hosts see what guests paid, Meda's fee, their share and any money owed back to guests, per event.",
             "Hosts Meda has approved are paid their share at checkout, through Chapa. For other hosts, Meda holds the money.",
+            "When a host changes their account, Meda emails them and sends nothing to the new one for 72 hours. Until Meda approves the new account, what guests pay stays with Meda.",
             "If a refund is owed on a payment that already went to a host, Meda refunds the guest from its own balance.",
           ],
         },
@@ -226,6 +240,25 @@ export const HOW_MEDA_WORKS: LegalDocument = {
       ],
     },
     {
+      id: "limits",
+      heading: "Limits on how often",
+      status: "live",
+      blocks: [
+        { kind: "p", text: "To stop spam and people blocking spots they won't buy, Meda limits how often one account can do some things. When you reach a limit, Meda says how long to wait." },
+        {
+          kind: "list",
+          items: [
+            `You can hold unpaid spots at up to ${MAX_UNPAID_HOLDS} events at once, and start a hold on the same event up to ${LIMITS.holdSpots.accountEvent} times a day.`,
+            `You can book up to ${LIMITS.book.account} times an hour, and open the payment page up to ${LIMITS.startPayment.account} times in ${LIMITS.startPayment.minutes} minutes.`,
+            `You can publish up to ${LIMITS.newEvent.account} events and start up to ${LIMITS.newGroup.account} groups a day, and join up to ${LIMITS.joinGroup.account} groups an hour.`,
+            `A host can message an event's guests up to ${LIMITS.messageGuests.accountEvent} times a day.`,
+            `You can change your bank account up to ${LIMITS.changeBankAccount.account} times a day, and upload up to ${LIMITS.uploadPicture.account} pictures an hour.`,
+            `Partners get more room: ${LIMITS.newEvent.partner} events a day, ${LIMITS.messageGuests.partner} messages a day for each event and ${LIMITS.uploadPicture.partner} pictures an hour. Their owner can send up to ${LIMITS.inviteStaff.account} staff invites a day, up to ${LIMITS.inviteStaff.email} to the same address.`,
+          ],
+        },
+      ],
+    },
+    {
       id: "groups",
       heading: "Groups",
       status: "live",
@@ -296,11 +329,19 @@ export const HOW_MEDA_WORKS: LegalDocument = {
             "Everyone in the partner can add its events, change, cancel and message about them, see who booked, and check guests in, whoever added the event.",
             "The partner's team can also add bookings by hand, for guests who call or walk in, until the event ends. These take spots like any other booking and can't overfill the event. Meda can't message these guests, so the partner tells them about changes. Guests' own bookings stay theirs to cancel.",
             "The partner chooses who can see each event: private, link only or public. New ones start private. Only the partner, guests already booked and Meda's admins can open a private event, and nobody can book it on Meda. Anyone with the link can open and book a link-only event, which isn't in search or on the map.",
-            "When Meda has recurring events turned on, a partner can set up an event that repeats every week, every few weeks or once a month. Each date is an event of its own, with its own bookings, and Meda adds the dates of the next 12 weeks. For tickets sold on Meda, the limits for new hosts count all those dates together. The partner can change or cancel one date, or that date and all later ones. If you booked several of them, Meda tells you once, with every date that moved or was cancelled.",
+            "When Meda has recurring events turned on, a partner can set up an event that repeats every week, every few weeks or once a month. Each date is an event of its own, with its own bookings, and Meda adds new ones every day to keep the next 12 weeks filled, unless the partner is paused. Lists and the map show only the next date that fits, and its page links to the others. For tickets sold on Meda, the limits for new hosts count all those dates together, and later ones wait until they fit. The partner can change or cancel one date, or that date and all later ones. If you booked several of them, Meda tells you once, with every date that moved or was cancelled.",
             "For each event with a price, the partner chooses whether guests pay online on Meda or pay the partner directly. This can't change once people have booked, paid or gone to pay. Other accounts can only sell online.",
-            "When guests pay directly, and for guests the partner added by hand, its team records who paid, how much and how, and can undo it. Meda keeps undone records too. If a paid booking or event is cancelled, giving the money back is up to the partner.",
+            "When guests pay directly, and for guests the partner added by hand, its team records who paid, how much and how, in one payment or several, and can undo each. Meda keeps undone records too. If a paid booking or event is cancelled, giving the money back is up to the partner.",
             "Guests who booked before an event turned private keep their spots and can still open it, pay for spots they hold, or cancel.",
             "Only the owner sees the deal with Meda, sets up the bank account and is paid for tickets. Staff don't see earnings.",
+            "The team can search its events and narrow them by date, type, recurring event, pitch and status, see how many guests booked and came, copy an event to a new date, and download the list as a spreadsheet, also while the partner is paused. Only the owner's list and download say how much each event took. The download holds no guest's name.",
+            "The owner can list the partner's pitches and rooms, and the team can put each event on one. Meda refuses two events on the same one at overlapping times. A new date of a recurring event is left out while something else is on its pitch, and added once it's free. Cancelling an event frees its time. Guests don't see which pitch was picked unless the partner writes it in the event.",
+            "The owner can also set where the venue is, and each pitch's price for an hour, opening hours and closures, such as for maintenance. Nothing can be put on a pitch while it's closed, and a closure can't cover something already on it.",
+            "The team can book a whole pitch for one guest who calls or walks in, at a price it sets, also to write down one from the last 90 days. Only the team sees these bookings. It can move them, change the price, record payment and cancel them, and has to tell the guest itself.",
+            "For bookings the team made itself, its members see who booked, changed or cancelled each one, what it was before, and who recorded or undid a payment.",
+            "The owner can write down what the venue spent and what it earned outside its bookings. Meda adds these up by month with what guests paid. It's a record the owner keeps, which Meda doesn't check, and nobody else in the team sees it.",
+            "The owner also gets reports for the days and pitch they pick: what was booked, paid and spent, how full the pitches are, the busiest hours, cancellations, and new and returning guests. They're worked out from what the team recorded. The owner can download them as spreadsheets, with guests' names and phone numbers.",
+            "The team can keep notes on each event. Only the owner and staff see them.",
             "The guest list can be searched by name or phone number. Opening a guest shows every event they booked with the partner, whether they came and what they paid. A no-show is a guest who wasn't checked in, at an event where the team checked in someone else.",
             "The team can correct what it saved about guests it added by hand, and erase it for good when a guest asks. The bookings and payments still count, under no name. It can't change the details of guests with their own account.",
             "Event pages name the partner as the host, not the person who added the event.",
@@ -322,14 +363,14 @@ export const HOW_MEDA_WORKS: LegalDocument = {
           items: [
             "see every refund owed and send it through Chapa, or record one done by hand;",
             "find accounts, events and groups;",
-            "ban an account: the person is signed out everywhere, can't sign in, and their upcoming events are hidden and can't be booked. A guest holding spots there can cancel them but not pay, and a guest who was paying at that moment is owed the money back instead of getting the booking. Admins can lift a ban, and the events show again;",
+            "ban an account: the person is signed out everywhere, can't sign in, and their upcoming events are hidden and can't be booked. A guest holding spots there can cancel them but not pay, and a guest who was paying at that moment is owed the money back instead of getting the booking. Admins can lift a ban, and the events show again. If a banned person deletes their account, their events stay hidden;",
             "delete an account, as if the person deleted it themselves;",
             "delete an event. It works like the host cancelling it: guests are told and paid guests are owed a refund. Events that have started can't be deleted;",
             "verify groups;",
             "review reported events: dismiss the reports, or remove the event;",
             "check paid events held before they go live: let them go live, or remove them;",
             "set up partners, invite their owners, and record what they pay Meda (see \u201cPartners\u201d);",
-            "view Meda as a person sees it, to help with a support request. A banner on every screen shows this is happening and has a button to stop. It ends by itself within an hour and can't be used on other admins. While it lasts, the admin can't pay, book, cancel bookings, add a payout account, change, message or cancel a hosted event, change the password or delete the account.",
+            "view Meda as a person sees it, to help with a support request. A banner on every screen shows this is happening and has a button to stop. It ends by itself within an hour and can't be used on other admins. While it lasts, the admin can look but can't change anything, such as paying, booking, checking guests in, editing an event or group, or changing the account.",
           ],
         },
         {

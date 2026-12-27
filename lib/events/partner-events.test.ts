@@ -8,6 +8,7 @@ import type { EventVisibility } from "@/lib/events/visibility";
 import { bookings, directPayments, events, featureFlags, notifications, organizationMembers, organizations, payments, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
+import { countHold } from "@/lib/limits/test-limits";
 import { addGalleryPicture, canEditGallery, detachGalleryPicture, setGalleryCover } from "@/lib/pictures/queries";
 
 /** Events that belong to a partner (MED-18): everyone in it runs them, and nobody else does. */
@@ -45,7 +46,7 @@ let organizationId = "";
 
 const host = (id: string, extra: object = {}) => hostEvent({ host: { id }, input, now: NOW, asPartner: true, ...extra });
 const pause = (pausedAt: Date | null) => db.update(organizations).set({ pausedAt }).where(eq(organizations.id, organizationId));
-const book = (eventId: string, id: string) => reserveSpots(db, { eventId, user: { id }, spots: 1, now: NOW });
+const book = (eventId: string, id: string) => reserveSpots(db, { countHold, eventId, user: { id }, spots: 1, now: NOW });
 
 async function staffEvent(visibility: EventVisibility = "public"): Promise<string> {
   const result = await host("staff", { visibility });
@@ -54,7 +55,9 @@ async function staffEvent(visibility: EventVisibility = "public"): Promise<strin
 }
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb({ enableChapa: true, onQuery: (query) => queries.push(query) }));
+  // Some loaders read the clock themselves, and the events' dates are fixed.
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  ({ db, close } = await createTestDb({ enableChapa: true, openPublicSide: true, onQuery: (query) => queries.push(query) }));
 });
 beforeEach(async () => {
   await db.delete(notifications);
@@ -73,7 +76,10 @@ beforeEach(async () => {
     { userId: "other-owner", organizationId: other.id, role: "owner" },
   ]);
 });
-afterAll(() => close());
+afterAll(async () => {
+  vi.useRealTimers();
+  await close();
+});
 
 describe("adding a partner's event", () => {
   it("belongs to the partner with its owner as organizer, whoever adds it", async () => {
@@ -242,7 +248,7 @@ describe("who can see a partner's event (MED-19)", () => {
 
   it("can't be opened, booked or reported by outsiders while private", async () => {
     const eventId = await staffEvent("private");
-    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
+    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin", twoFactorEnabled: true });
     for (const id of [null, ...OUTSIDERS]) expect(await canOpen(eventId, id)).toBe(false);
     for (const id of ["owner", "colleague", "admin"]) expect(await canOpen(eventId, id)).toBe(true);
     expect(await book(eventId, "guest")).toEqual({ ok: false, reason: "not-found" });

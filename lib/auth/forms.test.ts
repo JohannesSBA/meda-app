@@ -12,7 +12,6 @@ import {
   parseResetPassword,
   parseSignIn,
   parseSignUp,
-  TOO_MANY_TRIES,
 } from "@/lib/auth/forms";
 
 const errors = AUTH_COPY.en.errors;
@@ -32,15 +31,15 @@ describe("parseSignIn", () => {
   });
 
   it("rejects an email without an @ or domain", () => {
-    expect(parseSignIn(form({ email: "abebe", password: "x" }))).toEqual({ ok: false, error: errors.emailInvalid });
+    expect(parseSignIn(form({ email: "abebe", password: "x" }))).toEqual({ ok: false, error: errors.emailInvalid, field: "email" });
     expect(parseSignIn(form({ email: "abebe@example", password: "x" }))).toEqual({
       ok: false,
-      error: errors.emailInvalid,
+      error: errors.emailInvalid, field: "email",
     });
   });
 
   it("asks for a password", () => {
-    expect(parseSignIn(form({ email: "a@b.et" }))).toEqual({ ok: false, error: errors.passwordRequired });
+    expect(parseSignIn(form({ email: "a@b.et" }))).toEqual({ ok: false, error: errors.passwordRequired, field: "password" });
   });
 });
 
@@ -57,22 +56,22 @@ describe("parseSignUp", () => {
   it("checks fields in the order they appear on the form", () => {
     expect(parseSignUp(form({ ...valid, name: "  ", email: "bad" }))).toEqual({
       ok: false,
-      error: errors.nameRequired,
+      error: errors.nameRequired, field: "name",
     });
     expect(parseSignUp(form({ ...valid, email: "bad", password: "x" }))).toEqual({
       ok: false,
-      error: errors.emailInvalid,
+      error: errors.emailInvalid, field: "email",
     });
   });
 
   it("enforces password length limits", () => {
     expect(parseSignUp(form({ ...valid, password: "7chars!" }))).toEqual({
       ok: false,
-      error: errors.passwordTooShort,
+      error: errors.passwordTooShort, field: "password",
     });
     expect(parseSignUp(form({ ...valid, password: "x".repeat(129) }))).toEqual({
       ok: false,
-      error: errors.passwordTooLong,
+      error: errors.passwordTooLong, field: "password",
     });
     expect(parseSignUp(form({ ...valid, password: "x".repeat(128) })).ok).toBe(true);
   });
@@ -89,15 +88,19 @@ describe("messageForAuthError", () => {
     ["INVALID_OTP", errors.codeWrong],
     ["OTP_EXPIRED", errors.codeWrong],
     ["TOO_MANY_ATTEMPTS", errors.codeWrong],
-    [TOO_MANY_TRIES, errors.tooManyTries],
   ])("maps %s to a message a person can act on, and doesn't report it", (code, message) => {
-    expect(messageForAuthError(code)).toBe(message);
-    expect(isExpectedAuthError(code)).toBe(true);
+    expect(messageForAuthError({ code })).toBe(message);
+    expect(isExpectedAuthError({ code })).toBe(true);
+  });
+
+  it("says how long to wait after too many tries", () => {
+    expect(messageForAuthError({ waitMinutes: 3 })).toBe("Too many tries. Wait 3 minutes, then try again.");
+    expect(isExpectedAuthError({ waitMinutes: 3 })).toBe(true);
   });
 
   it.each([undefined, "FAILED_TO_CREATE_USER"])("reports %s, which nobody can fix by retyping", (code) => {
-    expect(messageForAuthError(code)).toBe(errors.unknown);
-    expect(isExpectedAuthError(code)).toBe(false);
+    expect(messageForAuthError({ code })).toBe(errors.unknown);
+    expect(isExpectedAuthError({ code })).toBe(false);
   });
 });
 
@@ -110,7 +113,7 @@ describe("parseCode", () => {
 
   it("rejects anything else", () => {
     for (const code of ["", "12345", "1234567", "12a456"]) {
-      expect(parseCode(form({ code }))).toEqual({ ok: false, error: errors.codeInvalid });
+      expect(parseCode(form({ code }))).toEqual({ ok: false, error: errors.codeInvalid, field: "code" });
     }
   });
 });
@@ -121,7 +124,7 @@ describe("parseEmailOnly", () => {
   });
 
   it("rejects a mistyped email", () => {
-    expect(parseEmailOnly(form({ email: "a.b.et" }))).toEqual({ ok: false, error: errors.emailInvalid });
+    expect(parseEmailOnly(form({ email: "a.b.et" }))).toEqual({ ok: false, error: errors.emailInvalid, field: "email" });
   });
 });
 
@@ -136,15 +139,15 @@ describe("parseResetPassword", () => {
   it("checks the code first, then the password rules", () => {
     expect(parseResetPassword(form({ code: "1", password: "new-password" }))).toEqual({
       ok: false,
-      error: errors.codeInvalid,
+      error: errors.codeInvalid, field: "code",
     });
     expect(parseResetPassword(form({ code: "123456", password: "short" }))).toEqual({
       ok: false,
-      error: errors.passwordTooShort,
+      error: errors.passwordTooShort, field: "password",
     });
     expect(parseResetPassword(form({ code: "123456", password: "x".repeat(129) }))).toEqual({
       ok: false,
-      error: errors.passwordTooLong,
+      error: errors.passwordTooLong, field: "password",
     });
   });
 });
@@ -163,8 +166,8 @@ describe("maskEmail", () => {
 describe("account settings forms", () => {
   it("tidies a name and refuses an empty or very long one", () => {
     expect(parseName(form({ name: "  Abebe   Bikila " }))).toEqual({ ok: true, input: { name: "Abebe Bikila" } });
-    expect(parseName(form({ name: "  " }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.nameRequired });
-    expect(parseName(form({ name: "a".repeat(81) }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.nameTooLong });
+    expect(parseName(form({ name: "  " }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.nameRequired, field: "name" });
+    expect(parseName(form({ name: "a".repeat(81) }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.nameTooLong, field: "name" });
   });
 
   it("needs the current password and a different, valid new one", () => {
@@ -174,22 +177,22 @@ describe("account settings forms", () => {
     });
     expect(parseChangePassword(form({ newPassword: "new-secret" }))).toEqual({
       ok: false,
-      error: AUTH_COPY.en.errors.currentPasswordRequired,
+      error: AUTH_COPY.en.errors.currentPasswordRequired, field: "currentPassword",
     });
     expect(parseChangePassword(form({ currentPassword: "old-secret", newPassword: "short" }))).toEqual({
       ok: false,
-      error: AUTH_COPY.en.errors.passwordTooShort,
+      error: AUTH_COPY.en.errors.passwordTooShort, field: "newPassword",
     });
     expect(parseChangePassword(form({ currentPassword: "same-secret", newPassword: "same-secret" }))).toEqual({
       ok: false,
-      error: AUTH_COPY.en.errors.passwordUnchanged,
+      error: AUTH_COPY.en.errors.passwordUnchanged, field: "newPassword",
     });
   });
 
   it("deletes only with the box ticked and a password", () => {
     expect(parseDeleteAccount(form({ confirm: "yes", password: "secret" }))).toEqual({ ok: true, input: { password: "secret" } });
-    expect(parseDeleteAccount(form({ password: "secret" }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.confirmDelete });
-    expect(parseDeleteAccount(form({ confirm: "yes" }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.passwordRequired });
+    expect(parseDeleteAccount(form({ password: "secret" }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.confirmDelete, field: "confirm" });
+    expect(parseDeleteAccount(form({ confirm: "yes" }))).toEqual({ ok: false, error: AUTH_COPY.en.errors.passwordRequired, field: "password" });
   });
 });
 
@@ -197,15 +200,15 @@ describe("in Amharic", () => {
   const am = AUTH_COPY.am;
 
   it("explains form mistakes in Amharic", () => {
-    expect(parseSignIn(form({ email: "abebe" }), "am")).toEqual({ ok: false, error: am.errors.emailInvalid });
-    expect(parseSignUp(form({ name: "Abebe", email: "a@example.com", password: "short" }), "am")).toEqual({ ok: false, error: am.errors.passwordTooShort });
-    expect(parseCode(form({ code: "12" }), "am")).toEqual({ ok: false, error: am.errors.codeInvalid });
-    expect(parseName(form({ name: " " }), "am")).toEqual({ ok: false, error: am.errors.nameRequired });
+    expect(parseSignIn(form({ email: "abebe" }), "am")).toEqual({ ok: false, error: am.errors.emailInvalid, field: "email" });
+    expect(parseSignUp(form({ name: "Abebe", email: "a@example.com", password: "short" }), "am")).toEqual({ ok: false, error: am.errors.passwordTooShort, field: "password" });
+    expect(parseCode(form({ code: "12" }), "am")).toEqual({ ok: false, error: am.errors.codeInvalid, field: "code" });
+    expect(parseName(form({ name: " " }), "am")).toEqual({ ok: false, error: am.errors.nameRequired, field: "name" });
   });
 
   it("explains refusals in Amharic", () => {
-    expect(messageForAuthError("INVALID_EMAIL_OR_PASSWORD", "am")).toBe(am.errors.wrongCredentials);
-    expect(messageForAuthError("INVALID_OTP", "am")).toBe(am.errors.codeWrong);
+    expect(messageForAuthError({ code: "INVALID_EMAIL_OR_PASSWORD" }, "am")).toBe(am.errors.wrongCredentials);
+    expect(messageForAuthError({ code: "INVALID_OTP" }, "am")).toBe(am.errors.codeWrong);
     expect(maskEmail("nobody", "am")).toBe(am.fields.emailFallback);
   });
 });

@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { organizationInvites, organizationMembers, organizations, users, type OrganizationInviteRow, type OrganizationRow } from "@/lib/db/schema";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
@@ -99,6 +99,15 @@ export async function findInvite(db: Database, code: string): Promise<InviteWith
   return row ?? null;
 }
 
+/** Whether an invite that still works is waiting for this address, from any partner. */
+export async function hasWaitingInvite(db: Database, { email, now }: { email: string; now: Date }): Promise<boolean> {
+  const [invite] = await db
+    .select({ email: organizationInvites.email })
+    .from(organizationInvites)
+    .where(and(eq(organizationInvites.email, email.toLowerCase()), gt(organizationInvites.expiresAt, now)));
+  return invite !== undefined;
+}
+
 export type Membership = { organizationId: string; organizationName: string; role: OrganizationRole; pausedAt: Date | null };
 
 /** The partner this account belongs to, or null for a regular account. */
@@ -114,4 +123,11 @@ export async function findMembership(db: Database, userId: string): Promise<Memb
     .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
     .where(eq(organizationMembers.userId, userId));
   return row ?? null;
+}
+
+/** The partner `userId` owns, locked, or null when they don't own one. */
+export async function lockOwned(tx: Database, userId: string): Promise<OrganizationRow | null> {
+  const membership = await findMembership(tx, userId);
+  if (membership?.role !== "owner") return null;
+  return lockOrganization(tx, membership.organizationId);
 }

@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
 import type { BrowserContext } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { openTestDatabase } from "./database";
@@ -22,22 +23,30 @@ type Person = {
   image?: string | null;
   /** An admin's id: signs in as if that admin were viewing Meda as this person (issue #80). */
   impersonatedBy?: string | null;
+  /** Give one when the test types it; without it the account has none. */
+  password?: string;
+  /** Hours since they signed in, when it matters that their password was typed a while ago (MED-45). */
+  hoursAgo?: number;
 };
 
 /**
  * Signs the visitor in without the form: writes the account and a real session to the e2e
  * database, and gives the browser the cookie the app would have set. Returns the account.
  */
-export async function signInAs(context: BrowserContext, { id = randomUUID(), name, email = `${id}@example.com`, image = null, impersonatedBy = null }: Person) {
+export async function signInAs(context: BrowserContext, { id = randomUUID(), name, email = `${id}@example.com`, image = null, impersonatedBy = null, password, hoursAgo = 0 }: Person) {
   const database = openTestDatabase();
-  const { users, sessions } = database.schema;
+  const { accounts, users, sessions } = database.schema;
   const token = randomUUID();
   try {
     const { db } = database;
     if (impersonatedBy) await db.insert(users).values({ id: impersonatedBy, name: "Admin", email: `${impersonatedBy}@example.com` }).onConflictDoNothing();
     const account = { name, email, image, emailVerified: true };
     await db.insert(users).values({ id, ...account }).onConflictDoUpdate({ target: users.id, set: account });
-    await db.insert(sessions).values({ id: token, token, userId: id, impersonatedBy, expiresAt: new Date(Date.now() + (impersonatedBy ? HOUR : WEEK)) });
+    if (password) {
+      const credential = { password: await hashPassword(password) };
+      await db.insert(accounts).values({ id, userId: id, providerId: "credential", accountId: id, ...credential }).onConflictDoUpdate({ target: accounts.id, set: credential });
+    }
+    await db.insert(sessions).values({ id: token, token, userId: id, impersonatedBy, createdAt: new Date(Date.now() - hoursAgo * HOUR), expiresAt: new Date(Date.now() + (impersonatedBy ? HOUR : WEEK)) });
   } finally {
     await database.close();
   }

@@ -8,7 +8,9 @@ import { bookings, events, notifications, organizationContacts, organizationMemb
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople, person } from "@/lib/db/test-people";
 import { cancelHostedEvent, editHostedEvent, listAttendees, postHostMessage } from "@/lib/events/manage";
+import { countHold } from "@/lib/limits/test-limits";
 import { listWorkspaceGuests } from "@/lib/organizations/guest-queries";
+import { parseEventsFilter } from "@/lib/organizations/event-filter";
 import { listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { listGuests } from "@/lib/tickets/queries";
 
@@ -40,7 +42,7 @@ const rows = () => db.select().from(bookings).orderBy(bookings.createdAt);
 const onlyId = async () => (await rows())[0].id;
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb({ onQuery: (query) => queries.push(query) }));
+  ({ db, close } = await createTestDb({ openPublicSide: true, onQuery: (query) => queries.push(query) }));
 });
 beforeEach(async () => {
   await db.delete(notifications);
@@ -73,8 +75,8 @@ describe("adding a booking by hand", () => {
     await db.update(events).set({ visibility: "public" }).where(eq(events.id, eventId));
     expect(await add({ spots: 3 })).toMatchObject({ ok: true });
     // Counting only bookings with an account would leave 5 spots here instead of 2.
-    expect(await reserveSpots(db, { eventId, user: { id: "guest" }, spots: 3, now: NOW })).toEqual({ ok: false, reason: "not-enough-spots", spotsLeft: 2 });
-    expect(await reserveSpots(db, { eventId, user: { id: "guest" }, spots: 1, now: NOW })).toMatchObject({ ok: true });
+    expect(await reserveSpots(db, { countHold, eventId, user: { id: "guest" }, spots: 3, now: NOW })).toEqual({ ok: false, reason: "not-enough-spots", spotsLeft: 2 });
+    expect(await reserveSpots(db, { countHold, eventId, user: { id: "guest" }, spots: 1, now: NOW })).toMatchObject({ ok: true });
     expect(await add({ contact: { ...KEBEDE, name: "Almaz", phone: null }, spots: 2 })).toEqual({ ok: false, reason: "not-enough-spots", spotsLeft: 1 });
     expect(await db.select().from(organizationContacts)).toHaveLength(1);
   });
@@ -174,7 +176,7 @@ describe("the rest of the workspace", () => {
     expect((await listAttendees(db, eventId)).map(({ name, userId, contact }) => [name, userId, contact?.phone])).toEqual([["Kebede", null, KEBEDE.phone], ["Zeritu", "guest", undefined]]);
     expect((await listGuests(db, eventId)).map((guest) => guest.name)).toEqual(["Kebede", "Zeritu"]);
     expect((await listWorkspaceBookings(db, { ...page, view: "upcoming" })).items.map((row) => row.guestName).sort()).toEqual(["Kebede", "Zeritu"]);
-    expect((await listWorkspaceEvents(db, { ...page, when: { view: "upcoming" } })).items[0].spotsTaken).toBe(3);
+    expect((await listWorkspaceEvents(db, { ...page, filter: parseEventsFilter({}) })).items[0].spotsTaken).toBe(3);
     await add({ eventId: await addEvent() });
     expect((await listWorkspaceGuests(db, { ...page, query: "" })).items.map(({ name, events: count, spots }) => [name, count, spots])).toEqual([["Kebede", 2, 4], ["Zeritu", 1, 1]]);
   });

@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { decideHandBooking, decideHandCancel, type HandBookingRefusal, type HandCancelRefusal } from "@/lib/bookings/hand-rules";
-import { lockPartnerEvent } from "@/lib/bookings/partner-event";
+import { recordBookingChange } from "@/lib/bookings/history";
+import { lockPartnerEvent, type PartnerEvent } from "@/lib/bookings/partner-event";
 import { findBookingById, liveSpotsTaken, type BookingRecord } from "@/lib/bookings/queries";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import type { Database } from "@/lib/db/client";
@@ -16,6 +17,12 @@ import { isUuid } from "@/lib/uuid";
 
 type Refusal<Reason> = { ok: false; reason: Reason; spotsLeft?: number };
 
+/** The event, locked. A rented pitch has one booking that is changed with it (lib/bookings/rentals.ts), so it isn't one here. */
+async function lockEventWithSpots(tx: Database, request: { eventId: string; actorId: string }): Promise<PartnerEvent | null> {
+  const event = await lockPartnerEvent(tx, request);
+  return event?.isRental ? null : event;
+}
+
 /** The event's booking, when it was made by hand: guests' own bookings are theirs to change. */
 async function findHandBooking(tx: Database, { eventId, bookingId }: { eventId: string; bookingId: string }): Promise<BookingRecord | null> {
   const booking = isUuid(bookingId) ? await findBookingById(tx, bookingId) : null;
@@ -30,7 +37,7 @@ export async function addHandBooking(
   { eventId, actorId, contact, spots, now }: { eventId: string; actorId: string; contact: ContactInput; spots: number; now: Date },
 ): Promise<AddHandBookingResult> {
   return db.transaction(async (tx) => {
-    const event = await lockPartnerEvent(tx, { eventId, actorId });
+    const event = await lockEventWithSpots(tx, { eventId, actorId });
     if (!event) return { ok: false, reason: "not-yours" };
     const decision = decideHandBooking({ event, taken: await liveSpotsTaken(tx, { eventId, now }), held: 0, spots, now });
     if (!decision.ok) return decision;
@@ -42,7 +49,9 @@ export async function addHandBooking(
       .values({ eventId, contactId, ...confirmed })
       .onConflictDoUpdate({ target: [bookings.eventId, bookings.contactId], set: { ...confirmed, cancelledAt: null }, setWhere: eq(bookings.status, "cancelled") })
       .returning({ id: bookings.id });
-    return saved.length > 0 ? { ok: true, name } : { ok: false, reason: "already-booked" };
+    if (saved.length === 0) return { ok: false, reason: "already-booked" };
+    await recordBookingChange(tx, { bookingId: saved[0].id, action: "booked", actorId, now });
+    return { ok: true, name };
   });
 }
 
@@ -54,7 +63,7 @@ export async function changeHandBooking(
   { eventId, bookingId, actorId, spots, now }: { eventId: string; bookingId: string; actorId: string; spots: number; now: Date },
 ): Promise<ChangeHandBookingResult> {
   return db.transaction(async (tx) => {
-    const event = await lockPartnerEvent(tx, { eventId, actorId });
+    const event = await lockEventWithSpots(tx, { eventId, actorId });
     if (!event) return { ok: false, reason: "not-yours" };
     const booking = await findHandBooking(tx, { eventId, bookingId });
     if (!booking || !isLiveBooking(booking, now)) return { ok: false, reason: "no-booking" };
@@ -62,6 +71,7 @@ export async function changeHandBooking(
     const decision = decideHandBooking({ event, taken, held: booking.spots, spots, now });
     if (!decision.ok) return decision;
     await tx.update(bookings).set({ spots, updatedAt: now }).where(eq(bookings.id, bookingId));
+    if (spots !== booking.spots) await recordBookingChange(tx, { bookingId, action: "changed", actorId, was: { spots: booking.spots }, now });
     return { ok: true };
   });
 }
@@ -74,7 +84,7 @@ export async function cancelHandBooking(
   { eventId, bookingId, actorId, now }: { eventId: string; bookingId: string; actorId: string; now: Date },
 ): Promise<CancelHandBookingResult> {
   return db.transaction(async (tx) => {
-    const event = await lockPartnerEvent(tx, { eventId, actorId });
+    const event = await lockEventWithSpots(tx, { eventId, actorId });
     if (!event) return { ok: false, reason: "not-yours" };
     const decision = decideHandCancel({ booking: await findHandBooking(tx, { eventId, bookingId }), event, now });
     if (!decision.ok) return decision;
@@ -84,6 +94,8 @@ export async function cancelHandBooking(
       .set({ status: "cancelled", cancelledAt: now, updatedAt: now })
       .where(and(eq(bookings.id, bookingId), isNull(bookings.checkedInAt)))
       .returning({ id: bookings.id });
-    return cancelled.length > 0 ? { ok: true } : { ok: false, reason: "checked-in" };
+    if (cancelled.length === 0) return { ok: false, reason: "checked-in" };
+    await recordBookingChange(tx, { bookingId, action: "cancelled", actorId, now });
+    return { ok: true };
   });
 }

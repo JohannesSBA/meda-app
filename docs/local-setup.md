@@ -51,7 +51,9 @@ when upcoming events have passed. It puts the seeded rows back to how they began
 except bookings and payments on a seeded event. It refuses any database that isn't on your machine. Set
 `PICTURE_STORAGE=database` to see the seeded pictures. Sign in as any seeded person with the password
 `meda-test-password`: `selam@example.com` hosts events, `tigist@example.com` owns a partner, `admin@example.com` is an
-admin, and `lib/db/seeds/people.ts` lists the rest.
+admin, and `lib/db/seeds/people.ts` lists the rest. The admin is also asked for a second step (MED-44): use the backup code `admin-local` or
+`local-admin` (each works once per seed), or add the key `NVSWIYJNNRXWGYLMFV2GK43UFVSGC5DBFVZWKY3PNZSC243UMVYA` to an
+authenticator app. The seeds need the same `BETTER_AUTH_SECRET` as the app for that.
 
 ### Migrations
 
@@ -167,6 +169,19 @@ at `/admin/payouts` when few tickets were scanned. To try it locally, finish an 
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/decide-payouts
 ```
 
+Partners' recurring events get their next dates from `/api/cron/extend-series` (daily, from
+`.github/workflows/extend-series.yml`), so there are always 12 weeks of them. It answers how many it `added`, how
+many are `waiting` for a new host's limits, and how many series `failed` (each is reported). To try it locally, turn
+on "Recurring events" at `/admin/feature-flags`, add one, then:
+
+```sh
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/extend-series
+```
+
+Security records (MED-47) are deleted after 90 days by `/api/cron/delete-old-security-log`, which
+`.github/workflows/delete-old-security-log.yml` calls daily. Admins see the last 7 days at `/admin/security`, and
+`ERROR_ALERT_EMAIL_TO` gets an email when one limit refuses many tries within an hour (`lib/security-log/rules.ts`).
+
 ## 10. Tests
 
 ```bash
@@ -224,12 +239,15 @@ E2E_IMAGE=meda-app npm run test:e2e
 | `connect ECONNREFUSED 127.0.0.1:5432` | `npm run db:up` |
 | `relation "payments" does not exist` (or any table) | `npm run db:migrate` |
 | "BETTER_AUTH_SECRET is not set" | Step 2, then restart |
-| "Too many tries" when signing in | Wait 15 minutes, or empty the `auth_attempts` table |
+| "Too many tries" when signing in | Wait as long as it says, or empty the `limit_counts` table |
 | "Payments are off" on a paid event | Set `CHAPA_SECRET_KEY` and restart `npm run dev` |
 | No emails in Mailpit | Is `mailpit` running? Is `EMAIL_PROVIDER` empty or `mailpit`? |
 
 ## Admin and feature flags locally
 
 Sign in as `admin@example.com` from the test data, or make your own account an admin with
-`npm run admin -- grant <email>`. Payments start off: turn on **Chapa payments** at
-`/admin/feature-flags` to try paid events.
+`npm run admin -- grant <email>`. The admin pages first ask you to add Meda to an authenticator app
+on your phone. A reseed forgets it, so delete the old entry in the app and scan again. Lost the app?
+`npm run admin -- reset-second-step <email>`. Payments start off: turn on **Chapa payments** at
+`/admin/feature-flags` to try paid events. The public side (home page, browsing, open sign-up) starts off
+too: turn on **Public marketplace** there. The test data turns both on.

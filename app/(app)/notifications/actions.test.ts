@@ -7,6 +7,9 @@ const refresh = vi.fn();
 const redirect = vi.fn(() => {
   throw new Error("redirected");
 });
+/** Set to act as an admin viewing Meda as this person (issue #80). */
+const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => "db" }));
 vi.mock("@/lib/notifications/queries", () => ({ markRead }));
@@ -31,6 +34,13 @@ beforeEach(() => {
 });
 
 describe("markNotificationReadAction", () => {
+  it("leaves them unread while an admin views Meda as the person (MED-50)", async () => {
+    blockedWhileViewingAs.mockResolvedValueOnce("Viewing").mockResolvedValueOnce("Viewing");
+    await markNotificationReadAction(form({ id: "6f1c9a52-4d7e-4b8a-9c3f-2a1b0c9d8e7f" }));
+    await markAllNotificationsReadAction();
+    expect(markRead).not.toHaveBeenCalled();
+  });
+
   it("marks the one notification read for the signed-in person and refreshes", async () => {
     await markNotificationReadAction(form({ id: "6f1c9a52-4d7e-4b8a-9c3f-2a1b0c9d8e7f" }));
     expect(markRead).toHaveBeenCalledWith("db", {

@@ -3,13 +3,13 @@ import Link from "next/link";
 /** A switch between views of one screen. Plain links, so it works before JavaScript loads and keeps the URL shareable. */
 export function ViewLinks({ label, links }: { label: string; links: readonly { href: string; text: string; isCurrent: boolean }[] }) {
   return (
-    <nav aria-label={label} className="flex gap-1 justify-self-start rounded-full bg-ink/6 p-1">
+    <nav aria-label={label} className="flex max-w-full gap-1 justify-self-start overflow-x-auto rounded-full bg-ink/6 p-1">
       {links.map(({ href, text, isCurrent }) => (
         <Link
           key={href}
           href={href}
           aria-current={isCurrent ? "page" : undefined}
-          className="min-h-10 rounded-full px-5 py-2 text-base font-semibold text-muted aria-[current=page]:bg-paper aria-[current=page]:text-ink aria-[current=page]:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="min-h-10 shrink-0 rounded-full px-5 py-2 text-base font-semibold text-muted aria-[current=page]:bg-paper aria-[current=page]:text-ink aria-[current=page]:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {text}
         </Link>

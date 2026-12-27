@@ -2,7 +2,9 @@
 
 import { notFound, redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin/access";
+import { PASSWORD_NEEDED } from "@/lib/admin-password-copy";
 import type { PayoutReviewNotice } from "@/lib/admin-payouts-copy";
+import { hasRecentPassword } from "@/lib/auth/recent-password";
 import { getSignedInUser } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import { reviewHeldPayout } from "@/lib/payouts/service";
@@ -15,12 +17,14 @@ async function requireAdminId(): Promise<string> {
   return user.id;
 }
 
-function showNotice(notice: PayoutReviewNotice): never {
+function showNotice(notice: PayoutReviewNotice | typeof PASSWORD_NEEDED): never {
   redirect(`${ADMIN_ROUTES.payouts}?${new URLSearchParams({ notice })}`);
 }
 
 async function review(formData: FormData, release: boolean): Promise<never> {
   const adminId = await requireAdminId();
+  // Releasing pays the host and stopping owes the guests: both move money (MED-45).
+  if (!(await hasRecentPassword(new Date()))) showNotice(PASSWORD_NEEDED);
   const payoutId = formData.get("payoutId");
   const result = await reviewHeldPayout({ payoutId: typeof payoutId === "string" ? payoutId : "", adminId, release, now: new Date() });
   showNotice(result.ok ? (release ? "released" : "stopped") : result.reason);

@@ -38,20 +38,35 @@ function publiclyListedSql(): SQL {
 
 /**
  * SQL twin of `canOpenEvent` (lib/events/rules.ts) for lists that show a person events by some other
- * link, such as their notifications. Private events always belong to a partner (a database check holds
- * it), so running one means being in that partner. lib/notifications/queries.test.ts checks the two agree.
+ * link, such as their notifications. lib/notifications/queries.test.ts checks the two agree.
  */
 export function canOpenEventSql(userId: string, now: Date): SQL {
   return or(
-    ne(events.visibility, "private"),
+    and(ne(events.visibility, "private"), sql`exists (select 1 from feature_flags flag where flag.key = 'public_marketplace' and flag.enabled)`),
+    // Everyone else's events are never private, but count as private while the public side is off (MED-59).
+    and(isNull(events.organizationId), eq(events.organizerId, userId)),
     sql`exists (select 1 from organization_members m where m.organization_id = ${events.organizationId} and m.user_id = ${userId})`,
-    sql`exists (select 1 from users viewer where viewer.id = ${userId} and viewer.role = 'admin')`,
+    sql`exists (select 1 from users viewer where viewer.id = ${userId} and viewer.role = 'admin' and viewer.two_factor_enabled)`,
     sql`exists (
       select 1 from bookings mine
       where mine.event_id = ${events.id} and mine.user_id = ${userId}
         and (${events.cancelledAt} is not null or ${liveBookingSql("mine", now)})
     )`,
   ) as SQL;
+}
+
+/**
+ * `conditions`, showing only the soonest matching date of each series (MED-55), so a weekly event can't
+ * fill a list. It's the soonest that matches: with a filter for the weekend, that is its weekend date.
+ * A page's cursor stays outside `conditions`, or the next page would show the next date.
+ */
+function onePerSeriesSql(db: Database, conditions: (SQL | undefined)[]): SQL {
+  const nextDates = db
+    .selectDistinctOn([events.seriesId], { id: events.id })
+    .from(events)
+    .where(and(isNotNull(events.seriesId), ...conditions))
+    .orderBy(events.seriesId, asc(events.startsAt), asc(events.id));
+  return and(...conditions, or(isNull(events.seriesId), inArray(events.id, nextDates))) as SQL;
 }
 
 /** A word matches when it appears anywhere in the event's name, kind (sport), venue or area. */
@@ -104,11 +119,8 @@ export async function searchEvents(
     .from(events)
     .where(
       and(
-        sql`not ${finishedSql(now)}`,
-        publiclyListedSql(),
+        onePerSeriesSql(db, [sql`not ${finishedSql(now)}`, publiclyListedSql(), ...searchWords(query).map(wordMatches), ...eventFiltersSql(filters, now)]),
         pastCursorSql(after, "soonest"),
-        ...searchWords(query).map(wordMatches),
-        ...eventFiltersSql(filters, now),
       ),
     )
     .orderBy(asc(events.startsAt), asc(events.id))
@@ -298,13 +310,13 @@ export async function listEventsInArea(
     })
     .from(events)
     .where(
-      and(
+      onePerSeriesSql(db, [
         between(events.latitude, bounds.south, bounds.north),
         between(events.longitude, bounds.west, bounds.east),
         sql`not ${finishedSql(now)}`,
         publiclyListedSql(),
         ...eventFiltersSql(filters, now),
-      ),
+      ]),
     )
     .orderBy(asc(events.startsAt), asc(events.id))
     .limit(limit);
@@ -329,7 +341,7 @@ export async function listHappeningSoon(
     .select({ event: events, spotsTaken: taken })
     .from(events)
     .where(
-      and(
+      onePerSeriesSql(db, [
         gt(events.startsAt, now),
         publiclyListedSql(),
         or(isNull(events.organizerId), ne(events.organizerId, userId)),
@@ -338,10 +350,26 @@ export async function listHappeningSoon(
           select 1 from ${bookings} as mine
           where mine.event_id = ${events}.id and mine.user_id = ${userId} and ${liveBookingSql("mine", now)}
         )`,
-      ),
+      ]),
     )
     .orderBy(asc(events.startsAt), asc(events.id))
     .limit(limit);
+}
+
+/** How many other dates of a series an event's page shows. */
+const OTHER_DATES_SHOWN = 6;
+
+/** The next publicly listed dates of a series besides `eventId`, soonest first, until each starts. */
+export async function listOtherDates(
+  db: Database,
+  { seriesId, eventId, now }: { seriesId: string; eventId: string; now: Date },
+): Promise<Pick<EventRow, "id" | "startsAt" | "durationMinutes">[]> {
+  return db
+    .select({ id: events.id, startsAt: events.startsAt, durationMinutes: events.durationMinutes })
+    .from(events)
+    .where(and(eq(events.seriesId, seriesId), ne(events.id, eventId), gt(events.startsAt, now), publiclyListedSql()))
+    .orderBy(asc(events.startsAt), asc(events.id))
+    .limit(OTHER_DATES_SHOWN);
 }
 
 /** The group's games that haven't finished or been cancelled, soonest first, at most `limit`. */

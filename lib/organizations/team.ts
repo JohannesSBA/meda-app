@@ -1,10 +1,11 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { organizationInvites, organizationMembers, users, type OrganizationRow } from "@/lib/db/schema";
+import { organizationInvites, organizationMembers, users } from "@/lib/db/schema";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { insertInvite, refusingTakenEmail, type Refused, type SentInvite } from "@/lib/organizations/changes";
-import { emailHasAccount, findMembership, lockOrganization } from "@/lib/organizations/queries";
+import { emailHasAccount, lockOwned } from "@/lib/organizations/queries";
 import { TEAM_MAX, type OrganizationRole } from "@/lib/organizations/rules";
+import { saveSecurityEvent } from "@/lib/security-log/queries";
 
 /** A partner's staff (MED-18): only its owner invites and removes them. Each change locks the organization row first. */
 
@@ -31,13 +32,6 @@ export async function listTeam(db: Database, organizationId: string): Promise<{ 
     .where(and(eq(organizationInvites.organizationId, organizationId), eq(organizationInvites.role, "staff")))
     .orderBy(asc(organizationInvites.createdAt), asc(organizationInvites.id));
   return { members, invites };
-}
-
-/** The partner `userId` owns, locked, or null when they don't own one. */
-async function lockOwned(tx: Database, userId: string): Promise<OrganizationRow | null> {
-  const membership = await findMembership(tx, userId);
-  if (membership?.role !== "owner") return null;
-  return lockOrganization(tx, membership.organizationId);
 }
 
 type InvitedStaff = { ok: true; invite: SentInvite };
@@ -86,9 +80,11 @@ export async function removeStaff(db: Database, { ownerId, userId }: { ownerId: 
   return db.transaction(async (tx) => {
     const organization = await lockOwned(tx, ownerId);
     if (!organization) return { ok: false, reason: "not-owner" };
-    await tx
+    const removed = await tx
       .delete(organizationMembers)
-      .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.organizationId, organization.id), eq(organizationMembers.role, "staff")));
+      .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.organizationId, organization.id), eq(organizationMembers.role, "staff")))
+      .returning({ userId: organizationMembers.userId });
+    if (removed.length > 0) await saveSecurityEvent(tx, { kind: "staff-removed", userId, now: new Date() });
     return { ok: true };
   });
 }

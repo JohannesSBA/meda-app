@@ -8,6 +8,7 @@ const en = {
     return first ? `Welcome back, ${first}` : "Welcome back";
   },
   intro: "Your next events, what's on soon, and your groups.",
+  introWithoutBrowsing: "Your next events and your groups.",
   loading: "Loading your dashboard",
   shortcuts: { label: "Shortcuts", host: "Host an event", find: "Find an event" },
   nextUp: {
@@ -15,6 +16,7 @@ const en = {
     seeAll: "See all your events",
     emptyTitle: "Nothing booked yet",
     emptyBody: "Book a spot at something below, or host your own and share the link.",
+    emptyWithoutBrowsing: "Events you have a spot at show up here.",
   },
   soon: {
     title: "Happening soon",
@@ -72,6 +74,7 @@ export const DASHBOARD_COPY = defineCopies(en, {
     return first ? `እንኳን ደህና መጡ፣ ${first}` : "እንኳን ደህና መጡ";
   },
   intro: "ቀጣይ ዝግጅቶችዎ፣ በቅርቡ የሚካሄዱ ዝግጅቶች እና ቡድኖችዎ።",
+  introWithoutBrowsing: "ቀጣይ ዝግጅቶችዎ እና ቡድኖችዎ።",
   loading: "ዳሽቦርድዎ እየተጫነ ነው",
   shortcuts: { label: "አቋራጮች", host: "ዝግጅት ያዘጋጁ", find: "ዝግጅት ይፈልጉ" },
   nextUp: {
@@ -79,6 +82,7 @@ export const DASHBOARD_COPY = defineCopies(en, {
     seeAll: "ሁሉንም ዝግጅቶችዎን ይመልከቱ",
     emptyTitle: "እስካሁን ምንም ቦታ አልያዙም",
     emptyBody: "ከታች ካሉት በአንዱ ቦታ ይያዙ፣ ወይም የራስዎን ዝግጅት አዘጋጅተው ሊንኩን ያጋሩ።",
+    emptyWithoutBrowsing: "ቦታ የያዙባቸው ዝግጅቶች እዚህ ይታያሉ።",
   },
   soon: {
     title: "በቅርቡ የሚካሄዱ",

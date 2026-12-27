@@ -8,6 +8,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { getSignedInUser } from "@/lib/auth/server";
 import { loadCanOpenEvent, loadEventDetails } from "@/lib/events/service";
 import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime } from "@/lib/format";
+import { canUsePublicSide } from "@/lib/public-side";
 import { EVENT_SEARCH_PATH } from "@/lib/routes";
 
 /** Title and share preview (Telegram, WhatsApp, …): the event's name, time and place. */
@@ -38,17 +39,27 @@ export async function generateMetadata({ params }: PageProps<"/events/[eventId]"
   };
 }
 
+/** Back to browsing, for whoever can browse. */
+async function BackToEvents({ label }: { label: string }) {
+  if (!(await canUsePublicSide())) return null;
+  return (
+    <Link
+      href={EVENT_SEARCH_PATH}
+      className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+    >
+      {label}
+    </Link>
+  );
+}
+
 /** An event's own public page: everything needed to decide to go (issue #27). */
 export default async function EventPage({ params }: PageProps<"/events/[eventId]">) {
   const copy = EVENT_PAGE_COPY[await getLocale()];
   return (
     <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-6 px-4 py-8 md:px-8 md:py-12">
-      <Link
-        href={EVENT_SEARCH_PATH}
-        className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-      >
-        {copy.back}
-      </Link>
+      <Suspense fallback={null}>
+        <BackToEvents label={copy.back} />
+      </Suspense>
       <Suspense
         fallback={
           <div role="status" aria-label={copy.loading} className="grid gap-4">

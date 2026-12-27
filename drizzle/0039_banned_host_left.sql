@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "banned_host_left_at" timestamp with time zone;

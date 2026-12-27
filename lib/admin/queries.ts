@@ -4,6 +4,7 @@ import type { AdminAction, AdminTarget } from "@/lib/admin/rules";
 import type { Database } from "@/lib/db/client";
 import { accountBans, adminActions, events, hostLimits, hostPayoutAccounts, sessions, users, type AdminActionRow } from "@/lib/db/schema";
 import { cancelLockedEvent, type CancelEventResult } from "@/lib/events/manage";
+import { bankHoldUntil } from "@/lib/payouts/release";
 import { isUuid } from "@/lib/uuid";
 
 /**
@@ -64,7 +65,7 @@ export type AdminAccount = {
   isAdmin: boolean;
   ban: { reason: string; bannedAt: Date; bannedBy: string } | null;
   /** Their payout account and selling limits (issue #83). */
-  payoutAccount: { accountName: string; bankName: string; subaccountId: string; splitApproved: boolean } | null;
+  payoutAccount: { accountName: string; bankName: string; subaccountId: string; splitApproved: boolean; holdUntil: Date | null } | null;
   capsLifted: boolean;
 };
 
@@ -87,6 +88,7 @@ async function accountRows(db: Database, where: SQL | undefined, limit: number):
       bankName: hostPayoutAccounts.bankName,
       subaccountId: hostPayoutAccounts.chapaSubaccountId,
       splitApprovedAt: hostPayoutAccounts.splitApprovedAt,
+      replacedAt: hostPayoutAccounts.replacedAt,
       capsLiftedAt: hostLimits.capsLiftedAt,
     })
     .from(users)
@@ -96,10 +98,10 @@ async function accountRows(db: Database, where: SQL | undefined, limit: number):
     .where(where)
     .orderBy(sql`${accountBans.userId} is null`, asc(sql`lower(${users.name})`), asc(users.id))
     .limit(limit);
-  return rows.map(({ banReason, bannedAt, bannedBy, accountName, bankName, subaccountId, splitApprovedAt, capsLiftedAt, ...account }) => ({
+  return rows.map(({ banReason, bannedAt, bannedBy, accountName, bankName, subaccountId, splitApprovedAt, replacedAt, capsLiftedAt, ...account }) => ({
     ...account,
     ban: banReason !== null && bannedAt !== null && bannedBy !== null ? { reason: banReason, bannedAt, bannedBy } : null,
-    payoutAccount: accountName !== null && bankName !== null && subaccountId !== null ? { accountName, bankName, subaccountId, splitApproved: splitApprovedAt !== null } : null,
+    payoutAccount: accountName !== null && bankName !== null && subaccountId !== null ? { accountName, bankName, subaccountId, splitApproved: splitApprovedAt !== null, holdUntil: bankHoldUntil(replacedAt) } : null,
     capsLifted: capsLiftedAt !== null,
   }));
 }
@@ -222,9 +224,21 @@ export async function cancelEventAsAdmin(
   });
 }
 
-/** Authoritative, uncached authorization; unknown people and absent ids never grant access. */
+/** Authoritative, uncached authorization: an admin who turned the second step on (MED-44); unknown people and absent ids never grant access. */
 export async function hasAdminAccess(db: Database, userId: string | null | undefined): Promise<boolean> {
   if (!userId) return false;
+  const [person] = await db.select({ role: users.role, secondStep: users.twoFactorEnabled }).from(users).where(eq(users.id, userId));
+  return person?.role === "admin" && person.secondStep;
+}
+
+/** Whether this is an admin's account, ready to use its rights or not: for protecting it, never for allowing something. */
+export async function hasAdminRole(db: Database, userId: string): Promise<boolean> {
   const [person] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
   return person?.role === "admin";
+}
+
+/** Whether anyone is an admin yet: false only on a new database. */
+export async function hasAnyAdmin(db: Database): Promise<boolean> {
+  const [admin] = await db.select({ id: users.id }).from(users).where(eq(users.role, "admin")).limit(1);
+  return admin !== undefined;
 }

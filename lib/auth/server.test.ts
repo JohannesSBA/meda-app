@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const connection = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock("next/server", () => ({ connection, after: vi.fn() }));
+const after = vi.hoisted(() => vi.fn());
+vi.mock("next/server", () => ({ connection, after }));
+const noteSeen = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/devices/queries", async (original) => ({ ...(await original<typeof import("@/lib/devices/queries")>()), noteSeen }));
 const cookieJar = vi.hoisted(() => ({ getAll: vi.fn((): { name: string; value?: string }[] => []) }));
 vi.mock("next/headers", () => ({ cookies: async () => cookieJar }));
 const isBanned = vi.hoisted(() => vi.fn(async () => false));
@@ -70,10 +73,38 @@ describe("getSignedInUser", () => {
 
 describe("getSignedInSession", () => {
   it("says which admin is viewing Meda as the person (issue #80)", async () => {
-    getSession.mockResolvedValue({ session: { impersonatedBy: "admin-1" }, user });
-    await expect(getSignedInSession()).resolves.toEqual({ user, impersonatedBy: "admin-1" });
-    getSession.mockResolvedValue({ session: {}, user });
-    await expect(getSignedInSession()).resolves.toEqual({ user, impersonatedBy: null });
+    const signedInAt = new Date("2026-12-23T08:00:00Z");
+    getSession.mockResolvedValue({ session: { id: "s-1", createdAt: signedInAt, impersonatedBy: "admin-1" }, user });
+    await expect(getSignedInSession()).resolves.toEqual({ id: "s-1", user, impersonatedBy: "admin-1", passwordTypedAt: signedInAt });
+    getSession.mockResolvedValue({ session: { id: "s-1", createdAt: signedInAt }, user });
+    await expect(getSignedInSession()).resolves.toMatchObject({ user, impersonatedBy: null });
+  });
+
+  it("says when the password was last typed: at sign-in, or confirmed since (MED-45)", async () => {
+    const signedInAt = new Date("2026-12-23T08:00:00Z");
+    const confirmedAt = new Date("2026-12-23T09:00:00Z");
+    getSession.mockResolvedValue({ session: { id: "s-1", createdAt: signedInAt, passwordConfirmedAt: confirmedAt }, user });
+    await expect(getSignedInSession()).resolves.toMatchObject({ passwordTypedAt: confirmedAt });
+  });
+});
+
+describe("noting that a device is in use (MED-43)", () => {
+  const seen = (minutesAgo: number, more = {}) => getSession.mockResolvedValue({ session: { id: "s-1", createdAt: new Date(), lastSeenAt: new Date(Date.now() - minutesAgo * 60_000), ...more }, user });
+
+  it("happens after the answer, once the last note is old", async () => {
+    seen(1);
+    await getSignedInSession();
+    expect(after).not.toHaveBeenCalled();
+    seen(60);
+    await getSignedInSession();
+    await after.mock.calls[0][0]();
+    expect(noteSeen).toHaveBeenCalledWith("db", { sessionId: "s-1", now: expect.any(Date) });
+  });
+
+  it("skips an admin viewing Meda as them", async () => {
+    seen(60, { impersonatedBy: "admin-1" });
+    await getSignedInSession();
+    expect(after).not.toHaveBeenCalled();
   });
 });
 

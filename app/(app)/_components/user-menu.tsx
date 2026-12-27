@@ -8,11 +8,13 @@ import { signOutAction } from "@/app/auth/actions";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { ADMIN_ROUTES, PARTNER_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { ActionToast } from "@/components/ui/toaster";
 
 type MenuLink = { href: string; name: "workspace" | "hostEvent" | "myEvents" | "myGroups" | "profile" | "settings" | "admin" };
 
+const HOST_LINK: MenuLink = { href: SIGNED_IN_ROUTES.newEvent, name: "hostEvent" };
+
 const MENU_LINKS: readonly MenuLink[] = [
-  { href: SIGNED_IN_ROUTES.newEvent, name: "hostEvent" },
   { href: SIGNED_IN_ROUTES.myEvents, name: "myEvents" },
   { href: SIGNED_IN_ROUTES.myGroups, name: "myGroups" },
   { href: SIGNED_IN_ROUTES.profile, name: "profile" },
@@ -34,10 +36,10 @@ const ITEM =
 /**
  * The profile picture and chevron at the right of the header. Opens a disclosure panel of
  * account links and the log-out button. Closes on Escape (returning focus to the button),
- * on a click outside, and when a link is followed.
+ * on a click outside, and when a link is followed. `canHost` is false while only partners add events (MED-59).
  */
-export function UserMenu({ user, isAdmin = false, isPartner = false }: { user: AvatarUser; isAdmin?: boolean; isPartner?: boolean }) {
-  const links = isPartner ? PARTNER_LINKS : MENU_LINKS;
+export function UserMenu({ user, isAdmin = false, isPartner = false, canHost = true }: { user: AvatarUser; isAdmin?: boolean; isPartner?: boolean; canHost?: boolean }) {
+  const links = isPartner ? PARTNER_LINKS : canHost ? [HOST_LINK, ...MENU_LINKS] : MENU_LINKS;
   const copy = DASHBOARD_COPY[useLocale()];
   const [isOpen, setIsOpen] = useState(false);
   const [signOutState, signOut, isSigningOut] = useActionState(signOutAction, null);
@@ -106,11 +108,7 @@ export function UserMenu({ user, isAdmin = false, isPartner = false }: { user: A
           <button type="submit" disabled={isSigningOut} className={`${ITEM} text-clay disabled:cursor-wait disabled:opacity-70`}>
             {isSigningOut ? copy.menu.signingOut : copy.menu.signOut}
           </button>
-          {signOutState && (
-            <p role="alert" className="px-3 pt-1 pb-2 text-sm text-clay">
-              {signOutState.error}
-            </p>
-          )}
+          <ActionToast state={signOutState} />
         </form>
       </div>
     </div>

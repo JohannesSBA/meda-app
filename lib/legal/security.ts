@@ -1,3 +1,4 @@
+import { DEVICE_LIMITS } from "@/lib/limits/rules";
 import type { LegalDocument } from "@/lib/legal/types";
 
 /** How Meda protects accounts, payments and tickets, and how to report a security problem. */
@@ -15,9 +16,18 @@ export const SECURITY: LegalDocument = {
           kind: "list",
           items: [
             "Passwords are stored only in a scrambled form that can't be turned back into the password.",
+            "Meda refuses passwords that are easy to guess: common ones, and your own name or email. Admins and partner accounts need at least 12 characters. The check runs on Meda's own server.",
             "New accounts confirm their email with a code before they work. Password resets also need a code sent to your email.",
             "Too many wrong passwords or codes, and Meda makes you wait before trying again. A code works for 5 minutes and stops after three wrong tries.",
+            "Someone guessing your password can't keep you out: a browser you signed in from before gets its own tries.",
+            `Settings lists where you're signed in, and you can sign out any device there. An account works on up to ${DEVICE_LIMITS.regular} devices at once, or ${DEVICE_LIMITS.partner} for a partner's team. One more sign-in signs out the device used longest ago.`,
+            "The owner of a partner account can sign a staff member out everywhere.",
+            "Meda's admins need a second step to use the admin pages: a code from an app on their phone after the password. Owners of partner accounts can turn it on too, in Settings.",
+            "Turning on the second step signs out your other devices, and a password reset doesn't turn it off. If you lose your phone, a backup code signs you in once. If you lose those too, write to us, and we check who you are before we turn it off.",
             "Changing your password signs you out of your other sessions. Deleting your account needs your password.",
+            "Adding or changing the bank account you're paid into needs your password every time. Meda emails you when your bank account or password changes.",
+            "After you change your bank account, Meda sends no money to the new one for 72 hours, so you have time to tell us if it wasn't you.",
+            "Meda limits how fast one internet address can load events, searches and the map, so nobody can overload it for everyone else.",
             "Meda's pages can't be shown inside another website, which blocks a common trick for stealing clicks.",
           ],
         },
@@ -72,7 +82,7 @@ export const SECURITY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "Admin tools are open only to a short list of Meda staff; everyone else gets a page that says it doesn't exist. Only database-authorized admins can change feature flags; users cannot grant themselves administrator access through their profile. Every admin action is recorded, admins can't ban or delete other admins, and deleting an account or an event needs its name typed first.",
+          text: "Admin tools are open only to a short list of Meda staff; everyone else gets a page that says it doesn't exist. Only database-authorized admins can change feature flags; users cannot grant themselves administrator access through their profile. Every admin action is recorded, admins can't ban or delete other admins, and deleting an account or an event needs its name typed first. Before refunds, payouts, paying a host at checkout, deleting an account or viewing Meda as someone, an admin types their password again unless they did in the last 15 minutes.",
         },
       ],
     },
@@ -83,7 +93,7 @@ export const SECURITY: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "To help with a support request, an admin can view Meda as you see it. A banner shows it on every screen, it ends by itself within an hour, and it is recorded. While it lasts, the admin can't pay, book, cancel bookings, add a payout account, change, message or cancel an event you host, change your password or delete your account; Meda's server refuses those.",
+          text: "To help with a support request, an admin can view Meda as you see it. A banner shows it on every screen, it ends by itself within an hour, and it is recorded. While it lasts, the admin can look but can't change anything: they can't pay, book, check guests in, change your events, groups or account, or delete anything. Meda's server refuses those.",
         },
       ],
     },

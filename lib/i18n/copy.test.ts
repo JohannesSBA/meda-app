@@ -19,10 +19,17 @@ import { MANAGE_COPY } from "@/lib/manage-copy";
 import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
 import { PAGER_COPY } from "@/lib/pagination";
+import { PARTNER_EVENTS_COPY } from "@/lib/partner-events-copy";
 import { PARTNER_GUESTS_COPY } from "@/lib/partner-guests-copy";
 import { PARTNER_INVITE_COPY } from "@/lib/partner-invite-copy";
 import { DIRECT_PAYMENT_COPY } from "@/lib/direct-payment-copy";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
+import { BOOKING_HISTORY_COPY } from "@/lib/booking-history-copy";
+import { MONEY_COPY } from "@/lib/money-copy";
+import { PARTNER_REPORTS_COPY } from "@/lib/partner-reports-copy";
+import { PITCH_BOOKING_COPY } from "@/lib/pitch-booking-copy";
+import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
+import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
 import { PERSON_COPY } from "@/lib/person-copy";
@@ -32,6 +39,7 @@ import { REVIEW_COPY } from "@/lib/review-copy";
 import { SERIES_COPY } from "@/lib/series-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { CHECK_IN_COPY, TICKET_COPY } from "@/lib/ticket-copy";
+import { TOAST_COPY } from "@/lib/toast-copy";
 
 /** Every area translated so far. Add an area here when its copy file gets an Amharic version. */
 const TRANSLATED: Record<string, Copies<unknown>> = {
@@ -55,9 +63,16 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   MY_EVENTS_COPY,
   NOTIFICATIONS_COPY,
   PAGER_COPY,
+  PARTNER_EVENTS_COPY,
   PARTNER_GUESTS_COPY,
   PARTNER_INVITE_COPY,
   PAYMENT_RETURN_COPY,
+  PARTNER_SPACES_COPY,
+  SPACE_SETUP_COPY,
+  PITCH_BOOKING_COPY,
+  MONEY_COPY,
+  PARTNER_REPORTS_COPY,
+  BOOKING_HISTORY_COPY,
   PARTNER_WORKSPACE_COPY,
   DIRECT_PAYMENT_COPY,
   HAND_BOOKING_COPY,
@@ -68,6 +83,7 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   SERIES_COPY,
   SETTINGS_COPY,
   TICKET_COPY,
+  TOAST_COPY,
 };
 
 const ETHIOPIC = /[\u1200-\u137F]/;

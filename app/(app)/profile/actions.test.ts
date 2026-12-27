@@ -11,7 +11,14 @@ const signedInUser = vi.fn();
 const setAccountImage = vi.fn();
 const reportError = vi.fn();
 const refresh = vi.fn();
+/** Set to what a person reads once they reached a limit (MED-40). */
+const refusedByLimit = vi.hoisted(() => vi.fn<(...asked: unknown[]) => Promise<string | null>>(async () => null));
+vi.mock("@/lib/limits/service", () => ({ refusedByLimit }));
+vi.mock("@/lib/organizations/workspace", () => ({ loadMembership: async () => null }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
+/** Set to act as an admin viewing Meda as this person (issue #80). */
+const blockedWhileViewingAs = vi.hoisted(() => vi.fn<() => Promise<string | null>>(async () => null));
+vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
 vi.mock("@/lib/auth/account-settings", () => ({ setAccountImage }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError }));
@@ -48,6 +55,20 @@ afterAll(async () => {
 });
 
 describe("uploadProfilePictureAction", () => {
+  it("saves no picture after too many uploads", async () => {
+    refusedByLimit.mockResolvedValueOnce("Wait");
+    expect(await uploadProfilePictureAction(null, withPicture(WEBP))).toEqual({ error: "Wait" });
+    expect(refusedByLimit).toHaveBeenCalledWith("uploadPicture", { account: expect.any(String) }, { isPartner: false });
+    expect(setAccountImage).not.toHaveBeenCalled();
+  });
+
+  it("changes no picture while an admin views Meda as the person (MED-50)", async () => {
+    blockedWhileViewingAs.mockResolvedValueOnce("Viewing").mockResolvedValueOnce("Viewing");
+    expect(await uploadProfilePictureAction(null, withPicture(WEBP))).toEqual({ error: "Viewing" });
+    expect(await removeProfilePictureAction()).toEqual({ error: "Viewing" });
+    expect(setAccountImage).not.toHaveBeenCalled();
+  });
+
   it("stores the picture, points the account at it and refreshes the page", async () => {
     expect(await uploadProfilePictureAction(null, withPicture(WEBP))).toEqual({ notice: "Picture saved." });
 

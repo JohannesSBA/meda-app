@@ -267,6 +267,90 @@
       "when": 1797999771492,
       "tag": "0037_series_later_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798049990446,
+      "tag": "0038_bank_change_hold",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798050514141,
+      "tag": "0039_banned_host_left",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798051278865,
+      "tag": "0040_limit_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798065203132,
+      "tag": "0041_event_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798065272965,
+      "tag": "0042_organization_spaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798067087664,
+      "tag": "0043_signed_in_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798070060021,
+      "tag": "0044_add_public_marketplace_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798070988473,
+      "tag": "0045_second_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798333924858,
+      "tag": "0046_space_hours_rates_closures",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798335213218,
+      "tag": "0047_security_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798386820870,
+      "tag": "0048_add_pitch_rentals",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798386935985,
+      "tag": "0049_add_money_records",
+      "breakpoints": true
     }
   ]
 }

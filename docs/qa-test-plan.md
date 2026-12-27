@@ -178,6 +178,7 @@ Turn on "Partner accounts" at `/admin/feature-flags` first.
 As the partner's owner and staff:
 
 - [ ] After accepting, you land on the calendar. `/dashboard`, `/events`, `/my-events`, `/settings` and the home page all lead back to `/partner`.
+- [ ] The calendar switches between month and week. On a computer the week is a grid of hours with events that overlap side by side; on a phone it lists each day, free ones too. Every day also shows its Ethiopian date.
 - [ ] A regular account gets a "not found" page at `/partner` and everything under it.
 - [ ] Add a public event as staff. It shows on the calendar for the owner too, and its public page names the partner as the host.
 - [ ] A new event starts as "Private". Open its public address (`/events/<id>`) signed out and as another account: "not found". It isn't in search or on the map.
@@ -188,6 +189,11 @@ As the partner's owner and staff:
 - [ ] Staff can change, cancel, message about and check in for an event the owner added. They don't see the deal, "Getting paid" or earnings.
 - [ ] Remove a staff member while they have the workspace open: their next click gives "not found".
 - [ ] More than three events on a day show "more", which opens that day's list.
+- [ ] On Events, search by part of a name and by a venue, then add filters: dates, type, recurring event, status. Pages, "Past" and the download keep them, and "Clear search and filters" drops them. With a date, past and upcoming events show together.
+- [ ] Past events say how many guests arrived, and to the owner how much was collected: online payments plus what the team recorded, without refunded or undone ones. Staff don't see amounts, in the list or the download.
+- [ ] "Download as a spreadsheet" opens in Excel or Google Sheets with Amharic readable and every matching event, not only the page. An event named `=1+1` shows as that text, not 2. It still works while the partner is paused.
+- [ ] Write notes on an event. The other person in the partner sees them with your name, and they show in the event list. Open the event in two tabs and save in both: the second is refused, shows the first one's words and keeps yours. Guests never see notes.
+- [ ] "Duplicate" on an event opens the form filled in without a date. The new event has no bookings, pictures or notes, and the old one is unchanged. While paused the button is gone.
 - [ ] Pause the partner as an admin: a banner shows, "Add event" is gone, a guest can't book, and guests already booked can still be checked in.
 - [ ] On an event, open "Add a booking" and book a guest with a name, a phone number like 0911 23 45 67 and 2 spots. They show under "Who's coming", on Bookings, Guests and the check-in list, and the calendar count goes up.
 - [ ] Asking for more spots than are left is refused and keeps what you typed. "Change" sets the spots or cancels; a guest who is checked in can't be cancelled.
@@ -203,6 +209,16 @@ As the partner's owner and staff:
 - [ ] Open a guest: every event they booked is there, cancelled ones too, with what they paid. Nobody is a no-show at an event where the team checked nobody in.
 - [ ] Change a hand-added guest's details. Another guest's phone number is refused. A guest with a Meda account has no "Change details".
 - [ ] "Erase their details" asks first. After it the guest reads "Details erased" on Guests and "Guest without a name" on the event, their bookings and payments still count, and booking the same phone number again makes a new guest.
+- [ ] In Settings, the owner adds two pitches, renames one, and can't use a name twice. Staff don't see the list. A pitch with an upcoming event can't be retired; once it's free it can, and "Use again" brings it back.
+- [ ] Put an event on a pitch, then try a second one there at an overlapping time: by adding, by changing the time or pitch of another event, and with a recurring event. Each is refused and says what is in the way. Straight after, on another pitch, or once the first is cancelled, it works.
+- [ ] Put an event in the way of a recurring event's next new date and run the daily job: the date isn't added, and the series' list says why. Cancel what's in the way and run it again: the date appears.
+- [ ] The calendar and Events narrow to one pitch, and moving between weeks and pages keeps it.
+- [ ] In Settings, the owner saves where the venue is, and opens a pitch's "Hours, rate and closures". A rate, hours for each day, and "Use Monday's hours every day" stay after a reload; half a day or closing before opening is refused. Staff get a "not found" page there.
+- [ ] Close a pitch for two days: no event can be added or moved there until the closure ends or is removed. A closure over an event is refused and names the event.
+- [ ] In the calendar, "Day" shows every pitch side by side (one under the other on a phone): bookings with what is still to pay, closures with their reason, and the free hours. Hours that are over aren't offered. Tapping a date in the month or week opens that day.
+- [ ] Tap a free hour: the form has the pitch, date, time and price filled in, and the price follows the pitch and length until you type one. Book it for a name and number with a deposit. The booking opens and says what is still to pay, and that hour is no longer free.
+- [ ] Try to book the same hour again, and an hour in a closure: both are refused and say why. Move a booking to another pitch and time, change its price, record and undo a payment, then cancel it: the hour is free again.
+- [ ] A pitch booking is in Bookings and in the guest's history, not in Events. Staff can do all of this; a paused partner can't add one.
 
 Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 
@@ -215,7 +231,28 @@ Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 - [ ] A price change refused because of a booking on a later date names that date, and nothing changes.
 - [ ] Changing the days from a date on: unbooked dates that don't fit are gone, new ones appear, and booked ones are listed under "Dates to move or cancel" with a link to each. Those can only be changed or cancelled one at a time.
 - [ ] Cancelling "This and later dates" ends the series. Earlier dates stay, and each guest hears about it once.
+- [ ] Delete the last date of a series in the database and call `/api/cron/extend-series` twice (docs/local-setup.md): the date is back after the first call, and the second adds nothing. A cancelled date stays cancelled, and a paused partner gets no new dates.
+- [ ] A public series shows once on `/events`, on the map and under what's happening soon. With "This weekend" it shows its weekend date. Its page lists up to six other dates, each with its own page.
 - [ ] With the flag off, "Repeats" is gone and dates already made still work. A regular account never sees it.
+- [ ] MED-62: open a pitch booking with a deposit and pick "Add a payment". The amount left is filled in, more than that is refused, and the page then lists both payments with the total. Undo one: the rest is due again.
+- [ ] The same booking's "History" says who booked, changed, cancelled and took money, and what the booking was before. A booking added by hand on an event has it under its row.
+- [ ] As the owner, "Money" under "Reports" shows this month: paid by guests, other income, expenses and what is left over. Add an expense and an income, for a pitch and for the whole venue, today and last month. Each lands in its own month, and "Remove" takes it out of the totals.
+- [ ] As staff there is no "Reports" in the menu, and `/partner/reports`, `/partner/reports/export?what=guests` and `/partner/money` aren't found.
+- [ ] MED-63: as the owner, "Reports" shows this month. "Booked" matches the prices of the games on those days, "Paid by guests", "Expenses" and "Left over" match "Money" for the same month, and "Still to pay" lists the same guests as the calendar.
+- [ ] Pick "Today", "This week", "Last month", then other days and one pitch: every number, chart and download follows. A long stretch shows weeks or months instead of days.
+- [ ] "How full your pitches are" goes down when a closure is removed, and asks for opening hours when no pitch has any. The darkest cell of "Busiest hours" is when most is played.
+- [ ] Each download opens in a spreadsheet with the same days, and phone numbers keep their first 0.
+
+## 12b. The public side turned off
+
+Turn off "Public marketplace" at `/admin/feature-flags`. Every other section needs it on.
+
+- [ ] Signed out: `/` opens sign-in. `/events`, `/events?view=map`, a public event's page and a host's `/people/…` page are "not found", with no search box in the header.
+- [ ] Sign up with an address nobody invited: refused, and no email arrives. With a partner's invite, the same form works.
+- [ ] As a regular account: no "Host an event" or "Find an event" anywhere, and `/events/new` is "not found". An event you booked before still opens from Your events, and you can cancel it.
+- [ ] As a partner: adding and editing an event doesn't ask who can see it, and its page has no link to share.
+- [ ] As an admin: browsing, the map and event pages all work.
+- [ ] Turn it on again: public and link-only events are back, as their hosts left them.
 
 ## 13. Everywhere
 

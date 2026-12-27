@@ -9,6 +9,7 @@ import { reserveSpots } from "@/lib/bookings/reserve";
 import { addPeople } from "@/lib/db/test-people";
 import { assertTestDatabase, E2E_DATABASE_URL, openTestDatabase } from "./database";
 import { signInAs } from "./session";
+import { countHold } from "@/lib/limits/test-limits";
 
 const baseEvent = {
   kind: "5-a-side",
@@ -120,7 +121,7 @@ test.describe("booking spots", () => {
     await addPeople(database.db, ...guests.map((guest) => guest.id));
     try {
       const now = new Date();
-      const results = await Promise.all(guests.map((user) => reserveSpots(db, { eventId, user, spots: 1, now })));
+      const results = await Promise.all(guests.map((user) => reserveSpots(db, { countHold, eventId, user, spots: 1, now })));
 
       expect(results.filter((result) => result.ok)).toHaveLength(1);
       expect(results.filter((result) => !result.ok).map((result) => (result.ok ? null : result.reason))).toEqual(

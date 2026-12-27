@@ -3,6 +3,7 @@
 import { useActionState, type ReactNode } from "react";
 import type { GroupNotice } from "@/app/(app)/my-groups/[groupId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import type { ActionVariant } from "@/components/ui/action-styles";
 
 type NoticeFormProps = {
@@ -16,7 +17,7 @@ type NoticeFormProps = {
   children?: ReactNode;
 };
 
-/** A group-page form with one submit button that shows the action's confirmation or refusal under it. */
+/** A group-page form with one submit button; the action's confirmation or refusal shows as a toast. */
 export function NoticeForm({ action, submit, pending, submitLabel, variant = "primary", className, children }: NoticeFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
   return (
@@ -25,11 +26,7 @@ export function NoticeForm({ action, submit, pending, submitLabel, variant = "pr
       <ActionButton type="submit" variant={variant} disabled={isPending} aria-label={submitLabel} className="justify-self-start">
         {isPending && pending ? pending : submit}
       </ActionButton>
-      {state ? (
-        <p role={state.tone === "error" ? "alert" : "status"} className={state.tone === "error" ? "text-base font-medium text-clay" : "text-base text-muted"}>
-          {state.message}
-        </p>
-      ) : null}
+      <ActionToast state={state} />
     </form>
   );
 }

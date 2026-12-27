@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, featureFlags, organizationInvites, organizationMembers, organizations, users } from "@/lib/db/schema";
+import { events, featureFlags, organizationInvites, organizationMembers, organizations, users, securityEvents } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
 import { acceptInvite, replaceOwnerInvite } from "@/lib/organizations/changes";
@@ -53,6 +53,7 @@ describe("a partner's staff", () => {
     expect((await listTeam(db, bole)).invites).toMatchObject([{ email: EMAIL }]);
     const user = { id: "new", email: EMAIL, emailVerified: true, createdAt: NOW };
     expect(await acceptInvite(db, { code, user, now: NOW })).toEqual({ ok: true, organizationId: bole });
+    expect(await db.select({ kind: securityEvents.kind, userId: securityEvents.userId }).from(securityEvents)).toContainEqual({ kind: "staff-added", userId: user.id });
     expect(await findMembership(db, "new")).toMatchObject({ role: "staff", organizationName: "Bole pitch" });
     const team = await listTeam(db, bole);
     expect(team.members.map((member) => member.userId)).toEqual(["owner", "staff", "new"]);
@@ -76,7 +77,9 @@ describe("a partner's staff", () => {
   });
 
   it("lose access when removed, but the owner can't be", async () => {
+    await db.delete(securityEvents);
     expect(await removeStaff(db, { ownerId: "owner", userId: "staff" })).toEqual({ ok: true });
+    expect(await db.select({ kind: securityEvents.kind, userId: securityEvents.userId }).from(securityEvents)).toEqual([{ kind: "staff-removed", userId: "staff" }]);
     expect(await findMembership(db, "staff")).toBeNull();
     await removeStaff(db, { ownerId: "owner", userId: "owner" });
     expect(await findMembership(db, "owner")).toMatchObject({ role: "owner" });

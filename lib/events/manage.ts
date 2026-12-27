@@ -11,12 +11,14 @@ import type { NewEventInput } from "@/lib/events/new-event";
 import type { EventVisibility } from "@/lib/events/visibility";
 import { notify } from "@/lib/notifications/queries";
 import { guestNameSql } from "@/lib/people/queries";
-import { standingPayment, type RecordedPayment } from "@/lib/payments/direct";
+import type { RecordedPayment } from "@/lib/payments/direct-rules";
+import { recordedPaymentsSql } from "@/lib/payments/direct-sql";
 import { markRefundDue } from "@/lib/payments/queries";
 import { isUuid } from "@/lib/uuid";
 import { checkHostCanSell } from "@/lib/hosts/check";
 import { reviewEventEdits } from "@/lib/review/check";
 import type { ReviewFlag } from "@/lib/review/rules";
+import { checkSpaceFree } from "@/lib/organizations/spaces";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 
 /**
@@ -29,7 +31,7 @@ async function lockHostedEvent(tx: Database, { eventId, hostId }: { eventId: str
   if (!isUuid(eventId)) return null;
   const actor = await lockEventActor(tx, hostId);
   const [row] = await tx.select().from(events).where(eq(events.id, eventId)).for("update");
-  return row && runsEvent(row, actor) ? row : null;
+  return row && !row.isRental && runsEvent(row, actor) ? row : null;
 }
 
 /** People holding spots at the event at `now` whom Meda can reach: guests a partner added by hand are left out. */
@@ -81,8 +83,12 @@ export async function editHostedEvent(
       if (errors) return { ok: false, errors };
     }
 
+    const spaceId = input.spaceId === undefined ? current.spaceId : input.spaceId;
+    const taken = await checkSpaceFree(tx, { organizationId: current.organizationId, spaceId, slots: [input], exceptEventIds: [eventId], locale });
+    if (taken) return { ok: false, errors: taken };
+
     // Only a partner can hide its events; everyone else's stay public.
-    const change = { ...input, payment, visibility: (current.organizationId && visibility) || current.visibility };
+    const change = { ...input, payment, spaceId, visibility: (current.organizationId && visibility) || current.visibility };
     // A date changed on its own keeps that when its series changes (MED-54); saving the same again isn't a change.
     const isChanged = (Object.keys(change) as (keyof typeof change)[]).some((key) => String(change[key]) !== String(current[key]));
     await tx.update(events).set({ ...change, seriesEditedAt: current.seriesId && isChanged ? now : current.seriesEditedAt }).where(eq(events.id, eventId));
@@ -153,7 +159,7 @@ export type Attendee = {
   /** Paid through Chapa. */
   paid: boolean;
   /** What the partner recorded as paid to it directly (MED-35). */
-  direct: RecordedPayment | null;
+  direct: RecordedPayment[];
   checkedInAt: Date | null;
 };
 
@@ -169,13 +175,12 @@ export async function listAttendees(db: Database, eventId: string): Promise<Atte
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
       paid: sql<boolean>`exists (select 1 from ${payments} as p where p.booking_id = ${bookings}.id and p.status = 'paid')`,
-      direct: { id: directPayments.id, amountSantim: directPayments.amountSantim, method: directPayments.method },
+      direct: recordedPaymentsSql,
       checkedInAt: bookings.checkedInAt,
     })
     .from(bookings)
     .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
-    .leftJoin(directPayments, standingPayment)
     .where(eq(bookings.eventId, eventId))
     .orderBy(sql`${bookings.status} = 'cancelled'`, asc(guestNameSql), asc(bookings.createdAt));
 }

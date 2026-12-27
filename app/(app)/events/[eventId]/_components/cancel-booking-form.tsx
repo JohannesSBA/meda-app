@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { cancelBookingAction, type BookingFormState } from "@/app/(app)/events/[eventId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { BOOKING_COPY } from "@/lib/booking-copy";
 
@@ -18,11 +19,7 @@ export function CancelBookingForm({ eventId }: { eventId: string }) {
       <ActionButton type="submit" variant="quiet" disabled={pending} className="justify-self-start">
         {pending ? copy.cancelling : copy.cancel}
       </ActionButton>
-      {state.error ? (
-        <p role="alert" className="text-base font-medium text-clay">
-          {state.error}
-        </p>
-      ) : null}
+      <ActionToast state={state} />
     </form>
   );
 }

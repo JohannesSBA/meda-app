@@ -6,25 +6,31 @@ import {
   customType,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
   time,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { ADMIN_ACTIONS, ADMIN_REASON_MAX, ADMIN_TARGETS } from "@/lib/admin/rules";
+import { BOOKING_CHANGES, type BookingWas } from "@/lib/bookings/history-rules";
 import { HOST_MESSAGE_MAX } from "@/lib/events/emails";
 import { EVENT_PAYMENTS } from "@/lib/events/payment";
 import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
+import { ALL_MONEY_CATEGORIES, MONEY_CATEGORIES, MONEY_KINDS } from "@/lib/money/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { DEAL_PERIODS, ORGANIZATION_ROLES } from "@/lib/organizations/rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
+import { SECURITY_EVENTS, type AnyLimit } from "@/lib/security-log/rules";
 import { REVIEW_FLAGS } from "@/lib/review/rules";
 import { SERIES_LIMITS, SERIES_REPEATS } from "@/lib/series/rules";
 import { PAYOUT_REVIEW_REASONS, PAYOUT_STATUSES } from "@/lib/payouts/release";
@@ -97,7 +103,19 @@ export const events = pgTable(
      * removes it. `reviewFlags` says why; it is kept after an admin clears the hold, for the record.
      */
     reviewHeldAt: timestamp("review_held_at", { withTimezone: true, mode: "date" }),
+    /**
+     * Set when a banned host deleted their account. The ban goes with the account, so this keeps
+     * their events hidden and closed for good (hostBannedSql in lib/admin/ban-sql.ts).
+     */
+    bannedHostLeftAt: timestamp("banned_host_left_at", { withTimezone: true, mode: "date" }),
     reviewFlags: text("review_flags", { enum: REVIEW_FLAGS }).array().notNull().default(sql`'{}'::text[]`),
+    /** The partner's pitch or room it is on (MED-58), if any. No two events that go ahead overlap on one (`checkSpaceFree`). */
+    spaceId: uuid("space_id"),
+    /**
+     * A whole pitch booked by one guest (MED-61, lib/bookings/rentals.ts), rather than an event people book spots
+     * at: it has one booking, for one spot at the whole price, and only the partner sees it.
+     */
+    isRental: boolean("is_rental").notNull().default(false),
     /** The recurring event it is a date of (MED-53), if any. */
     seriesId: uuid("series_id").references((): AnyPgColumn => eventSeries.id, { onDelete: "restrict" }),
     /** The day its series planned it for, in Addis Ababa. It stays when this date is moved, so the series never makes that day twice. */
@@ -114,11 +132,16 @@ export const events = pgTable(
     index("events_location_idx").on(table.latitude, table.longitude),
     index("events_organizer_idx").on(table.organizerId, table.startsAt),
     index("events_organization_idx").on(table.organizationId, table.startsAt).where(sql`${table.organizationId} is not null`),
+    index("events_space_idx").on(table.spaceId, table.startsAt).where(sql`${table.spaceId} is not null`),
+    // With the partner's id, so an event can never be on another partner's pitch.
+    foreignKey({ name: "events_space_fk", columns: [table.spaceId, table.organizationId], foreignColumns: [organizationSpaces.id, organizationSpaces.organizationId] }).onDelete("restrict"),
+    check("events_space_needs_partner", sql`${table.spaceId} is null or ${table.organizationId} is not null`),
     index("events_review_held_idx").on(table.reviewHeldAt).where(sql`${table.reviewHeldAt} is not null`),
     uniqueIndex("events_series_date_idx").on(table.seriesId, table.seriesDate),
     check("events_series_whole", sql`(${table.seriesId} is null) = (${table.seriesDate} is null)`),
     check("events_series_edited_needs_series", sql`${table.seriesEditedAt} is null or ${table.seriesId} is not null`),
     check("events_series_needs_partner", sql`${table.seriesId} is null or ${table.organizationId} is not null`),
+    check("events_rental_shape", sql`not ${table.isRental} or (${table.spaceId} is not null and ${table.visibility} = 'private' and ${table.capacity} = 1 and ${table.seriesId} is null)`),
     check("events_visibility_valid", sql`${table.visibility} in ('private', 'link', 'public')`),
     check("events_hidden_needs_partner", sql`${table.visibility} = 'public' or ${table.organizationId} is not null`),
     check("events_payment_valid", sql`${table.payment} in ('online', 'direct')`),
@@ -283,7 +306,7 @@ export const directPayments = pgTable(
     undoneBy: text("undone_by").references(() => users.id, { onDelete: "set null" }),
   },
   (table) => [
-    uniqueIndex("direct_payments_standing_idx").on(table.bookingId).where(sql`${table.undoneAt} is null`),
+    index("direct_payments_standing_idx").on(table.bookingId).where(sql`${table.undoneAt} is null`),
     index("direct_payments_event_idx").on(table.eventId),
     check("direct_payments_amount_positive", sql`${table.amountSantim} > 0`),
     check("direct_payments_method_known", sql`${table.method} in (${sql.raw(DIRECT_PAYMENT_METHODS.map((method) => `'${method}'`).join(", "))})`),
@@ -312,6 +335,11 @@ export const hostPayoutAccounts = pgTable("host_payout_accounts", {
    */
   splitApprovedAt: timestamp("split_approved_at", { withTimezone: true, mode: "date" }),
   splitApprovedBy: text("split_approved_by"),
+  /**
+   * When the host last swapped this in for another account (MED-45); null for their first. Money
+   * waits BANK_CHANGE_HOLD_HOURS after it (lib/payouts/release.ts).
+   */
+  replacedAt: timestamp("replaced_at", { withTimezone: true, mode: "date" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
@@ -600,9 +628,26 @@ export const users = pgTable("users", {
   image: text("image"),
   /** Admins run Meda from /admin. Only `npm run admin` changes it; no page or action does. */
   role: text("role", { enum: ["user", "admin"] }).notNull().default("user"),
+  /** Whether signing in also needs a code from their app (MED-44). An admin without it has no admin rights. */
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 }, (table) => [check("users_name_not_blank", sql`length(trim(${table.name})) > 0`), check("users_role_known", sql`${table.role} in ('user', 'admin')`)]);
+
+/**
+ * The second step when signing in (MED-44). The secret and backup codes are encrypted with
+ * BETTER_AUTH_SECRET. `verified` is false until the person typed a first code from their app.
+ */
+export const twoFactors = pgTable("two_factors", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  secret: text("secret").notNull(),
+  backupCodes: text("backup_codes").notNull(),
+  verified: boolean("verified").notNull().default(false),
+  /** Wrong codes in a row, over all sign-ins; after ten, none are checked until `lockedUntil`. */
+  failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true, mode: "date" }),
+});
 
 /** One row per signed-in browser, read on every request. Deleting the row signs that browser out. */
 export const sessions = pgTable(
@@ -613,6 +658,12 @@ export const sessions = pgTable(
     userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     /** The admin's id while a Meda admin views Meda as this person (issue #80). */
     impersonatedBy: text("impersonated_by").references(() => users.id, { onDelete: "cascade" }),
+    /** When the person last typed their password in this session, after signing in (MED-45, lib/auth/recent-password.ts). */
+    passwordConfirmedAt: timestamp("password_confirmed_at", { withTimezone: true, mode: "date" }),
+    /** A rough name for the device, such as "phone-chrome" (MED-43, lib/devices/names.ts). */
+    device: text("device"),
+    /** When it was last used, to within some minutes (lib/devices/queries.ts). */
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -652,17 +703,43 @@ export const verifications = pgTable(
 );
 
 /**
- * How often an email or a network address tried to sign in, sign up or use a code lately
- * (lib/auth/attempt-limits.ts). `key` is a keyed hash, so the table names nobody.
+ * How often someone tried a limited thing lately (lib/limits). `key` is a keyed hash of the limit
+ * and of who tried, such as an email or a network address, so the table names nobody.
  */
-export const authAttempts = pgTable(
-  "auth_attempts",
+export const limitCounts = pgTable(
+  "limit_counts",
   {
     key: text("key").primaryKey(),
-    attempts: integer("attempts").notNull(),
+    tries: integer("tries").notNull(),
     resetsAt: timestamp("resets_at", { withTimezone: true, mode: "date" }).notNull(),
   },
-  (table) => [check("auth_attempts_positive", sql`${table.attempts} > 0`), index("auth_attempts_resets_idx").on(table.resetsAt)],
+  (table) => [check("limit_counts_positive", sql`${table.tries} > 0`), index("limit_counts_resets_idx").on(table.resetsAt)],
+);
+
+/**
+ * Refused tries and changes that matter for an account's safety (MED-47, lib/security-log), kept 90
+ * days. One row per hour, kind, limit and account. It never holds an email or a network address.
+ */
+export const securityEvents = pgTable(
+  "security_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind", { enum: SECURITY_EVENTS }).notNull(),
+    /** Which limit refused, for the kinds about one (lib/limits/rules.ts). */
+    limit: text("limit_name").$type<AnyLimit>(),
+    /** The account it is about, when Meda knows one. */
+    userId: text("user_id").references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
+    /** The start of the hour it happened in. */
+    hour: timestamp("hour", { withTimezone: true, mode: "date" }).notNull(),
+    times: integer("times").notNull().default(1),
+  },
+  (table) => [
+    // Without an account or limit it is still one row an hour, so nulls count as equal.
+    unique("security_events_once_an_hour").on(table.kind, table.limit, table.userId, table.hour).nullsNotDistinct(),
+    index("security_events_hour_idx").on(table.hour),
+    index("security_events_user_idx").on(table.userId),
+    check("security_events_limit_known", sql`(${table.limit} is not null) = (${table.kind} in ('refused', 'alerted'))`),
+  ],
 );
 
 /**
@@ -809,12 +886,19 @@ export const organizations = pgTable(
     /** Admins' own notes on the deal. */
     notes: text("notes"),
     pausedAt: timestamp("paused_at", { withTimezone: true, mode: "date" }),
+    /** Where the venue is (MED-60), set by its owner; all three or none. */
+    area: text("area"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     /** Set by the app on every change, so a form opened before someone else's change is refused. */
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
     check("organizations_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("organizations_place_whole", sql`num_nonnulls(${table.area}, ${table.latitude}, ${table.longitude}) in (0, 3)`),
+    check("organizations_latitude_range", sql`${table.latitude} between -90 and 90`),
+    check("organizations_longitude_range", sql`${table.longitude} between -180 and 180`),
     check("organizations_deal_amount_positive", sql`${table.dealAmountSantim} > 0`),
     check("organizations_deal_period_known", sql`${table.dealPeriod} in (${oneOf(DEAL_PERIODS)})`),
   ],
@@ -858,10 +942,12 @@ export const eventSeries = pgTable(
     capacity: integer("capacity").notNull(),
     visibility: text("visibility", { enum: EVENT_VISIBILITIES }).notNull(),
     payment: text("payment", { enum: EVENT_PAYMENTS }).notNull(),
+    spaceId: uuid("space_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
     index("event_series_organization_idx").on(table.organizationId),
+    foreignKey({ name: "event_series_space_fk", columns: [table.spaceId, table.organizationId], foreignColumns: [organizationSpaces.id, organizationSpaces.organizationId] }).onDelete("restrict"),
     check(
       "event_series_pattern_valid",
       sql`(case ${table.repeats}
@@ -960,3 +1046,158 @@ export const organizationContacts = pgTable(
 );
 
 export type OrganizationContactRow = typeof organizationContacts.$inferSelect;
+
+/**
+ * What a partner's team wants to remember about an event (MED-57). A table of its own, so a query that
+ * reads `events` for guests can never carry it along. An emptied note loses its row.
+ */
+export const eventNotes = pgTable(
+  "event_notes",
+  {
+    eventId: uuid("event_id")
+      .primaryKey()
+      .references(() => events.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    /** Who last saved it; null once their account is deleted. */
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [check("event_notes_body_not_blank", sql`length(trim(${table.body})) > 0`)],
+);
+
+export type EventNoteRow = typeof eventNotes.$inferSelect;
+
+export const SPACE_NAME_UNIQUE_INDEX = "organization_spaces_name_idx";
+
+/**
+ * A partner's pitches and rooms (MED-58). One it no longer uses is retired, never deleted, so past events
+ * still say where they were.
+ */
+export const organizationSpaces = pgTable(
+  "organization_spaces",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** What an hour on it costs, in santim (MED-60); null until the owner sets it. */
+    hourlyRateSantim: integer("hourly_rate_santim"),
+    retiredAt: timestamp("retired_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex(SPACE_NAME_UNIQUE_INDEX).on(table.organizationId, sql`lower(${table.name})`),
+    unique("organization_spaces_partner_key").on(table.id, table.organizationId),
+    check("organization_spaces_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("organization_spaces_rate_positive", sql`${table.hourlyRateSantim} > 0`),
+  ],
+);
+
+export type OrganizationSpaceRow = typeof organizationSpaces.$inferSelect;
+
+/** When a pitch opens and closes on a weekday (MED-60). A day without a row is closed, and a pitch without any row has no hours set. */
+export const spaceHours = pgTable(
+  "space_hours",
+  {
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => organizationSpaces.id, { onDelete: "cascade" }),
+    /** Monday is 1. */
+    weekday: integer("weekday").notNull(),
+    /** Minutes after midnight in Addis Ababa; 1440 closes at midnight. */
+    opensMinute: integer("opens_minute").notNull(),
+    closesMinute: integer("closes_minute").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.spaceId, table.weekday] }),
+    check("space_hours_weekday_valid", sql`${table.weekday} between 1 and 7`),
+    check("space_hours_open_before_close", sql`0 <= ${table.opensMinute} and ${table.opensMinute} < ${table.closesMinute} and ${table.closesMinute} <= 1440`),
+  ],
+);
+
+export type SpaceHoursRow = typeof spaceHours.$inferSelect;
+
+/** A stretch when a pitch can't be used, such as for maintenance (MED-60). Never overlaps an event on it, or another closure. */
+export const spaceClosures = pgTable(
+  "space_closures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => organizationSpaces.id, { onDelete: "cascade" }),
+    /** What for, in the owner's words. */
+    reason: text("reason").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true, mode: "date" }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("space_closures_space_idx").on(table.spaceId, table.startsAt),
+    check("space_closures_reason_not_blank", sql`length(trim(${table.reason})) > 0`),
+    check("space_closures_start_before_end", sql`${table.startsAt} < ${table.endsAt}`),
+  ],
+);
+
+export type SpaceClosureRow = typeof spaceClosures.$inferSelect;
+
+/**
+ * What a partner spent, and earned outside its bookings (MED-62), as its owner wrote it down. One
+ * removed keeps its row, so there is always a record of who said what.
+ */
+export const moneyEntries = pgTable(
+  "money_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: MONEY_KINDS }).notNull(),
+    category: text("category", { enum: ALL_MONEY_CATEGORIES }).notNull(),
+    amountSantim: bigint("amount_santim", { mode: "number" }).notNull(),
+    method: text("method", { enum: DIRECT_PAYMENT_METHODS }).notNull(),
+    /** The day it was paid, in Addis Ababa. */
+    day: date("day", { mode: "string" }).notNull(),
+    /** The pitch it was for; null when it was for the whole venue. */
+    spaceId: uuid("space_id"),
+    note: text("note"),
+    /** User id of who wrote it down; null once their account is deleted. */
+    recordedBy: text("recorded_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    removedAt: timestamp("removed_at", { withTimezone: true, mode: "date" }),
+    removedBy: text("removed_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    index("money_entries_partner_idx").on(table.organizationId, table.day),
+    // The pitch is always one of the same partner's.
+    foreignKey({ name: "money_entries_space_fk", columns: [table.spaceId, table.organizationId], foreignColumns: [organizationSpaces.id, organizationSpaces.organizationId] }),
+    check("money_entries_amount_positive", sql`${table.amountSantim} > 0`),
+    check("money_entries_method_known", sql`${table.method} in (${sql.raw(DIRECT_PAYMENT_METHODS.map((method) => `'${method}'`).join(", "))})`),
+    check(
+      "money_entries_category_of_kind",
+      sql.raw(MONEY_KINDS.map((kind) => `(kind = '${kind}' and category in (${MONEY_CATEGORIES[kind].map((category) => `'${category}'`).join(", ")}))`).join(" or ")),
+    ),
+  ],
+);
+
+export type MoneyEntryRow = typeof moneyEntries.$inferSelect;
+
+/** Who in a partner's team made, changed or cancelled a booking (MED-62). Only what they did by hand: a guest's own booking has no rows. */
+export const bookingChanges = pgTable(
+  "booking_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    action: text("action", { enum: BOOKING_CHANGES }).notNull(),
+    /** What the change replaced; null when nothing was. Never holds anything about the guest. */
+    was: jsonb("was").$type<BookingWas>(),
+    changedBy: text("changed_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("booking_changes_booking_idx").on(table.bookingId, table.createdAt),
+    check("booking_changes_action_known", sql`${table.action} in (${sql.raw(BOOKING_CHANGES.map((action) => `'${action}'`).join(", "))})`),
+  ],
+);

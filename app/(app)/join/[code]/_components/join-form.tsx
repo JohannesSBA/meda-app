@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { JoinState } from "@/app/(app)/join/[code]/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { ActionToast } from "@/components/ui/toaster";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 
@@ -15,11 +16,7 @@ export function JoinForm({ action }: { action: (previous: JoinState, formData: F
       <ActionButton type="submit" disabled={pending} className="justify-self-start">
         {pending ? copy.submitting : copy.submit}
       </ActionButton>
-      {state ? (
-        <p role="alert" className="text-base font-medium text-clay">
-          {state.error}
-        </p>
-      ) : null}
+      <ActionToast state={state} />
     </form>
   );
 }

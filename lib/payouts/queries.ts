@@ -1,10 +1,10 @@
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import type { Database } from "@/lib/db/client";
 import { bookings, eventReports, events, hostPayoutAccounts, hostPayouts, payments, users, type HostPayoutAccountRow, type HostPayoutRow } from "@/lib/db/schema";
 import { OPEN_REFUND_STATUSES } from "@/lib/payments/rules";
 import { isUuid } from "@/lib/uuid";
-import type { PayoutFacts, PayoutReviewReason } from "@/lib/payouts/release";
+import { BANK_CHANGE_HOLD_HOURS, bankHoldUntil, type PayoutFacts, type PayoutReviewReason } from "@/lib/payouts/release";
 import type { Earnings } from "@/lib/payouts/rules";
 
 /** Host payout accounts and earnings (issue #59). */
@@ -17,18 +17,30 @@ export async function findPayoutAccount(db: Database, userId: string): Promise<H
 
 /**
  * Saves the host's payout account, replacing any earlier one. A new account always starts
- * unapproved for split payouts, so a verified host can't swap in someone else's account.
+ * unapproved for split payouts, so a verified host can't swap in someone else's account. Replacing
+ * one also makes every payout not yet sent wait BANK_CHANGE_HOLD_HOURS (MED-45). Returns whether
+ * it replaced one.
  */
 export async function savePayoutAccount(
   db: Database,
-  values: Omit<HostPayoutAccountRow, "createdAt" | "updatedAt" | "splitApprovedAt" | "splitApprovedBy"> & { now: Date },
-): Promise<void> {
+  values: Omit<HostPayoutAccountRow, "createdAt" | "updatedAt" | "splitApprovedAt" | "splitApprovedBy" | "replacedAt"> & { now: Date },
+): Promise<{ replaced: boolean }> {
   const { now, ...account } = values;
   const unapproved = { splitApprovedAt: null, splitApprovedBy: null };
-  await db
-    .insert(hostPayoutAccounts)
-    .values({ ...account, ...unapproved, createdAt: now, updatedAt: now })
-    .onConflictDoUpdate({ target: hostPayoutAccounts.userId, set: { ...account, ...unapproved, updatedAt: now } });
+  return db.transaction(async (tx) => {
+    const [saved] = await tx
+      .insert(hostPayoutAccounts)
+      .values({ ...account, ...unapproved, createdAt: now, updatedAt: now })
+      .onConflictDoUpdate({ target: hostPayoutAccounts.userId, set: { ...account, ...unapproved, replacedAt: now, updatedAt: now } })
+      .returning({ replacedAt: hostPayoutAccounts.replacedAt });
+    const holdUntil = bankHoldUntil(saved.replacedAt);
+    if (!holdUntil) return { replaced: false };
+    await tx
+      .update(hostPayouts)
+      .set({ dueAt: holdUntil, updatedAt: now })
+      .where(and(eq(hostPayouts.hostId, account.userId), inArray(hostPayouts.status, ["review", "due", "failed"]), lt(hostPayouts.dueAt, holdUntil)));
+    return { replaced: true };
+  });
 }
 
 /** What the event's payments earned its host (lib/payouts/rules.ts, Earnings). */
@@ -60,13 +72,14 @@ const heldByMedaSql = sql`${payments.status} = 'paid' and ${payments.payoutSubac
 
 /**
  * Events Meda holds a host share for (paid minus fee, above zero) that have no payout decision yet and are ready for one:
- * cancelled, or over at least `delayHours` ago (issue #82). Oldest first, at most `limit`.
+ * cancelled, or over at least `delayHours` ago (issue #82) with no bank change hold (MED-45). Oldest first, at most `limit`.
  */
 export async function eventsAwaitingPayoutDecision(db: Database, { now, delayHours, limit }: { now: Date; delayHours: number; limit: number }): Promise<string[]> {
   const rows = await db
     .select({ id: events.id })
     .from(events)
     .leftJoin(hostPayouts, eq(hostPayouts.eventId, events.id))
+    .leftJoin(hostPayoutAccounts, eq(hostPayoutAccounts.userId, events.organizerId))
     .where(
       and(
         isNull(hostPayouts.id),
@@ -74,7 +87,7 @@ export async function eventsAwaitingPayoutDecision(db: Database, { now, delayHou
         // Only events with a host share left to decide: one whose fee took everything gets no
         // decision row, so it must not keep a place in every batch ahead of later payouts.
         sql`(select coalesce(sum(${payments.amountSantim} - ${payments.medaFeeSantim}), 0) from ${payments} where ${payments.eventId} = ${events.id} and ${heldByMedaSql}) > 0`,
-        sql`(${events.cancelledAt} is not null or ${events.startsAt} + make_interval(mins => ${events.durationMinutes}) + make_interval(hours => ${delayHours}) <= ${now})`,
+        sql`(${events.cancelledAt} is not null or (${events.startsAt} + make_interval(mins => ${events.durationMinutes}) + make_interval(hours => ${delayHours}) <= ${now} and (${hostPayoutAccounts.replacedAt} is null or ${hostPayoutAccounts.replacedAt} + make_interval(hours => ${BANK_CHANGE_HOLD_HOURS}) <= ${now})))`,
       ),
     )
     .orderBy(asc(events.startsAt))
@@ -104,6 +117,8 @@ export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(P
     .where(eq(events.id, eventId))
     .for("update", { of: events });
   if (!event?.organizerId) return null;
+  // Locked, so a bank change happening right now either shows here or waits and then pushes the new payout back.
+  const [account] = await tx.select({ replacedAt: hostPayoutAccounts.replacedAt }).from(hostPayoutAccounts).where(eq(hostPayoutAccounts.userId, event.organizerId)).for("share");
   const [money] = await tx
     .select({
       owedSantim: sql<number>`coalesce(sum(${payments.amountSantim} - ${payments.medaFeeSantim}) filter (where ${heldByMedaSql}), 0)::bigint`,
@@ -132,6 +147,7 @@ export async function lockPayoutFacts(tx: Database, eventId: string): Promise<(P
     hostBanned: event.hostBanned,
     salesPaused: event.salesPausedAt !== null,
     inReview: event.reviewHeldAt !== null,
+    bankHoldUntil: bankHoldUntil(account?.replacedAt ?? null),
     openBookedReports: Number(reports?.count ?? 0),
     owedSantim: Number(money?.owedSantim ?? 0),
     feeSantim: Number(money?.feeSantim ?? 0),

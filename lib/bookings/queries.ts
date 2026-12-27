@@ -1,9 +1,11 @@
 import { and, asc, eq, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { bookings, events, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import type { BookingState } from "@/lib/bookings/rules";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
+import { asShownNow } from "@/lib/events/shown-now";
 import { partnerPausedSql } from "@/lib/organizations/paused-sql";
+import { paidDirectlySantimSql } from "@/lib/payments/direct-sql";
 
 /**
  * SQL twin of `isLiveBooking` (lib/bookings/rules.ts) for the booking table aliased `alias`:
@@ -22,7 +24,7 @@ export function accountIds(rows: readonly { userId: string | null }[]): string[]
 /** The fields of an event that booking decisions need. */
 export type BookableEvent = Pick<
   EventRow,
-  "id" | "organizerId" | "organizationId" | "startsAt" | "durationMinutes" | "priceSantim" | "payment" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "visibility" | "salesPausedAt" | "reviewHeldAt"
+  "id" | "organizerId" | "organizationId" | "startsAt" | "durationMinutes" | "priceSantim" | "payment" | "capacity" | "title" | "venue" | "area" | "cancelledAt" | "groupId" | "membersOnly" | "visibility" | "salesPausedAt" | "reviewHeldAt" | "spaceId" | "isRental"
 > & {
   /** An admin banned the host (issue #80): the event is hidden and can't be booked. */
   hostBanned?: boolean;
@@ -32,7 +34,8 @@ export type BookableEvent = Pick<
 
 /**
  * Reads the event and locks its row until the transaction ends, so two people booking the last
- * spot at once queue up instead of both getting it. Call inside `db.transaction`.
+ * spot at once queue up instead of both getting it. Call inside `db.transaction`. Every event counts
+ * as private while the public side is off (`asShownNow`).
  */
 export async function lockEventForBooking(tx: Database, eventId: string): Promise<BookableEvent | null> {
   const [row] = await tx
@@ -54,13 +57,29 @@ export async function lockEventForBooking(tx: Database, eventId: string): Promis
       visibility: events.visibility,
       salesPausedAt: events.salesPausedAt,
       reviewHeldAt: events.reviewHeldAt,
+      spaceId: events.spaceId,
+      isRental: events.isRental,
       hostBanned: hostBannedSql(),
       partnerPaused: partnerPausedSql(),
     })
     .from(events)
     .where(eq(events.id, eventId))
     .for("update");
-  return row ?? null;
+  return row ? asShownNow(tx, row) : null;
+}
+
+/** How many paid bookings the person holds at `now` without having paid, at events other than `exceptEventId`. */
+export async function countUnpaidHolds(db: Database, { userId, exceptEventId, now }: { userId: string; exceptEventId: string; now: Date }): Promise<number> {
+  const [row] = await db
+    .select({ holds: sql<number>`count(*)::int` })
+    .from(bookings)
+    .where(and(eq(bookings.userId, userId), eq(bookings.status, "pending"), ne(bookings.eventId, exceptEventId), liveBookingSql("bookings", now)));
+  return row.holds;
+}
+
+/** Makes this person's bookings at different events wait for each other. Take it after the event's lock. */
+export async function lockGuest(tx: Database, userId: string): Promise<void> {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("no key update");
 }
 
 /** Spots held at `now` by live bookings for the event, leaving out the booking being changed, if any. */
@@ -95,7 +114,7 @@ export async function findBooking(
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
       checkedInAt: bookings.checkedInAt,
-      paidToPartnerSantim: sql<number>`coalesce((select d.amount_santim from ${directPayments} as d where d.booking_id = ${bookings}.id and d.undone_at is null), 0)::int`,
+      paidToPartnerSantim: paidDirectlySantimSql,
     })
     .from(bookings)
     .where(and(eq(bookings.eventId, eventId), eq(bookings.userId, userId)));

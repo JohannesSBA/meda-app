@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { renderWithToaster, findToast } from "@/lib/test-toasts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { events, payments, users } from "@/lib/db/schema";
@@ -11,6 +12,9 @@ let close: () => Promise<void>;
 const signedInUser = vi.fn();
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/auth/server", () => ({ getSignedInUser: signedInUser, SIGN_IN_PATH: "/auth/sign-in" }));
+const hasRecentPassword = vi.fn();
+vi.mock("@/lib/auth/recent-password", () => ({ hasRecentPassword, RECENT_PASSWORD_MINUTES: 15 }));
+vi.mock("@/app/(app)/admin/confirm-password-action", () => ({ confirmPasswordAction: vi.fn() }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("next/navigation", () => ({
   redirect: () => {
@@ -31,7 +35,7 @@ vi.mock("@/app/(app)/admin/refunds/actions", () => ({
 const { RefundsList } = await import("@/app/(app)/admin/refunds/_components/refunds-list");
 
 async function show(params: Record<string, string> = {}) {
-  render(await RefundsList({ searchParams: Promise.resolve(params) }));
+  renderWithToaster(await RefundsList({ searchParams: Promise.resolve(params) }));
 }
 
 beforeAll(async () => {
@@ -39,12 +43,13 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  hasRecentPassword.mockResolvedValue(true);
   document.body.innerHTML = "";
   await db.delete(payments);
   await db.delete(events);
   await db.delete(users);
   await db.delete(users);
-  await db.insert(users).values({ id: "admin-1", name: "Owner", email: "o@example.com", role: "admin" });
+  await db.insert(users).values({ id: "admin-1", name: "Owner", email: "o@example.com", role: "admin", twoFactorEnabled: true });
   signedInUser.mockResolvedValue({ id: "admin-1", name: "Owner", email: "o@example.com" });
 });
 
@@ -143,11 +148,16 @@ describe("RefundsList", () => {
   });
 
   it("says what the last action did, ignoring notices it doesn't know", async () => {
+    window.history.replaceState(null, "", "/admin/refunds?notice=chapa-refused");
     await show({ notice: "chapa-refused" });
-    expect(screen.getByRole("status")).toHaveTextContent("Chapa refused that refund.");
+    expect(await findToast("Chapa refused that refund.")).toBeInTheDocument();
+    // A failed refund is an error, announced as an alert (issue #102).
+    expect(screen.getByRole("alert")).toHaveTextContent("Chapa refused that refund.");
+    expect(window.location.search).toBe("");
     document.body.innerHTML = "";
+    window.history.replaceState(null, "", "/admin/refunds?notice=%3Cb%3Ehi%3C%2Fb%3E");
     await show({ notice: "<b>hi</b>" });
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 
   it("says nothing is owed when the list is empty", async () => {
@@ -160,5 +170,19 @@ describe("RefundsList", () => {
     await expect(show()).rejects.toThrow("NOT_FOUND");
     signedInUser.mockResolvedValue(null);
     await expect(show()).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("asks for the admin's password up front when it wasn't typed recently (MED-45)", async () => {
+    await seed();
+    await show();
+    expect(screen.queryByLabelText("Your password")).toBeNull();
+    document.body.innerHTML = "";
+    hasRecentPassword.mockResolvedValue(false);
+    await show();
+    expect(screen.getByLabelText("Your password")).toHaveAttribute("autocomplete", "current-password");
+    expect(screen.queryByText(/^Nothing was done yet\./)).toBeNull();
+    document.body.innerHTML = "";
+    await show({ notice: "password" });
+    expect(screen.getByText(/^Nothing was done yet\./)).toBeInTheDocument();
   });
 });

@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ConfirmPasswordForm } from "@/app/(app)/admin/_components/confirm-password-form";
 import { checkRefundAction, markRefundedAction, refundWithChapaAction, retryRefundAction } from "@/app/(app)/admin/refunds/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { Pager } from "@/components/ui/pager";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
+import { PASSWORD_NEEDED } from "@/lib/admin-password-copy";
+import { hasRecentPassword, RECENT_PASSWORD_MINUTES } from "@/lib/auth/recent-password";
 import { getSignedInUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
@@ -15,6 +18,8 @@ import { parsePage } from "@/lib/pagination";
 import { listOpenRefunds, type OpenRefund } from "@/lib/payments/refunds";
 import { parseRefundNotice } from "@/lib/payments/rules";
 import { ADMIN_ROUTES } from "@/lib/routes";
+import { UrlToast } from "@/components/ui/toaster";
+import { REFUND_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 type RefundsCopy = (typeof ADMIN_REFUNDS_COPY)[Locale];
 
@@ -105,14 +110,13 @@ export async function RefundsList({ searchParams }: { searchParams: PageProps<"/
   if (!user || !(await isAdmin(user.id))) notFound();
 
   const notice = parseRefundNotice(params.notice);
+  const passwordNeeded = !(await hasRecentPassword(new Date()));
+  const passwordAsked = params.notice === PASSWORD_NEEDED;
   const page = await findOpenRefunds(getDb(), { page: parsePage(params.page) });
   return (
     <section aria-label={copy.listLabel} className="grid gap-4">
-      {notice ? (
-        <p role="status" className="rounded-md border border-rule bg-paper px-4 py-3 text-base">
-          {copy.notices[notice]}
-        </p>
-      ) : null}
+      {notice ? <UrlToast kind={REFUND_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
+      {page.items.length > 0 || passwordAsked ? <ConfirmPasswordForm needed={passwordNeeded} asked={passwordAsked} minutes={RECENT_PASSWORD_MINUTES} hasNotice={notice !== null} /> : null}
       {page.items.length === 0 ? (
         <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
           <h2 className="text-xl font-semibold">{page.page > 1 ? copy.pastEnd.title(page.page) : copy.empty.title}</h2>

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const isAdmin = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/admin/access", () => ({ isAdmin }));
+const hasRecentPassword = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/recent-password", () => ({ hasRecentPassword }));
 const signedInUser = vi.fn();
 const refundPayment = vi.fn();
 const checkRefund = vi.fn();
@@ -32,6 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   isAdmin.mockImplementation(async (id: string) => id === "admin-1");
   signedInUser.mockResolvedValue({ id: "admin-1" });
+  hasRecentPassword.mockResolvedValue(true);
 });
 
 describe("admin refund actions", () => {
@@ -55,6 +58,16 @@ describe("admin refund actions", () => {
     recordManualRefund.mockResolvedValue("refunded");
     await expect(markRefundedAction(form())).rejects.toThrow("redirected to /admin/refunds?notice=refunded");
     expect(recordManualRefund).toHaveBeenCalledWith({ paymentId: PAYMENT, adminId: "admin-1", now: expect.any(Date) });
+  });
+
+  it("refunds nothing until the admin types their password, but still checks with Chapa (MED-45)", async () => {
+    hasRecentPassword.mockResolvedValue(false);
+    for (const action of [refundWithChapaAction, retryRefundAction, markRefundedAction]) {
+      await expect(action(form())).rejects.toThrow("redirected to /admin/refunds?notice=password");
+    }
+    for (const fn of [refundPayment, retryRefund, recordManualRefund]) expect(fn).not.toHaveBeenCalled();
+    checkRefund.mockResolvedValue("waiting");
+    await expect(checkRefundAction(form())).rejects.toThrow("notice=waiting");
   });
 
   it("gives anyone who isn't an admin a 404 and touches nothing", async () => {
