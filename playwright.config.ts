@@ -1,8 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_CRON_SECRET, E2E_DATABASE_URL } from "./e2e/database";
-import { FAKE_CHAPA_URL } from "./e2e/fake-chapa";
-import { FAKE_MAILBOX_URL } from "./e2e/fake-mailbox";
-import { E2E_AUTH_SECRET } from "./e2e/session";
+import { E2E_CRON_SECRET, E2E_DATABASE_URL } from "./tests/support/browser/database";
+import { FAKE_CHAPA_URL } from "./tests/support/browser/fake-chapa";
+import { FAKE_MAILBOX_URL } from "./tests/support/browser/fake-mailbox";
+import { E2E_AUTH_SECRET } from "./tests/support/browser/session";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const BASE_URL = `http://localhost:${PORT}`;
@@ -24,25 +24,25 @@ const IMAGE = process.env.E2E_IMAGE;
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
 
 /**
- * Settings for the app under test. e2e/session.ts signs people in with the same secret. The app
- * uses the e2e database (e2e/database.ts), never the one in your .env.
+ * Settings for the app under test. tests/support/browser/session.ts signs people in with the same secret. The app
+ * uses the e2e database (tests/support/browser/database.ts), never the one in your .env.
  */
 const APP_SETTINGS = {
   APP_ENV: "test",
   DATABASE_URL: E2E_DATABASE_URL,
   BETTER_AUTH_SECRET: E2E_AUTH_SECRET,
-  // Emails go to the fake mailbox started in e2e/global-setup.ts, even with local Resend settings.
+  // Emails go to the fake mailbox started in tests/support/browser/global-setup.ts, even with local Resend settings.
   EMAIL_PROVIDER: "mailpit",
   MAILPIT_URL: FAKE_MAILBOX_URL,
-  // Payments go to the fake Chapa started in e2e/global-setup.ts, never the real one.
+  // Payments go to the fake Chapa started in tests/support/browser/global-setup.ts, never the real one.
   CHAPA_API_URL: FAKE_CHAPA_URL,
-  // The admin refunds spec signs in as this id (e2e/admin-refunds.spec.ts).
+  // The admin refunds spec signs in as this id (tests/browser.tests/admin-refunds.spec.ts).
   CHAPA_SECRET_KEY: "CHASECK_TEST-e2e-placeholder",
   CHAPA_WEBHOOK_SECRET: "e2e-webhook-secret",
   APP_URL: BASE_URL,
-  // The scheduled-job spec calls cron routes with this (e2e/hold-expiry.spec.ts).
+  // The scheduled-job spec calls cron routes with this (tests/browser.tests/hold-expiry.spec.ts).
   CRON_SECRET: E2E_CRON_SECRET,
-  // Event and group pictures go to Postgres, not a storage bucket (e2e/pictures.spec.ts).
+  // Event and group pictures go to Postgres, not a storage bucket (tests/browser.tests/pictures.spec.ts).
   PICTURE_STORAGE: "database",
   // Empty strings also stop Next's dotenv loader from restoring local bucket credentials.
   PICTURE_BUCKET: "",
@@ -54,11 +54,11 @@ const APP_SETTINGS = {
 };
 
 /** Creates the e2e database first, because the image migrates it on start. Passes each setting by name, so Docker reads its value from the environment Playwright gives the command. */
-const runImage = `npx tsx e2e/create-database.ts && docker run --rm --network host ${[...Object.keys(APP_SETTINGS), "PORT"].map((name) => `--env ${name}`).join(" ")} ${IMAGE}`;
+const runImage = `npx tsx tests/support/browser/create-database.ts && docker run --rm --network host ${[...Object.keys(APP_SETTINGS), "PORT"].map((name) => `--env ${name}`).join(" ")} ${IMAGE}`;
 
 export default defineConfig({
-  testDir: "./e2e",
-  globalSetup: "./e2e/global-setup.ts",
+  testDir: "./tests/browser.tests",
+  globalSetup: "./tests/support/browser/global-setup.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

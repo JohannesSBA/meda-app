@@ -44,7 +44,7 @@ Keep checkout, bank lookup/subaccount setup, and related new-payment UI under on
 
 **What people see when a flag changes.** Open screens recheck when the person navigates, changes the query, or returns to the tab, and after an admin saves. During a recheck the feature is hidden but keeps what was typed. A screen that does none of these keeps showing the feature until its next action, which the server refuses. Work that already passed its check finishes.
 
-**Test** the flag off, on, and turned off while a screen is open, and prove the off path writes nothing and calls no vendor. `createTestDb()` starts with every flag off. In e2e, wrap a test that toggles a flag in `withFlagToItself` (`e2e/feature-flags.ts`). A flag other specs depend on needs its own Playwright project, like `e2e/payments-off.spec.ts` and `e2e/public-side-off.spec.ts`.
+**Test** the flag off, on, and turned off while a screen is open, and prove the off path writes nothing and calls no vendor. `createTestDb()` starts with every flag off. In e2e, wrap a test that toggles a flag in `withFlagToItself` (`tests/support/browser/feature-flags.ts`). A flag other specs depend on needs its own Playwright project, like `tests/browser.tests/payments-off.spec.ts` and `tests/browser.tests/public-side-off.spec.ts`.
 
 **Retire a flag** once its feature is permanent: remove the gates and guards, the copy and the registry entry in one PR and deploy it. Leave the `feature_flags` row, because its history points to it. A key is never reused.
 
@@ -91,19 +91,19 @@ Run on 2026-12-22 against the production build and a real Postgres, at desktop a
 
 | What must hold | Proof |
 | --- | --- |
-| Nobody is an admin by default, and only a confirmed account can become one | `lib/admin/access.test.ts` |
-| Granting and revoking apply within the same session | `e2e/admin-identity.spec.ts` |
-| Signed-out people, non-admins and an admin viewing as someone can't read or change flags | `e2e/feature-flags.spec.ts`, `lib/feature-flags/manage.test.ts` |
-| Requests from another site, malformed values and unknown keys change nothing | `lib/feature-flags/manage.test.ts` |
-| Unavailable storage turns features off and is reported | `lib/feature-flags/service.test.ts` |
-| State and history are saved together or not at all | `lib/feature-flags/manage.test.ts` |
-| Simultaneous changes: one wins, the rest are told, one history entry | `e2e/feature-flags.spec.ts` (real Postgres) |
-| A saved state survives a reload; an outdated screen is refused and recovers | `e2e/feature-flags.spec.ts` |
-| Pilot: on, used, off, direct call refused, on again, for an admin and a regular person | `e2e/feature-flags.spec.ts` |
-| Payments off: no hold, no payment row, no call to Chapa; free bookings work | `lib/feature-flags/chapa.test.ts`, `e2e/payments-off.spec.ts` |
-| Payments off: a checkout already under way settles, and refunds work | `e2e/payments-off.spec.ts`, `lib/payments/checkout.test.ts` |
-| Public side off: visitors, regular accounts and partners get none of it; invited people sign up; guests keep their bookings; admins see everything | `lib/public-side.test.ts`, `e2e/public-side-off.spec.ts` |
-| Rechecks hide the feature, keep typed input, and ignore late answers | `components/feature-flags/provider.test.tsx`, `new-event-form-payments.test.tsx` |
+| Nobody is an admin by default, and only a confirmed account can become one | `tests/services.tests/admin-access.test.ts` |
+| Granting and revoking apply within the same session | `tests/browser.tests/admin-identity.spec.ts` |
+| Signed-out people, non-admins and an admin viewing as someone can't read or change flags | `tests/browser.tests/feature-flags.spec.ts`, `tests/services.tests/feature-flags-manage.test.ts` |
+| Requests from another site, malformed values and unknown keys change nothing | `tests/services.tests/feature-flags-manage.test.ts` |
+| Unavailable storage turns features off and is reported | `tests/services.tests/feature-flags.test.ts` |
+| State and history are saved together or not at all | `tests/services.tests/feature-flags-manage.test.ts` |
+| Simultaneous changes: one wins, the rest are told, one history entry | `tests/browser.tests/feature-flags.spec.ts` (real Postgres) |
+| A saved state survives a reload; an outdated screen is refused and recovers | `tests/browser.tests/feature-flags.spec.ts` |
+| Pilot: on, used, off, direct call refused, on again, for an admin and a regular person | `tests/browser.tests/feature-flags.spec.ts` |
+| Payments off: no hold, no payment row, no call to Chapa; free bookings work | `tests/services.tests/feature-flags-chapa.test.ts`, `tests/browser.tests/payments-off.spec.ts` |
+| Payments off: a checkout already under way settles, and refunds work | `tests/browser.tests/payments-off.spec.ts`, `tests/services.tests/payments-checkout.test.ts` |
+| Public side off: visitors, regular accounts and partners get none of it; invited people sign up; guests keep their bookings; admins see everything | `tests/services.tests/public-side.test.ts`, `tests/browser.tests/public-side-off.spec.ts` |
+| Rechecks hide the feature, keep typed input, and ignore late answers | `tests/screens.tests/feature-flags-provider.test.tsx`, `tests/screens.tests/new-event-form-payments.test.tsx` |
 
 **Gaps**: nothing here has run on a deployed site; the runbook's steps 3 to 6 cover that. The Amharic wording still needs a native speaker.
 

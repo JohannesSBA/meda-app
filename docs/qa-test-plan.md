@@ -8,7 +8,7 @@ Set up first with [local-setup.md](local-setup.md). Use at least **three account
 stranger), two browsers (or one normal and one private window) so two people can act at once, and a phone
 (or Chrome's device toolbar at 390px).
 
-`e2e/sign-up.spec.ts`, `e2e/partners.spec.ts` and `e2e/partner-invites.spec.ts` run sign-up, password reset and the
+`tests/browser.tests/sign-up.spec.ts`, `tests/browser.tests/partners.spec.ts` and `tests/browser.tests/partner-invites.spec.ts` run sign-up, password reset and the
 partner invites on every pull request, emails included. By hand, look at what they can't: how the emails and screens read.
 
 Legend: **Expect** is what should happen. Anything else is a bug.

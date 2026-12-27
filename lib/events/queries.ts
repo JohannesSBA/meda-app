@@ -22,7 +22,7 @@ import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 /**
  * SQL twin of `hasFinished` in lib/events/rules.ts: true once the event's start plus its duration
- * is at or before `now`. queries.test.ts checks the two agree.
+ * is at or before `now`. tests/queries.tests/events-search.test.ts checks the two agree.
  */
 export function finishedSql(now: Date): SQL<boolean> {
   return sql<boolean>`${events.startsAt} + make_interval(mins => ${events.durationMinutes}) <= ${now.toISOString()}::timestamptz`;
@@ -38,7 +38,7 @@ function publiclyListedSql(): SQL {
 
 /**
  * SQL twin of `canOpenEvent` (lib/events/rules.ts) for lists that show a person events by some other
- * link, such as their notifications. lib/notifications/queries.test.ts checks the two agree.
+ * link, such as their notifications. tests/queries.tests/notifications.test.ts checks the two agree.
  */
 export function canOpenEventSql(userId: string, now: Date): SQL {
   return or(
