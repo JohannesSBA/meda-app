@@ -7,6 +7,7 @@ import { clientAddress } from "@/lib/limits/address";
 import { tooManyTriesPage, tooManyTriesResponse } from "@/lib/limits/answer";
 import { AddressCounts, publicLimitFor } from "@/lib/limits/public";
 import type { PublicLimitName } from "@/lib/limits/rules";
+import { recordRefusal } from "@/lib/security-log/service";
 
 /** To the sign-in page, with the page they asked for in the address. */
 function sendToSignIn({ nextUrl }: NextRequest): NextResponse {
@@ -19,8 +20,10 @@ const publicRequests = new AddressCounts();
 function limitPublicRequest(request: NextRequest, limit: PublicLimitName): Response {
   const isApi = request.nextUrl.pathname.startsWith("/api/");
   const isInApp = limit === "browse" && !isApi && request.headers.get("sec-fetch-dest") === "empty";
-  const answer = publicRequests.count(isInApp ? "inApp" : limit, clientAddress(request.headers), Date.now());
+  const counted = isInApp ? "inApp" : limit;
+  const answer = publicRequests.count(counted, clientAddress(request.headers), Date.now());
   if (answer.ok) return NextResponse.next();
+  if (answer.newRefusals > 0) recordRefusal(counted, { times: answer.newRefusals });
   const chosen = request.cookies.get(LOCALE_COOKIE)?.value;
   const locale = isLocale(chosen) ? chosen : localeFromAcceptLanguage(request.headers.get("accept-language"));
   const respond = isApi ? tooManyTriesResponse : tooManyTriesPage;

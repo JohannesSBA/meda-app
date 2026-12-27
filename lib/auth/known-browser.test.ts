@@ -18,6 +18,8 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/lib/db/client", () => ({ getDb: () => test.db }));
 vi.mock("@/lib/auth/config", () => ({ readAuthConfig: () => ({ secret: "secret" }) }));
+const security = vi.hoisted(() => ({ recordAccountEvent: vi.fn(), recordRefusal: vi.fn() }));
+vi.mock("@/lib/security-log/service", () => security);
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 
 const { countSignedOutTry, KNOWN_BROWSER_COOKIE, rememberBrowser } = await import("@/lib/auth/known-browser");
@@ -83,6 +85,17 @@ describe("a browser the owner signed in from before", () => {
     as(known);
     expect((await countSignedOutTry("signIn", OWNER)).ok).toBe(false);
   });
+});
+
+it("records a new browser once, and whose tries ran out (MED-47)", async () => {
+  as(new Map());
+  security.recordAccountEvent.mockClear();
+  await rememberBrowser(OWNER);
+  await rememberBrowser(OWNER);
+  expect(security.recordAccountEvent).toHaveBeenCalledExactlyOnceWith("new-device", { email: OWNER });
+  security.recordRefusal.mockClear();
+  await tries("signIn", 11);
+  expect(security.recordRefusal).toHaveBeenCalledExactlyOnceWith("signInKnownBrowser", { email: OWNER });
 });
 
 it("doesn't use up tries for a right password", async () => {

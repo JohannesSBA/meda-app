@@ -9,6 +9,8 @@ vi.mock("@/lib/app-url", () => ({ appUrl: (path: string) => `https://meda.exampl
 vi.mock("@/lib/auth/server", () => ({ FORGOT_PASSWORD_PATH: "/auth/forgot-password" }));
 vi.mock("@/lib/email/app-sender", () => ({ appEmailSender }));
 vi.mock("@/lib/errors", () => ({ reportError }));
+const recordAccountEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/security-log/service", () => ({ recordAccountEvent }));
 
 const { tellAboutAccountChange } = await import("@/lib/auth/change-emails");
 const user = { id: "me", email: "abebe@example.com" };
@@ -26,6 +28,7 @@ describe("emails about a changed account (MED-45)", () => {
     ["bank-replaced", "The bank account on your Meda account was changed"],
   ] as const)("tells the person about %s and what to do if it wasn't them", async (change, subject) => {
     await tellAboutAccountChange(user, change);
+    expect(recordAccountEvent).toHaveBeenCalledExactlyOnceWith(change, { userId: "me" });
     expect(send).toHaveBeenCalledWith({ to: "abebe@example.com", subject, text: expect.stringContaining("https://meda.example/auth/forgot-password") });
     expect(send.mock.calls[0][0].text).toContain("https://meda.example/contact");
   });

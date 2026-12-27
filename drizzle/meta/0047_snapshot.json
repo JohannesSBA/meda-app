@@ -1,5 +1,5 @@
 {
-  "id": "529099c6-ea7b-435d-89d1-86d1b0d49d6e",
+  "id": "226ecc87-077e-4d5e-a1b9-d665fa485fc9",
   "prevId": "9a801a94-5bdc-41e3-a20b-3b0711943155",
   "version": "7",
   "dialect": "postgresql",
@@ -1250,13 +1250,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "is_rental": {
-          "name": "is_rental",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "series_id": {
           "name": "series_id",
           "type": "uuid",
@@ -1519,10 +1512,6 @@
         "events_series_needs_partner": {
           "name": "events_series_needs_partner",
           "value": "\"events\".\"series_id\" is null or \"events\".\"organization_id\" is not null"
-        },
-        "events_rental_shape": {
-          "name": "events_rental_shape",
-          "value": "not \"events\".\"is_rental\" or (\"events\".\"space_id\" is not null and \"events\".\"visibility\" = 'private' and \"events\".\"capacity\" = 1 and \"events\".\"series_id\" is null)"
         },
         "events_visibility_valid": {
           "name": "events_visibility_valid",
@@ -3601,6 +3590,118 @@
         "profile_pictures_size_limit": {
           "name": "profile_pictures_size_limit",
           "value": "octet_length(\"profile_pictures\".\"data\") between 1 and 200000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.security_events": {
+      "name": "security_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "limit_name": {
+          "name": "limit_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hour": {
+          "name": "hour",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "times": {
+          "name": "times",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "security_events_hour_idx": {
+          "name": "security_events_hour_idx",
+          "columns": [
+            {
+              "expression": "hour",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "security_events_user_idx": {
+          "name": "security_events_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "security_events_user_id_users_id_fk": {
+          "name": "security_events_user_id_users_id_fk",
+          "tableFrom": "security_events",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "security_events_once_an_hour": {
+          "name": "security_events_once_an_hour",
+          "nullsNotDistinct": true,
+          "columns": [
+            "kind",
+            "limit_name",
+            "user_id",
+            "hour"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "security_events_limit_known": {
+          "name": "security_events_limit_known",
+          "value": "(\"security_events\".\"limit_name\" is not null) = (\"security_events\".\"kind\" in ('refused', 'alerted'))"
         }
       },
       "isRLSEnabled": false

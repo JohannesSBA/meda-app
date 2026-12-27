@@ -1,6 +1,7 @@
 import { eq, or } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { sessions, twoFactors, users } from "@/lib/db/schema";
+import { saveSecurityEvent } from "@/lib/security-log/queries";
 
 /**
  * Makes the account with this email an admin, or takes that away. Only `npm run admin` calls it,
@@ -31,6 +32,7 @@ export async function resetSecondStep(db: Database, { email, now }: { email: str
     const [account] = await tx.update(users).set({ twoFactorEnabled: false, updatedAt: now }).where(eq(users.email, email.trim().toLowerCase())).returning({ id: users.id });
     if (!account) return { ok: false, reason: "no-account" };
     await tx.delete(twoFactors).where(eq(twoFactors.userId, account.id));
+    await saveSecurityEvent(tx, { kind: "second-step-reset", userId: account.id, now });
     await tx.delete(sessions).where(or(eq(sessions.userId, account.id), eq(sessions.impersonatedBy, account.id)));
     return { ok: true };
   });

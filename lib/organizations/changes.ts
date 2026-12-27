@@ -9,6 +9,7 @@ import { hashInviteCode, newInviteCode } from "@/lib/organizations/invite-code";
 import type { DealInput } from "@/lib/organizations/partner-form";
 import { emailHasAccount, findInvite, findMembership, lockOrganization } from "@/lib/organizations/queries";
 import { decideInvite, INVITE_DAYS, nextPaidUntil, type InviteDecision, type InviteUser, type OrganizationRole } from "@/lib/organizations/rules";
+import { saveSecurityEvent } from "@/lib/security-log/queries";
 
 /**
  * Every change to a partner (MED-17), each in one transaction with its admin log entry. The
@@ -215,6 +216,7 @@ export async function acceptInvite(
 
     await tx.insert(organizationMembers).values({ userId: user.id, organizationId: invite.organizationId, role: invite.role, joinedAt: now });
     await tx.delete(organizationInvites).where(eq(organizationInvites.id, invite.id));
+    if (invite.role === "staff") await saveSecurityEvent(tx, { kind: "staff-added", userId: user.id, now });
     if (invite.role === "owner") await handEventsToOwner(tx, { organizationId: invite.organizationId, ownerId: user.id });
     return { ok: true, organizationId: invite.organizationId };
   });

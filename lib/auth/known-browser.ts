@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { accounts, users } from "@/lib/db/schema";
 import { checkLimit, giveBackTry } from "@/lib/limits/service";
 import type { LimitAnswer } from "@/lib/limits/rules";
+import { recordAccountEvent } from "@/lib/security-log/service";
 
 /**
  * Keeps the real owner able to sign in while someone else guesses at their account (MED-42, what
@@ -33,6 +34,7 @@ async function sign(browserId: string, email: string): Promise<string | null> {
 
 /** Marks this browser as one the account was signed in from. Call only once the password or emailed code was right. */
 export async function rememberBrowser(email: string): Promise<void> {
+  if (!(await findKnownBrowser(email))) recordAccountEvent("new-device", { email });
   const browserId = randomBytes(16).toString("base64url");
   const signature = await sign(browserId, email);
   if (!signature) return;
@@ -68,7 +70,7 @@ export async function countSignedOutTry(kind: SignedOutTry, email: string): Prom
   const browser = await findKnownBrowser(email);
   if (browser) {
     const limit = KNOWN_BROWSER_LIMITS[kind];
-    return { ...(await checkLimit(limit, { browser })), giveBack: () => giveBackTry(limit, { browser }) };
+    return { ...(await checkLimit(limit, { browser }, { email })), giveBack: () => giveBackTry(limit, { browser }) };
   }
   return { ...(await checkLimit(kind, { email })), giveBack: () => giveBackTry(kind, { email }) };
 }
