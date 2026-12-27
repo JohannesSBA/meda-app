@@ -47,10 +47,14 @@ export function stepBeside(step: SetupStep, offers: PartnerOffer | null, by: 1 |
   return steps[steps.indexOf(step) + by] ?? null;
 }
 
-/** Whether the owner still has setting up to do. A partner that had a pitch or an event before the wizard never does. */
+/** A partner that had a pitch or an event before the wizard. Its owner is never led through it, but can open a step from the list (MED-81). */
+export function isExempt({ isStarted, done }: Pick<Setup, "isStarted" | "done">): boolean {
+  return !isStarted && (done.includes("pitches") || done.includes("first"));
+}
+
+/** Whether the owner still has setting up to do. */
 export function isSetupOpen(setup: Setup): boolean {
-  if (setup.closedAt || openStep(setup) === null) return false;
-  return setup.isStarted || !(setup.done.includes("pitches") || setup.done.includes("first"));
+  return !setup.closedAt && openStep(setup) !== null && !isExempt(setup);
 }
 
 /** One line of the list of what's left: a step of the wizard, or the second sign-in step (MED-44). */

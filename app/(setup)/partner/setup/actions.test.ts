@@ -34,7 +34,7 @@ describe("the setup wizard's actions (MED-76)", () => {
   it("saves what the partner does and goes to the next step", async () => {
     service.answerOffers.mockResolvedValue({ ok: true, next: "place" });
     await expect(saveOffersAction(null, answer("events"))).rejects.toThrow(/redirected to \/partner\/setup\/place$/);
-    expect(service.answerOffers).toHaveBeenCalledWith({ ownerId: "owner", offers: "events" });
+    expect(service.answerOffers).toHaveBeenCalledWith({ ownerId: "owner", offers: "events", now: expect.any(Date) });
   });
 
   it("asks for an answer when none, or none of ours, was given", async () => {

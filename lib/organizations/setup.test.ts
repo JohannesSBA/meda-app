@@ -5,7 +5,9 @@ import type { Database } from "@/lib/db/client";
 import { events, featureFlags, organizationInvites, organizationMembers, organizations, organizationSetups, organizationSpaces } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
+
 import { findSetup, leaveStep, putOffSetup, saveOffers, setListHidden } from "@/lib/organizations/setup";
+import { isSetupOpen } from "@/lib/organizations/setup-rules";
 
 const NOW = new Date("2026-12-27T12:00:00Z");
 const ownerId = "owner";
@@ -36,8 +38,8 @@ describe("setting up a partner (MED-76)", () => {
   });
 
   it("keeps the answer, and goes to the step that fits it", async () => {
-    expect(await saveOffers(db, { ownerId, offers: "events" })).toEqual({ ok: true, next: "place" });
-    expect(await saveOffers(db, { ownerId, offers: "both" })).toEqual({ ok: true, next: "pitches" });
+    expect(await saveOffers(db, { ownerId, offers: "events", now: NOW })).toEqual({ ok: true, next: "place" });
+    expect(await saveOffers(db, { ownerId, offers: "both", now: NOW })).toEqual({ ok: true, next: "pitches" });
     expect(await findSetup(db, organizationId)).toMatchObject({ isStarted: true, offers: "both", done: ["welcome"], closedAt: null });
   });
 
@@ -56,7 +58,7 @@ describe("setting up a partner (MED-76)", () => {
   });
 
   it("counts a step left undone as skipped, once, and one that is done as done", async () => {
-    await saveOffers(db, { ownerId, offers: "pitches" });
+    await saveOffers(db, { ownerId, offers: "pitches", now: NOW });
     expect(await leaveStep(db, { ownerId, step: "pitches", now: NOW })).toEqual({ ok: true, next: "place" });
     await leaveStep(db, { ownerId, step: "pitches", now: NOW });
     await leaveStep(db, { ownerId, step: "welcome", now: NOW });
@@ -64,7 +66,7 @@ describe("setting up a partner (MED-76)", () => {
   });
 
   it("is over after the last step, or when the owner puts it off, keeping the answers", async () => {
-    await saveOffers(db, { ownerId, offers: "pitches" });
+    await saveOffers(db, { ownerId, offers: "pitches", now: NOW });
     expect(await leaveStep(db, { ownerId, step: "first", now: NOW })).toEqual({ ok: true, next: "done" });
     expect(await findSetup(db, organizationId)).toMatchObject({ offers: "pitches", closedAt: NOW });
     await db.delete(organizationSetups);
@@ -73,10 +75,21 @@ describe("setting up a partner (MED-76)", () => {
   });
 
   it("goes back to the calendar from a step they return to after setting up (MED-81)", async () => {
-    await saveOffers(db, { ownerId, offers: "pitches" });
+    await saveOffers(db, { ownerId, offers: "pitches", now: NOW });
     await putOffSetup(db, { ownerId, now: NOW });
     expect(await leaveStep(db, { ownerId, step: "place", now: NOW })).toEqual({ ok: true, next: null });
-    expect(await saveOffers(db, { ownerId, offers: "events" })).toEqual({ ok: true, next: null });
+    expect(await saveOffers(db, { ownerId, offers: "events", now: NOW })).toEqual({ ok: true, next: null });
+  });
+
+  it("never pulls a partner from before the wizard into it, whatever its owner does on a step (MED-81)", async () => {
+    await db.insert(organizationSpaces).values({ organizationId, name: "Pitch A" });
+    const isOpen = async () => isSetupOpen(await findSetup(db, organizationId));
+    expect(await leaveStep(db, { ownerId, step: "place", now: NOW })).toEqual({ ok: true, next: null });
+    expect(await putOffSetup(db, { ownerId, now: NOW })).toEqual({ ok: true, next: null });
+    expect(await findSetup(db, organizationId)).toMatchObject({ isStarted: false, skipped: [] });
+    expect(await isOpen()).toBe(false);
+    expect(await saveOffers(db, { ownerId, offers: "pitches", now: NOW })).toEqual({ ok: true, next: null });
+    expect(await isOpen()).toBe(false);
   });
 
   it("hides the list of what's left and brings it back, without starting the wizard", async () => {
@@ -89,7 +102,7 @@ describe("setting up a partner (MED-76)", () => {
 
   it("changes nothing for staff or strangers, or while the wizard is off", async () => {
     await db.insert(organizationMembers).values({ userId: "manager", organizationId, role: "manager" });
-    expect(await saveOffers(db, { ownerId: "manager", offers: "both" })).toEqual({ ok: false, reason: "not-owner" });
+    expect(await saveOffers(db, { ownerId: "manager", offers: "both", now: NOW })).toEqual({ ok: false, reason: "not-owner" });
     expect(await leaveStep(db, { ownerId: "nobody", step: "team", now: NOW })).toEqual({ ok: false, reason: "not-owner" });
     await setFlag(false);
     expect(await putOffSetup(db, { ownerId, now: NOW })).toEqual({ ok: false, reason: "feature-disabled" });

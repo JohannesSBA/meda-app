@@ -3,7 +3,7 @@ import type { Database } from "@/lib/db/client";
 import { organizationSetups, organizations } from "@/lib/db/schema";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { lockOwned } from "@/lib/organizations/queries";
-import { stepBeside, type PartnerOffer, type Setup, type SetupStep } from "@/lib/organizations/setup-rules";
+import { isExempt, stepBeside, type PartnerOffer, type Setup, type SetupStep } from "@/lib/organizations/setup-rules";
 
 /** How far a partner is with setting up, and the owner's answers to it (MED-76). */
 
@@ -51,18 +51,23 @@ async function save(tx: Database, organizationId: string, values: Partial<Omit<t
   await tx.insert(organizationSetups).values({ organizationId, ...values }).onConflictDoUpdate({ target: organizationSetups.organizationId, set: values });
 }
 
-export function saveOffers(db: Database, { ownerId, offers }: { ownerId: string; offers: PartnerOffer }): Promise<SetupChange> {
+export function saveOffers(db: Database, { ownerId, offers, now }: { ownerId: string; offers: PartnerOffer; now: Date }): Promise<SetupChange> {
   return changeSetup(db, ownerId, async (tx, organizationId) => {
-    const { closedAt } = await findSetup(tx, organizationId);
-    await save(tx, organizationId, { offers });
-    return closedAt ? null : stepBeside("welcome", offers, 1);
+    const setup = await findSetup(tx, organizationId);
+    const isOver = setup.closedAt !== null || isExempt(setup);
+    // Closed for an exempt partner, or the answer alone would open the wizard for it.
+    await save(tx, organizationId, { offers, ...(isExempt(setup) ? { closedAt: now } : {}) });
+    return isOver ? null : stepBeside("welcome", offers, 1);
   });
 }
 
 /** Goes on from a step. One that isn't done counts as skipped; after the last one, setting up is over. */
 export function leaveStep(db: Database, { ownerId, step, now }: { ownerId: string; step: SetupStep; now: Date }): Promise<SetupChange> {
   return changeSetup(db, ownerId, async (tx, organizationId) => {
-    const { offers, done, skipped, closedAt } = await findSetup(tx, organizationId);
+    const setup = await findSetup(tx, organizationId);
+    // Nothing to remember for a partner outside the wizard: what it still needs shows in its data.
+    if (isExempt(setup)) return null;
+    const { offers, done, skipped, closedAt } = setup;
     const next = stepBeside(step, offers, 1);
     const isSkipped = !done.includes(step) && !skipped.includes(step);
     await save(tx, organizationId, { skippedSteps: isSkipped ? [...skipped, step] : [...skipped], closedAt: closedAt ?? (next ? null : now) });
@@ -73,7 +78,7 @@ export function leaveStep(db: Database, { ownerId, step, now }: { ownerId: strin
 /** "Finish later": the owner works without the wizard, and can come back to it. */
 export function putOffSetup(db: Database, { ownerId, now }: { ownerId: string; now: Date }): Promise<SetupChange> {
   return changeSetup(db, ownerId, async (tx, organizationId) => {
-    await save(tx, organizationId, { closedAt: now });
+    if (!isExempt(await findSetup(tx, organizationId))) await save(tx, organizationId, { closedAt: now });
     return null;
   });
 }

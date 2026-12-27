@@ -55,8 +55,8 @@ export async function leaveIfSetupIsOff(): Promise<void> {
 
 /** `ownerId` is the signed-in person; each change checks that they own a partner. */
 export const answerOffers = withErrorReporting(
-  ({ ownerId }: { ownerId: string; offers: PartnerOffer }) => ({ operation: "organizations.save_offers", userId: ownerId }),
-  (request: { ownerId: string; offers: PartnerOffer }) => saveOffers(getDb(), request),
+  ({ ownerId }: { ownerId: string; offers: PartnerOffer; now: Date }) => ({ operation: "organizations.save_offers", userId: ownerId }),
+  (request: { ownerId: string; offers: PartnerOffer; now: Date }) => saveOffers(getDb(), request),
 );
 
 export const goOnFromStep = withErrorReporting(

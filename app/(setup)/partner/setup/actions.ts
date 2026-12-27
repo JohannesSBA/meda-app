@@ -29,7 +29,7 @@ export const saveOffersAction = withErrorReporting(
     if (blocked) return { error: blocked };
     const offers = formData.get("offers");
     if (!isPartnerOffer(offers)) return { error: PARTNER_SETUP_COPY[await getLocale()].welcome.required, field: "offers" };
-    return goOn(await answerOffers({ ownerId, offers }));
+    return goOn(await answerOffers({ ownerId, offers, now: new Date() }));
   },
 );
 
