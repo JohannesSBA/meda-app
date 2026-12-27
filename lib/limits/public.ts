@@ -2,7 +2,7 @@ import { PUBLIC_LIMITS, type LimitAnswer, type PublicLimitName } from "@/lib/lim
 
 const MINUTE = 60_000;
 
-type PublicLimitAnswer = Extract<LimitAnswer, { ok: true }> | (Extract<LimitAnswer, { ok: false }> & { isFirst: boolean });
+type PublicLimitAnswer = Extract<LimitAnswer, { ok: true }> | (Extract<LimitAnswer, { ok: false }> & { newRefusals: number });
 
 /**
  * Counts requests per network address in this process's memory (MED-41). A page view is too common
@@ -16,14 +16,14 @@ export class AddressCounts {
   /** `maxAddresses` caps the memory an attack from many addresses can take up. */
   constructor(private readonly maxAddresses = 20_000) {}
 
-  /** Counts one request from `address` and says whether it may go ahead. `isFirst` marks an address's first refusal in its minute. */
+  /** Counts one request from `address` and says whether it may go ahead. `newRefusals` is how many to record now, see `refusalsToRecord`. */
   count(limit: PublicLimitName, address: string, now: number): PublicLimitAnswer {
     const key = `${limit}:${networkOf(address)}`;
     const current = this.counts.get(key);
     if (current && current.resetsAt > now) {
       current.requests += 1;
       if (current.requests <= PUBLIC_LIMITS[limit]) return { ok: true };
-      return { ok: false, isFirst: current.requests === PUBLIC_LIMITS[limit] + 1, waitMinutes: Math.max(1, Math.ceil((current.resetsAt - now) / MINUTE)) };
+      return { ok: false, newRefusals: refusalsToRecord(current.requests - PUBLIC_LIMITS[limit]), waitMinutes: Math.max(1, Math.ceil((current.resetsAt - now) / MINUTE)) };
     }
     // Deleted first, so the map stays ordered by when each window began: the first one is the oldest.
     this.counts.delete(key);
@@ -42,6 +42,15 @@ export class AddressCounts {
       this.counts.delete(key);
     }
   }
+}
+
+/**
+ * How many refusals to record at an address's `refused`-th one in its minute: all since the last
+ * record at the 1st, 2nd, 4th, 8th and so on, and none in between. So the security log sees at least
+ * half of a burst, while ten thousand requests cost it 14 writes instead of ten thousand.
+ */
+function refusalsToRecord(refused: number): number {
+  return Number.isInteger(Math.log2(refused)) ? Math.ceil(refused / 2) : 0;
 }
 
 /** One home or phone gets a whole IPv6 network of addresses, so those count together by their first four groups. */

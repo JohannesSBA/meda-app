@@ -24,11 +24,11 @@ function recordLater(operation: string, about: About, record: (userId: string | 
   });
 }
 
-/** Records that `limit` refused a try, and emails Meda's owner when it refused many within the hour. */
-export function recordRefusal(limit: AnyLimit, about: About = {}): void {
+/** Records that `limit` refused a try, and emails Meda's owner when it refused many within the hour. `times` is for several at once. */
+export function recordRefusal(limit: AnyLimit, { times = 1, ...about }: About & { times?: number } = {}): void {
   const now = new Date();
   recordLater("security.record_refusal", about, async (userId) => {
-    await saveSecurityEvent(getDb(), { kind: "refused", limit, userId, now });
+    await saveSecurityEvent(getDb(), { kind: "refused", limit, userId, times, now });
     await alertOnSpike(limit, now);
   });
 }

@@ -109,8 +109,8 @@ describe("limits on public pages (MED-41)", () => {
     expect(await allowed(most + 5, path, address)).toBe(most);
     const refused = await ask(path, address);
     expect(refused.headers.get("Retry-After")).toBe("60");
-    // Recorded once a minute for an address, not once a request (MED-47).
-    expect(recordRefusal).toHaveBeenCalledOnce();
+    // Six refusals, recorded in three goes (MED-47).
+    expect(recordRefusal.mock.calls.map(([, { times }]) => times)).toEqual([1, 1, 2]);
     expect((await ask(path, "10.9.9.9")).status).toBe(200);
   });
 

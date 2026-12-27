@@ -9,9 +9,20 @@ describe("AddressCounts", () => {
   it("starts afresh after a minute", () => {
     const counts = new AddressCounts();
     for (let index = 0; index < PUBLIC_LIMITS.mapArea; index += 1) counts.count("mapArea", "10.0.0.1", NOW);
-    expect(counts.count("mapArea", "10.0.0.1", NOW + 59_000)).toEqual({ ok: false, isFirst: true, waitMinutes: 1 });
-    expect(counts.count("mapArea", "10.0.0.1", NOW + 59_000)).toMatchObject({ ok: false, isFirst: false });
+    expect(counts.count("mapArea", "10.0.0.1", NOW + 59_000)).toEqual({ ok: false, newRefusals: 1, waitMinutes: 1 });
     expect(counts.count("mapArea", "10.0.0.1", NOW + 60_000)).toEqual({ ok: true });
+  });
+
+  it("has a burst of refusals recorded in a few goes, at least half of it", () => {
+    const counts = new AddressCounts();
+    const recorded: number[] = [];
+    for (let index = 0; index < PUBLIC_LIMITS.browse + 10_000; index += 1) {
+      const answer = counts.count("browse", "10.0.0.1", NOW);
+      if (!answer.ok && answer.newRefusals > 0) recorded.push(answer.newRefusals);
+    }
+    expect(recorded.slice(0, 5)).toEqual([1, 1, 2, 4, 8]);
+    expect(recorded).toHaveLength(14);
+    expect(recorded.reduce((sum, times) => sum + times)).toBe(8192);
   });
 
   it("keeps a set number of addresses, dropping the ended and then the oldest", () => {

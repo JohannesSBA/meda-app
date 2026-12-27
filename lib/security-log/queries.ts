@@ -5,15 +5,15 @@ import { hourOf, SECURITY_LOG_DAYS, SECURITY_REPORT_DAYS, type AccountEventKind,
 
 const daysBefore = (now: Date, days: number) => new Date(now.getTime() - days * 24 * 60 * 60_000);
 
-type Happened = { userId: string | null; now: Date } & ({ kind: AccountEventKind } | { kind: "refused"; limit: AnyLimit });
+type Happened = { userId: string | null; now: Date } & ({ kind: AccountEventKind } | { kind: "refused"; limit: AnyLimit; times: number });
 
 /** One row per hour, kind, limit and account, with how often: an attack fills a few rows, not millions. */
 export async function saveSecurityEvent(db: Database, { userId, now, ...event }: Happened): Promise<void> {
-  const limit = event.kind === "refused" ? event.limit : null;
+  const { limit, times } = event.kind === "refused" ? event : { limit: null, times: 1 };
   await db
     .insert(securityEvents)
-    .values({ kind: event.kind, limit, userId, hour: hourOf(now) })
-    .onConflictDoUpdate({ target: [securityEvents.kind, securityEvents.limit, securityEvents.userId, securityEvents.hour], set: { times: sql`${securityEvents.times} + 1` } });
+    .values({ kind: event.kind, limit, userId, times, hour: hourOf(now) })
+    .onConflictDoUpdate({ target: [securityEvents.kind, securityEvents.limit, securityEvents.userId, securityEvents.hour], set: { times: sql`${securityEvents.times} + ${times}` } });
 }
 
 export async function countRefusals(db: Database, { limit, now }: { limit: AnyLimit; now: Date }): Promise<number> {

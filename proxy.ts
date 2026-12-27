@@ -23,8 +23,7 @@ function limitPublicRequest(request: NextRequest, limit: PublicLimitName): Respo
   const counted = isInApp ? "inApp" : limit;
   const answer = publicRequests.count(counted, clientAddress(request.headers), Date.now());
   if (answer.ok) return NextResponse.next();
-  // Once a minute for each address, so an attack can't fill the database with its refusals.
-  if (answer.isFirst) recordRefusal(counted);
+  if (answer.newRefusals > 0) recordRefusal(counted, { times: answer.newRefusals });
   const chosen = request.cookies.get(LOCALE_COOKIE)?.value;
   const locale = isLocale(chosen) ? chosen : localeFromAcceptLanguage(request.headers.get("accept-language"));
   const respond = isApi ? tooManyTriesResponse : tooManyTriesPage;

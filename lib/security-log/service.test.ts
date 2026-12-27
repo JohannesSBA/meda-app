@@ -62,6 +62,14 @@ describe("an attack on sign-in (MED-47)", () => {
     expect(notifyOwner).toHaveBeenCalledOnce();
   });
 
+  it("counts refusals recorded together, so a burst on a public page is worth an email too", async () => {
+    recordRefusal("browse", { times: 1 });
+    recordRefusal("browse", { times: 64 });
+    await afterResponse();
+    expect(notifyOwner).toHaveBeenCalledOnce();
+    expect((await test.db.select().from(securityEvents)).find(({ kind }) => kind === "refused")).toMatchObject({ limit: "browse", times: 65 });
+  });
+
   it("tries again after an alert that didn't go out", async () => {
     notifyOwner.mockResolvedValueOnce("failed");
     for (let tries = 0; tries < alertAfter("secondStep"); tries += 1) recordRefusal("secondStep");

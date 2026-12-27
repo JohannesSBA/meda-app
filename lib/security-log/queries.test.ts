@@ -17,7 +17,7 @@ beforeAll(async () => {
 afterAll(() => test.close());
 beforeEach(async () => void (await test.db.delete(securityEvents)));
 
-const refuse = (userId: string | null, now = NOW, limit: "signIn" | "book" = "signIn") => saveSecurityEvent(test.db, { kind: "refused", limit, userId, now });
+const refuse = (userId: string | null, now = NOW, limit: "signIn" | "book" = "signIn") => saveSecurityEvent(test.db, { kind: "refused", limit, userId, times: 1, now });
 
 describe("security records (MED-47)", () => {
   it("keeps one row an hour for each account and limit, with how often, even at the same moment", async () => {
