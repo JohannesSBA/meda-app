@@ -400,6 +400,51 @@ test.describe("partner setup", () => {
     await db.delete(schema.users).where(inArray(schema.users.email, roles.map(({ role }) => emailOf(role))));
   });
 
+  test("every empty screen leads to its first thing in one press, for the owner and staff (MED-83)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    await addPeople(db, person(partner.ownerId, "Sara Owner"), person(partner.staffId, "Dawit Staff"));
+    await db.insert(schema.organizationMembers).values([
+      { userId: partner.ownerId, organizationId: partner.id, role: "owner" },
+      { userId: partner.staffId, organizationId: partner.id, role: "receptionist" },
+    ]);
+    await db.insert(schema.organizationSetups).values({ organizationId: partner.id, offers: "both", closedAt: new Date() });
+
+    await withWizardOn(async () => {
+      const owner = await on(browser, partner.ownerId);
+      const staff = await on(browser, partner.staffId);
+      const press = async ({ page }: typeof owner, path: string, name: string, to: RegExp) => {
+        await page.goto(path);
+        await page.getByRole("region", { name: /empty|yet$/ }).getByRole("link", { name }).click();
+        await expect(page).toHaveURL(to);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      };
+
+      // Without a pitch, the owner adds one, and a receptionist reads who to ask.
+      await press(owner, "/partner/bookings", "Add a pitch", /\/settings\/pitches$/);
+      await staff.page.goto("/partner/bookings");
+      const waits = staff.page.getByRole("region", { name: "No bookings yet" });
+      await expect(waits.getByText(/Ask the owner to add one/)).toBeVisible();
+      await expect(waits.getByRole("link")).toHaveCount(0);
+
+      await db.insert(schema.organizationSpaces).values({ organizationId: partner.id, name: "Near pitch" });
+      await press(owner, "/partner", "Set the venue's place", /\/settings\/place$/);
+      await db.update(schema.organizations).set({ area: "Bole", latitude: 8.99, longitude: 38.78 }).where(eq(schema.organizations.id, partner.id));
+
+      for (const path of ["/partner", "/partner/bookings", "/partner/guests"]) {
+        await press(owner, path, "Book a pitch", /\/bookings\/new$/);
+        await press(staff, path, "Book a pitch", /\/bookings\/new$/);
+      }
+      await press(owner, "/partner/reports", "Book a pitch", /\/bookings\/new$/);
+      await press(owner, "/partner/events", "Add an event", /\/events\/new$/);
+      await press(owner, "/partner/money", "Write down an expense", /\/money\/new\?kind=expense$/);
+      await owner.context.close();
+      await staff.context.close();
+    });
+    await removePartner(partner);
+  });
+
   test("an owner can finish later, and staff never see the wizard", async ({ browser }) => {
     test.slow();
     const { db, schema } = database;

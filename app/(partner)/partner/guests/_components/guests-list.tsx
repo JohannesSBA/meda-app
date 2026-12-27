@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { EmptyList, listHref } from "@/app/(partner)/partner/_components/lists";
 import { FIELD, LABEL, TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
@@ -8,6 +9,7 @@ import { formatDay, formatEtb } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
+import { loadFirstThing } from "@/lib/organizations/first-thing-service";
 import type { WorkspaceGuest } from "@/lib/organizations/guest-queries";
 import { may } from "@/lib/organizations/rules";
 import { loadWorkspaceGuests, requireWorkspace } from "@/lib/organizations/workspace";
@@ -67,6 +69,8 @@ export async function GuestsList({ searchParams }: { searchParams: PageProps<"/p
   const hrefFor = (page: number) => listHref(PARTNER_ROUTES.guests, { q: query, page });
   const showsMoney = may(workspace, "seeReports");
   const isEmpty = guests.items.length === 0;
+  const first = isEmpty ? await loadFirstThing(workspace, "guests") : null;
+  if (first) return <FirstThingBlock first={first} locale={locale} />;
 
   return (
     <div className="grid gap-5">

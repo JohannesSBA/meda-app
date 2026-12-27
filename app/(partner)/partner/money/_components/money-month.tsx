@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronDownIcon } from "@/app/(app)/_components/icons";
+import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { ReportSections } from "@/app/(partner)/partner/_components/report-sections";
 import { RemoveMoney } from "@/app/(partner)/partner/money/_components/remove-money";
 import { removeMoneyAction } from "@/app/(partner)/partner/money/actions";
@@ -14,6 +15,7 @@ import type { MoneyEntry } from "@/lib/money/queries";
 import { MONEY_KINDS } from "@/lib/money/rules";
 import { loadMoneyMonth } from "@/lib/money/service";
 import { addDays, addMonths, parseMonth } from "@/lib/organizations/calendar";
+import { loadFirstThing } from "@/lib/organizations/first-thing-service";
 import { may } from "@/lib/organizations/rules";
 import { requireWorkspace } from "@/lib/organizations/workspace";
 import { newMoneyPath, partnerMoneyPath } from "@/lib/routes";
@@ -59,6 +61,7 @@ export async function MoneyMonth({ searchParams }: { searchParams: PageProps<"/p
   const month = parseMonth(params.month, now);
   const thisMonth = addisAbabaDate(now).slice(0, 7);
   const { entries, totals } = await loadMoneyMonth({ organizationId: workspace.organizationId, month });
+  const first = entries.length === 0 ? await loadFirstThing(workspace, "money") : null;
   const sums = [
     { label: copy.totals.bookings, santim: totals.bookingsSantim },
     { label: copy.totals.income, santim: totals.incomeSantim },
@@ -92,7 +95,8 @@ export async function MoneyMonth({ searchParams }: { searchParams: PageProps<"/p
             </Link>
           )}
           <div className="flex flex-wrap gap-3 sm:ml-auto">
-            {MONEY_KINDS.map((kind) => (
+            {/* The first expense has its own button below. */}
+            {MONEY_KINDS.filter((kind) => !(first && kind === "expense")).map((kind) => (
               <Link key={kind} href={newMoneyPath(kind)} className={actionClassName(kind === "expense" ? "primary" : "quiet")}>
                 {copy.add[kind]}
               </Link>
@@ -115,7 +119,9 @@ export async function MoneyMonth({ searchParams }: { searchParams: PageProps<"/p
         <h2 id="money-list" className="text-2xl font-semibold">
           {copy.list.title}
         </h2>
-        {entries.length === 0 ? (
+        {first ? (
+          <FirstThingBlock first={first} locale={locale} />
+        ) : entries.length === 0 ? (
           <p className="text-lg text-muted">{copy.list.empty}</p>
         ) : (
           <ul className="divide-y divide-rule border-y border-rule">

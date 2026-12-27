@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { BusyTable } from "@/app/(partner)/partner/reports/_components/busy-table";
 import { Bar, Figures, ReportSection } from "@/app/(partner)/partner/reports/_components/figures";
 import { ReportFilters } from "@/app/(partner)/partner/reports/_components/report-filters";
@@ -7,6 +8,7 @@ import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { formatCount, formatDay, formatDayRange, formatEtb, formatHour, formatHours, formatShare, formatShortDate, formatTotal, weekdayName } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
+import { loadFirstThing } from "@/lib/organizations/first-thing-service";
 import { may } from "@/lib/organizations/rules";
 import { loadSpaces, requireWorkspace } from "@/lib/organizations/workspace";
 import { parseReportFilter, REPORT_TABLES, reportHref, type ReportFilter } from "@/lib/partner-reports/filter";
@@ -192,6 +194,9 @@ export async function Report({ searchParams }: { searchParams: PageProps<"/partn
   const now = new Date();
   const filter = parseReportFilter(params, now);
   const [report, spaces] = await Promise.all([loadReport({ organizationId, filter, now }), loadSpaces(organizationId)]);
+  const { figures, money } = report;
+  const first = figures.total + money.incomeSantim + money.expensesSantim === 0 ? await loadFirstThing(workspace, "reports") : null;
+  if (first) return <FirstThingBlock first={first} locale={locale} />;
   const copy = PARTNER_REPORTS_COPY[locale];
   const pitch = spaces.find(({ id }) => id === filter.spaceId);
   const { overTime, busy } = report;

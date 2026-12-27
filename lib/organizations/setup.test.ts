@@ -2,11 +2,11 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
-import { events, featureFlags, organizationInvites, organizationMembers, organizations, organizationSetups, organizationSpaces } from "@/lib/db/schema";
+import { bookings, events, featureFlags, moneyEntries, organizationInvites, organizationMembers, organizations, organizationSetups, organizationSpaces } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
 
-import { findSetup, leaveStep, putOffSetup, saveOffers, setListHidden } from "@/lib/organizations/setup";
+import { findSetup, findStarted, leaveStep, putOffSetup, saveOffers, setListHidden } from "@/lib/organizations/setup";
 import { isSetupOpen } from "@/lib/organizations/setup-rules";
 
 const NOW = new Date("2026-12-27T12:00:00Z");
@@ -107,5 +107,28 @@ describe("setting up a partner (MED-76)", () => {
     await setFlag(false);
     expect(await putOffSetup(db, { ownerId, now: NOW })).toEqual({ ok: false, reason: "feature-disabled" });
     expect(await db.$count(organizationSetups)).toBe(0);
+  });
+});
+
+describe("whether a screen ever had anything on it (MED-83)", () => {
+  const event = { kind: "5-a-side", venue: "Bole pitch", area: "Bole", latitude: 8.99, longitude: 38.78, startsAt: NOW, durationMinutes: 60, priceSantim: 0, capacity: 10, organizerId: ownerId };
+  const started = async () => {
+    const { hasOwnEvent, hasBooking, hasMoney } = await findStarted(db, organizationId);
+    return { hasOwnEvent, hasBooking, hasMoney };
+  };
+
+  it("counts events, bookings and money of this partner alone", async () => {
+    // Someone's own event, outside the partner.
+    await db.insert(events).values({ ...event, title: "Sunday run" });
+    expect(await started()).toEqual({ hasOwnEvent: false, hasBooking: false, hasMoney: false });
+    const [league] = await db.insert(events).values({ ...event, title: "League", organizationId }).returning();
+    await db.insert(bookings).values({ eventId: league.id, userId: "manager", spots: 1, status: "cancelled" });
+    await db.insert(moneyEntries).values({ organizationId, kind: "expense", category: "water", amountSantim: 100, method: "cash", day: "2026-12-27" });
+    expect(await started()).toEqual({ hasOwnEvent: true, hasBooking: true, hasMoney: true });
+  });
+
+  it("doesn't count money that was removed again", async () => {
+    await db.insert(moneyEntries).values({ organizationId, kind: "expense", category: "water", amountSantim: 100, method: "cash", day: "2026-12-27", removedAt: NOW });
+    expect(await started()).toMatchObject({ hasMoney: false });
   });
 });

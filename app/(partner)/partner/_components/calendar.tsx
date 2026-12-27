@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronDownIcon } from "@/app/(app)/_components/icons";
+import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { MonthGrid } from "@/app/(partner)/partner/_components/month-grid";
 import { DayBoard } from "@/app/(partner)/partner/_components/day-board";
 import { WeekGrid } from "@/app/(partner)/partner/_components/week-grid";
@@ -12,6 +13,8 @@ import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { addDays, addMonths, mondayOf, monthOfWeek, parseSpan, weekOfMonth, type CalendarSpan } from "@/lib/organizations/calendar";
 import { parsePitch } from "@/lib/organizations/event-filter";
+import type { FirstThing } from "@/lib/organizations/first-thing";
+import { loadFirstThing } from "@/lib/organizations/first-thing-service";
 import { may } from "@/lib/organizations/rules";
 import { loadCalendar, loadDayBoard, loadSpaces, requireWorkspace } from "@/lib/organizations/workspace";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
@@ -76,15 +79,22 @@ function describeSpan(span: CalendarSpan, { today, spaceId, locale }: { today: s
   };
 }
 
-type SpanGridProps = Awaited<ReturnType<typeof loadCalendar>> & { span: Exclude<CalendarSpan, { day: string }>; today: string; spaceId: string | null; locale: Locale };
+type Span = Exclude<CalendarSpan, { day: string }>;
+type Grid = Awaited<ReturnType<typeof loadCalendar>>;
+
+/** A month's grid also has the days beside it, which don't count. */
+function isEmpty(span: Span, days: Grid["days"]): boolean {
+  return ![...days.keys()].some((day) => "monday" in span || day.startsWith(span.month));
+}
+
+type SpanGridProps = Grid & { first: FirstThing | null; span: Span; today: string; spaceId: string | null; locale: Locale };
 
 /** The month or week itself: a grid, or on phones a list of days. */
-function SpanGrid({ span, weeks, days, today, spaceId, locale }: SpanGridProps) {
+function SpanGrid({ first, span, weeks, days, today, spaceId, locale }: SpanGridProps) {
   const isWeek = "monday" in span;
-  const isEmpty = ![...days.keys()].some((day) => isWeek || day.startsWith(span.month));
   return (
     <>
-      {isEmpty ? <p className="text-lg text-muted">{PARTNER_WORKSPACE_COPY[locale].calendar[isWeek ? "week" : "month"].empty}</p> : null}
+      {first ? <FirstThingBlock first={first} locale={locale} /> : isEmpty(span, days) ? <p className="text-lg text-muted">{PARTNER_WORKSPACE_COPY[locale].calendar[isWeek ? "week" : "month"].empty}</p> : null}
       {isWeek ? (
         <WeekGrid weekDays={weeks[0]} days={days} today={today} spaceId={spaceId} locale={locale} />
       ) : (
@@ -110,6 +120,7 @@ export async function Calendar({ searchParams }: { searchParams: PageProps<"/par
     "day" in span ? loadDayBoard({ organizationId, spaceId, day: span.day, now }) : null,
     "day" in span ? null : loadCalendar({ organizationId, spaceId, span, now }),
   ]);
+  const first = !("day" in span) && grid && isEmpty(span, grid.days) ? await loadFirstThing(workspace, "calendar") : null;
   const shown = describeSpan(span, { today, spaceId, locale });
   const pitch = PARTNER_SPACES_COPY[locale].filter;
   // A retired pitch shows only while it is the one picked, from an older link.
@@ -145,13 +156,14 @@ export async function Calendar({ searchParams }: { searchParams: PageProps<"/par
             label={copy.calendar.show}
             links={(["month", "week", "day"] as const).map((kind) => ({ href: shown[kind], text: copy.calendar[kind].name, isCurrent: kind === shown.kind }))}
           />
-          {canBook ? (
+          {/* The first thing to do has its own button below. */}
+          {canBook && !first ? (
             <Link href={bookPitchPath({ spaceId, day: "day" in span ? span.day : undefined })} className={actionClassName("primary")}>
               {PITCH_BOOKING_COPY[locale].book}
             </Link>
           ) : null}
-          {workspace.pausedAt || !may(workspace, "runEvents") ? null : (
-            <Link href={PARTNER_ROUTES.newEvent} className={actionClassName(canBook ? "quiet" : "primary")}>
+          {workspace.pausedAt || !may(workspace, "runEvents") || first?.start === "add-event" ? null : (
+            <Link href={PARTNER_ROUTES.newEvent} className={actionClassName(canBook || first?.start ? "quiet" : "primary")}>
               {copy.events.add}
             </Link>
           )}
@@ -161,7 +173,7 @@ export async function Calendar({ searchParams }: { searchParams: PageProps<"/par
         <ViewLinks label={pitch.label} links={[{ id: null, name: pitch.all }, ...offered].map(({ id, name }) => ({ href: calendarHref(shownSpan, id), text: name, isCurrent: id === spaceId }))} />
       ) : null}
       {"day" in span && day ? <DayBoard board={day} day={span.day} canAddPitches={may(workspace, "manageVenue")} canBook={canBook} locale={locale} /> : null}
-      {!("day" in span) && grid ? <SpanGrid span={span} {...grid} today={today} spaceId={spaceId} locale={locale} /> : null}
+      {!("day" in span) && grid ? <SpanGrid first={first} span={span} {...grid} today={today} spaceId={spaceId} locale={locale} /> : null}
     </section>
   );
 }

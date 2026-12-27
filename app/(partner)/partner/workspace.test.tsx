@@ -5,6 +5,8 @@ import type { ListedEvent } from "@/lib/organizations/workspace-queries";
 const requireWorkspace = vi.fn();
 const load = { loadCalendar: vi.fn(), loadDayBoard: vi.fn(), loadSpaces: vi.fn(), loadSpacesInUse: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceSeries: vi.fn(), loadFilterChoices: vi.fn(), loadWorkspaceBookings: vi.fn() };
 const pathname = vi.fn(() => "/partner");
+const loadFirstThing = vi.fn(async (): Promise<object | null> => null);
+vi.mock("@/lib/organizations/first-thing-service", () => ({ loadFirstThing }));
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace, ...load }));
 const isPublicSideOpen = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("@/lib/public-side", () => ({ isPublicSideOpen }));
@@ -142,6 +144,45 @@ describe("the calendar", () => {
     expect(screen.getByText("Nothing scheduled this month.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "This month" })).toHaveAttribute("href", "/partner");
     expect(screen.queryByRole("link", { name: "Add event" })).not.toBeInTheDocument();
+  });
+});
+
+describe("before there ever was anything (MED-83)", () => {
+  beforeEach(() => {
+    load.loadCalendar.mockResolvedValue({ weeks: monthWeeks("2026-12"), days: new Map() });
+    load.loadSpaces.mockResolvedValue([PITCH]);
+    load.loadSpacesInUse.mockResolvedValue([PITCH]);
+  });
+
+  it("starts the calendar with one pitch booking, and keeps the other way in", async () => {
+    loadFirstThing.mockResolvedValueOnce({ screen: "calendar", start: "book-pitch", waitsFor: null });
+    render(await Calendar(params()));
+    expect(screen.getByRole("heading", { name: "Your calendar is empty" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Book a pitch" }).map((link) => link.getAttribute("href"))).toEqual(["/partner/bookings/new"]);
+    expect(screen.getByRole("link", { name: "Add event" })).toBeInTheDocument();
+    expect(screen.queryByText("Nothing scheduled this month.")).not.toBeInTheDocument();
+  });
+
+  it("leads the owner to the place first, without a button that can't work yet", async () => {
+    loadFirstThing.mockResolvedValueOnce({ screen: "calendar", start: "set-place", waitsFor: null });
+    render(await Calendar(params()));
+    expect(screen.getByRole("link", { name: "Set the venue's place" })).toHaveAttribute("href", "/partner/settings/place");
+    expect(screen.queryByRole("link", { name: "Book a pitch" })).not.toBeInTheDocument();
+  });
+
+  it("tells staff to ask the owner, with nothing to press", async () => {
+    load.loadWorkspaceBookings.mockResolvedValue(page([]));
+    loadFirstThing.mockResolvedValueOnce({ screen: "bookings", start: null, waitsFor: "pitches" });
+    render(await BookingsList(params()));
+    expect(screen.getByText(/Ask the owner to add one in Settings/)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("asks for a first event without filters for a list that has nothing", async () => {
+    load.loadWorkspaceEvents.mockResolvedValue(page([]));
+    loadFirstThing.mockResolvedValueOnce({ screen: "events", start: "add-event", waitsFor: null });
+    render(await EventsList(params()));
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/partner/events/new"]);
   });
 });
 
