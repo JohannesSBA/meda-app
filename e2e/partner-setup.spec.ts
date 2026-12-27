@@ -288,6 +288,10 @@ test.describe("partner setup", () => {
       await page.getByRole("link", { name: "Add an event" }).click();
       await expect(page.getByLabel("Venue", { exact: true })).toHaveValue(partner.name);
       await expect(page.getByLabel("Area")).toHaveValue("Bole");
+      // The browser knows which features are on here too, so this partner can be paid on Meda.
+      await page.getByLabel("Price per spot (ETB)").fill("200");
+      await expect(page.getByRole("radio", { name: /^Online on Meda/ })).toBeEnabled();
+      await page.getByLabel("Price per spot (ETB)").fill("0");
       await page.getByLabel("Name", { exact: true }).fill("Friday futsal");
       await page.getByLabel("Type", { exact: true }).selectOption("5-a-side");
       await page.getByLabel("Date", { exact: true }).fill("2099-12-25");
