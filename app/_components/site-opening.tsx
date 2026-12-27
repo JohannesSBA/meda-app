@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ActionLink } from "@/components/ui/action-link";
+import { Brand } from "@/components/ui/brand";
 import type { EventListing } from "@/lib/events/rules";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortWeekday, formatTime, formatWeekday } from "@/lib/format";
 import { LANDING_COPY } from "@/lib/landing-copy";
@@ -40,7 +41,7 @@ export function SiteOpening({ next, later }: SiteOpeningProps) {
     <header className="mx-auto grid w-full max-w-[110rem]">
       <div className={`relative flex items-center justify-between gap-6 py-5 ${PAGE_X}`}>
         <Link href="/" rel="home" className="font-title text-3xl">
-          {LANDING_COPY.brand}
+          <Brand />
         </Link>
         <nav aria-label="Main" className="flex items-center gap-6 text-base">
           <SectionLinks className="hidden items-center gap-6 lg:flex" />

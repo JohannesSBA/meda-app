@@ -15,6 +15,7 @@
   --clay: #c43200;
   --on-clay: #f3eddf;
   --chart: #23603a;
+  --mark: #23603a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,6 +30,7 @@
     --clay: #ff7a4d;
     --on-clay: #111712;
     --chart: #4f9e6b;
+    --mark: #ece6d6;
   }
 }
 
@@ -44,6 +46,8 @@
   --color-on-clay: var(--on-clay);
   /* Bars and heat cells in reports: the pitch green, light enough to read in dark mode. */
   --color-chart: var(--chart);
+  /* The people in the logo: green on paper, cream in dark mode. */
+  --color-mark: var(--mark);
   --font-sans: var(--font-figtree), var(--font-ethiopic), system-ui, sans-serif;
   --font-display: var(--font-anybody), var(--font-ethiopic), system-ui, sans-serif;
 }
