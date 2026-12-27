@@ -87,11 +87,12 @@ test.describe("partner setup", () => {
       await expect(laptop.page).toHaveURL(/\/partner\/setup\/first$/);
       await expect(laptop.page.getByRole("heading", { level: 1, name: "Put something on your calendar" })).toBeVisible();
       await laptop.page.getByRole("button", { name: "I don't have one yet" }).click();
-      await expect(laptop.page).toHaveURL(/\/partner\?setup=done$/);
-      await expect(laptop.page.getByRole("heading", { name: "You're all set" })).toBeVisible();
-      await laptop.page.goto("/partner");
+      const ready = laptop.page.getByRole("region", { name: "Messages" }).getByText(/^Your calendar is ready/);
+      await expect(ready).toBeVisible();
+      await expect(laptop.page).toHaveURL(/\/partner$/);
+      await laptop.page.reload();
       await expect(laptop.page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
-      await expect(laptop.page.getByRole("heading", { name: "You're all set" })).toHaveCount(0);
+      await expect(ready).toHaveCount(0);
       await laptop.context.close();
     });
     await removePartner(partner);
@@ -262,8 +263,8 @@ test.describe("partner setup", () => {
       await expect(page.getByLabel("Starts at")).not.toHaveValue("");
       await page.getByLabel("Guest's name").fill("Kebede");
       await page.getByRole("button", { name: "Book pitch" }).click();
-      await expect(page).toHaveURL(`/partner?day=${day}&setup=done`);
-      await expect(page.getByRole("heading", { name: "You're all set" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Messages" }).getByText(/^Your calendar is ready/)).toBeVisible();
+      await expect(page).toHaveURL(`/partner?day=${day}`);
       await expect(page.getByRole("link", { name: /Kebede/ })).toBeVisible();
       await context.close();
     });
@@ -292,7 +293,7 @@ test.describe("partner setup", () => {
       await page.getByLabel("Date", { exact: true }).fill("2099-12-25");
       await page.getByLabel("Start time (EAT)").fill("18:00");
       await page.getByRole("button", { name: "Add event" }).click();
-      await expect(page).toHaveURL("/partner?day=2099-12-25&setup=done");
+      await expect(page).toHaveURL("/partner?day=2099-12-25");
       await expect(page.getByRole("link", { name: /Friday futsal/ })).toBeVisible();
       await context.close();
     });

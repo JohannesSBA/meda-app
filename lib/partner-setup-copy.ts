@@ -60,8 +60,8 @@ const en = {
     /** Goes on without one. */
     none: "I don't have one yet",
   },
-  /** On the calendar, right after the last step. */
-  finished: { title: "You're all set", body: "This is your calendar. You can change what you set up in Settings." },
+  /** A toast on the calendar, right after the last step. */
+  finished: "Your calendar is ready. You can change what you set up in Settings.",
   steps: {
     pitches: { title: "Add your pitches", body: "Start with one. The next can copy its price and hours." },
     place: { title: "Where are you?", body: "Guests see this on their bookings. If you're at the venue now, use your location." },
@@ -126,7 +126,7 @@ export const PARTNER_SETUP_COPY = defineCopies(en, {
     },
     none: "ገና የለኝም",
   },
-  finished: { title: "ዝግጁ ነዎት", body: "ይህ ቀን መቁጠሪያዎ ነው። ያስገቡትን በቅንብሮች ውስጥ መቀየር ይችላሉ።" },
+  finished: "ቀን መቁጠሪያዎ ዝግጁ ነው። ያስገቡትን በቅንብሮች ውስጥ መቀየር ይችላሉ።",
   steps: {
     pitches: { title: "ሜዳዎችዎን ይጨምሩ", body: "በአንድ ይጀምሩ። ቀጣዩ ዋጋውንና ሰዓቱን መቅዳት ይችላል።" },
     place: { title: "የት ነው ያላችሁት?", body: "ቦታ የያዙ እንግዶች ይህን ያያሉ። አሁን እዚያ ከሆኑ አካባቢዎን ይጠቀሙ።" },

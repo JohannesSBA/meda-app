@@ -19,7 +19,8 @@ export default async function PartnerCalendarPage({ searchParams }: PageProps<"/
   const copy = PARTNER_WORKSPACE_COPY[await getLocale()];
   return (
     <Screen title={copy.calendar.title} loading={copy.loading}>
-      {params.setup === "done" ? <SetupDone /> : <AskSecondStep />}
+      {params.setup === "done" ? <SetupDone /> : null}
+      <AskSecondStep />
       <Calendar searchParams={searchParams} />
     </Screen>
   );
