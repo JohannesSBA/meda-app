@@ -618,9 +618,26 @@ export const users = pgTable("users", {
   image: text("image"),
   /** Admins run Meda from /admin. Only `npm run admin` changes it; no page or action does. */
   role: text("role", { enum: ["user", "admin"] }).notNull().default("user"),
+  /** Whether signing in also needs a code from their app (MED-44). An admin without it has no admin rights. */
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 }, (table) => [check("users_name_not_blank", sql`length(trim(${table.name})) > 0`), check("users_role_known", sql`${table.role} in ('user', 'admin')`)]);
+
+/**
+ * The second step when signing in (MED-44). The secret and backup codes are encrypted with
+ * BETTER_AUTH_SECRET. `verified` is false until the person typed a first code from their app.
+ */
+export const twoFactors = pgTable("two_factors", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  secret: text("secret").notNull(),
+  backupCodes: text("backup_codes").notNull(),
+  verified: boolean("verified").notNull().default(false),
+  /** Wrong codes in a row, over all sign-ins; after ten, none are checked until `lockedUntil`. */
+  failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true, mode: "date" }),
+});
 
 /** One row per signed-in browser, read on every request. Deleting the row signs that browser out. */
 export const sessions = pgTable(

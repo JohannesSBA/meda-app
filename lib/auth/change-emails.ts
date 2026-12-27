@@ -8,12 +8,20 @@ import { BANK_CHANGE_HOLD_HOURS } from "@/lib/payouts/release";
 import { legalPath } from "@/lib/routes";
 
 /** What changed on someone's account that they must hear about, in case it wasn't them (MED-45). */
-export type AccountChange = "password" | "bank-added" | "bank-replaced";
+export type AccountChange = "password" | "bank-added" | "bank-replaced" | "second-step-on" | "second-step-off";
 
 const COPY: Record<AccountChange, { subject: string; what: string[] }> = {
   password: {
     subject: "Your Meda password was changed",
     what: ["The password of your Meda account was just changed, and your other devices were signed out."],
+  },
+  "second-step-on": {
+    subject: "Signing in to Meda now needs a code",
+    what: ["The second step was just turned on for your Meda account. Signing in now needs your password and a code from your app. Your other devices were signed out."],
+  },
+  "second-step-off": {
+    subject: "Signing in to Meda no longer needs a code",
+    what: ["The second step was just turned off for your Meda account. Your password alone now signs you in."],
   },
   "bank-added": {
     subject: "A bank account was added to your Meda account",

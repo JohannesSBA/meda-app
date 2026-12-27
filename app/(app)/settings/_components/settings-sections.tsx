@@ -7,7 +7,7 @@ import { HostTermsForm } from "@/app/(app)/settings/_components/host-terms-form"
 import { loadHostTermsAcceptedAt } from "@/lib/hosts/service";
 import { HOST_TERMS_ANCHOR } from "@/lib/hosts/terms";
 import { formatShortDate, formatTime } from "@/lib/format";
-import { legalPath } from "@/lib/routes";
+import { legalPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { PayoutAccountForm } from "@/app/(app)/settings/_components/payout-account-form";
 import { loadPayoutSettings, type PayoutSettings } from "@/lib/payouts/service";
 import { bankHoldUntil } from "@/lib/payouts/release";
@@ -17,6 +17,8 @@ import { DeleteAccountForm } from "@/app/(app)/settings/_components/delete-accou
 import { NameForm } from "@/app/(app)/settings/_components/name-form";
 import { PasswordForm } from "@/app/(app)/settings/_components/password-form";
 import { findPasswordOwner } from "@/lib/auth/password-rules";
+import { loadSecondStep } from "@/lib/auth/second-step";
+import { SECOND_STEP_COPY } from "@/lib/auth/second-step-copy";
 import { getSignedInSession, SIGN_IN_PATH } from "@/lib/auth/server";
 import { DeviceList } from "@/app/(app)/settings/_components/device-list";
 import { DEVICES_COPY } from "@/lib/devices/copy";
@@ -130,7 +132,7 @@ export async function SettingsSections({ first, isPaid = true, deleteNote }: { f
   if (!session) redirect(SIGN_IN_PATH);
   const { user } = session;
   const paid = isPaid ? await Promise.all([loadPayoutSettings(user.id), loadHostTermsAcceptedAt(user.id)]) : null;
-  const [passwordOwner, devices] = await Promise.all([findPasswordOwner(user.email), loadDevices(user.id)]);
+  const [passwordOwner, devices, secondStep] = await Promise.all([findPasswordOwner(user.email), loadDevices(user.id), loadSecondStep(user.id)]);
   const copy = SETTINGS_COPY[locale];
 
   return (
@@ -146,6 +148,16 @@ export async function SettingsSections({ first, isPaid = true, deleteNote }: { f
       <Section id="settings-password-title" title={copy.password.title}>
         <PasswordForm action={changePasswordAction} minLength={passwordOwner?.minLength} />
       </Section>
+      {secondStep.isOn || secondStep.use !== "not-offered" ? (
+        <Section id="settings-second-step-title" title={SECOND_STEP_COPY[locale].settings.title}>
+          <p className="text-base">{SECOND_STEP_COPY[locale].settings[secondStep.isOn ? "on" : "off"]}</p>
+          <p className="text-base">
+            <Link href={SIGNED_IN_ROUTES.setUpSecondStep} className={TEXT_LINK}>
+              {SECOND_STEP_COPY[locale].settings[secondStep.isOn ? "manage" : "setUp"]}
+            </Link>
+          </p>
+        </Section>
+      ) : null}
       <Section id="settings-devices-title" title={DEVICES_COPY[locale].title}>
         <Devices {...devices} currentId={session.id} locale={locale} />
       </Section>

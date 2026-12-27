@@ -23,10 +23,13 @@ Values below in `<angle brackets>` are yours to choose. `APP_URL` means the prod
 - [ ] After signing up on the production app and entering the emailed code, make yourself an admin:
       `DATABASE_URL='<connection string>' npm run admin -- grant <your email>`. Do this straight after the first deploy:
       until Meda has an admin, anyone can sign up. After that, only invited people can while *Public marketplace* is off.
+      Then open `/admin` and set up the second step, and keep the backup codes somewhere safe.
+      Until you do, your password alone could set it up for someone else.
 
 ## 3. Sign-in (owner)
 
-- [ ] Generate a **new** `BETTER_AUTH_SECRET` for production: `openssl rand -base64 32`. Changing it later signs everyone out.
+- [ ] Generate a **new** `BETTER_AUTH_SECRET` for production: `openssl rand -base64 32`. Changing it later signs everyone out and
+      breaks every second step: each needs `npm run admin -- reset-second-step <email>`.
 - [ ] Sign-in limits count tries per network address, read from the last entry of `X-Forwarded-For`. Check on AletCloud that
       this entry is the visitor's address: if it's the platform's own, everyone shares one limit.
 

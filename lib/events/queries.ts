@@ -46,7 +46,7 @@ export function canOpenEventSql(userId: string, now: Date): SQL {
     // Everyone else's events are never private, but count as private while the public side is off (MED-59).
     and(isNull(events.organizationId), eq(events.organizerId, userId)),
     sql`exists (select 1 from organization_members m where m.organization_id = ${events.organizationId} and m.user_id = ${userId})`,
-    sql`exists (select 1 from users viewer where viewer.id = ${userId} and viewer.role = 'admin')`,
+    sql`exists (select 1 from users viewer where viewer.id = ${userId} and viewer.role = 'admin' and viewer.two_factor_enabled)`,
     sql`exists (
       select 1 from bookings mine
       where mine.event_id = ${events.id} and mine.user_id = ${userId}

@@ -64,7 +64,7 @@ beforeEach(async () => {
   await db.delete(events);
   await db.delete(organizations);
   await db.delete(users);
-  await addPeople(db, "owner", "host", "guest", "stranger", { id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
+  await addPeople(db, "owner", "host", "guest", "stranger", { id: "admin", name: "Admin", email: "admin@example.com", role: "admin", twoFactorEnabled: true });
   [{ id: organizationId }] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
   await db.insert(organizationMembers).values({ userId: "owner", organizationId, role: "owner" });
   [{ id: eventId }] = await db.insert(events).values({ ...input, organizerId: "host" }).returning({ id: events.id });

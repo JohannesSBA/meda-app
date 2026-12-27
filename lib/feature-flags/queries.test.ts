@@ -21,7 +21,7 @@ it("starts disabled, keeps unique keys, and preserves operator choices when regi
 
 it("knows only current admins, including people it has never seen", async () => {
   const { db } = database;
-  await db.insert(users).values([{ id: "flag-admin", name: "Admin", email: "admin@example.com", role: "admin" }, { id: "flag-regular", name: "Regular", email: "regular@example.com" }]);
+  await db.insert(users).values([{ id: "flag-admin", name: "Admin", email: "admin@example.com", role: "admin", twoFactorEnabled: true }, { id: "flag-regular", name: "Regular", email: "regular@example.com" }]);
   expect(await lockAdminRole(db, "flag-admin")).toBe(true);
   expect(await lockAdminRole(db, "flag-regular")).toBe(false);
   expect(await lockAdminRole(db, "nobody")).toBe(false);

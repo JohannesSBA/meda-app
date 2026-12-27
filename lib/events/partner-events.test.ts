@@ -243,7 +243,7 @@ describe("who can see a partner's event (MED-19)", () => {
 
   it("can't be opened, booked or reported by outsiders while private", async () => {
     const eventId = await staffEvent("private");
-    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin" });
+    await addPeople(db, { id: "admin", name: "Admin", email: "admin@example.com", role: "admin", twoFactorEnabled: true });
     for (const id of [null, ...OUTSIDERS]) expect(await canOpen(eventId, id)).toBe(false);
     for (const id of ["owner", "colleague", "admin"]) expect(await canOpen(eventId, id)).toBe(true);
     expect(await book(eventId, "guest")).toEqual({ ok: false, reason: "not-found" });
