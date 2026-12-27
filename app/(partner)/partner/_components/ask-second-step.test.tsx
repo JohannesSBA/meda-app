@@ -9,6 +9,8 @@ const requireWorkspace = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace }));
 const loadSecondStep = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/second-step", () => ({ loadSecondStep }));
+const isSettingUp = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/organizations/setup-service", () => ({ isSettingUp }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: object, action: unknown) => action }));
 
@@ -20,6 +22,7 @@ beforeEach(() => {
   jar.has.mockReturnValue(false);
   requireWorkspace.mockResolvedValue({ role: "owner", user: { id: "u1" } });
   loadSecondStep.mockResolvedValue({ isOn: false, use: "offered" });
+  isSettingUp.mockResolvedValue(false);
 });
 
 describe("AskSecondStep (MED-44)", () => {
@@ -37,6 +40,11 @@ describe("AskSecondStep (MED-44)", () => {
     expect(await AskSecondStep()).toBeNull();
     jar.has.mockReturnValue(false);
     requireWorkspace.mockResolvedValue({ role: "manager", user: { id: "u2" } });
+    expect(await AskSecondStep()).toBeNull();
+  });
+
+  it("waits until an owner is through with setting up (MED-76)", async () => {
+    isSettingUp.mockResolvedValue(true);
     expect(await AskSecondStep()).toBeNull();
   });
 

@@ -1,0 +1,75 @@
+import { eq, sql } from "drizzle-orm";
+import type { Database } from "@/lib/db/client";
+import { organizationSetups, organizations } from "@/lib/db/schema";
+import { readFeatureFlag } from "@/lib/feature-flags/queries";
+import { lockOwned } from "@/lib/organizations/queries";
+import { stepBeside, type PartnerOffer, type Setup, type SetupStep } from "@/lib/organizations/setup-rules";
+
+/** How far a partner is with setting up, and the owner's answers to it (MED-76). */
+
+export async function findSetup(db: Database, organizationId: string): Promise<Setup> {
+  const [row] = await db
+    .select({
+      setup: organizationSetups,
+      hasPlace: sql<boolean>`${organizations.area} is not null`,
+      hasPitch: sql<boolean>`exists (select 1 from organization_spaces s where s.organization_id = ${organizationId} and s.retired_at is null)`,
+      hasTeam: sql<boolean>`exists (select 1 from organization_members m where m.organization_id = ${organizationId} and m.role <> 'owner') or exists (select 1 from organization_invites i where i.organization_id = ${organizationId} and i.role <> 'owner')`,
+      hasEvent: sql<boolean>`exists (select 1 from events e where e.organization_id = ${organizationId})`,
+    })
+    .from(organizations)
+    .leftJoin(organizationSetups, eq(organizationSetups.organizationId, organizations.id))
+    .where(eq(organizations.id, organizationId));
+  if (!row) throw new Error(`No partner ${organizationId}`);
+  const { setup, hasPlace, hasPitch, hasTeam, hasEvent } = row;
+  const isDone: Record<SetupStep, boolean> = { welcome: Boolean(setup?.offers), pitches: hasPitch, place: hasPlace, team: hasTeam, first: hasEvent };
+  return {
+    isStarted: setup !== null,
+    offers: setup?.offers ?? null,
+    done: (Object.keys(isDone) as SetupStep[]).filter((step) => isDone[step]),
+    skipped: setup?.skippedSteps ?? [],
+    closedAt: setup?.closedAt ?? null,
+  };
+}
+
+/** `next` is null after the last step. */
+export type SetupChange = { ok: true; next: SetupStep | null } | { ok: false; reason: "not-owner" | "feature-disabled" };
+
+/** Runs a change to the setup of the partner `ownerId` owns, one at a time. */
+async function changeSetup(db: Database, ownerId: string, change: (tx: Database, organizationId: string) => Promise<SetupStep | null>): Promise<SetupChange> {
+  return db.transaction(async (tx) => {
+    const organization = await lockOwned(tx, ownerId);
+    if (!organization) return { ok: false, reason: "not-owner" };
+    if (!(await readFeatureFlag(tx, "partner_onboarding"))) return { ok: false, reason: "feature-disabled" };
+    return { ok: true, next: await change(tx, organization.id) };
+  });
+}
+
+async function save(tx: Database, organizationId: string, values: Partial<Omit<typeof organizationSetups.$inferInsert, "organizationId">>): Promise<void> {
+  await tx.insert(organizationSetups).values({ organizationId, ...values }).onConflictDoUpdate({ target: organizationSetups.organizationId, set: values });
+}
+
+export function saveOffers(db: Database, { ownerId, offers }: { ownerId: string; offers: PartnerOffer }): Promise<SetupChange> {
+  return changeSetup(db, ownerId, async (tx, organizationId) => {
+    await save(tx, organizationId, { offers });
+    return stepBeside("welcome", offers, 1);
+  });
+}
+
+/** Goes on from a step. One that isn't done counts as skipped; after the last one, setting up is over. */
+export function leaveStep(db: Database, { ownerId, step, now }: { ownerId: string; step: SetupStep; now: Date }): Promise<SetupChange> {
+  return changeSetup(db, ownerId, async (tx, organizationId) => {
+    const { offers, done, skipped, closedAt } = await findSetup(tx, organizationId);
+    const next = stepBeside(step, offers, 1);
+    const isSkipped = !done.includes(step) && !skipped.includes(step);
+    await save(tx, organizationId, { skippedSteps: isSkipped ? [...skipped, step] : [...skipped], closedAt: closedAt ?? (next ? null : now) });
+    return next;
+  });
+}
+
+/** "Finish later": the owner works without the wizard, and can come back to it. */
+export function putOffSetup(db: Database, { ownerId, now }: { ownerId: string; now: Date }): Promise<SetupChange> {
+  return changeSetup(db, ownerId, async (tx, organizationId) => {
+    await save(tx, organizationId, { closedAt: now });
+    return null;
+  });
+}

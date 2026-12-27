@@ -304,6 +304,8 @@ test("a partner's owner is asked for the second step and can say not now (MED-44
   const owner = await addAccount();
   const [{ id: organizationId }] = await db.insert(schema.organizations).values({ name: `Pitch ${owner.id}`, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
   await db.insert(schema.organizationMembers).values({ userId: owner.id, organizationId, role: "owner" });
+  // Through with setting up, or partner-setup.spec.ts turning the wizard on would send them there.
+  await db.insert(schema.organizationSetups).values({ organizationId, closedAt: new Date() });
   await signInAs(context, owner);
   await page.goto("/partner");
   const ask = page.getByRole("region", { name: "Protect your partner account" });

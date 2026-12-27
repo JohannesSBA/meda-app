@@ -50,7 +50,7 @@ events, refunds, payouts under review, reports, and partners that are active, pa
 when upcoming events have passed. It puts the seeded rows back to how they began and keeps what you made yourself,
 except bookings and payments on a seeded event. It refuses any database that isn't on your machine. Set
 `PICTURE_STORAGE=database` to see the seeded pictures. Sign in as any seeded person with the password
-`meda-test-password`: `selam@example.com` hosts events, `tigist@example.com` owns a partner, `admin@example.com` is an
+`meda-test-password`: `selam@example.com` hosts events, `tigist@example.com` owns a partner, `meron@example.com` owns one that is still being set up, `admin@example.com` is an
 admin, and `lib/db/seeds/people.ts` lists the rest. The admin is also asked for a second step (MED-44): use the backup code `admin-local` or
 `local-admin` (each works once per seed), or add the key `NVSWIYJNNRXWGYLMFV2GK43UFVSGC5DBFVZWKY3PNZSC243UMVYA` to an
 authenticator app. The seeds need the same `BETTER_AUTH_SECRET` as the app for that.

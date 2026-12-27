@@ -48,7 +48,8 @@ export async function ensureTestDatabase(): Promise<void> {
 }
 
 function connect() {
-  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 2 });
+  // One for the test, and one for each flag it holds the lock of (withFlagToItself): two at most.
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 3 });
   return { pool, db: drizzle({ client: pool, schema }) };
 }
 

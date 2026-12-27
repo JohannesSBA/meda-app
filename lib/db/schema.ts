@@ -29,6 +29,7 @@ import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { ALL_MONEY_CATEGORIES, MONEY_CATEGORIES, MONEY_KINDS } from "@/lib/money/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { DEAL_PERIODS, ORGANIZATION_ROLES, type OrganizationRole } from "@/lib/organizations/rules";
+import { PARTNER_OFFERS, SETUP_STEPS } from "@/lib/organizations/setup-rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
 import { SECURITY_EVENTS, type AnyLimit } from "@/lib/security-log/rules";
 import { REVIEW_FLAGS } from "@/lib/review/rules";
@@ -905,6 +906,29 @@ export const organizations = pgTable(
 );
 
 export type OrganizationRow = typeof organizations.$inferSelect;
+
+/**
+ * How far a new partner's owner is with setting it up (MED-76). Only what can't be worked out from the
+ * partner's own rows is here: that it has a pitch or a place is never copied. No row until the owner
+ * answers or skips the first step.
+ */
+export const organizationSetups = pgTable(
+  "organization_setups",
+  {
+    organizationId: uuid("organization_id")
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** What they do, which decides the steps; null when they skipped the question. */
+    offers: text("offers", { enum: PARTNER_OFFERS }),
+    skippedSteps: text("skipped_steps", { enum: SETUP_STEPS }).array().notNull().default(sql`'{}'::text[]`),
+    /** When they went through every step or put the rest off. From then on nothing sends them back. */
+    closedAt: timestamp("closed_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [
+    check("organization_setups_offers_known", sql`${table.offers} in (${oneOf(PARTNER_OFFERS)})`),
+    check("organization_setups_steps_known", sql`${table.skippedSteps} <@ array[${oneOf(SETUP_STEPS)}]::text[]`),
+  ],
+);
 
 /**
  * A partner's recurring event (MED-53): when it repeats (lib/series/rules.ts) and what each new date
