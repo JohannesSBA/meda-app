@@ -80,14 +80,11 @@ test.describe("partner setup", () => {
       await expect(laptop.page.getByRole("radio", { name: "Run events" })).toBeChecked();
       await laptop.page.goto("/partner/setup/pitches");
       await expect(laptop.page).toHaveURL(/\/partner\/setup\/place$/);
-      for (const [step, title] of [
-        ["team", "Does anyone else work here?"],
-        ["first", "Put something on your calendar"],
-      ]) {
-        await laptop.page.getByRole("button", { name: "Skip for now" }).click();
-        await expect(laptop.page).toHaveURL(new RegExp(`/partner/setup/${step}$`));
-        await expect(laptop.page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-      }
+      await laptop.page.getByRole("button", { name: "Skip for now" }).click();
+      await expect(laptop.page.getByRole("heading", { level: 1, name: "Does anyone else work here?" })).toBeVisible();
+      await laptop.page.getByRole("button", { name: "Just me" }).click();
+      await expect(laptop.page).toHaveURL(/\/partner\/setup\/first$/);
+      await expect(laptop.page.getByRole("heading", { level: 1, name: "Put something on your calendar" })).toBeVisible();
       await laptop.page.getByRole("button", { name: "Skip for now" }).click();
       await expect(laptop.page).toHaveURL(/\/partner$/);
       await expect(laptop.page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
@@ -186,6 +183,40 @@ test.describe("partner setup", () => {
       await page.getByRole("button", { name: "Save and continue" }).click();
       await expect(page).toHaveURL(/\/partner\/setup\/team$/);
       expect(await savedPlace()).toEqual({ area: "Bole", latitude: 9.03, longitude: 38.75 });
+      await context.close();
+    });
+    await removePartner(partner);
+  });
+
+  test("an owner invites two people one after the other, and Settings shows their roles (MED-79)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    await addPeople(db, person(partner.ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: partner.ownerId, organizationId: partner.id, role: "owner" });
+    await db.insert(schema.organizationSetups).values({ organizationId: partner.id, offers: "pitches", skippedSteps: ["pitches", "place"] });
+
+    await withWizardOn(async () => {
+      const { context, page } = await on(browser, partner.ownerId);
+      await page.goto("/partner/setup/team");
+      await page.getByRole("link", { name: "Yes, invite someone" }).click();
+      const team = page.getByRole("region", { name: "Your team" });
+      for (const [email, role] of [
+        [`desk-${partner.tag}@example.com`, "Receptionist"],
+        [`books-${partner.tag}@example.com`, "Accountant"],
+      ]) {
+        await page.getByLabel("Staff member's email").fill(email);
+        await page.getByRole("radio", { name: role }).check();
+        await page.getByRole("button", { name: "Send invite" }).click();
+        await expect(team.getByRole("listitem").filter({ hasText: email })).toContainText(role);
+        await expect(page.getByLabel("Staff member's email")).toHaveValue("");
+      }
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page).toHaveURL(/\/partner\/setup\/first$/);
+      await page.goto("/partner/settings");
+      const staff = page.getByRole("region", { name: "Staff" }).getByRole("listitem");
+      await expect(staff.filter({ hasText: `desk-${partner.tag}` })).toContainText("Receptionist");
+      await expect(staff.filter({ hasText: `books-${partner.tag}` })).toContainText("Accountant");
       await context.close();
     });
     await removePartner(partner);

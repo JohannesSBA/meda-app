@@ -72,7 +72,7 @@ describe("emailAppStarted", () => {
     expect(result).toBe("sent");
     const body = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body));
     expect(body.Subject).toBe("[Meda local] App started (c37fdfc)");
-    expect(body.Text).toBe(
+    expect(body.Text).toContain(
       [
         "Meda started at 2026-12-18T00:00:00.000Z.",
         "",

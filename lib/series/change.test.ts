@@ -131,7 +131,7 @@ describe("changing the details of later dates", () => {
     expect(told[0].eventId).toBe((await on("2026-12-29")).id);
     expect(sent).toHaveLength(2);
     const [toAbebe] = sent.filter((message) => message.text.includes("Abebe"));
-    expect(toAbebe.text).toMatch(/When: .*Dec 29, 7:00 PM.*; .*Dec 31, 7:00 PM.*; .*Jan 5, 7:00 PM/);
+    expect(toAbebe.text).toMatch(/When:\n- .*Dec 29, 7:00 PM.*\n- .*Dec 31, 7:00 PM.*\n- .*Jan 5, 7:00 PM/);
   });
 
   it("changes nothing when one date can't, and says which", async () => {
@@ -253,7 +253,7 @@ describe("cancelling later dates", () => {
     expect(await db.select().from(eventSeries)).toEqual([expect.objectContaining({ endsOn: "2026-12-28", maxDates: null })]);
     expect(await db.select().from(notifications)).toEqual([expect.objectContaining({ userId: "abebe", kind: "event_cancelled" })]);
     expect(sent).toHaveLength(1);
-    expect(sent[0].text).toMatch(/Dec 29.*; .*Dec 31, 8:00 PM.*; .*Jan 5.*Your bookings are cancelled/);
+    expect(sent[0].text).toMatch(/your bookings are cancelled too[^]*Dec 29.*\n- .*Dec 31, 8:00 PM.*\n- .*Jan 5/);
     expect(sent[0].text).toContain("refunded");
     expect(reportError).toHaveBeenCalledTimes(1);
   });

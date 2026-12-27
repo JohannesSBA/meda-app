@@ -48,10 +48,11 @@ const en = {
     like: { title: (name: string) => `Add another like ${name}`, body: "It gets the same price and hours. You only name it.", submit: "Add", pending: "Adding…", done: (name: string) => `${name} added.` },
     different: "Add one with another price or hours",
   },
+  team: { justMe: "Just me", someone: "Yes, invite someone", first: "Invite someone", another: "Invite someone else", added: "Your team" },
   steps: {
     pitches: { title: "Add your pitches", body: "Start with one. The next can copy its price and hours." },
     place: { title: "Where are you?", body: "Guests see this on their bookings. If you're at the venue now, use your location." },
-    team: { title: "Does anyone else work here?", body: "Invite them and choose what each one can do. If it's just you, skip this.", open: "Invite people in Settings" },
+    team: { title: "Does anyone else work here?", body: "Each person gets their own login and sees only what their job needs." },
     first: { title: "Put something on your calendar", body: "Start with a real booking or event you have coming up.", bookPitch: "Book a pitch", addEvent: "Add an event" },
   },
 };
@@ -101,10 +102,11 @@ export const PARTNER_SETUP_COPY = defineCopies(en, {
     like: { title: (name) => `እንደ ${name} ያለ ሌላ ጨምር`, body: "ተመሳሳይ ዋጋና ሰዓት ይኖረዋል። ስሙን ብቻ ያስገቡ።", submit: "ጨምር", pending: "በመጨመር ላይ…", done: (name) => `${name} ተጨምሯል።` },
     different: "ሌላ ዋጋ ወይም ሰዓት ያለው ጨምር",
   },
+  team: { justMe: "እኔ ብቻ ነኝ", someone: "አዎ፣ ሰው ልጋብዝ", first: "ሰው ይጋብዙ", another: "ሌላ ሰው ይጋብዙ", added: "የእርስዎ ቡድን" },
   steps: {
     pitches: { title: "ሜዳዎችዎን ይጨምሩ", body: "በአንድ ይጀምሩ። ቀጣዩ ዋጋውንና ሰዓቱን መቅዳት ይችላል።" },
     place: { title: "የት ነው ያላችሁት?", body: "ቦታ የያዙ እንግዶች ይህን ያያሉ። አሁን እዚያ ከሆኑ አካባቢዎን ይጠቀሙ።" },
-    team: { title: "ሌላ እዚህ የሚሠራ ሰው አለ?", body: "ይጋብዟቸውና እያንዳንዱ ምን ማድረግ እንደሚችል ይምረጡ። ብቻዎን ከሆኑ ይለፉት።", open: "በቅንብሮች ውስጥ ሰዎችን ጋብዝ" },
+    team: { title: "ሌላ እዚህ የሚሠራ ሰው አለ?", body: "እያንዳንዱ ሰው የራሱ መግቢያ ይኖረዋል፣ ለሥራው የሚያስፈልገውን ብቻ ያያል።" },
     first: { title: "በቀን መቁጠሪያዎ ላይ አንድ ነገር ያስገቡ", body: "በቅርቡ ባለዎት እውነተኛ ቦታ ማስያዣ ወይም ዝግጅት ይጀምሩ።", bookPitch: "ሜዳ ያስይዙ", addEvent: "ዝግጅት ጨምር" },
   },
 });

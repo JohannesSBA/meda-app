@@ -6,6 +6,7 @@ import { logger, withErrorReporting } from "@/lib/errors";
 import { loadEventActor } from "@/lib/events/access";
 import { notify } from "@/lib/notifications/queries";
 import { notifyOwner } from "@/lib/notify-owner";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import {
   dismissReports as dismissOpenReports,
   hasConfirmedBooking,
@@ -86,7 +87,10 @@ export const reportEvent = withErrorReporting(
       await notifyOwner(
         {
           subject: `Sales paused: guests reported ${outcome.title}`,
-          text: `${policy.pauseThreshold} or more guests who booked reported the event ${outcome.title} (${eventId}). Sales are paused and its payout is held. Look at it on /admin/reports.`,
+          status: "look",
+          text: `${policy.pauseThreshold} or more guests who booked reported this event. Sales are paused and its payout is held.`,
+          facts: [{ label: "Event", value: `${outcome.title} (${eventId})` }],
+          action: { label: "Look at the reports", path: ADMIN_ROUTES.reports },
         },
         { logger },
       );
@@ -129,7 +133,7 @@ export const dismissEventReports = withErrorReporting(
     });
     if (!result.ok) return result;
     await notifyOwner(
-      { subject: `Reports dismissed on ${result.title}`, text: `Admin ${adminId} dismissed ${result.dismissed} reports on ${result.title} (${eventId}). Sales are open again.` },
+      { status: "info", subject: `Reports dismissed on ${result.title}`, text: `Admin ${adminId} dismissed ${result.dismissed} reports on ${result.title} (${eventId}). Sales are open again.` },
       { logger },
     );
     return { ok: true };

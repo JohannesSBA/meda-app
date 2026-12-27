@@ -9,7 +9,7 @@ describe("bookingConfirmedEmail", () => {
     const email = bookingConfirmedEmail({ to: "t@example.com", name: "Tirunesh", event, spots: 2, totalSantim: 0, payment: "online", link: "https://meda.et/events/1" });
 
     expect(email.subject).toBe("You're booked: Saturday 5-a-side");
-    expect(email.text).toContain("You have 2 spots at Saturday 5-a-side.");
+    expect(email.text).toContain("You have 2 spots.");
     expect(email.text).toContain("4:00 PM EAT");
     expect(email.text).toContain("Bole pitch, Bole");
     expect(email.text).toContain("https://meda.et/events/1");
@@ -17,16 +17,17 @@ describe("bookingConfirmedEmail", () => {
   });
 
   it("shows what was paid for a paid booking and copes with a blank name", () => {
-    const email = bookingConfirmedEmail({ to: "t@example.com", name: " ", event, spots: 1, totalSantim: 15000, payment: "online", link: "x" });
+    const email = bookingConfirmedEmail({ to: "t@example.com", name: " ", event, spots: 1, totalSantim: 15000, payment: "online", link: "https://meda.et/tickets/1" });
 
     expect(email.text).toContain("Hi there,");
-    expect(email.text).toContain("1 spot at");
+    expect(email.text).toContain("You have 1 spot.");
     expect(email.text).toContain("Paid: ");
   });
 
   it("says what to pay the organizer when the money doesn't go through Meda (MED-35)", () => {
-    const { text } = bookingConfirmedEmail({ to: "t@example.com", name: "Tirunesh", event, spots: 1, totalSantim: 15000, payment: "direct", link: "x" });
-    expect(text).toContain("To pay: 150 ETB, straight to the organizer. Meda doesn't collect or refund it.");
+    const { text } = bookingConfirmedEmail({ to: "t@example.com", name: "Tirunesh", event, spots: 1, totalSantim: 15000, payment: "direct", link: "https://meda.et/tickets/1" });
+    expect(text).toContain("To pay: 150 ETB");
+    expect(text).toContain("You pay the organizer directly. Meda doesn't collect or refund it.");
     expect(text).not.toContain("Paid:");
   });
 });

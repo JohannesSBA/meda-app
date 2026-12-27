@@ -139,7 +139,7 @@ describe("one event", () => {
     await db.insert(bookings).values({ eventId, userId: "guest", spots: 1, status: "confirmed" });
     await cancelEvent({ eventId, hostId: "host", now: NOW });
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(sendEmail.mock.calls[0][0].text).toContain("cancelled Friday 5-a-side");
+    expect(sendEmail.mock.calls[0][0].text).toContain("Friday 5-a-side is cancelled");
     expect(sendEmail.mock.calls[0][0].text).not.toContain("Find another event");
   });
 });
