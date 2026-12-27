@@ -55,6 +55,8 @@ async function staffEvent(visibility: EventVisibility = "public"): Promise<strin
 }
 
 beforeAll(async () => {
+  // Some loaders read the clock themselves, and the events' dates are fixed.
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   ({ db, close } = await createTestDb({ enableChapa: true, openPublicSide: true, onQuery: (query) => queries.push(query) }));
 });
 beforeEach(async () => {
@@ -74,7 +76,10 @@ beforeEach(async () => {
     { userId: "other-owner", organizationId: other.id, role: "owner" },
   ]);
 });
-afterAll(() => close());
+afterAll(async () => {
+  vi.useRealTimers();
+  await close();
+});
 
 describe("adding a partner's event", () => {
   it("belongs to the partner with its owner as organizer, whoever adds it", async () => {

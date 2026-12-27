@@ -1,5 +1,5 @@
 {
-  "id": "071a77c4-2414-485a-a3c2-346dbcaba1e9",
+  "id": "9a801a94-5bdc-41e3-a20b-3b0711943155",
   "prevId": "67f59e28-7691-46ce-8ff6-fa6474a52671",
   "version": "7",
   "dialect": "postgresql",
@@ -3088,6 +3088,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "hourly_rate_santim": {
+          "name": "hourly_rate_santim",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "retired_at": {
           "name": "retired_at",
           "type": "timestamp with time zone",
@@ -3156,6 +3162,10 @@
         "organization_spaces_name_not_blank": {
           "name": "organization_spaces_name_not_blank",
           "value": "length(trim(\"organization_spaces\".\"name\")) > 0"
+        },
+        "organization_spaces_rate_positive": {
+          "name": "organization_spaces_rate_positive",
+          "value": "\"organization_spaces\".\"hourly_rate_santim\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -3207,6 +3217,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "area": {
+          "name": "area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "latitude": {
+          "name": "latitude",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "longitude": {
+          "name": "longitude",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3231,6 +3259,18 @@
         "organizations_name_not_blank": {
           "name": "organizations_name_not_blank",
           "value": "length(trim(\"organizations\".\"name\")) > 0"
+        },
+        "organizations_place_whole": {
+          "name": "organizations_place_whole",
+          "value": "num_nonnulls(\"organizations\".\"area\", \"organizations\".\"latitude\", \"organizations\".\"longitude\") in (0, 3)"
+        },
+        "organizations_latitude_range": {
+          "name": "organizations_latitude_range",
+          "value": "\"organizations\".\"latitude\" between -90 and 90"
+        },
+        "organizations_longitude_range": {
+          "name": "organizations_longitude_range",
+          "value": "\"organizations\".\"longitude\" between -180 and 180"
         },
         "organizations_deal_amount_positive": {
           "name": "organizations_deal_amount_positive",
@@ -3554,118 +3594,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.security_events": {
-      "name": "security_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "limit_name": {
-          "name": "limit_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hour": {
-          "name": "hour",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "times": {
-          "name": "times",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        }
-      },
-      "indexes": {
-        "security_events_hour_idx": {
-          "name": "security_events_hour_idx",
-          "columns": [
-            {
-              "expression": "hour",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "security_events_user_idx": {
-          "name": "security_events_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "security_events_user_id_users_id_fk": {
-          "name": "security_events_user_id_users_id_fk",
-          "tableFrom": "security_events",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "security_events_once_an_hour": {
-          "name": "security_events_once_an_hour",
-          "nullsNotDistinct": true,
-          "columns": [
-            "kind",
-            "limit_name",
-            "user_id",
-            "hour"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "security_events_limit_known": {
-          "name": "security_events_limit_known",
-          "value": "(\"security_events\".\"limit_name\" is not null) = (\"security_events\".\"kind\" in ('refused', 'alerted'))"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.sessions": {
       "name": "sessions",
       "schema": "",
@@ -3806,6 +3734,170 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.space_closures": {
+      "name": "space_closures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "space_id": {
+          "name": "space_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "space_closures_space_idx": {
+          "name": "space_closures_space_idx",
+          "columns": [
+            {
+              "expression": "space_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "space_closures_space_id_organization_spaces_id_fk": {
+          "name": "space_closures_space_id_organization_spaces_id_fk",
+          "tableFrom": "space_closures",
+          "tableTo": "organization_spaces",
+          "columnsFrom": [
+            "space_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "space_closures_reason_not_blank": {
+          "name": "space_closures_reason_not_blank",
+          "value": "length(trim(\"space_closures\".\"reason\")) > 0"
+        },
+        "space_closures_start_before_end": {
+          "name": "space_closures_start_before_end",
+          "value": "\"space_closures\".\"starts_at\" < \"space_closures\".\"ends_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.space_hours": {
+      "name": "space_hours",
+      "schema": "",
+      "columns": {
+        "space_id": {
+          "name": "space_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weekday": {
+          "name": "weekday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opens_minute": {
+          "name": "opens_minute",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "closes_minute": {
+          "name": "closes_minute",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "space_hours_space_id_organization_spaces_id_fk": {
+          "name": "space_hours_space_id_organization_spaces_id_fk",
+          "tableFrom": "space_hours",
+          "tableTo": "organization_spaces",
+          "columnsFrom": [
+            "space_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "space_hours_space_id_weekday_pk": {
+          "name": "space_hours_space_id_weekday_pk",
+          "columns": [
+            "space_id",
+            "weekday"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "space_hours_weekday_valid": {
+          "name": "space_hours_weekday_valid",
+          "value": "\"space_hours\".\"weekday\" between 1 and 7"
+        },
+        "space_hours_open_before_close": {
+          "name": "space_hours_open_before_close",
+          "value": "0 <= \"space_hours\".\"opens_minute\" and \"space_hours\".\"opens_minute\" < \"space_hours\".\"closes_minute\" and \"space_hours\".\"closes_minute\" <= 1440"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.stored_picture_files": {
