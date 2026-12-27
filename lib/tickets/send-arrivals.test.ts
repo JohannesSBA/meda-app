@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Arrival } from "@/lib/tickets/arrivals";
 import { doorState, forgetSaved, keepArrival, readLists, readTickets, saveList, saveTicket, tidyDoor, updateDoor } from "@/lib/tickets/door-store";
-import type { SavedList, SavedTicket, UnsentArrival } from "@/lib/tickets/offline";
+import { decideAtDoor, hashTicketCode, type SavedList, type SavedTicket, type UnsentArrival } from "@/lib/tickets/offline";
 import { postArrivals, sendArrivals } from "@/lib/tickets/send-arrivals";
 
 const NOW = Date.parse("2026-12-19T13:00:00Z");
@@ -47,6 +47,16 @@ describe("sending arrivals", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ arrivals: [{ id: "a", ticket: { bookingId: "a" }, agoMs: 60_000, admitted: true }] });
     expect(doorState()).toMatchObject({ unsent: [], canReach: true, trouble: null });
     expect(readLists()[0].guests[0].checkedInAt).toBe("2026-12-19T12:59:00.000Z");
+  });
+
+  it("adds a guest who booked late to the saved list, so their ticket isn't let in again", async () => {
+    const code = `T1.${"c".repeat(32)}.${"A".repeat(22)}`;
+    saveList(list());
+    keepArrival(unsent("late", { ticket: { code } }));
+    await sendArrivals();
+    const [{ guests }] = readLists();
+    expect(guests).toHaveLength(2);
+    expect(decideAtDoor({ code, hash: await hashTicketCode(code) }, { guests, letIn: [] })).toEqual({ kind: "already", name: "Abebe", at: "2026-12-19T12:59:00.000Z" });
   });
 
   it("sends many in turns, and each event's apart", async () => {

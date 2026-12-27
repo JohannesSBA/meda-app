@@ -104,11 +104,24 @@ test.describe("without internet", () => {
 
     await door.setOffline(false);
     await expect(desk.getByText("Every arrival is sent.")).toBeVisible();
+    // Known by now, without the live list.
+    await door.setOffline(true);
+    await typeCode(desk, lateCode);
+    await expect(toast(desk, /^Derartu Tulu was already checked in at/)).toBeVisible();
+    await door.setOffline(false);
     await desk.getByRole("link", { name: "Open the live page" }).click();
     await expect(desk).toHaveURL(new RegExp(`/events/${eventId}/check-in`));
     await expect(desk.getByText("3 of 3 spots checked in")).toBeVisible();
     await expect(desk.getByRole("heading", { name: "Check these entries" })).toHaveCount(0);
     await door.close();
+  });
+
+  test("the saved list also opens while Meda is down", async ({ context }) => {
+    const page = await openDesk(context);
+    await context.route(`**/events/${eventId}/check-in`, (route) => route.fulfill({ status: 502, body: "Bad gateway" }));
+    await page.reload();
+    await expect(page).toHaveURL(/\/offline\?for=/);
+    await expect(page.getByRole("button", { name: "Check in Haile Gebrselassie" })).toBeVisible();
   });
 
   test("a ticket used at two doors is listed once both are back online", async ({ browser }) => {

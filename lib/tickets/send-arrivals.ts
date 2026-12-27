@@ -1,7 +1,8 @@
 import { checkInApi } from "@/lib/routes";
 import { MAX_ARRIVALS, type Arrival, type ArrivalAnswer } from "@/lib/tickets/arrivals";
-import { doorState, forgetArrivals, markOnList, updateDoor } from "@/lib/tickets/door-store";
-import type { UnsentArrival } from "@/lib/tickets/offline";
+import { doorState, forgetArrivals, markOnList, putOnList, updateDoor } from "@/lib/tickets/door-store";
+import { hashTicketCode, type UnsentArrival } from "@/lib/tickets/offline";
+import { splitTicketCode } from "@/lib/tickets/rules";
 
 /** Sends arrivals from a phone to Meda (MED-91). Browser only. */
 
@@ -34,9 +35,23 @@ async function post(eventId: string, arrivals: Arrival[], timeoutMs: number): Pr
   }
 }
 
+/** Keeps the saved list right about everyone Meda says is in, so it still knows once their arrival is forgotten. */
+async function noteAnswers(eventId: string, arrivals: Arrival[], answers: ArrivalAnswer[]): Promise<void> {
+  for (const answer of answers) {
+    const arrival = arrivals.find(({ id }) => id === answer.id);
+    if (!arrival || !answer.ok) continue;
+    const { ticket, agoMs } = arrival;
+    const checkedInAt = answer.alreadyAt ?? new Date(Date.now() - agoMs).toISOString();
+    if ("bookingId" in ticket) markOnList(eventId, new Map([[ticket.bookingId, checkedInAt]]));
+    const parts = "code" in ticket ? splitTicketCode(ticket.code) : null;
+    if (parts && "code" in ticket) putOnList(eventId, { bookingId: parts.bookingId, name: answer.name, spots: answer.spots, hash: await hashTicketCode(ticket.code), checkedInAt });
+  }
+}
+
 /** Sends arrivals and remembers whether Meda could be reached. An empty list only finds that out. */
 export async function postArrivals(eventId: string, arrivals: Arrival[], timeoutMs = SEND_TIMEOUT_MS): Promise<SendResult> {
   const result = await post(eventId, arrivals, timeoutMs);
+  if (result.kind === "answered") await noteAnswers(eventId, arrivals, result.answers);
   updateDoor({ canReach: result.kind !== "unreachable", ...(result.kind === "signed-out" ? { trouble: "signed-out" as const } : {}) });
   return result;
 }
@@ -51,7 +66,6 @@ async function sendEvent(eventId: string): Promise<SendResult["kind"]> {
     if (result.kind !== "answered") return result.kind;
     const answered = new Set(result.answers.map(({ id }) => id));
     const sent = batch.filter(({ id }) => answered.has(id));
-    markOnList(eventId, new Map(sent.flatMap(({ ticket, at }) => ("bookingId" in ticket ? [[ticket.bookingId, new Date(at).toISOString()] as const] : []))));
     forgetArrivals(sent.map(({ id }) => id));
     updateDoor({ trouble: null });
     if (sent.length < MAX_ARRIVALS) return "answered";

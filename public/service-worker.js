@@ -25,14 +25,18 @@ async function keepOfflinePage() {
   }
 }
 
+const showSaved = (url) => Response.redirect(`${OFFLINE_PATH}?for=${encodeURIComponent(url.pathname)}`);
+
 async function openPage(request, url) {
+  if (url.searchParams.has("wait")) return fetch(request);
   try {
-    if (url.searchParams.has("wait")) return await fetch(request);
     const tooSlow = new Promise((_resolve, reject) => setTimeout(() => reject(new Error("The page took too long")), PAGE_TIMEOUT_MS));
-    return await Promise.race([fetch(request), tooSlow]);
+    const page = await Promise.race([fetch(request), tooSlow]);
+    // Meda is down, though something in front of it answers.
+    return page.status >= 500 && (await caches.match(OFFLINE_PATH)) ? showSaved(url) : page;
   } catch (error) {
     if (!(await caches.match(OFFLINE_PATH))) throw error;
-    return Response.redirect(`${OFFLINE_PATH}?for=${encodeURIComponent(url.pathname)}`);
+    return showSaved(url);
   }
 }
 

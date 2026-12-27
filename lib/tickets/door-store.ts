@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { isStillNeeded, withArrivals, type SavedList, type SavedTicket, type UnsentArrival } from "@/lib/tickets/offline";
+import { isStillNeeded, withArrivals, type DoorGuest, type SavedList, type SavedTicket, type UnsentArrival } from "@/lib/tickets/offline";
 
 /**
  * What a phone keeps to check guests in, and to show a ticket, without internet (MED-91). Browser
@@ -115,6 +115,14 @@ export function markOnList(eventId: string, arrivedAt: ReadonlyMap<string, strin
   const list = read<SavedList>(LIST + eventId);
   if (!list || arrivedAt.size === 0) return;
   write(LIST + eventId, { ...list, guests: withArrivals(list.guests, arrivedAt) });
+}
+
+/** Puts a guest Meda just confirmed on the saved list as in. Someone who booked late isn't on it yet. */
+export function putOnList(eventId: string, guest: DoorGuest & { checkedInAt: string }): void {
+  const list = read<SavedList>(LIST + eventId);
+  if (!list) return;
+  if (list.guests.some(({ bookingId }) => bookingId === guest.bookingId)) markOnList(eventId, new Map([[guest.bookingId, guest.checkedInAt]]));
+  else write(LIST + eventId, { ...list, guests: [...list.guests, guest] });
 }
 
 /** Deletes what is no longer needed. */
