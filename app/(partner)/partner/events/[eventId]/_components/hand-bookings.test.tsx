@@ -28,7 +28,7 @@ it("shows what's wrong beside each field and keeps what was typed", async () => 
 });
 
 it("names guests added by hand, with a number to call, and gives each row its controls", () => {
-  const row: Attendee = { bookingId: "b1", userId: null, name: "Kebede", contact: { id: "c1", phone: "+251911234567", email: "k@example.com", notes: "Far pitch" }, spots: 2, status: "confirmed", holdExpiresAt: null, paid: false, direct: null, checkedInAt: null };
+  const row: Attendee = { bookingId: "b1", userId: null, name: "Kebede", contact: { id: "c1", phone: "+251911234567", email: "k@example.com", notes: "Far pitch" }, spots: 2, status: "confirmed", holdExpiresAt: null, paid: false, direct: [], checkedInAt: null };
   const attendees: Attendee[] = [row, { ...row, bookingId: "b2", name: "Almaz", status: "cancelled" }, { ...row, bookingId: "b3", name: "Zeritu", userId: "guest", contact: null }];
   renderWithToaster(
     <AttendeeList

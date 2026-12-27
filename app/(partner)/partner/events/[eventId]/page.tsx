@@ -22,7 +22,7 @@ const PATHS = { back: () => PARTNER_ROUTES.events, checkIn: partnerCheckInPath, 
 async function PartnerEvent({ params }: { params: PageProps<"/partner/events/[eventId]">["params"] }) {
   const [{ eventId }, workspace, locale] = await Promise.all([params, requireWorkspace(), getLocale()]);
   const rental = await loadRental({ organizationId: workspace.organizationId, eventId });
-  if (rental) return <RentalScreen rental={rental} workspace={workspace} locale={locale} />;
+  if (rental) return <RentalScreen {...rental} workspace={workspace} locale={locale} />;
   const canAdd = workspace.pausedAt === null;
   return (
     <ManageScreen

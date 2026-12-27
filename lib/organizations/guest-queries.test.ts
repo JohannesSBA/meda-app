@@ -123,13 +123,13 @@ describe("one guest", () => {
   });
 
   it("shows every event they booked and what they paid, latest first", async () => {
-    expect((await history(kebede)).map((row) => [row.event.title, row.status, row.noShow, row.paidSantim, row.method])).toEqual([
+    expect((await history(kebede)).map((row) => [row.event.title, row.status, row.noShow, row.paidSantim, row.recorded[0]?.method ?? null])).toEqual([
       ["Direct", "cancelled", false, 30_000, "mobile_money"],
       ["Running", "confirmed", false, 0, null],
       ["Unchecked", "confirmed", false, 0, null],
       ["Checked", "confirmed", true, 0, null],
     ]);
-    expect((await history("tirunesh")).map((row) => [row.event.title, row.paidSantim, row.method, row.checkedInAt !== null])).toEqual([
+    expect((await history("tirunesh")).map((row) => [row.event.title, row.paidSantim, row.recorded[0]?.method ?? null, row.checkedInAt !== null])).toEqual([
       ["Direct", 5_000, "cash", false],
       ["Checked", 20_000, null, true],
     ]);

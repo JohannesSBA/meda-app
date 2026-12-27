@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { ChangeRentalForm, CancelRentalForm } from "@/app/(partner)/partner/bookings/_components/change-rental";
 import { cancelPitchBookingAction, changePitchBookingAction } from "@/app/(partner)/partner/bookings/pitch-actions";
-import { DirectPayment } from "@/app/(partner)/partner/events/[eventId]/_components/direct-payment";
+import { BookingHistory } from "@/app/(partner)/partner/_components/booking-history";
+import { DirectPayments } from "@/app/(partner)/partner/events/[eventId]/_components/direct-payment";
 import { EventNote } from "@/app/(partner)/partner/events/[eventId]/_components/event-note";
 import { markPaidAction, undoPaidAction } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { BOOKING_HISTORY_COPY } from "@/lib/booking-history-copy";
+import type { HistoryEntry } from "@/lib/bookings/history-rules";
 import type { Rental } from "@/lib/bookings/rentals";
 import { santimToEtb } from "@/lib/events/new-event";
 import { formatEtb, formatShortDate, formatTimeRange } from "@/lib/format";
@@ -17,7 +20,7 @@ import { partnerDayPath, partnerGuestPath } from "@/lib/routes";
 import { addisAbabaDate, addisAbabaTime } from "@/lib/time";
 
 /** One pitch booked by one guest (MED-61): who has it, what they paid, and everything to change it. */
-export async function RentalScreen({ rental, workspace, locale }: { rental: Rental; workspace: Workspace; locale: Locale }) {
+export async function RentalScreen({ rental, history, workspace, locale }: { rental: Rental; history: readonly HistoryEntry[]; workspace: Workspace; locale: Locale }) {
   const copy = PITCH_BOOKING_COPY[locale];
   const words = copy.screen;
   const { id, space, guest, priceSantim, paid } = rental;
@@ -52,16 +55,14 @@ export async function RentalScreen({ rental, workspace, locale }: { rental: Rent
           {words.payment}
         </h2>
         <p className="text-base text-muted tabular-nums">{priceSantim > 0 ? formatEtb(priceSantim, locale) : copy.day.noCharge}</p>
-        {paid || (priceSantim > 0 && !isCancelled) ? (
-          <DirectPayment
-            // A new payment, none, or another price starts the form over.
-            key={`${paid?.id ?? "unpaid"}-${priceSantim}`}
+        {paid.length > 0 || (priceSantim > 0 && !isCancelled) ? (
+          <DirectPayments
             bookingId={rental.bookingId}
             name={name}
             dueSantim={isCancelled ? 0 : priceSantim}
-            paid={paid}
+            payments={paid}
             markAction={markPaidAction.bind(null, id, rental.bookingId)}
-            undoAction={undoPaidAction.bind(null, id, paid?.id ?? "")}
+            undoAction={undoPaidAction.bind(null, id)}
           />
         ) : null}
       </section>
@@ -94,6 +95,15 @@ export async function RentalScreen({ rental, workspace, locale }: { rental: Rent
       )}
 
       <EventNote eventId={id} organizationId={workspace.organizationId} locale={locale} />
+
+      {history.length > 0 ? (
+        <section aria-labelledby="history-title" className="grid gap-3">
+          <h2 id="history-title" className="text-2xl font-semibold">
+            {BOOKING_HISTORY_COPY[locale].title}
+          </h2>
+          <BookingHistory entries={history} locale={locale} />
+        </section>
+      ) : null}
 
       {isCancelled ? null : (
         <section aria-labelledby="cancel-title" className="grid gap-3">

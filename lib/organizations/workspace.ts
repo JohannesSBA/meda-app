@@ -5,6 +5,7 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import type { SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { reportError, withErrorReporting } from "@/lib/errors";
+import { listBookingHistory } from "@/lib/bookings/history";
 import { findRental } from "@/lib/bookings/rentals";
 import { addDays, dayStart, monthWeeks, weekdayOf, weekDays, type CalendarSpan } from "@/lib/organizations/calendar";
 import { pitchDay } from "@/lib/organizations/day-board";
@@ -115,10 +116,13 @@ export const loadDayBoard = withErrorReporting(
   },
 );
 
-/** One of the partner's pitches booked by a guest (MED-61), or null when it isn't one or isn't theirs. */
+/** One of the partner's pitches booked by a guest (MED-61), with who did what to it (MED-62), or null when it isn't one or isn't theirs. */
 export const loadRental = withErrorReporting(
   (details: { organizationId: string; eventId: string }) => ({ operation: "organizations.rental", details }),
-  (request: { organizationId: string; eventId: string }) => findRental(getDb(), request),
+  async (request: { organizationId: string; eventId: string }) => {
+    const rental = await findRental(getDb(), request);
+    return rental && { rental, history: (await listBookingHistory(getDb(), request)).get(rental.bookingId) ?? [] };
+  },
 );
 
 type ListRequest = { organizationId: string; page: number; now: Date };

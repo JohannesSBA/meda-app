@@ -1,5 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { decideHandBooking, decideHandCancel, type HandBookingRefusal, type HandCancelRefusal } from "@/lib/bookings/hand-rules";
+import { recordBookingChange } from "@/lib/bookings/history";
 import { lockPartnerEvent, type PartnerEvent } from "@/lib/bookings/partner-event";
 import { findBookingById, liveSpotsTaken, type BookingRecord } from "@/lib/bookings/queries";
 import { isLiveBooking } from "@/lib/bookings/rules";
@@ -48,7 +49,9 @@ export async function addHandBooking(
       .values({ eventId, contactId, ...confirmed })
       .onConflictDoUpdate({ target: [bookings.eventId, bookings.contactId], set: { ...confirmed, cancelledAt: null }, setWhere: eq(bookings.status, "cancelled") })
       .returning({ id: bookings.id });
-    return saved.length > 0 ? { ok: true, name } : { ok: false, reason: "already-booked" };
+    if (saved.length === 0) return { ok: false, reason: "already-booked" };
+    await recordBookingChange(tx, { bookingId: saved[0].id, action: "booked", actorId, now });
+    return { ok: true, name };
   });
 }
 
@@ -68,6 +71,7 @@ export async function changeHandBooking(
     const decision = decideHandBooking({ event, taken, held: booking.spots, spots, now });
     if (!decision.ok) return decision;
     await tx.update(bookings).set({ spots, updatedAt: now }).where(eq(bookings.id, bookingId));
+    if (spots !== booking.spots) await recordBookingChange(tx, { bookingId, action: "changed", actorId, was: { spots: booking.spots }, now });
     return { ok: true };
   });
 }
@@ -90,6 +94,8 @@ export async function cancelHandBooking(
       .set({ status: "cancelled", cancelledAt: now, updatedAt: now })
       .where(and(eq(bookings.id, bookingId), isNull(bookings.checkedInAt)))
       .returning({ id: bookings.id });
-    return cancelled.length > 0 ? { ok: true } : { ok: false, reason: "checked-in" };
+    if (cancelled.length === 0) return { ok: false, reason: "checked-in" };
+    await recordBookingChange(tx, { bookingId, action: "cancelled", actorId, now });
+    return { ok: true };
   });
 }

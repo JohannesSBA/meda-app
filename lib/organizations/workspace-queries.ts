@@ -8,7 +8,7 @@ import { addDays, dayStart } from "@/lib/organizations/calendar";
 import { hasDates, type EventsFilter, type EventState, type WorkspaceView } from "@/lib/organizations/event-filter";
 import { listSpaces } from "@/lib/organizations/spaces";
 import { guestNameSql } from "@/lib/people/queries";
-import { bookingPaidSql, standingPayment } from "@/lib/payments/direct";
+import { bookingPaidSql } from "@/lib/payments/direct-sql";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 /** What a partner's workspace lists (MED-18). Every query is limited to one partner's events. */
@@ -215,7 +215,6 @@ export async function listWorkspaceBookings(
     .innerJoin(events, eq(events.id, bookings.eventId))
     .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
-    .leftJoin(directPayments, standingPayment)
     .where(and(eq(events.organizationId, organizationId), inView(view, now)))
     .orderBy(sql`${events.startsAt} ${view === "past" ? sql`desc` : sql`asc`}`, events.id, sql`${bookings.status} = 'cancelled'`, asc(bookings.createdAt), bookings.id)
     .limit(limit)

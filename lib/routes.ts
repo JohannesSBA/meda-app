@@ -1,3 +1,4 @@
+import type { MoneyKind } from "@/lib/money/rules";
 // Relative, not "@/": next.config.ts imports this file, and its loader doesn't resolve the alias.
 import { LEGAL_SLUGS, type LegalSlug } from "./legal/types";
 
@@ -41,6 +42,8 @@ export const PARTNER_ROUTES = {
   /** Books a whole pitch for one guest (MED-61). */
   newBooking: `${SIGNED_IN_ROUTES.partner}/bookings/new`,
   guests: `${SIGNED_IN_ROUTES.partner}/guests`,
+  /** What the partner earned and spent, for its owner (MED-62). */
+  money: `${SIGNED_IN_ROUTES.partner}/money`,
   settings: `${SIGNED_IN_ROUTES.partner}/settings`,
   notifications: `${SIGNED_IN_ROUTES.partner}/notifications`,
 } as const;
@@ -64,6 +67,16 @@ export function bookPitchPath({ spaceId, day, time, minutes }: { spaceId?: strin
 /** Every pitch on one day (MED-61). */
 export function partnerDayPath(day: string, spaceId: string | null = null): string {
   return `${PARTNER_ROUTES.calendar}?${new URLSearchParams({ day, ...(spaceId ? { pitch: spaceId } : {}) })}`;
+}
+
+/** What the partner earned and spent in a month, "2026-12", or in this one (MED-62). */
+export function partnerMoneyPath(month?: string): string {
+  return month ? `${PARTNER_ROUTES.money}?month=${encodeURIComponent(month)}` : PARTNER_ROUTES.money;
+}
+
+/** The form that writes down an expense or other income. */
+export function newMoneyPath(kind: MoneyKind): string {
+  return `${PARTNER_ROUTES.money}/new?kind=${kind}`;
 }
 
 /** The form for a new event, filled in from one the partner already has (MED-57). */

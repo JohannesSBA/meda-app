@@ -1,11 +1,11 @@
-import type { BookingRow, EventRow } from "@/lib/db/schema";
+import type { BookingRow, DirectPaymentRow, EventRow } from "@/lib/db/schema";
 import { etbToSantim } from "@/lib/events/new-event";
 
 /**
  * Money guests pay a partner directly (MED-35). Meda only writes down what the partner's team says
  * it received: it never holds, pays out or refunds this money.
  */
-export const DIRECT_PAYMENT_METHODS = ["cash", "bank_transfer", "mobile_money"] as const;
+export const DIRECT_PAYMENT_METHODS = ["cash", "bank_transfer", "mobile_money", "other"] as const;
 export type DirectPaymentMethod = (typeof DIRECT_PAYMENT_METHODS)[number];
 
 /**
@@ -26,14 +26,32 @@ export function parseDirectPayment(formData: FormData): DirectPaymentInput | nul
   return method && amountSantim ? { method, amountSantim } : null;
 }
 
+/** A payment that isn't undone. `paidAt` is when the team recorded it, as an ISO string. */
+export type RecordedPayment = Pick<DirectPaymentRow, "id" | "amountSantim" | "method"> & { paidAt: string };
+
+export function sumPayments(recorded: readonly Pick<RecordedPayment, "amountSantim">[]): number {
+  return recorded.reduce((sum, { amountSantim }) => sum + amountSantim, 0);
+}
+
 export type DirectPaymentRefusal = "no-booking" | "nothing-due" | "already-paid" | "too-much";
 
-/** Whether the team may record `amountSantim` for a booking. Less than the whole price is fine: the rest shows as still to pay. */
-export function decideDirectPayment({ isLive, dueSantim, isPaid, amountSantim }: { isLive: boolean; dueSantim: number; isPaid: boolean; amountSantim: number }): { ok: true } | { ok: false; reason: DirectPaymentRefusal } {
+type PaymentToDecide = {
+  isLive: boolean;
+  /** What the whole booking costs, paid to the partner. */
+  dueSantim: number;
+  /** What the partner recorded so far. */
+  paidSantim: number;
+  isPaidOnline: boolean;
+  amountSantim: number;
+};
+
+/** Whether the team may record `amountSantim` for a booking. A guest can pay in parts (MED-62), such as a deposit and later the rest. */
+export function decideDirectPayment({ isLive, dueSantim, paidSantim, isPaidOnline, amountSantim }: PaymentToDecide): { ok: true } | { ok: false; reason: DirectPaymentRefusal } {
   if (!isLive) return { ok: false, reason: "no-booking" };
-  if (isPaid) return { ok: false, reason: "already-paid" };
+  if (isPaidOnline) return { ok: false, reason: "already-paid" };
   if (dueSantim <= 0) return { ok: false, reason: "nothing-due" };
+  if (paidSantim >= dueSantim) return { ok: false, reason: "already-paid" };
   // Most likely a slip, such as a zero too many.
-  if (amountSantim > dueSantim) return { ok: false, reason: "too-much" };
+  if (amountSantim > dueSantim - paidSantim) return { ok: false, reason: "too-much" };
   return { ok: true };
 }

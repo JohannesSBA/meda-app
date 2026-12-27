@@ -320,7 +320,7 @@ describe("the lists", () => {
 
 it("marks the open section, including on an event's own page", () => {
   pathname.mockReturnValue("/partner/events/e1");
-  render(<WorkspaceNav />);
+  render(<WorkspaceNav showsMoney={false} />);
   expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/partner", "/partner/events", "/partner/bookings", "/partner/guests", "/partner/settings"]);
   expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Events");
 });

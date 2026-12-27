@@ -8,7 +8,8 @@ import { CancelEventForm } from "@/app/(app)/events/[eventId]/manage/_components
 import { MessageGuestsForm } from "@/app/(app)/events/[eventId]/manage/_components/message-guests-form";
 import { AddBookingForm } from "@/app/(partner)/partner/events/[eventId]/_components/add-booking-form";
 import { ChangeBooking } from "@/app/(partner)/partner/events/[eventId]/_components/change-booking";
-import { DirectPayment, PaidDirectly } from "@/app/(partner)/partner/events/[eventId]/_components/direct-payment";
+import { BookingHistory } from "@/app/(partner)/partner/_components/booking-history";
+import { DirectPayments, PaidDirectly } from "@/app/(partner)/partner/events/[eventId]/_components/direct-payment";
 import { addBookingAction, cancelBookingAction, changeSpotsAction, markPaidAction, undoPaidAction } from "@/app/(partner)/partner/events/[eventId]/actions";
 import { NewEventForm } from "@/app/(app)/events/new/_components/new-event-form";
 import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app/(app)/_actions/pictures";
@@ -36,7 +37,8 @@ import { describePattern, SERIES_COPY } from "@/lib/series-copy";
 import { repeatValues } from "@/lib/series/form";
 import { isLeftOver, patternFrom } from "@/lib/series/rules";
 import { formatEtb, formatShortDate, formatTimeRange } from "@/lib/format";
-import { dueToPartnerSantim } from "@/lib/payments/direct-rules";
+import { BOOKING_HISTORY_COPY } from "@/lib/booking-history-copy";
+import { dueToPartnerSantim, sumPayments } from "@/lib/payments/direct-rules";
 import { loadHostEarnings } from "@/lib/payouts/service";
 import { addisAbabaDate } from "@/lib/time";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
@@ -80,7 +82,7 @@ export async function ManageScreen({
   const view = await loadManageView({ eventId, hostId: user.id, now });
   if (!view) notFound();
 
-  const { event, attendees, spotsTaken, paymentsWithoutBooking, series, spaces } = view;
+  const { event, attendees, spotsTaken, paymentsWithoutBooking, series, spaces, history } = view;
   const space = spaces.find(({ id }) => id === event.spaceId);
   const owner: PictureOwner = { kind: "event", id: event.id };
   const [locale, money, pictures, canRepeat, isPublicOpen] = await Promise.all([getLocale(), loadHostEarnings({ event, hostId: event.organizerId ?? user.id, now }), loadPictures(owner), featureEnabled("recurring_events"), isPublicSideOpen()]);
@@ -95,8 +97,8 @@ export async function ManageScreen({
   const directWords = DIRECT_PAYMENT_COPY[locale];
   /** What the guest pays the partner: nothing for a booking that ended, or one paid through Chapa. */
   const dueSantim = (row: Attendee) => (isLiveBooking(row, now) && !row.paid ? dueToPartnerSantim(event, { contactId: row.contact?.id ?? null, spots: row.spots }) : 0);
-  const receivedSantim = [...attendees.map((row) => row.direct), ...paymentsWithoutBooking].reduce((sum, payment) => sum + (payment?.amountSantim ?? 0), 0);
-  const toPaySantim = attendees.reduce((sum, row) => sum + Math.max(0, dueSantim(row) - (row.direct?.amountSantim ?? 0)), 0);
+  const receivedSantim = sumPayments([...attendees.flatMap((row) => row.direct), ...paymentsWithoutBooking]);
+  const toPaySantim = attendees.reduce((sum, row) => sum + Math.max(0, dueSantim(row) - sumPayments(row.direct)), 0);
   // Cancelling the event ended everyone's booking, and the ones added by hand still need a call.
   const handNote = (event.cancelledAt ? attendees : live).some((row) => row.contact) ? <p className="max-w-prose text-base font-medium">{words.tellThem}</p> : null;
 
@@ -177,16 +179,14 @@ export async function ManageScreen({
             byHand
               ? (row) => (
                   <>
-                    {row.direct || dueSantim(row) > 0 ? (
-                      <DirectPayment
-                        // A new payment, or none, starts the form over.
-                        key={row.direct?.id ?? "unpaid"}
+                    {row.direct.length > 0 || dueSantim(row) > 0 ? (
+                      <DirectPayments
                         bookingId={row.bookingId}
                         name={row.name ?? copy.unknownName}
                         dueSantim={dueSantim(row)}
-                        paid={row.direct}
+                        payments={row.direct}
                         markAction={markPaidAction.bind(null, eventId, row.bookingId)}
-                        undoAction={undoPaidAction.bind(null, eventId, row.direct?.id ?? "")}
+                        undoAction={undoPaidAction.bind(null, eventId)}
                       />
                     ) : null}
                     {canChangeBookings && row.contact && isLiveBooking(row, now) ? (
@@ -199,6 +199,16 @@ export async function ManageScreen({
                         cancelAction={cancelBookingAction.bind(null, eventId, row.bookingId)}
                       />
                     ) : null}
+                    {history.has(row.bookingId) ? (
+                      <details className="w-full">
+                        <summary aria-label={BOOKING_HISTORY_COPY[locale].historyOf(row.name ?? copy.unknownName)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">
+                          {BOOKING_HISTORY_COPY[locale].title}
+                        </summary>
+                        <div className="py-2">
+                          <BookingHistory entries={history.get(row.bookingId) ?? []} locale={locale} />
+                        </div>
+                      </details>
+                    ) : null}
                   </>
                 )
               : undefined
@@ -210,7 +220,7 @@ export async function ManageScreen({
             <ul className="divide-y divide-rule border-y border-rule">
               {paymentsWithoutBooking.map((payment) => (
                 <li key={payment.id} className="py-3">
-                  <PaidDirectly name={directWords.deletedAccount} dueSantim={0} paid={payment} undoAction={undoPaidAction.bind(null, eventId, payment.id)} />
+                  <PaidDirectly name={directWords.deletedAccount} note={directWords.gaveBack} paid={payment} undoAction={undoPaidAction.bind(null, eventId)} />
                 </li>
               ))}
             </ul>

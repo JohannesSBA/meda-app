@@ -1,10 +1,11 @@
 import { and, asc, eq, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, directPayments, events, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
+import { bookings, events, users, type BookingStatus, type EventRow } from "@/lib/db/schema";
 import type { BookingState } from "@/lib/bookings/rules";
 import { hostBannedSql } from "@/lib/admin/ban-sql";
 import { asShownNow } from "@/lib/events/shown-now";
 import { partnerPausedSql } from "@/lib/organizations/paused-sql";
+import { paidDirectlySantimSql } from "@/lib/payments/direct-sql";
 
 /**
  * SQL twin of `isLiveBooking` (lib/bookings/rules.ts) for the booking table aliased `alias`:
@@ -113,7 +114,7 @@ export async function findBooking(
       status: bookings.status,
       holdExpiresAt: bookings.holdExpiresAt,
       checkedInAt: bookings.checkedInAt,
-      paidToPartnerSantim: sql<number>`coalesce((select d.amount_santim from ${directPayments} as d where d.booking_id = ${bookings}.id and d.undone_at is null), 0)::int`,
+      paidToPartnerSantim: paidDirectlySantimSql,
     })
     .from(bookings)
     .where(and(eq(bookings.eventId, eventId), eq(bookings.userId, userId)));

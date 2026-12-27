@@ -1,5 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { lockPartnerEvent, type PartnerEvent } from "@/lib/bookings/partner-event";
+import type { BookingWas } from "@/lib/bookings/history-rules";
 import type { RentalInput } from "@/lib/bookings/rental-form";
 import type { Database } from "@/lib/db/client";
 import { bookings, directPayments, events, organizationContacts, organizations, organizationSpaces, type EventRow, type OrganizationContactRow } from "@/lib/db/schema";
@@ -8,8 +9,9 @@ import { saveContact, type ContactInput } from "@/lib/organizations/contacts";
 import { lockWorkspace } from "@/lib/organizations/queries";
 import { findVenuePlace } from "@/lib/organizations/space-setup";
 import { checkSpaceFree } from "@/lib/organizations/spaces";
-import { standingPayment, type RecordedPayment } from "@/lib/payments/direct";
-import type { DirectPaymentInput } from "@/lib/payments/direct-rules";
+import { sumPayments, type DirectPaymentInput, type RecordedPayment } from "@/lib/payments/direct-rules";
+import { recordedPaymentsSql } from "@/lib/payments/direct-sql";
+import { recordBookingChange } from "@/lib/bookings/history";
 import { isUuid } from "@/lib/uuid";
 
 /**
@@ -74,9 +76,21 @@ export async function bookRental(
       .returning({ id: events.id });
     const { id: contactId } = await saveContact(tx, { organizationId, contact, now });
     const [booking] = await tx.insert(bookings).values({ eventId: event.id, contactId, spots: 1, status: "confirmed", createdAt: now, updatedAt: now }).returning({ id: bookings.id });
+    await recordBookingChange(tx, { bookingId: booking.id, action: "booked", actorId, now });
     if (payment) await tx.insert(directPayments).values({ eventId: event.id, bookingId: booking.id, ...payment, recordedBy: actorId, createdAt: now });
     return { ok: true, eventId: event.id };
   });
+}
+
+/** What the booking was before, for its history: only what the change replaced, or null when it's all the same. */
+function whatChanged(before: PartnerEvent & { spaceName: string }, after: RentalInput): BookingWas | null {
+  const isMoved = before.startsAt.getTime() !== after.startsAt.getTime() || before.durationMinutes !== after.durationMinutes;
+  const was: BookingWas = {
+    ...(isMoved ? { startsAt: before.startsAt.toISOString(), durationMinutes: before.durationMinutes } : {}),
+    ...(before.spaceId !== after.spaceId ? { spaceName: before.spaceName } : {}),
+    ...(before.priceSantim !== after.priceSantim ? { priceSantim: before.priceSantim } : {}),
+  };
+  return Object.keys(was).length > 0 ? was : null;
 }
 
 type RentalRequest = { eventId: string; actorId: string; now: Date };
@@ -95,14 +109,18 @@ export async function changeRental(db: Database, { eventId, actorId, rental, loc
   return db.transaction(async (tx) => {
     const current = await lockRental(tx, { eventId, actorId });
     if ("ok" in current) return current;
-    const [paid] = await tx.select({ amountSantim: directPayments.amountSantim }).from(directPayments).where(and(eq(directPayments.eventId, eventId), isNull(directPayments.undoneAt)));
-    if (paid && paid.amountSantim > rental.priceSantim) return { ok: false, reason: "below-paid", paidSantim: paid.amountSantim };
+    const paid = await tx.select({ amountSantim: directPayments.amountSantim }).from(directPayments).where(and(eq(directPayments.eventId, eventId), isNull(directPayments.undoneAt)));
+    const paidSantim = sumPayments(paid);
+    if (paidSantim > rental.priceSantim) return { ok: false, reason: "below-paid", paidSantim };
     const isMoved = rental.spaceId !== current.spaceId || rental.startsAt.getTime() !== current.startsAt.getTime() || rental.durationMinutes !== current.durationMinutes;
     // A new price alone goes through even when the pitch has since been retired.
     const taken = isMoved ? await holdSpace(tx, { organizationId: current.organizationId, rental, exceptEventIds: [eventId], locale }) : null;
     if (taken) return taken;
     await tx.update(events).set({ ...rental, payment: paymentFor(rental.priceSantim) }).where(eq(events.id, eventId));
-    await tx.update(bookings).set({ updatedAt: now }).where(eq(bookings.eventId, eventId));
+    const [{ bookingId }] = await tx.update(bookings).set({ updatedAt: now }).where(eq(bookings.eventId, eventId)).returning({ bookingId: bookings.id });
+    const [space] = await tx.select({ name: organizationSpaces.name }).from(organizationSpaces).where(eq(organizationSpaces.id, current.spaceId as string));
+    const was = whatChanged({ ...current, spaceName: space.name }, rental);
+    if (was) await recordBookingChange(tx, { bookingId, action: "changed", actorId, was, now });
     return { ok: true };
   });
 }
@@ -115,7 +133,8 @@ export async function cancelRental(db: Database, { eventId, actorId, now }: Rent
     const current = await lockRental(tx, { eventId, actorId });
     if ("ok" in current) return current;
     await tx.update(events).set({ cancelledAt: now }).where(eq(events.id, eventId));
-    await tx.update(bookings).set({ status: "cancelled", cancelledAt: now, updatedAt: now }).where(eq(bookings.eventId, eventId));
+    const [{ bookingId }] = await tx.update(bookings).set({ status: "cancelled", cancelledAt: now, updatedAt: now }).where(eq(bookings.eventId, eventId)).returning({ bookingId: bookings.id });
+    await recordBookingChange(tx, { bookingId, action: "cancelled", actorId, now });
     return { ok: true };
   });
 }
@@ -125,7 +144,7 @@ export type Rental = Pick<EventRow, "id" | "startsAt" | "durationMinutes" | "pri
   space: { id: string; name: string };
   /** `name` is null once the partner erased who they were. */
   guest: Pick<OrganizationContactRow, "id" | "name" | "phone">;
-  paid: RecordedPayment | null;
+  paid: RecordedPayment[];
 };
 
 /** One of the partner's pitch bookings, or null when it isn't one or isn't theirs. */
@@ -141,13 +160,12 @@ export async function findRental(db: Database, { organizationId, eventId }: { or
       bookingId: bookings.id,
       space: { id: organizationSpaces.id, name: organizationSpaces.name },
       guest: { id: organizationContacts.id, name: organizationContacts.name, phone: organizationContacts.phone },
-      paid: { id: directPayments.id, amountSantim: directPayments.amountSantim, method: directPayments.method },
+      paid: recordedPaymentsSql,
     })
     .from(events)
     .innerJoin(bookings, eq(bookings.eventId, events.id))
     .innerJoin(organizationSpaces, eq(organizationSpaces.id, events.spaceId))
     .innerJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
-    .leftJoin(directPayments, standingPayment)
     .where(and(eq(events.id, eventId), eq(events.organizationId, organizationId), eq(events.isRental, true)));
   return row ?? null;
 }

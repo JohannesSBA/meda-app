@@ -9,7 +9,7 @@ type EventRefusal = Exclude<Extract<HostEventResult, { ok: false }>["reason"], "
 /** Words in the partner workspace (MED-18). */
 const en = {
   metaTitle: (screen: string) => `${screen} · Meda`,
-  nav: { label: "Workspace", calendar: "Calendar", events: "Events", bookings: "Bookings", guests: "Guests", settings: "Settings" },
+  nav: { label: "Workspace", calendar: "Calendar", events: "Events", bookings: "Bookings", guests: "Guests", money: "Money", settings: "Settings" },
   loading: "Loading",
   paused: "Meda has paused this account, so you can't add events and guests can't book. You can still see everything and check in guests who already booked.",
   views: { label: "Which events", upcoming: "Upcoming", past: "Past" },
@@ -103,7 +103,7 @@ const en = {
 /** The Amharic is a draft for a native speaker to check. */
 export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   metaTitle: (screen) => `${screen} · Meda`,
-  nav: { label: "የሥራ ቦታ", calendar: "ቀን መቁጠሪያ", events: "ዝግጅቶች", bookings: "የተያዙ", guests: "እንግዶች", settings: "ቅንብሮች" },
+  nav: { label: "የሥራ ቦታ", calendar: "ቀን መቁጠሪያ", events: "ዝግጅቶች", bookings: "የተያዙ", guests: "እንግዶች", money: "ገንዘብ", settings: "ቅንብሮች" },
   loading: "በመጫን ላይ",
   paused: "Meda ይህን መለያ ለጊዜው አቁሞታል፤ ስለዚህ ዝግጅቶችን መጨመር አይችሉም፣ እንግዶችም ቦታ መያዝ አይችሉም። ሁሉንም ነገር ማየትና አስቀድመው ቦታ የያዙ እንግዶችን መቀበል አሁንም ይችላሉ።",
   views: { label: "የትኞቹ ዝግጅቶች", upcoming: "የሚመጡ", past: "ያለፉ" },
