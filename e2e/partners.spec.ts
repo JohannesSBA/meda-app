@@ -670,6 +670,9 @@ test.describe("partners", () => {
     await place.getByLabel("Longitude").fill("38.78");
     await place.getByRole("button", { name: "Save" }).click();
     await expect(toast(page, "Saved.")).toBeVisible();
+    // Closed, so the next "Saved." is a new one.
+    await latestToast(page).getByRole("button").click();
+    await expect(toast(page, "Saved.")).toHaveCount(0);
 
     await page.getByRole("link", { name: "Hours, rate and closures of Near pitch" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Near pitch" })).toBeVisible();
