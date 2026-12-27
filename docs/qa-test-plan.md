@@ -172,10 +172,10 @@ Turn on "Partner accounts" at `/admin/feature-flags` first.
 - [ ] `/admin/partners` is a "not found" page for anyone who isn't an admin, signed out too.
 - [ ] Add a partner with a fee and an owner's email. The email arrives with a link, and the partner shows "Not paid yet".
 - [ ] Adding a partner with an email that already has a Meda account is refused.
-- [ ] Open the link signed out: it names the pitch and the invited address. Create the account, enter the code, and you come back to accept.
+- [ ] Open the link signed out: it names the pitch and the invited address. Create the account (your address is already filled in), enter the code, and you come back to accept. The same three steps show on each of these screens (MED-85). Until you pick a language, the invite asks for one.
 - [ ] Create the account but don't enter the code, then open the link again: it still asks you to create an account or sign in, and signing in asks for the code.
 - [ ] Open the link while signed in as someone else: it says the invite is for another address.
-- [ ] A link older than 14 days says the invite has expired, also if it ran out while the page was open.
+- [ ] A link older than 14 days says the invite has expired and who to ask: the owner by the partner's name for staff, Meda for an owner, also if it ran out while the page was open.
 - [ ] An account made before the invite can't accept it.
 - [ ] After accepting, the admin page shows the owner, and the link no longer works for anyone else.
 - [ ] "Mark paid" moves the date one month or year. A date in the past shows "Overdue" and puts the partner at the top of the list.

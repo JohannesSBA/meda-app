@@ -241,6 +241,11 @@ export function partnerInvitePath(code: string): string {
   return `${PUBLIC_ROUTES.partnerInvite}/${encodeURIComponent(code)}`;
 }
 
+/** The code in the path of a partner's invite link, or null for any other path. */
+export function partnerInviteCode(path: string | null): string | null {
+  return path?.match(/^\/partner-invite\/([\w-]+)$/)?.[1] ?? null;
+}
+
 /** A host's public profile. */
 export function personPath(userId: string): string {
   return `${PUBLIC_ROUTES.people}/${encodeURIComponent(userId)}`;

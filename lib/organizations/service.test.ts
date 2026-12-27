@@ -17,7 +17,7 @@ vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn, reportError }));
 vi.mock("@/lib/email/app-sender", () => ({ appEmailSender: () => sender() }));
 
-const { acceptPartnerInvite, addPartner, changePartner, inviteOwner, loadPartner, loadPartnerInvite, loadPartners } = await import("@/lib/organizations/service");
+const { acceptPartnerInvite, addPartner, changePartner, inviteOwner, loadInviteOnTheWay, loadPartner, loadPartnerInvite, loadPartners } = await import("@/lib/organizations/service");
 
 const NOW = new Date("2026-12-22T22:30:00Z");
 const INPUT = { name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month", paidUntil: null, notes: null, email: "owner@pitch.et" } as const;
@@ -50,6 +50,11 @@ describe("partner service", () => {
     const code = sentCode();
     const view = (user: typeof OWNER | null) => loadPartnerInvite({ code, user, now: NOW });
     expect(await view(null)).toEqual({ state: "sign-up", role: "owner", organizationName: "Bole pitch", email: "owner@pitch.et" });
+    expect(await loadInviteOnTheWay(`/partner-invite/${code}`, NOW)).toMatchObject({ organizationName: "Bole pitch", email: "owner@pitch.et" });
+    for (const other of [null, "/events", "/partner-invite/not-a-code", "/partner-invite/%zz"]) expect(await loadInviteOnTheWay(other, NOW), String(other)).toBeNull();
+    const later = new Date(NOW.getTime() + 30 * 24 * 60 * 60 * 1000);
+    expect(await loadPartnerInvite({ code, user: null, now: later })).toEqual({ state: "expired", organizationName: "Bole pitch", role: "owner" });
+    expect(await loadInviteOnTheWay(`/partner-invite/${code}`, later)).toBeNull();
     expect(await view(OWNER)).toMatchObject({ state: "ready" });
     expect(await acceptPartnerInvite({ code, user: OWNER, now: NOW })).toMatchObject({ ok: true });
     expect(await view(OWNER)).toEqual({ state: "accepted", organizationName: "Bole pitch" });

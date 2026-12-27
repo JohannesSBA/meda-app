@@ -11,7 +11,7 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-const { rememberReturnPath, takeReturnPath } = await import("@/lib/auth/return-cookie");
+const { readReturnPath, rememberReturnPath, takeReturnPath } = await import("@/lib/auth/return-cookie");
 
 beforeEach(() => jar.clear());
 
@@ -31,6 +31,15 @@ describe("rememberReturnPath", () => {
   it.each(["https://evil.example/", "//evil.example", "/auth/sign-in"])("never keeps %s", async (next) => {
     await rememberReturnPath(sentWith(next));
     expect(jar.size).toBe(0);
+  });
+});
+
+describe("readReturnPath", () => {
+  it("leaves the remembered page for later", async () => {
+    expect(await readReturnPath()).toBeNull();
+    jar.set("meda-return-to", "/partner-invite/abc");
+    expect(await readReturnPath()).toBe("/partner-invite/abc");
+    expect(await takeReturnPath("/dashboard")).toBe("/partner-invite/abc");
   });
 });
 
