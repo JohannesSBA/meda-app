@@ -1,7 +1,8 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
-import { bookings, events, organizationContacts, users, type EventRow } from "@/lib/db/schema";
+import { bookings, checkInProblems, events, organizationContacts, users, type EventRow } from "@/lib/db/schema";
 import { guestNameSql } from "@/lib/people/queries";
+import type { CheckInProblem } from "@/lib/tickets/rules";
 import { isUuid } from "@/lib/uuid";
 
 export type Ticket = {
@@ -53,7 +54,7 @@ export async function listGuests(db: Database, eventId: string): Promise<Guest[]
 export async function findForCheckIn(db: Database, bookingId: string) {
   if (!isUuid(bookingId)) return null;
   const [row] = await db
-    .select({ id: bookings.id, eventId: bookings.eventId, status: bookings.status, checkedInAt: bookings.checkedInAt, spots: bookings.spots, name: guestNameSql })
+    .select({ id: bookings.id, eventId: bookings.eventId, status: bookings.status, checkedInAt: bookings.checkedInAt, checkInId: bookings.checkInId, spots: bookings.spots, name: guestNameSql })
     .from(bookings)
     .leftJoin(users, eq(users.id, bookings.userId))
     .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
@@ -61,16 +62,34 @@ export async function findForCheckIn(db: Database, bookingId: string) {
   return row ?? null;
 }
 
-/** Marks the booking checked in, unless it already was (the first time is kept). */
 /**
- * Records the arrival unless one is already recorded. Returns true only for the call that set it,
- * so two hosts scanning the same ticket at once can't both admit it.
+ * Records the arrival unless one is already recorded (the first is kept). Returns true only for the
+ * call that set it, so two hosts scanning the same ticket at once can't both admit it.
  */
-export async function markCheckedIn(db: Database, { bookingId, now }: { bookingId: string; now: Date }): Promise<boolean> {
+export async function markCheckedIn(db: Database, { bookingId, arrivalId, at, now }: { bookingId: string; arrivalId: string; at: Date; now: Date }): Promise<boolean> {
   const updated = await db
     .update(bookings)
-    .set({ checkedInAt: now, updatedAt: now })
+    .set({ checkedInAt: at, checkInId: arrivalId, updatedAt: now })
     .where(and(eq(bookings.id, bookingId), eq(bookings.status, "confirmed"), isNull(bookings.checkedInAt)))
     .returning({ id: bookings.id });
   return updated.length > 0;
+}
+
+/** Notes that someone let in without internet had no good ticket. Doing it again for the same arrival changes nothing. */
+export async function saveCheckInProblem(db: Database, problem: { id: string; eventId: string; bookingId: string | null; reason: CheckInProblem; arrivedAt: Date }): Promise<void> {
+  await db.insert(checkInProblems).values(problem).onConflictDoNothing();
+}
+
+export type CheckInProblemRow = { id: string; reason: CheckInProblem; name: string | null; arrivedAt: Date; checkedInAt: Date | null };
+
+/** Everyone let in at the event without a good ticket, in the order they came. */
+export async function listCheckInProblems(db: Database, eventId: string): Promise<CheckInProblemRow[]> {
+  return db
+    .select({ id: checkInProblems.id, reason: checkInProblems.reason, name: guestNameSql, arrivedAt: checkInProblems.arrivedAt, checkedInAt: bookings.checkedInAt })
+    .from(checkInProblems)
+    .leftJoin(bookings, eq(bookings.id, checkInProblems.bookingId))
+    .leftJoin(users, eq(users.id, bookings.userId))
+    .leftJoin(organizationContacts, eq(organizationContacts.id, bookings.contactId))
+    .where(eq(checkInProblems.eventId, eventId))
+    .orderBy(asc(checkInProblems.arrivedAt), asc(checkInProblems.id));
 }

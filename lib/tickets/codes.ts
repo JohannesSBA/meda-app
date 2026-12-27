@@ -1,5 +1,6 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { splitTicketCode } from "@/lib/tickets/rules";
 import { isUuid } from "@/lib/uuid";
 
 /**
@@ -29,11 +30,18 @@ export function ticketCode(bookingId: string, secret: string = readTicketSecret(
 
 /** The booking id a code stands for, or null when the code is malformed or its signature is wrong. */
 export function readTicketCode(code: string, secret: string = readTicketSecret()): string | null {
-  const match = /^T1\.([0-9a-f]{32})\.([A-Za-z0-9_-]{22})$/.exec(code.trim());
-  if (!match) return null;
-  const hex = match[1];
-  const bookingId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  const expected = Buffer.from(signature(bookingId, secret));
-  const given = Buffer.from(match[2]);
-  return expected.length === given.length && timingSafeEqual(expected, given) ? bookingId : null;
+  const parts = splitTicketCode(code);
+  if (!parts) return null;
+  const expected = Buffer.from(signature(parts.bookingId, secret));
+  const given = Buffer.from(parts.signature);
+  return expected.length === given.length && timingSafeEqual(expected, given) ? parts.bookingId : null;
+}
+
+/**
+ * What a phone without internet recognizes the booking's ticket by (MED-91). A hash, so the guest
+ * list a phone keeps can't be used to make tickets. `hashTicketCode` in lib/tickets/offline.ts
+ * works out the same from a scanned code.
+ */
+export function ticketHash(bookingId: string): string {
+  return createHash("sha256").update(ticketCode(bookingId)).digest("hex");
 }

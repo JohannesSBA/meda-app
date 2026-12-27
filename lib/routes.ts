@@ -183,6 +183,11 @@ export function checkInPath(eventId: string): string {
   return `/events/${encodeURIComponent(eventId)}/check-in`;
 }
 
+/** Where check-in screens send arrivals (MED-91). */
+export function checkInApi(eventId: string): string {
+  return `/api/check-in/${encodeURIComponent(eventId)}`;
+}
+
 /**
  * Screens anyone can open, signed in or not (issue #36): browsing events never needs an account,
  * only acting on them (booking, hosting) does.

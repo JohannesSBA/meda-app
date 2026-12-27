@@ -1,8 +1,11 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, users, type NewEventRow } from "@/lib/db/schema";
+import { hashTicketCode } from "@/lib/tickets/offline";
+import { guestAtDoor } from "@/lib/tickets/test-arrival";
 import { addPeople, person } from "@/lib/db/test-people";
 import { createTestDb } from "@/lib/db/test-db";
 
@@ -69,26 +72,26 @@ describe("tickets service", () => {
     expect(await loadCheckInList({ hostId: "guest", eventId, now })).toBeNull();
     expect(await loadCheckInList({ hostId: "host", eventId, now })).toMatchObject({
       eventTitle: "Saturday 5-a-side",
-      booked: 2,
-      arrived: 0,
+      endsAt: new Date("2026-12-19T14:30:00Z"),
       guests: [{ bookingId, name: "Tirunesh Dibaba", spots: 2, checkedInAt: null }],
+      problems: [],
     });
   });
 
   it("checks a guest in by scanned code, then reports a second scan as already used", async () => {
-    const first = await checkInGuest({ hostId: "host", eventId, ticket: { code: ticketCode(bookingId) }, now });
+    const first = await checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ code: ticketCode(bookingId) }), now });
     expect(first).toEqual({ ok: true, name: "Tirunesh Dibaba", spots: 2, alreadyAt: null });
 
-    const again = await checkInGuest({ hostId: "host", eventId, ticket: { bookingId }, now: new Date(now.getTime() + 60_000) });
+    const again = await checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ bookingId }), now: new Date(now.getTime() + 60_000) });
     expect(again).toEqual({ ok: true, name: "Tirunesh Dibaba", spots: 2, alreadyAt: now });
-    expect(await loadCheckInList({ hostId: "host", eventId, now })).toMatchObject({ booked: 2, arrived: 2 });
+    expect(await loadCheckInList({ hostId: "host", eventId, now })).toMatchObject({ guests: [{ checkedInAt: now }], problems: [] });
   });
 
   it("admits a ticket once when two devices scan it at the same moment", async () => {
     const later = new Date(now.getTime() + 1_000);
     const results = await Promise.all([
-      checkInGuest({ hostId: "host", eventId, ticket: { code: ticketCode(bookingId) }, now }),
-      checkInGuest({ hostId: "host", eventId, ticket: { bookingId }, now: later }),
+      checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ code: ticketCode(bookingId) }), now }),
+      checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ bookingId }), now: later }),
     ]);
     const admitted = results.filter((result) => result.ok && result.alreadyAt === null);
     expect(admitted).toHaveLength(1);
@@ -98,7 +101,7 @@ describe("tickets service", () => {
   it("doesn't admit a booking the guest cancelled after the host's screen loaded it", async () => {
     const { cancelSpots } = await import("@/lib/bookings/reserve");
     const [scan, cancel] = await Promise.all([
-      checkInGuest({ hostId: "host", eventId, ticket: { bookingId }, now }),
+      checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ bookingId }), now }),
       cancelSpots(db, { eventId, userId: "guest", now }),
     ]);
     // Whichever lands first wins; never both.
@@ -108,12 +111,71 @@ describe("tickets service", () => {
   });
 
   it("refuses non-hosts, forged codes, other events' tickets and unconfirmed bookings", async () => {
-    expect(await checkInGuest({ hostId: "guest", eventId, ticket: { bookingId }, now })).toEqual({ ok: false, reason: "not-host" });
-    expect(await checkInGuest({ hostId: "host", eventId, ticket: { code: "T1.nope" }, now })).toEqual({ ok: false, reason: "bad-code" });
-    expect(await checkInGuest({ hostId: "host", eventId: otherEventId, ticket: { code: ticketCode(bookingId) }, now })).toEqual({
+    expect(await checkInGuest({ hostId: "guest", eventId, arrival: guestAtDoor({ bookingId }), now })).toEqual({ ok: false, reason: "not-host" });
+    expect(await checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ code: "T1.nope" }), now })).toEqual({ ok: false, reason: "bad-code" });
+    expect(await checkInGuest({ hostId: "host", eventId: otherEventId, arrival: guestAtDoor({ code: ticketCode(bookingId) }), now })).toEqual({
       ok: false,
       reason: "other-event",
     });
-    expect(await checkInGuest({ hostId: "host", eventId, ticket: { bookingId: pendingId }, now })).toEqual({ ok: false, reason: "not-confirmed" });
+    expect(await checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ bookingId: pendingId }), now })).toEqual({ ok: false, reason: "not-confirmed" });
+  });
+
+  describe("arrivals from a phone that had no internet (MED-91)", () => {
+    const code = () => ticketCode(bookingId);
+    const listed = async () => (await loadCheckInList({ hostId: "host", eventId, now }))!;
+    const minutesAgo = (minutes: number) => ({ agoMs: minutes * 60_000, admitted: true });
+
+    it("gives the phone what it recognizes a ticket by, never the ticket's code", async () => {
+      const [guest] = (await listed()).guests;
+      expect(guest.hash).toBe(await hashTicketCode(code()));
+      expect(JSON.stringify(await listed())).not.toContain(code().split(".")[2]);
+    });
+
+    it("keeps the time they came, not when the phone sent it", async () => {
+      await checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ bookingId }, minutesAgo(20)), now });
+      expect((await listed()).guests[0].checkedInAt).toEqual(new Date("2026-12-19T12:30:00Z"));
+    });
+
+    it("changes nothing when the same arrival is sent again", async () => {
+      const once = guestAtDoor({ bookingId }, minutesAgo(5));
+      const first = await checkInGuest({ hostId: "host", eventId, arrival: once, now });
+      const later = await checkInGuest({ hostId: "host", eventId, arrival: { ...once, agoMs: once.agoMs + 60_000 }, now: new Date(now.getTime() + 60_000) });
+      expect(first).toMatchObject({ ok: true, alreadyAt: null });
+      expect(later).toEqual(first);
+      expect(await listed()).toMatchObject({ guests: [{ checkedInAt: new Date("2026-12-19T12:45:00Z") }], problems: [] });
+    });
+
+    it("lists a ticket two phones let in, once, and keeps the first entry", async () => {
+      await checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ code: code() }), now });
+      const second = guestAtDoor({ code: code() }, minutesAgo(10));
+      for (let time = 0; time < 2; time++) await checkInGuest({ hostId: "host", eventId, arrival: second, now });
+      expect(await listed()).toMatchObject({
+        guests: [{ checkedInAt: now }],
+        problems: [{ id: second.id, reason: "already-in", name: "Tirunesh Dibaba", arrivedAt: new Date("2026-12-19T12:40:00Z"), checkedInAt: now }],
+      });
+    });
+
+    it("lets a late booking in without listing it", async () => {
+      expect(await checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ code: code() }, minutesAgo(1)), now })).toMatchObject({ ok: true, alreadyAt: null });
+      expect((await listed()).problems).toEqual([]);
+    });
+
+    it("lists tickets that weren't good, without naming another event's guest", async () => {
+      const [{ id: elsewhere }] = await db.insert(bookings).values({ eventId: otherEventId, userId: "guest", spots: 1, status: "confirmed" }).returning({ id: bookings.id });
+      const bad: [Parameters<typeof guestAtDoor>[0], number][] = [[{ bookingId: pendingId }, 4], [{ code: ticketCode(elsewhere) }, 3], [{ code: ticketCode(randomUUID()) }, 2], [{ code: "nope" }, 1]];
+      for (const [ticket, minutes] of bad) await checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor(ticket, minutesAgo(minutes)), now });
+      expect((await listed()).problems).toMatchObject([
+        { reason: "not-confirmed", checkedInAt: null },
+        { reason: "other-event", name: null },
+        { reason: "not-found", name: null },
+        { reason: "bad-code", name: null },
+      ]);
+    });
+
+    it("lists nothing when the guest was turned away, or when the sender doesn't run the event", async () => {
+      await checkInGuest({ hostId: "host", eventId, arrival: guestAtDoor({ code: "nope" }), now });
+      await checkInGuest({ hostId: "guest", eventId, arrival: guestAtDoor({ code: "nope" }, minutesAgo(1)), now });
+      expect((await listed()).problems).toEqual([]);
+    });
   });
 });

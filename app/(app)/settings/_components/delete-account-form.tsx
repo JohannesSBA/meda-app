@@ -6,6 +6,7 @@ import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { forgetSaved } from "@/lib/tickets/door-store";
 import { fieldErrorOf } from "@/lib/toasts/queue";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -20,7 +21,7 @@ export function DeleteAccountForm({ action }: DeleteAccountFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
 
   return (
-    <form action={formAction} className="grid gap-4" noValidate>
+    <form action={formAction} onSubmit={forgetSaved} className="grid gap-4" noValidate>
       <div className="grid gap-2">
         <label htmlFor="delete-password" className={LABEL}>
           {copy.password}

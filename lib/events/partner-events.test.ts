@@ -7,6 +7,7 @@ import { listEventsInArea, listHappeningSoon, searchEvents } from "@/lib/events/
 import type { EventVisibility } from "@/lib/events/visibility";
 import { bookings, directPayments, events, featureFlags, notifications, organizationMembers, organizations, payments, users } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
+import { guestAtDoor } from "@/lib/tickets/test-arrival";
 import { addPeople } from "@/lib/db/test-people";
 import { countHold } from "@/lib/limits/test-limits";
 import { addGalleryPicture, canEditGallery, detachGalleryPicture, setGalleryCover } from "@/lib/pictures/queries";
@@ -93,7 +94,7 @@ it("goes by the role: a receptionist sees and checks in the guests of an event, 
     expect(await messageGuests({ ...asColleague, note: "Hi" })).toEqual({ ok: false, reason: "not-host" });
     expect(await cancelEvent(asColleague)).toEqual({ ok: false, reason: "not-host" });
     expect(await loadCheckInList(asColleague)).toEqual(role === "receptionist" ? expect.objectContaining({ guests: [] }) : null);
-    expect(await checkInGuest({ ...asColleague, ticket: { code: "nope" } })).toMatchObject({ reason: role === "receptionist" ? "bad-code" : "not-host" });
+    expect(await checkInGuest({ ...asColleague, arrival: guestAtDoor({ code: "nope" }) })).toMatchObject({ reason: role === "receptionist" ? "bad-code" : "not-host" });
   }
   expect(await loadManageView(asColleague)).toBeNull();
   await setRole("receptionist");
@@ -149,14 +150,14 @@ describe("running a partner's event", () => {
       expect(await messageGuests({ eventId, hostId: id, note: "Hi", now: NOW })).toEqual({ ok: false, reason: "not-host" });
       expect(await cancelEvent({ eventId, hostId: id, now: NOW })).toEqual({ ok: false, reason: "not-host" });
       expect(await loadCheckInList({ eventId, hostId: id, now: NOW })).toBeNull();
-      expect(await checkInGuest({ eventId, hostId: id, ticket: { bookingId }, now: NOW })).toEqual({ ok: false, reason: "not-host" });
+      expect(await checkInGuest({ eventId, hostId: id, arrival: guestAtDoor({ bookingId }), now: NOW })).toEqual({ ok: false, reason: "not-host" });
       expect(await canEditGallery(db, { kind: "event", id: eventId }, id)).toBe(false);
     }
 
     expect((await loadManageView({ eventId, hostId: "colleague", now: NOW }))?.attendees).toHaveLength(1);
     expect(await saveEventEdit({ eventId, hostId: "colleague", input: edited, now: NOW })).toMatchObject({ ok: true });
     expect(await messageGuests({ eventId, hostId: "owner", note: "Bring water", now: NOW })).toEqual({ ok: true, sent: 1 });
-    expect(await checkInGuest({ eventId, hostId: "colleague", ticket: { bookingId }, now: NOW })).toMatchObject({ ok: true });
+    expect(await checkInGuest({ eventId, hostId: "colleague", arrival: guestAtDoor({ bookingId }), now: NOW })).toMatchObject({ ok: true });
     expect(await canEditGallery(db, { kind: "event", id: eventId }, "colleague")).toBe(true);
     expect(await cancelEvent({ eventId, hostId: "colleague", now: NOW })).toMatchObject({ ok: true });
   });
@@ -197,7 +198,7 @@ describe("running a partner's event", () => {
     await book(eventId, "guest");
     const [{ id: bookingId }] = await db.select().from(bookings);
     queries.length = 0;
-    expect(await checkInGuest({ eventId, hostId: "staff", ticket: { bookingId }, now: NOW })).toMatchObject({ ok: true });
+    expect(await checkInGuest({ eventId, hostId: "staff", arrival: guestAtDoor({ bookingId }), now: NOW })).toMatchObject({ ok: true });
     const position = (pattern: RegExp) => queries.findIndex((query) => pattern.test(query));
     const [begin, held, arrival, commit] = [/^begin/i, /from "organizations".*for share/, /^update "bookings"/, /^commit/i].map(position);
     expect(held).toBeGreaterThanOrEqual(0);
@@ -223,7 +224,7 @@ it("takes no new bookings while the partner is paused, but still admits guests a
   expect(await book(eventId, "late")).toMatchObject({ ok: false, reason: "partner-paused" });
   const [{ id: bookingId }] = await db.select().from(bookings);
   expect((await loadCheckInList({ eventId, hostId: "staff", now: NOW }))?.guests).toHaveLength(1);
-  expect(await checkInGuest({ eventId, hostId: "staff", ticket: { bookingId }, now: NOW })).toMatchObject({ ok: true });
+  expect(await checkInGuest({ eventId, hostId: "staff", arrival: guestAtDoor({ bookingId }), now: NOW })).toMatchObject({ ok: true });
   await pause(null);
   expect(await book(eventId, "late")).toMatchObject({ ok: true });
 });

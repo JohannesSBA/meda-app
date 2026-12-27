@@ -17,7 +17,7 @@ describe("actions while an admin views Meda as someone (MED-50)", () => {
   const actions = readActions("actions").filter(({ file }) => !OUT_OF_REACH.some((folder) => file.startsWith(folder)));
 
   it("finds the actions", () => {
-    expect(actions.map(({ name }) => name)).toEqual(expect.arrayContaining(["checkInAction", "updateNameAction", "bookSpotsAction", "setLocaleAction"]));
+    expect(actions.map(({ name }) => name)).toEqual(expect.arrayContaining(["updateNameAction", "bookSpotsAction", "setLocaleAction"]));
   });
 
   it("are all refused, except the few listed above", () => {

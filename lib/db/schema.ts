@@ -33,6 +33,7 @@ import { PARTNER_OFFERS, SETUP_STEPS } from "@/lib/organizations/setup-rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
 import { SECURITY_EVENTS, type AnyLimit } from "@/lib/security-log/rules";
 import { REVIEW_FLAGS } from "@/lib/review/rules";
+import { CHECK_IN_PROBLEMS } from "@/lib/tickets/rules";
 import { SERIES_LIMITS, SERIES_REPEATS } from "@/lib/series/rules";
 import { PAYOUT_REVIEW_REASONS, PAYOUT_STATUSES } from "@/lib/payouts/release";
 import { DIRECT_PAYMENT_METHODS } from "@/lib/payments/direct-rules";
@@ -191,6 +192,8 @@ export const bookings = pgTable(
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
     /** When the host checked the guest in at the event (issue #31). All the booking's spots arrive together. */
     checkedInAt: timestamp("checked_in_at", { withTimezone: true, mode: "date" }),
+    /** The arrival (lib/tickets/arrivals.ts) that checked them in, so sending it again isn't a second entry. Null on older rows. */
+    checkInId: uuid("check_in_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
@@ -213,6 +216,31 @@ export const bookings = pgTable(
 );
 
 export type BookingRow = typeof bookings.$inferSelect;
+
+/**
+ * People a host let in while offline whose ticket turned out not to be good (MED-91): it had
+ * already been used, or it isn't a confirmed booking for this event. Listed on the check-in screen.
+ */
+export const checkInProblems = pgTable(
+  "check_in_problems",
+  {
+    /** The arrival's own id, made on the phone, so sending it twice records it once. */
+    id: uuid("id").primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Null when the ticket isn't one of this event's bookings. */
+    bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    reason: text("reason", { enum: CHECK_IN_PROBLEMS }).notNull(),
+    /** When they walked in, not when the phone sent it. */
+    arrivedAt: timestamp("arrived_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("check_in_problems_event_idx").on(table.eventId, table.arrivedAt),
+    check("check_in_problems_reason_known", sql`${table.reason} in (${oneOf(CHECK_IN_PROBLEMS)})`),
+  ],
+);
 
 /**
  * One Chapa checkout for a booking (issue #30). The row, with its unique `tx_ref`, is stored
