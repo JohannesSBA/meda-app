@@ -20,8 +20,12 @@ describe("staffWelcome (MED-82)", () => {
 
   it("says what only the owner can add before a pitch can be booked", () => {
     expect(staffWelcome(as("receptionist"), { offers: "pitches", done: [] }, false)).toEqual({ tasks: ["find-guest", "check-in"], missing: ["pitches", "place"] });
-    expect(staffWelcome(as("manager"), { offers: null, done: ["pitches", "first"] }, false).missing).toEqual(["place"]);
+    expect(staffWelcome(as("manager"), { offers: null, done: ["pitches"] }, false).missing).toEqual(["place"]);
     expect(staffWelcome(as("accountant"), { offers: "pitches", done: [] }, false).missing).toEqual([]);
+  });
+
+  it("lets a pitch be booked where the latest event was, while no place is saved", () => {
+    expect(staffWelcome(as("receptionist"), { offers: null, done: ["pitches", "first"] }, false)).toEqual({ tasks: ["book-pitch", "find-guest", "check-in"], missing: [] });
   });
 
   it("leaves pitches out for a partner that only runs events", () => {

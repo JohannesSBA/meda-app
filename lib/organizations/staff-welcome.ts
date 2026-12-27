@@ -1,5 +1,5 @@
 import { may, type Access, type Permission, type StaffRole } from "@/lib/organizations/rules";
-import { rentsPitches, type Setup } from "@/lib/organizations/setup-rules";
+import { missingForBooking, rentsPitches, type Setup } from "@/lib/organizations/setup-rules";
 import { newMoneyPath, PARTNER_ROUTES } from "@/lib/routes";
 
 /** What someone new on a partner's staff sees first (MED-82): the few things their role does most. Pure. */
@@ -28,7 +28,7 @@ export type StaffWelcome = { tasks: StaffTask[]; /** What only the owner can add
 
 export function staffWelcome({ role, seesReports }: Access & { role: StaffRole }, { offers, done }: Pick<Setup, "offers" | "done">, isPaused: boolean): StaffWelcome {
   const rents = rentsPitches({ offers, done });
-  const missing = (["pitches", "place"] as const).filter((step) => !done.includes(step));
+  const missing = missingForBooking(done);
   const canBook = rents && missing.length === 0;
   const tasks = MOST_DONE[role].filter((task) => {
     const { needs, stopsWhenPaused } = STAFF_TASK_LINKS[task];
