@@ -58,7 +58,7 @@ test.describe("partner invites", () => {
       const ownerContext = await browser.newContext();
       await signInAs(ownerContext, owner);
       const ownerPage = await ownerContext.newPage();
-      await ownerPage.goto("/partner/settings");
+      await ownerPage.goto("/partner/settings/team");
       await ownerPage.getByLabel("Staff member's email").fill(email);
       await ownerPage.getByRole("button", { name: "Send invite" }).click();
       await expect(ownerPage.getByText("Choose a role.")).toBeVisible();

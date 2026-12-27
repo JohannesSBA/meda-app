@@ -146,9 +146,9 @@ test("a new password signs out the person's other devices", async ({ browser, pa
 /** Signs in through the form in a browser of its own, and answers its page once that is done. */
 async function signInOn(browser: Browser, email: string, userAgent: string) {
   const page = await (await browser.newContext({ userAgent })).newPage();
-  await page.goto("/auth/sign-in?next=/partner/settings");
+  await page.goto("/auth/sign-in?next=/partner/settings/devices");
   await signIn(page, email);
-  await page.waitForURL((url) => ["/auth/device-limit", "/partner/settings"].includes(url.pathname));
+  await page.waitForURL((url) => ["/auth/device-limit", "/partner/settings/devices"].includes(url.pathname));
   return page;
 }
 
@@ -186,7 +186,7 @@ test("a partner's team stays within three devices, and the owner can sign staff 
   // Four sign-ins at the same moment can't get around the limit.
   await Promise.all([1, 2, 3, 4].map(() => signInOn(browser, staff.email, phone)));
   expect(await countSessions(staff.id)).toBe(3);
-  await fourth.goto("/partner/settings");
+  await fourth.goto("/partner/settings/team");
   await fourth.getByRole("button", { name: `Sign ${staff.name} out everywhere` }).click();
   await expect(toast(fourth, "Signed out on all their devices.")).toBeVisible();
   expect(await countSessions(staff.id)).toBe(0);

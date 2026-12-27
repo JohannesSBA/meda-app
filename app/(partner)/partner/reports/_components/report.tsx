@@ -14,7 +14,7 @@ import { share, type Use } from "@/lib/partner-reports/rules";
 import { loadReport, type PartnerReport } from "@/lib/partner-reports/service";
 import { PARTNER_REPORTS_COPY } from "@/lib/partner-reports-copy";
 import { slotName } from "@/lib/pitch-booking-copy";
-import { PARTNER_ROUTES, partnerEventPath } from "@/lib/routes";
+import { PARTNER_ROUTES, partnerEventPath, partnerSettingPath } from "@/lib/routes";
 
 /** Guests who still owe that the page itself lists; the download has them all. */
 const UNPAID_SHOWN = 8;
@@ -118,7 +118,7 @@ function UsePart({ report: { use }, setsHours, locale }: PartProps & { setsHours
         <p className="max-w-prose text-base text-muted">
           {copy.noHours}{" "}
           {setsHours ? (
-            <Link href={PARTNER_ROUTES.settings} className={TEXT_LINK}>
+            <Link href={partnerSettingPath("pitches")} className={TEXT_LINK}>
               {copy.setHours}
             </Link>
           ) : null}

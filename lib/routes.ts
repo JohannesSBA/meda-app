@@ -92,9 +92,22 @@ export function partnerEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;
 }
 
+/** The settings of a partner's venue, for its owner. Each is the end of its address (MED-84). */
+export const VENUE_SETTINGS = ["pitches", "place", "team", "deal", "payouts"] as const;
+export type VenueSetting = (typeof VENUE_SETTINGS)[number];
+
+/** The settings of someone's own account that have a page of their own in the workspace. The second sign-in step has one already. */
+export const ACCOUNT_SETTINGS = ["name", "email", "password", "devices", "language", "notifications", "delete"] as const;
+export type AccountSetting = (typeof ACCOUNT_SETTINGS)[number];
+
+/** One setting in the workspace. */
+export function partnerSettingPath(setting: VenueSetting | AccountSetting): string {
+  return `${PARTNER_ROUTES.settings}/${setting}`;
+}
+
 /** A pitch's rate, opening hours and closures, for the owner (MED-60). */
 export function partnerPitchPath(spaceId: string): string {
-  return `${PARTNER_ROUTES.settings}/pitches/${encodeURIComponent(spaceId)}`;
+  return `${partnerSettingPath("pitches")}/${encodeURIComponent(spaceId)}`;
 }
 
 /** The form that books a pitch, from a free hour of a day. `minutes` only when an hour doesn't fit. */

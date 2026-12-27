@@ -219,7 +219,7 @@ test.describe("partner setup", () => {
       }
       await page.getByRole("button", { name: "Continue" }).click();
       await expect(page).toHaveURL(/\/partner\/setup\/first$/);
-      await page.goto("/partner/settings");
+      await page.goto("/partner/settings/team");
       const staff = page.getByRole("region", { name: "Staff" }).getByRole("listitem");
       await expect(staff.filter({ hasText: `desk-${partner.tag}` })).toContainText("Receptionist");
       await expect(staff.filter({ hasText: `books-${partner.tag}` })).toContainText("Accountant");
@@ -330,7 +330,7 @@ test.describe("partner setup", () => {
       await page.getByRole("button", { name: "Show it on the calendar" }).click();
       await expect(list).toBeVisible();
 
-      await page.goto("/partner/settings");
+      await page.goto("/partner/settings/place");
       const place = page.getByRole("region", { name: "Where you are" });
       await place.getByLabel("Area").fill("Bole");
       await place.locator("summary").click();
@@ -391,7 +391,7 @@ test.describe("partner setup", () => {
         await page.getByRole("link", { name: `Open the ${opens.toLowerCase()}` }).click();
         await expect(page.getByRole("heading", { level: 1, name: opens })).toBeVisible();
         await page.goto("/partner/settings");
-        await page.getByRole("link", { name: "See what you can do here" }).click();
+        await page.getByRole("link", { name: /^Your role/ }).click();
         await expect(page).toHaveURL(/\/partner\/welcome$/);
         await context.close();
       }

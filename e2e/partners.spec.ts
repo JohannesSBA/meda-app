@@ -120,7 +120,12 @@ test.describe("partners", () => {
     await expect(staff.page.getByRole("link", { name: title })).toBeVisible();
     await staff.page.goto("/partner/settings");
     await expect(staff.page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
-    await expect(staff.page.getByRole("heading", { name: "Your deal" })).toHaveCount(0);
+    await expect(staff.page.getByRole("link", { name: /^Name/ })).toBeVisible();
+    await expect(staff.page.getByRole("region", { name: "Your venue" })).toHaveCount(0);
+    for (const setting of ["pitches", "place", "team", "deal", "payouts"]) {
+      await staff.page.goto(`/partner/settings/${setting}`);
+      await expect(staff.page.getByText("This page could not be found."), setting).toBeVisible();
+    }
 
     // Staff change an event the owner added.
     await staff.page.goto(`/partner/events/${eventId}`);
@@ -179,8 +184,16 @@ test.describe("partners", () => {
 
     // The owner sees the deal, and removing staff takes effect at once.
     const owner = await as(people.owner);
-    await owner.page.goto("/partner/settings");
-    await expect(owner.page.getByRole("heading", { name: "Your deal" })).toBeVisible();
+    // Any setting is two presses away: Settings, then its line (MED-84).
+    await owner.page.goto("/partner");
+    const openSetting = async (name: RegExp) => {
+      await owner.page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Settings" }).click();
+      await owner.page.getByRole("main").getByRole("link", { name }).click();
+    };
+    await openSetting(/^Your deal/);
+    await expect(owner.page.getByRole("heading", { level: 1, name: "Your deal" })).toBeVisible();
+    await openSetting(/^Staff/);
+    await expect(owner.page.getByRole("heading", { level: 1, name: "Staff" })).toBeVisible();
     // Signing in saved the name below over the seeded one.
     const removeStaff = `Remove Name ${people.staff}`;
     await owner.page.getByText("Remove", { exact: true }).click();
@@ -592,7 +605,7 @@ test.describe("partners", () => {
     await signInAs(context, { id: ownerId, name: "Sara Owner" });
     const page = await context.newPage();
 
-    await page.goto("/partner/settings");
+    await page.goto("/partner/settings/pitches");
     const pitches = page.getByRole("region", { name: "Pitches and rooms" });
     for (const name of ["Near pitch", "Far pitch"]) {
       await pitches.getByLabel("Name of a pitch or room").fill(name);
@@ -634,7 +647,7 @@ test.describe("partners", () => {
     await page.getByRole("navigation", { name: "Pitch or room" }).getByRole("link", { name: "Far pitch" }).click();
     await expect(page.getByRole("link", { name: /Whole pitch rental/ })).toHaveCount(1);
 
-    await page.goto("/partner/settings");
+    await page.goto("/partner/settings/pitches");
     await pitches.getByText("Rename or retire").last().click();
     await pitches.getByRole("button", { name: "Retire Near pitch" }).click();
     await expect(toast(page, "2 events are still coming up there")).toBeVisible();
@@ -661,7 +674,7 @@ test.describe("partners", () => {
     await signInAs(context, { id: ownerId, name: "Sara Owner" });
     const page = await context.newPage();
 
-    await page.goto("/partner/settings");
+    await page.goto("/partner/settings/place");
     const place = page.getByRole("region", { name: "Where you are" });
     await place.getByLabel("Area").fill("Bole");
     await place.getByRole("button", { name: "Save" }).click();
@@ -676,6 +689,7 @@ test.describe("partners", () => {
     await latestToast(page).getByRole("button").click();
     await expect(toast(page, "Saved.")).toHaveCount(0);
 
+    await page.goto("/partner/settings/pitches");
     await page.getByRole("link", { name: "Hours, rate and closures of Near pitch" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Near pitch" })).toBeVisible();
     await page.getByLabel("Price for an hour (ETB)").fill("1500");
@@ -857,7 +871,7 @@ test.describe("partners", () => {
     await expect(staff.getByText("Left over")).toHaveCount(0);
     await missing("/partner/reports");
 
-    await owner.page.goto("/partner/settings");
+    await owner.page.goto("/partner/settings/team");
     const row = owner.page.getByRole("region", { name: "Staff" }).getByRole("listitem").filter({ hasText: "Dawit Staff" });
     const seesReports = row.getByLabel("Can see the reports and totals");
     const change = async (role: string, pick?: () => Promise<void>) => {

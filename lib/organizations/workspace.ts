@@ -336,6 +336,8 @@ export const loadOwnerSettings = withErrorReporting(
   },
 );
 
+export type OwnerSettings = Awaited<ReturnType<typeof loadOwnerSettings>>;
+
 /** Invites staff and emails the link. `ownerId` is the signed-in person; the change itself checks they own a partner. */
 export const inviteToTeam = withErrorReporting(
   ({ ownerId }: { ownerId: string; email: string; access: StaffAccess; now: Date }) => ({ operation: "organizations.invite_staff", userId: ownerId }),
