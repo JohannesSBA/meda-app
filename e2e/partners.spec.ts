@@ -50,6 +50,8 @@ test.describe("partners", () => {
       await owner.goto(link);
       await expect(owner.getByRole("heading", { name: `Run ${name} on Meda` })).toBeVisible();
       await owner.getByRole("link", { name: "Create account" }).click();
+      await expect(owner.getByText(`This is the account you'll run ${name} with.`)).toBeVisible();
+      await expect(owner.getByLabel("Email")).toHaveValue(email);
       await signUp(owner, { name: "Sara Owner", email, password: "owner-password" });
       await confirmEmail(owner, email);
       await expect(owner).toHaveURL(link);

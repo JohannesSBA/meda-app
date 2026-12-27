@@ -31,6 +31,14 @@ import { PARTNER_REPORTS_COPY } from "@/lib/partner-reports-copy";
 import { PITCH_BOOKING_COPY } from "@/lib/pitch-booking-copy";
 import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
 import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
+import { ADMIN_PASSWORD_COPY } from "@/lib/admin-password-copy";
+import { SECOND_STEP_COPY } from "@/lib/auth/second-step-copy";
+import { DEVICES_COPY } from "@/lib/devices/copy";
+import { FIRST_THING_COPY } from "@/lib/first-thing-copy";
+import { INVITE_STEPS_COPY } from "@/lib/invite-steps-copy";
+import { PARTNER_SETTINGS_COPY } from "@/lib/partner-settings-copy";
+import { SECURITY_LOG_COPY } from "@/lib/security-log/copy";
+import { STAFF_WELCOME_COPY } from "@/lib/staff-welcome-copy";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PAYMENT_RETURN_COPY } from "@/lib/payment-copy";
@@ -72,6 +80,14 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   PARTNER_INVITE_COPY,
   PAYMENT_RETURN_COPY,
   PARTNER_SETUP_COPY,
+  STAFF_WELCOME_COPY,
+  SECURITY_LOG_COPY,
+  PARTNER_SETTINGS_COPY,
+  INVITE_STEPS_COPY,
+  FIRST_THING_COPY,
+  DEVICES_COPY,
+  SECOND_STEP_COPY,
+  ADMIN_PASSWORD_COPY,
   PARTNER_SPACES_COPY,
   SPACE_SETUP_COPY,
   PITCH_BOOKING_COPY,

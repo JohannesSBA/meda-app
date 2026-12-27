@@ -9,11 +9,20 @@ vi.mock("next/headers", () => ({
   headers: async () => ({ get: () => acceptLanguage() }),
 }));
 
-const { getLocale } = await import("@/lib/i18n/server");
+const { getLocale, hasChosenLocale } = await import("@/lib/i18n/server");
 
 beforeEach(() => {
   cookieValue.mockReturnValue(undefined);
   acceptLanguage.mockReturnValue(null);
+});
+
+describe("hasChosenLocale", () => {
+  it("is true only for a language that was picked, not the browser's", async () => {
+    acceptLanguage.mockReturnValue("am-ET");
+    expect(await hasChosenLocale()).toBe(false);
+    cookieValue.mockReturnValue("am");
+    expect(await hasChosenLocale()).toBe(true);
+  });
 });
 
 describe("getLocale", () => {

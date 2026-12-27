@@ -26,6 +26,12 @@ describe("AuthForm", () => {
     expect(password).toHaveAccessibleDescription("At least 8 characters.");
   });
 
+  it("fills in the address an invite was sent to (MED-85)", () => {
+    renderWithToaster(<AuthForm mode="sign-up" invitedEmail={{ address: "owner@pitch.et", hint: "Your invite was sent here." }} action={vi.fn()} />);
+    expect(screen.getByLabelText("Email")).toHaveValue("owner@pitch.et");
+    expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("Your invite was sent here.");
+  });
+
   it("shows the action's error and keeps the typed email", async () => {
     const action = vi.fn<(previous: AuthFormState, formData: FormData) => Promise<AuthFormState>>(
       async () => ({

@@ -34,6 +34,9 @@ test.describe("partner invites", () => {
     await db.delete(schema.users).where(like(schema.users.email, `%-${tag}@example.com`));
   }
 
+  /** The step of the way in that the screen marks as the current one (MED-85). */
+  const steps = (page: Page) => page.getByRole("list", { name: "Your invite" }).locator("[aria-current=step]");
+
   const isMember = async (organizationId: string, email: string) => {
     const { db, schema } = database;
     const rows = await db
@@ -74,7 +77,12 @@ test.describe("partner invites", () => {
       await expect(staff.getByRole("heading", { name: `Join ${partner.name} on Meda` })).toBeVisible();
       await expect(staff.getByText(/Your role: Receptionist\./)).toBeVisible();
       await staff.getByRole("link", { name: "Create account" }).click();
+      await expect(staff.getByText(`This is the account you'll work at ${partner.name} with.`)).toBeVisible();
+      await expect(staff.getByLabel("Email")).toHaveValue(email);
+      await expect(steps(staff)).toHaveText(/Create your account/);
       await signUp(staff, { name: "Dawit Staff", email, password: "staff-password" });
+
+      await expect(steps(staff)).toHaveText(/Confirm your email/);
 
       // Without the code they aren't in: the link still asks them to sign up or sign in.
       await staff.goto(link);
@@ -89,6 +97,7 @@ test.describe("partner invites", () => {
 
       await confirmEmail(staff, email);
       await expect(staff).toHaveURL(link);
+      await expect(steps(staff)).toHaveText(/Accept the invite/);
       await staff.getByRole("button", { name: "Accept invite" }).click();
       await expect(staff).toHaveURL(/\/partner$/);
       await expect(staff.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
