@@ -1,14 +1,17 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ERROR_BOX, FIELD, LABEL, TEXT_LINK } from "@/app/auth/_components/field-styles";
-import { confirmSecondStepAction, renewBackupCodesAction, startSecondStepAction, turnOffSecondStepAction } from "@/app/auth/second-step/set-up/actions";
+import { FIELD, LABEL, TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { confirmSecondStepAction, renewBackupCodesAction, startSecondStepAction, turnOffSecondStepAction, type ConfirmState, type TurnOffState } from "@/app/auth/second-step/set-up/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { ActionLink } from "@/components/ui/action-link";
 import { CopyLink } from "@/components/ui/copy-link";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { ActionToast } from "@/components/ui/toaster";
 import type { NewSecondStep } from "@/lib/auth/second-step";
 import { SECOND_STEP_COPY } from "@/lib/auth/second-step-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { fieldErrorOf, toastFromState } from "@/lib/toasts/queue";
 
 type Props = {
   isOn: boolean;
@@ -19,21 +22,19 @@ type Props = {
 
 const useCopy = () => SECOND_STEP_COPY[useLocale()].setUp;
 
-function PasswordForm({ id, action, error, isPending, submit }: { id: string; action: (formData: FormData) => void; error?: string; isPending: boolean; submit: string }) {
+/** `state` is the action's last answer: a missing password shows beside the field. Whoever shows the form shows the rest as a toast. */
+function PasswordForm({ id, action, state, isPending, submit }: { id: string; action: (formData: FormData) => void; state: unknown; isPending: boolean; submit: string }) {
   const copy = useCopy();
+  const error = fieldErrorOf(state, "password");
   return (
     <form action={action} className="grid gap-4" noValidate>
       <div className="grid gap-2">
         <label htmlFor={id} className={LABEL}>
           {copy.password}
         </label>
-        <input id={id} name="password" type="password" autoComplete="current-password" required aria-describedby={error ? `${id}-error` : undefined} className={FIELD} />
+        <input id={id} name="password" type="password" autoComplete="current-password" required {...fieldErrorProps(id, error)} className={FIELD} />
+        <FieldError of={id} message={error} />
       </div>
-      {error ? (
-        <p id={`${id}-error`} role="alert" className={ERROR_BOX}>
-          {error}
-        </p>
-      ) : null}
       <ActionButton type="submit" disabled={isPending} className="w-full">
         {isPending ? copy.pending : submit}
       </ActionButton>
@@ -76,8 +77,9 @@ function BackupCodes({ codes, doneHref }: { codes: string[]; doneHref: string })
   );
 }
 
-function AddToApp({ started, action, error, isPending }: { started: NewSecondStep; action: (formData: FormData) => void; error?: string; isPending: boolean }) {
+function AddToApp({ started, action, state, isPending }: { started: NewSecondStep; action: (formData: FormData) => void; state: ConfirmState; isPending: boolean }) {
   const copy = useCopy();
+  const error = fieldErrorOf(state, "code");
   return (
     <section aria-labelledby="add-to-app-title" className="grid gap-5">
       <div className="grid gap-1">
@@ -102,13 +104,10 @@ function AddToApp({ started, action, error, isPending }: { started: NewSecondSte
           <label htmlFor="code" className={LABEL}>
             {copy.code}
           </label>
-          <input id="code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" required aria-describedby={error ? "code-error" : undefined} className={`${FIELD} font-medium tracking-[0.3em] tabular-nums`} />
+          <input id="code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" required {...fieldErrorProps("code", error)} className={`${FIELD} font-medium tracking-[0.3em] tabular-nums`} />
+          <FieldError of="code" message={error} />
         </div>
-        {error ? (
-          <p id="code-error" role="alert" className={ERROR_BOX}>
-            {error}
-          </p>
-        ) : null}
+        <ActionToast state={state} />
         <ActionButton type="submit" disabled={isPending} className="w-full">
           {isPending ? copy.confirming : copy.confirm}
         </ActionButton>
@@ -126,26 +125,32 @@ function SetUp({ isOn, doneHref, children }: { isOn: boolean; doneHref: string; 
 
   if (started && confirm && "confirmed" in confirm) return <BackupCodes codes={started.backupCodes} doneHref={doneHref} />;
   if (isOn) return children;
-  if (started) return <AddToApp started={started} action={confirmAction} error={confirm && "error" in confirm ? confirm.error : undefined} isPending={isConfirming} />;
-  return <PasswordForm id="start-password" action={startAction} error={start && "error" in start ? start.error : undefined} isPending={isStarting} submit={copy.start} />;
+  if (started) return <AddToApp started={started} action={confirmAction} state={confirm} isPending={isConfirming} />;
+  return (
+    <>
+      <ActionToast state={start} />
+      <PasswordForm id="start-password" action={startAction} state={start} isPending={isStarting} submit={copy.start} />
+    </>
+  );
 }
 
 const SUMMARY = "min-h-11 cursor-pointer content-center text-base font-semibold text-clay";
 
 /** Once it's on: new backup codes, and turning it off. */
-function Manage({ canTurnOff, turnOffAction, turnOffError, isTurningOff, doneHref }: { canTurnOff: boolean; turnOffAction: (formData: FormData) => void; turnOffError?: string; isTurningOff: boolean; doneHref: string }) {
+function Manage({ canTurnOff, turnOffAction, turnOffState, isTurningOff, doneHref }: { canTurnOff: boolean; turnOffAction: (formData: FormData) => void; turnOffState: TurnOffState; isTurningOff: boolean; doneHref: string }) {
   const copy = useCopy();
   const [renewed, renewAction, isRenewing] = useActionState(renewBackupCodesAction, null);
   if (renewed && "backupCodes" in renewed) return <BackupCodes codes={renewed.backupCodes} doneHref={doneHref} />;
   return (
     <div className="grid gap-4">
+      <ActionToast state={renewed} />
       <p className="text-lg">{copy.on}</p>
       <div className="divide-y divide-rule border-y border-rule">
         <details className="py-2">
           <summary className={SUMMARY}>{copy.newCodes}</summary>
           <div className="grid gap-4 py-3">
             <p className="text-base text-muted">{copy.newCodesBody}</p>
-            <PasswordForm id="renew-password" action={renewAction} error={renewed && "error" in renewed ? renewed.error : undefined} isPending={isRenewing} submit={copy.newCodesSubmit} />
+            <PasswordForm id="renew-password" action={renewAction} state={renewed} isPending={isRenewing} submit={copy.newCodesSubmit} />
           </div>
         </details>
         {canTurnOff ? (
@@ -153,7 +158,7 @@ function Manage({ canTurnOff, turnOffAction, turnOffError, isTurningOff, doneHre
             <summary className={SUMMARY}>{copy.turnOff}</summary>
             <div className="grid gap-4 py-3">
               <p className="text-base text-muted">{copy.turnOffBody}</p>
-              <PasswordForm id="turn-off-password" action={turnOffAction} error={turnOffError} isPending={isTurningOff} submit={copy.turnOffSubmit} />
+              <PasswordForm id="turn-off-password" action={turnOffAction} state={turnOffState} isPending={isTurningOff} submit={copy.turnOffSubmit} />
             </div>
           </details>
         ) : null}
@@ -169,13 +174,10 @@ export function SecondStepSettings({ isOn, canTurnOff, doneHref }: Props) {
   const [turnOff, turnOffAction, isTurningOff] = useActionState(turnOffSecondStepAction, null);
   return (
     <>
-      {!isOn && turnOff && "off" in turnOff ? (
-        <p role="status" className="rounded-lg border border-rule px-4 py-3 text-base">
-          {copy.turnedOff}
-        </p>
-      ) : null}
+      {/* Here rather than beside the form, which goes away once the second step is off. */}
+      <ActionToast state={turnOff} read={(result) => (result && "off" in result ? { kind: "success", text: copy.turnedOff } : toastFromState(result))} />
       <SetUp isOn={isOn} doneHref={doneHref}>
-        <Manage canTurnOff={canTurnOff} turnOffAction={turnOffAction} turnOffError={turnOff && "error" in turnOff ? turnOff.error : undefined} isTurningOff={isTurningOff} doneHref={doneHref} />
+        <Manage canTurnOff={canTurnOff} turnOffAction={turnOffAction} turnOffState={turnOff} isTurningOff={isTurningOff} doneHref={doneHref} />
       </SetUp>
     </>
   );
