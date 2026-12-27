@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { EmptyList, listHref, ViewLinks } from "@/app/(partner)/partner/_components/lists";
 import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
@@ -8,6 +9,7 @@ import { formatShortDate, formatTime } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import { parseView } from "@/lib/organizations/event-filter";
+import { loadFirstThing } from "@/lib/organizations/first-thing-service";
 import { loadSpacesInUse, loadWorkspaceBookings, requireWorkspace } from "@/lib/organizations/workspace";
 import { parsePage } from "@/lib/pagination";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -24,6 +26,8 @@ export async function BookingsList({ searchParams }: { searchParams: PageProps<"
   const now = new Date();
   const { organizationId } = workspace;
   const [bookings, spaces] = await Promise.all([loadWorkspaceBookings({ organizationId, view, page: parsePage(params.page), now }), loadSpacesInUse(organizationId)]);
+  const first = bookings.items.length === 0 ? await loadFirstThing(workspace, "bookings") : null;
+  if (first) return <FirstThingBlock first={first} locale={locale} />;
   const canBook = !workspace.pausedAt && spaces.length > 0;
 
   return (

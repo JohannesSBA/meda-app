@@ -8,6 +8,8 @@ const load = { loadWorkspaceGuests: vi.fn(), loadWorkspaceGuest: vi.fn() };
 const editGuestAction = vi.fn();
 const eraseGuestAction = vi.fn();
 const seesReports = vi.fn(() => true);
+const loadFirstThing = vi.fn(async (): Promise<object | null> => null);
+vi.mock("@/lib/organizations/first-thing-service", () => ({ loadFirstThing }));
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace: async () => ({ organizationId: "o1", role: "manager", seesReports: seesReports() }), ...load }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("next/navigation", () => ({

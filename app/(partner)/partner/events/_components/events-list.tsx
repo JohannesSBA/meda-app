@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { EventFilters } from "@/app/(partner)/partner/events/_components/event-filters";
+import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { EmptyList, ViewLinks } from "@/app/(partner)/partner/_components/lists";
 import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
 import { Pager } from "@/components/ui/pager";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { formatDay, formatEtb, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
+import { loadFirstThing } from "@/lib/organizations/first-thing-service";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { eventsHref, hasChoices, hasDates, parseEventsFilter } from "@/lib/organizations/event-filter";
@@ -74,6 +76,8 @@ export async function EventsList({ searchParams }: Pick<PageProps<"/partner/even
     loadFilterChoices(organizationId),
     seriesId ? loadWorkspaceSeries({ organizationId, seriesId, now }) : null,
   ]);
+  const first = events.items.length === 0 ? await loadFirstThing(workspace, "events") : null;
+  if (first) return <FirstThingBlock first={first} locale={locale} />;
   const isNarrowed = filter.query !== "" || hasChoices(filter);
   // A series without past dates is just a list with nothing in it yet; there is no search to change.
   const empty = filter.query !== "" || hasChoices({ ...filter, seriesId: null }) ? words.noMatch : copy.events.empty[view];

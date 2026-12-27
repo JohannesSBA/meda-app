@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { organizationSetups, organizations } from "@/lib/db/schema";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
+import type { StartedFacts } from "@/lib/organizations/first-thing";
 import { lockOwned } from "@/lib/organizations/queries";
 import { isExempt, stepBeside, type PartnerOffer, type Setup, type SetupStep } from "@/lib/organizations/setup-rules";
 
@@ -31,6 +32,22 @@ export async function findSetup(db: Database, organizationId: string): Promise<S
     closedAt: setup?.closedAt ?? null,
     listHiddenAt: setup?.listHiddenAt ?? null,
   };
+}
+
+/** Whatever the partner ever had counts, cancelled or long ago too, but not money someone removed again. */
+export async function findStarted(db: Database, organizationId: string): Promise<StartedFacts> {
+  const [{ offers, done }, [row]] = await Promise.all([
+    findSetup(db, organizationId),
+    db
+      .select({
+        hasOwnEvent: sql<boolean>`exists (select 1 from events e where e.organization_id = ${organizationId} and not e.is_rental)`,
+        hasBooking: sql<boolean>`exists (select 1 from bookings b join events e on e.id = b.event_id where e.organization_id = ${organizationId})`,
+        hasMoney: sql<boolean>`exists (select 1 from money_entries m where m.organization_id = ${organizationId} and m.removed_at is null)`,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, organizationId)),
+  ]);
+  return { offers, done, ...row };
 }
 
 /** Where the owner goes on: a step, "done" right after the last one, or null for the calendar, also from a step they came back to later. */

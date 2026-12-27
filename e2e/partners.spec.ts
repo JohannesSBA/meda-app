@@ -750,7 +750,7 @@ test.describe("partners", () => {
     await page.goto("/partner");
     await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Reports" }).click();
     await page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Money" }).click();
-    await page.getByRole("link", { name: "Add expense" }).click();
+    await page.getByRole("link", { name: "Write down an expense" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Add an expense" })).toBeVisible();
     await page.getByLabel("What for").selectOption("Electricity");
     await page.getByLabel("Pitch (optional)").selectOption("Near pitch");

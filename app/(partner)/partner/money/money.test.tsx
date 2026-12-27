@@ -2,6 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const load = { requireWorkspace: vi.fn(), loadMoneyMonth: vi.fn() };
+const loadFirstThing = vi.fn(async (): Promise<object | null> => null);
+vi.mock("@/lib/organizations/first-thing-service", () => ({ loadFirstThing }));
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace: load.requireWorkspace }));
 vi.mock("@/lib/money/service", () => ({ loadMoneyMonth: load.loadMoneyMonth }));
 vi.mock("@/app/(partner)/partner/money/actions", () => ({ removeMoneyAction: vi.fn() }));
@@ -41,6 +43,16 @@ it("goes from month to month, and says when one is empty", async () => {
   expect(screen.getByRole("link", { name: "Next month" })).toHaveAttribute("href", "/partner/money?month=2026-02");
   expect(screen.getByText("Nothing written down for this month.")).toBeInTheDocument();
   expect(screen.getByText("Left over").nextSibling).toHaveTextContent("0 ETB");
+});
+
+it("asks for a first expense, once, while nothing was ever written down (MED-83)", async () => {
+  load.loadMoneyMonth.mockResolvedValue({ entries: [], totals: { bookingsSantim: 200_000, incomeSantim: 0, expensesSantim: 0, leftSantim: 200_000 } });
+  loadFirstThing.mockResolvedValueOnce({ screen: "money", start: "write-expense", waitsFor: null });
+  await open();
+  expect(screen.getByRole("link", { name: "Write down an expense" })).toHaveAttribute("href", "/partner/money/new?kind=expense");
+  expect(screen.queryByRole("link", { name: "Add expense" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Add income" })).toBeInTheDocument();
+  expect(screen.queryByText("Nothing written down for this month.")).not.toBeInTheDocument();
 });
 
 it("shows a manager without the reports what was written down, and no totals (MED-64)", async () => {

@@ -2,6 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const load = { requireWorkspace: vi.fn(), loadSpaces: vi.fn(), loadReport: vi.fn() };
+const loadFirstThing = vi.fn(async (): Promise<object | null> => null);
+vi.mock("@/lib/organizations/first-thing-service", () => ({ loadFirstThing }));
 vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace: load.requireWorkspace, loadSpaces: load.loadSpaces }));
 vi.mock("@/lib/partner-reports/service", () => ({ loadReport: load.loadReport }));
 vi.mock("next/navigation", () => ({
@@ -63,6 +65,15 @@ it("says so when there is nothing yet, and how to see how full the pitches are",
   await open();
   for (const text of ["Nothing with a price was booked on these days.", "No bookings on these days.", "Nothing was played on these days.", "Everyone has paid."]) expect(screen.getByText(text)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Set opening hours" })).toHaveAttribute("href", "/partner/settings/pitches");
+});
+
+it("says what will show here instead of a page of zeros, before there are any numbers (MED-83)", async () => {
+  const zeros = { figures: { ...report.figures, total: 0 }, money: { ...report.money, incomeSantim: 0, expensesSantim: 0 } };
+  load.loadReport.mockResolvedValue({ ...report, ...zeros, unpaid: [] });
+  loadFirstThing.mockResolvedValueOnce({ screen: "reports", start: "write-expense", waitsFor: null });
+  await open();
+  expect(screen.getByRole("heading", { name: "No numbers yet" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Money" })).not.toBeInTheDocument();
 });
 
 it("is only for those who see the reports", async () => {
