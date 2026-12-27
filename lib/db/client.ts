@@ -2,7 +2,7 @@ import "server-only";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { readDatabaseUrl } from "@/lib/db/config";
+import { readPoolOptions } from "@/lib/db/config";
 import * as schema from "@/lib/db/schema";
 
 /**
@@ -18,6 +18,6 @@ let db: Database | undefined;
  * on first use so builds don't need DATABASE_URL.
  */
 export function getDb(): Database {
-  db ??= drizzle({ client: new Pool({ connectionString: readDatabaseUrl(process.env) }), schema });
+  db ??= drizzle({ client: new Pool(readPoolOptions(process.env)), schema });
   return db;
 }

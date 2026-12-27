@@ -26,6 +26,13 @@ describe("createResendSender", () => {
     expect(JSON.parse(String(init?.body))).toEqual({ from: "Meda <a@meda.et>", ...message });
   });
 
+  it("sends a subject with line breaks as one line, because Resend refuses them", async () => {
+    const fetchImpl = fakeFetch(Response.json({ id: "email_1" }));
+    const send = createResendSender({ apiKey: "k", from: "a@meda.et", fetchImpl });
+    await send({ ...message, subject: "Failed query: select 1\r\nparams: [hidden]\n" });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).subject).toBe("Failed query: select 1 params: [hidden]");
+  });
+
   it("throws EmailSendError with the status when Resend refuses", async () => {
     const send = createResendSender({
       apiKey: "k",
@@ -90,12 +97,13 @@ describe("createMailpitSender", () => {
     const fetchImpl = fakeFetch(Response.json({ ID: "mp_2" }));
     const send = createMailpitSender({ baseUrl: "http://127.0.0.1:9000/", from: "a@meda.et", fetchImpl });
 
-    await send({ to: "Dana <dana@meda.et>", subject: "S", text: "T" });
+    await send({ to: "Dana <dana@meda.et>", subject: "S\nS", text: "T" });
 
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe("http://127.0.0.1:9000/api/v1/send");
     const body = JSON.parse(String(init?.body));
     expect(body.To).toEqual([{ Name: "Dana", Email: "dana@meda.et" }]);
+    expect(body.Subject).toBe("S S");
     expect(body).not.toHaveProperty("HTML");
   });
 

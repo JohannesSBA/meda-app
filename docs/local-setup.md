@@ -199,6 +199,7 @@ The full, ordered list is in [deploy-checklist.md](deploy-checklist.md). In shor
 
 Set these in the app's settings on the host. The image sets `APP_ENV=production` itself:
 `DATABASE_URL`, `BETTER_AUTH_SECRET` (a new value), `RESEND_API_KEY`, the three `*_EMAIL_FROM` senders, `APP_URL`,
+`DATABASE_POOL_SIZE` (optional: how many database connections one copy opens, default 3),
 `CHAPA_SECRET_KEY` (live key only when you go live), `CHAPA_WEBHOOK_SECRET`, `TICKET_SIGNING_SECRET`, `CRON_SECRET`,
 and the picture storage settings (§9).
 The workflow `.github/workflows/end-lapsed-holds.yml` calls `<APP_URL>/api/cron/end-lapsed-holds` every 5 minutes

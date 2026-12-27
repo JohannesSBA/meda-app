@@ -76,6 +76,7 @@ itself, and the app doesn't start without `APP_URL`.
 | Variable | Value |
 | --- | --- |
 | `DATABASE_URL` | the connection string (step 2) |
+| `DATABASE_POOL_SIZE` | optional, default 3, which fits the free database (10 connections, some kept for its superuser). On a larger plan, set at most a third of its connections |
 | `BETTER_AUTH_SECRET` | the new secret (step 3) |
 | `APP_URL` | production address |
 | `RESEND_API_KEY` | the new key (step 4) |
