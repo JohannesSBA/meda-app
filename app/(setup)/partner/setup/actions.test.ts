@@ -42,10 +42,10 @@ describe("the setup wizard's actions (MED-76)", () => {
     expect(service.answerOffers).not.toHaveBeenCalled();
   });
 
-  it("goes on from a step, and to the calendar after the last one", async () => {
+  it("goes on from a step, and to the calendar, which says it's done, after the last one", async () => {
     service.goOnFromStep.mockResolvedValueOnce({ ok: true, next: "first" }).mockResolvedValueOnce({ ok: true, next: null });
     await expect(leaveSetupStepAction("team")).rejects.toThrow(/\/partner\/setup\/first$/);
-    await expect(leaveSetupStepAction("first")).rejects.toThrow(/redirected to \/partner$/);
+    await expect(leaveSetupStepAction("first")).rejects.toThrow(/redirected to \/partner\?setup=done$/);
     await expect(leaveSetupStepAction("bank" as SetupStep)).rejects.toThrow(/redirected to \/partner\/setup$/);
     expect(service.goOnFromStep).toHaveBeenCalledTimes(2);
   });

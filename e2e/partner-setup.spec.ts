@@ -35,6 +35,7 @@ test.describe("partner setup", () => {
 
   async function removePartner({ id, ownerId, staffId }: { id: string; ownerId: string; staffId: string }) {
     const { db, schema } = database;
+    await db.delete(schema.events).where(eq(schema.events.organizationId, id));
     await db.delete(schema.organizations).where(eq(schema.organizations.id, id));
     await db.delete(schema.users).where(inArray(schema.users.id, [ownerId, staffId]));
   }
@@ -85,9 +86,12 @@ test.describe("partner setup", () => {
       await laptop.page.getByRole("button", { name: "Just me" }).click();
       await expect(laptop.page).toHaveURL(/\/partner\/setup\/first$/);
       await expect(laptop.page.getByRole("heading", { level: 1, name: "Put something on your calendar" })).toBeVisible();
-      await laptop.page.getByRole("button", { name: "Skip for now" }).click();
-      await expect(laptop.page).toHaveURL(/\/partner$/);
+      await laptop.page.getByRole("button", { name: "I don't have one yet" }).click();
+      await expect(laptop.page).toHaveURL(/\/partner\?setup=done$/);
+      await expect(laptop.page.getByRole("heading", { name: "You're all set" })).toBeVisible();
+      await laptop.page.goto("/partner");
       await expect(laptop.page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+      await expect(laptop.page.getByRole("heading", { name: "You're all set" })).toHaveCount(0);
       await laptop.context.close();
     });
     await removePartner(partner);
@@ -217,6 +221,79 @@ test.describe("partner setup", () => {
       const staff = page.getByRole("region", { name: "Staff" }).getByRole("listitem");
       await expect(staff.filter({ hasText: `desk-${partner.tag}` })).toContainText("Receptionist");
       await expect(staff.filter({ hasText: `books-${partner.tag}` })).toContainText("Accountant");
+      await context.close();
+    });
+    await removePartner(partner);
+  });
+
+  test("an owner goes from the invite to a booked pitch on the calendar (MED-80)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    const code = `code-${partner.tag}`;
+    await db
+      .insert(schema.organizationInvites)
+      .values({ organizationId: partner.id, role: "owner", email: `${partner.ownerId}@example.com`, codeHash: hashInviteCode(code), createdAt: new Date(Date.now() - HOUR), expiresAt: new Date(Date.now() + HOUR) });
+
+    await withWizardOn(async () => {
+      const { context, page } = await on(browser, partner.ownerId);
+      await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+      await page.goto(`/partner-invite/${code}`);
+      await page.getByRole("button", { name: "Accept invite" }).click();
+      await page.getByRole("radio", { name: "Rent out pitches" }).check();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page).toHaveURL(/\/partner\/setup\/pitches$/);
+      // Straight to the last step: it leads back to what a booking needs.
+      await page.goto("/partner/setup/first");
+      await page.getByRole("link", { name: "Add a pitch" }).click();
+      await page.getByLabel("Name of the pitch or hall").fill("Near pitch");
+      await page.getByLabel("Price for an hour (ETB)").fill("1500");
+      await page.getByRole("button", { name: "Add pitch" }).click();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.locator("summary").click();
+      await page.getByLabel("Latitude").fill("8.99");
+      await page.getByLabel("Longitude").fill("38.78");
+      await page.getByLabel("Area").fill("Bole");
+      await page.getByRole("button", { name: "Save and continue" }).click();
+      await page.getByRole("button", { name: "Just me" }).click();
+
+      await expect(page.getByText(/^This is your next free hour/)).toBeVisible();
+      const day = await page.getByLabel("Date").inputValue();
+      await expect(page.getByLabel("Starts at")).not.toHaveValue("");
+      await page.getByLabel("Guest's name").fill("Kebede");
+      await page.getByRole("button", { name: "Book pitch" }).click();
+      await expect(page).toHaveURL(`/partner?day=${day}&setup=done`);
+      await expect(page.getByRole("heading", { name: "You're all set" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Kebede/ })).toBeVisible();
+      await context.close();
+    });
+    await removePartner(partner);
+  });
+
+  test("a partner that does both starts with an event at its own venue (MED-80)", async ({ browser }) => {
+    test.slow();
+    const { db, schema } = database;
+    const partner = await addPartner();
+    await db.update(schema.organizations).set({ area: "Bole", latitude: 8.99, longitude: 38.78 }).where(eq(schema.organizations.id, partner.id));
+    await addPeople(db, person(partner.ownerId, "Sara Owner"));
+    await db.insert(schema.organizationMembers).values({ userId: partner.ownerId, organizationId: partner.id, role: "owner" });
+    await db.insert(schema.organizationSetups).values({ organizationId: partner.id, offers: "both", skippedSteps: ["pitches", "team"] });
+
+    await withWizardOn(async () => {
+      const { context, page } = await on(browser, partner.ownerId);
+      await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
+      await page.goto("/partner");
+      await expect(page).toHaveURL(/\/partner\/setup\/first$/);
+      await page.getByRole("link", { name: "Add an event" }).click();
+      await expect(page.getByLabel("Venue", { exact: true })).toHaveValue(partner.name);
+      await expect(page.getByLabel("Area")).toHaveValue("Bole");
+      await page.getByLabel("Name", { exact: true }).fill("Friday futsal");
+      await page.getByLabel("Type", { exact: true }).selectOption("5-a-side");
+      await page.getByLabel("Date", { exact: true }).fill("2099-12-25");
+      await page.getByLabel("Start time (EAT)").fill("18:00");
+      await page.getByRole("button", { name: "Add event" }).click();
+      await expect(page).toHaveURL("/partner?day=2099-12-25&setup=done");
+      await expect(page.getByRole("link", { name: /Friday futsal/ })).toBeVisible();
       await context.close();
     });
     await removePartner(partner);

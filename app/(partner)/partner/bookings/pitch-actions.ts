@@ -2,14 +2,14 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { bookPitchFromForm } from "@/app/(partner)/partner/bookings/book-from-form";
 import { blockedWhileViewingAs } from "@/lib/admin/viewing-as";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
-import { parseNewRental, parseRental, rentalValues, type RentalErrors, type RentalValues } from "@/lib/bookings/rental-form";
-import { bookPitch, cancelPitchBooking, changePitchBooking } from "@/lib/bookings/service";
+import { parseRental, rentalValues, type RentalErrors, type RentalValues } from "@/lib/bookings/rental-form";
+import { cancelPitchBooking, changePitchBooking } from "@/lib/bookings/service";
 import { withErrorReporting } from "@/lib/errors";
 import { formatEtb } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
-import { refusedByLimit } from "@/lib/limits/service";
 import { PITCH_BOOKING_COPY } from "@/lib/pitch-booking-copy";
 import { partnerEventPath } from "@/lib/routes";
 
@@ -29,20 +29,10 @@ export const bookPitchAction = withErrorReporting(
   { operation: "bookings.book_pitch_action" },
   async (_previous: RentalFormState, formData: FormData): Promise<RentalFormState> => {
     const actorId = await requireUserId();
-    const values = rentalValues(formData);
-    const refuse = (error: string, errors: RentalErrors = {}) => ({ error, errors, values });
     const blocked = await blockedWhileViewingAs();
-    if (blocked) return refuse(blocked);
-    const locale = await getLocale();
-    const copy = PITCH_BOOKING_COPY[locale];
-    const now = new Date();
-    const parsed = parseNewRental(formData, now);
-    if (!parsed.ok) return refuse(copy.checkFields, parsed.errors);
-    const limited = await refusedByLimit("bookByHand", { account: actorId });
-    if (limited) return refuse(limited);
-    const result = await bookPitch({ actorId, rental: parsed.rental, contact: parsed.contact, payment: parsed.payment, now, locale });
-    if (result.ok) redirect(partnerEventPath(result.eventId));
-    return refuse(result.reason === "space-taken" ? result.message : copy.refusals[result.reason]);
+    if (blocked) return { error: blocked, errors: {}, values: rentalValues(formData) };
+    const result = await bookPitchFromForm(actorId, formData);
+    return "eventId" in result ? redirect(partnerEventPath(result.eventId)) : result;
   },
 );
 

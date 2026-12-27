@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardHours, pitchDay } from "@/lib/organizations/day-board";
+import { boardHours, firstFree, pitchDay } from "@/lib/organizations/day-board";
 
 /** Friday 25 December 2026 in Addis Ababa. */
 const dayStart = new Date("2026-12-24T21:00:00Z");
@@ -37,6 +37,20 @@ describe("a pitch's day", () => {
   it("is closed on a weekday without hours, but open while no hours are set at all", () => {
     expect(day({ hours: [{ ...friday, weekday: 1 }] })).toEqual({ open: null, blocks: [] });
     expect(day({ hours: [] }).open).toEqual({ from: 360, to: 1440 });
+  });
+});
+
+describe("the next free hour (MED-80)", () => {
+  const busy = day({ events: [{ startsAt: at("16:00"), durationMinutes: 60 }] });
+
+  it("is the earliest on any pitch that hasn't started yet", () => {
+    expect(firstFree([busy, day()], 0)).toMatchObject({ pitch: day(), from: 960, minutes: 60 });
+    expect(firstFree([busy, day()], 961)).toMatchObject({ pitch: busy, from: 1020 });
+  });
+
+  it("is none on a full or closed day", () => {
+    expect(firstFree([day({ hours: [{ ...friday, weekday: 1 }] })], 0)).toBeNull();
+    expect(firstFree([day()], 1260)).toBeNull();
   });
 });
 

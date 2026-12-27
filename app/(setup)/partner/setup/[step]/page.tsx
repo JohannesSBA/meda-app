@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PlaceForm } from "@/app/(partner)/partner/settings/_components/place-form";
 import { savePlaceStepAction } from "@/app/(setup)/partner/setup/place-actions";
+import { FirstStep } from "@/app/(setup)/partner/setup/_components/first-step";
 import { OffersForm } from "@/app/(setup)/partner/setup/_components/offers-form";
 import { PitchesStep } from "@/app/(setup)/partner/setup/_components/pitches-step";
-import { SettingsStep } from "@/app/(setup)/partner/setup/_components/settings-step";
 import { StepFrame } from "@/app/(setup)/partner/setup/_components/step-frame";
 import { StepNav } from "@/app/(setup)/partner/setup/_components/step-nav";
 import { TeamStep } from "@/app/(setup)/partner/setup/_components/team-step";
@@ -14,7 +14,7 @@ import { isSetupStep, stepsFor } from "@/lib/organizations/setup-rules";
 import { requireSetup } from "@/lib/organizations/setup-service";
 import { loadPitchesWithHours, loadTeam, loadVenuePlace } from "@/lib/organizations/workspace";
 import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
-import { PARTNER_ROUTES } from "@/lib/routes";
+import { FIRST_THINGS, PARTNER_ROUTES } from "@/lib/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: PARTNER_SETUP_COPY[await getLocale()].metaTitle, robots: { index: false } };
@@ -29,7 +29,7 @@ export default async function SetupStepPage({ params, searchParams }: PageProps<
   // An old link to a step that doesn't fit what they do.
   if (!steps.includes(step)) redirect(PARTNER_ROUTES.setup);
   const copy = PARTNER_SETUP_COPY[locale];
-  const { pitch, invite } = await searchParams;
+  const { pitch, invite, add } = await searchParams;
   const editing = typeof pitch === "string" ? pitch : undefined;
   const isDone = setup.done.includes(step);
   // Saving the place goes on, and "Just me" is the way past the team.
@@ -57,7 +57,7 @@ export default async function SetupStepPage({ params, searchParams }: PageProps<
         </>
       ) : (
         <>
-          <SettingsStep offers={offers} isDone={isDone} locale={locale} />
+          {isDone ? <p className="text-lg font-medium">{copy.done}</p> : <FirstStep offers={offers} picked={FIRST_THINGS.find((thing) => thing === add) ?? null} venue={workspace} locale={locale} />}
           {nav}
         </>
       )}

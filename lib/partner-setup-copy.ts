@@ -49,11 +49,24 @@ const en = {
     different: "Add one with another price or hours",
   },
   team: { justMe: "Just me", someone: "Yes, invite someone", first: "Invite someone", another: "Invite someone else", added: "Your team" },
+  first: {
+    choices: { booking: "Write down a pitch booking", event: "Add an event" },
+    instead: { booking: "Write down a pitch booking instead", event: "Add an event instead" },
+    nextFree: "This is your next free hour. Change it to when your guest is coming.",
+    missing: {
+      pitches: { body: "You need a pitch before you can book one.", open: "Add a pitch" },
+      place: { body: "Pitches can't be booked until you set where your venue is.", open: "Set the place" },
+    },
+    /** Goes on without one. */
+    none: "I don't have one yet",
+  },
+  /** On the calendar, right after the last step. */
+  finished: { title: "You're all set", body: "This is your calendar. You can change what you set up in Settings." },
   steps: {
     pitches: { title: "Add your pitches", body: "Start with one. The next can copy its price and hours." },
     place: { title: "Where are you?", body: "Guests see this on their bookings. If you're at the venue now, use your location." },
     team: { title: "Does anyone else work here?", body: "Each person gets their own login and sees only what their job needs." },
-    first: { title: "Put something on your calendar", body: "Start with a real booking or event you have coming up.", bookPitch: "Book a pitch", addEvent: "Add an event" },
+    first: { title: "Put something on your calendar", body: "Write down a real booking or event you already have." },
   },
 };
 
@@ -103,10 +116,21 @@ export const PARTNER_SETUP_COPY = defineCopies(en, {
     different: "ሌላ ዋጋ ወይም ሰዓት ያለው ጨምር",
   },
   team: { justMe: "እኔ ብቻ ነኝ", someone: "አዎ፣ ሰው ልጋብዝ", first: "ሰው ይጋብዙ", another: "ሌላ ሰው ይጋብዙ", added: "የእርስዎ ቡድን" },
+  first: {
+    choices: { booking: "የሜዳ ማስያዣ ጻፍ", event: "ዝግጅት ጨምር" },
+    instead: { booking: "በምትኩ የሜዳ ማስያዣ ጻፍ", event: "በምትኩ ዝግጅት ጨምር" },
+    nextFree: "ይህ ቀጣዩ ነፃ ሰዓትዎ ነው። እንግዳዎ ወደሚመጡበት ሰዓት ይቀይሩት።",
+    missing: {
+      pitches: { body: "ሜዳ ለማስያዝ መጀመሪያ ሜዳ መጨመር አለብዎት።", open: "ሜዳ ጨምር" },
+      place: { body: "ቦታዎ የት እንደሆነ እስኪያስገቡ ድረስ ሜዳ ማስያዝ አይቻልም።", open: "ቦታውን አስገባ" },
+    },
+    none: "ገና የለኝም",
+  },
+  finished: { title: "ዝግጁ ነዎት", body: "ይህ ቀን መቁጠሪያዎ ነው። ያስገቡትን በቅንብሮች ውስጥ መቀየር ይችላሉ።" },
   steps: {
     pitches: { title: "ሜዳዎችዎን ይጨምሩ", body: "በአንድ ይጀምሩ። ቀጣዩ ዋጋውንና ሰዓቱን መቅዳት ይችላል።" },
     place: { title: "የት ነው ያላችሁት?", body: "ቦታ የያዙ እንግዶች ይህን ያያሉ። አሁን እዚያ ከሆኑ አካባቢዎን ይጠቀሙ።" },
     team: { title: "ሌላ እዚህ የሚሠራ ሰው አለ?", body: "እያንዳንዱ ሰው የራሱ መግቢያ ይኖረዋል፣ ለሥራው የሚያስፈልገውን ብቻ ያያል።" },
-    first: { title: "በቀን መቁጠሪያዎ ላይ አንድ ነገር ያስገቡ", body: "በቅርቡ ባለዎት እውነተኛ ቦታ ማስያዣ ወይም ዝግጅት ይጀምሩ።", bookPitch: "ሜዳ ያስይዙ", addEvent: "ዝግጅት ጨምር" },
+    first: { title: "በቀን መቁጠሪያዎ ላይ አንድ ነገር ያስገቡ", body: "አስቀድመው ያለዎትን እውነተኛ ቦታ ማስያዣ ወይም ዝግጅት ያስገቡ።" },
   },
 });

@@ -9,7 +9,7 @@ import type { SetupChange } from "@/lib/organizations/setup";
 import { isPartnerOffer, isSetupStep, type SetupStep } from "@/lib/organizations/setup-rules";
 import { answerOffers, finishSetupLater, goOnFromStep } from "@/lib/organizations/setup-service";
 import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
-import { PARTNER_ROUTES, partnerSetupPath } from "@/lib/routes";
+import { PARTNER_ROUTES, partnerSetupPath, setupDonePath } from "@/lib/routes";
 
 /** What a step shows when it can't go on. `field` marks an error about the question itself; everything else is a toast. */
 export type SetupFormState = { error: string; field?: "offers" } | null;
@@ -21,7 +21,7 @@ async function requireUserId(): Promise<string> {
   return user.id;
 }
 
-/** The next step. After the last one, or when the wizard isn't theirs or was turned off meanwhile, the calendar. */
+/** The next step. When put off, or when the wizard isn't theirs or was turned off meanwhile, the calendar. */
 function goOn(result: SetupChange): never {
   redirect(result.ok && result.next ? partnerSetupPath(result.next) : PARTNER_ROUTES.calendar);
 }
@@ -47,7 +47,10 @@ export const leaveSetupStepAction = withErrorReporting(
     if (blocked) return { error: blocked };
     // Bound arguments come back from the browser.
     if (!isSetupStep(step)) redirect(PARTNER_ROUTES.setup);
-    return goOn(await goOnFromStep({ ownerId, step, now: new Date() }));
+    const result = await goOnFromStep({ ownerId, step, now: new Date() });
+    // That was the last step.
+    if (result.ok && !result.next) redirect(setupDonePath());
+    return goOn(result);
   },
 );
 
