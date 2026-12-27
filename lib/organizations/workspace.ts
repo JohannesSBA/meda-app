@@ -292,6 +292,12 @@ export const reopenPitch = withErrorReporting(
   (request: SpaceRequest & { closureId: string }) => removeClosure(getDb(), request),
 );
 
+/** The staff and who is invited, for the setup wizard (MED-79). */
+export const loadTeam = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.team", details: { organizationId } }),
+  (organizationId: string) => listTeam(getDb(), organizationId),
+);
+
 /** Where the venue is, or a suggestion from its latest event, for the setup wizard (MED-78). */
 export const loadVenuePlace = withErrorReporting(
   (organizationId: string) => ({ operation: "organizations.venue_place", details: { organizationId } }),

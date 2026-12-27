@@ -7,11 +7,12 @@ import { PitchesStep } from "@/app/(setup)/partner/setup/_components/pitches-ste
 import { SettingsStep } from "@/app/(setup)/partner/setup/_components/settings-step";
 import { StepFrame } from "@/app/(setup)/partner/setup/_components/step-frame";
 import { StepNav } from "@/app/(setup)/partner/setup/_components/step-nav";
+import { TeamStep } from "@/app/(setup)/partner/setup/_components/team-step";
 import { getLocale } from "@/lib/i18n/server";
 import { mapTiles } from "@/lib/maps/tiles";
 import { isSetupStep, stepsFor } from "@/lib/organizations/setup-rules";
 import { requireSetup } from "@/lib/organizations/setup-service";
-import { loadPitchesWithHours, loadVenuePlace } from "@/lib/organizations/workspace";
+import { loadPitchesWithHours, loadTeam, loadVenuePlace } from "@/lib/organizations/workspace";
 import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
 import { PARTNER_ROUTES } from "@/lib/routes";
 
@@ -28,10 +29,12 @@ export default async function SetupStepPage({ params, searchParams }: PageProps<
   // An old link to a step that doesn't fit what they do.
   if (!steps.includes(step)) redirect(PARTNER_ROUTES.setup);
   const copy = PARTNER_SETUP_COPY[locale];
-  const { pitch } = await searchParams;
+  const { pitch, invite } = await searchParams;
   const editing = typeof pitch === "string" ? pitch : undefined;
   const isDone = setup.done.includes(step);
-  const nav = <StepNav step={step} offers={offers} isDone={isDone} hasButton={step !== "place" || !isDone} locale={locale} />;
+  // Saving the place goes on, and "Just me" is the way past the team.
+  const hasButton = step === "place" ? !isDone : step === "team" ? isDone || invite !== undefined : true;
+  const nav = <StepNav step={step} offers={offers} isDone={isDone} hasButton={hasButton} locale={locale} />;
   return (
     <StepFrame number={steps.indexOf(step) + 1} count={steps.length} locale={locale}>
       <div className="grid gap-3">
@@ -42,6 +45,8 @@ export default async function SetupStepPage({ params, searchParams }: PageProps<
         <OffersForm offers={offers} />
       ) : step === "pitches" ? (
         <PitchesStep pitches={await loadPitchesWithHours(workspace.organizationId)} editing={editing} nav={nav} locale={locale} />
+      ) : step === "team" ? (
+        <TeamStep team={await loadTeam(workspace.organizationId)} isInviting={invite !== undefined} now={new Date()} nav={nav} locale={locale} />
       ) : step === "place" ? (
         <>
           <PlaceForm place={await loadVenuePlace(workspace.organizationId)} tiles={mapTiles()} action={savePlaceStepAction} goOnLabel={copy.saveAndGoOn} />
@@ -52,7 +57,7 @@ export default async function SetupStepPage({ params, searchParams }: PageProps<
         </>
       ) : (
         <>
-          <SettingsStep step={step} offers={offers} isDone={isDone} locale={locale} />
+          <SettingsStep offers={offers} isDone={isDone} locale={locale} />
           {nav}
         </>
       )}
