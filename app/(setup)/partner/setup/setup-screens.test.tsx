@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireSetup = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/organizations/setup-service", () => ({ requireSetup }));
+const loadPitchesWithHours = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/organizations/workspace", () => ({ loadPitchesWithHours }));
+vi.mock("@/app/(setup)/partner/setup/pitch-actions", () => ({ addPitchLikeAction: vi.fn(), savePitchAction: vi.fn() }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/app/(setup)/partner/setup/actions", () => ({ leaveSetupStepAction: vi.fn(), putOffSetupAction: vi.fn(), saveOffersAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -20,7 +23,7 @@ const { default: SetupStepPage } = await import("@/app/(setup)/partner/setup/[st
 
 const FRESH = { isStarted: false, offers: null, done: [] as string[], skipped: [] as string[], closedAt: null };
 const setUp = (setup: Partial<Record<keyof typeof FRESH, unknown>>) => requireSetup.mockResolvedValue({ workspace: { organizationName: "Bole pitch" }, setup: { ...FRESH, ...setup } });
-const show = async (step: string) => renderToStaticMarkup(await SetupStepPage({ params: Promise.resolve({ step }), searchParams: Promise.resolve({}) }));
+const show = async (step: string, search = {}) => renderToStaticMarkup(await SetupStepPage({ params: Promise.resolve({ step }), searchParams: Promise.resolve(search) }));
 
 beforeEach(() => setUp({}));
 
@@ -64,6 +67,34 @@ describe("the setup wizard's screens (MED-76)", () => {
     expect(await show("first")).not.toContain("Add an event");
     setUp({ offers: "events" });
     expect(await show("first")).not.toContain("Book a pitch");
+  });
+
+  it("asks for the first pitch, then offers another like the latest one (MED-77)", async () => {
+    setUp({ offers: "pitches", done: ["welcome"] });
+    loadPitchesWithHours.mockResolvedValue([]);
+    const first = await show("pitches");
+    expect(first).toContain('value="08:00"');
+    expect(first).toContain("Skip for now");
+    expect(first).not.toContain("Cancel");
+
+    setUp({ offers: "pitches", done: ["welcome", "pitches"] });
+    const week = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opensMinute: 480, closesMinute: 1320 }));
+    const pitch = (id: string, day: number, hours: object[]) => ({ space: { id, name: `Pitch ${id}`, hourlyRateSantim: 150_000, createdAt: new Date(2026, 0, day) }, hours });
+    loadPitchesWithHours.mockResolvedValue([pitch("a", 2, week.slice(0, 5)), pitch("b", 1, week)]);
+    const list = (await show("pitches")).replaceAll("\u202f", " ");
+    expect(list).toContain("8:00 AM to 10:00 PM every day");
+    expect(list).toContain("Mon to Fri: 8:00 AM to 10:00 PM");
+    expect(list).toContain("Add another like Pitch a");
+    expect(list).toContain("Continue");
+    expect(list).toContain('href="/partner/setup/pitches?pitch=b"');
+
+    const edit = await show("pitches", { pitch: "a" });
+    expect(edit).toContain('value="Pitch a"');
+    expect(edit).toContain("Cancel");
+    expect(edit).not.toContain("Continue");
+    expect(await show("pitches", { pitch: "new" })).toContain("Add pitch");
+    // Someone else's, or one retired meanwhile: the list.
+    expect(await show("pitches", { pitch: "z" })).toContain("Your pitches");
   });
 
   it("turns away unknown steps and ones that don't fit", async () => {

@@ -60,6 +60,14 @@ export function partnerSetupPath(step: SetupStep): string {
   return `${PARTNER_ROUTES.setup}/${step}`;
 }
 
+/** In place of a pitch's id: the form for a new one. */
+export const NEW_PITCH = "new";
+
+/** The pitches step of the setup wizard with one pitch's form open, or an empty one (MED-77). */
+export function partnerSetupPitchPath(pitch: string): string {
+  return `${partnerSetupPath("pitches")}?${new URLSearchParams({ pitch })}`;
+}
+
 /** One event in the workspace: its bookings, and everything to change it. */
 export function partnerEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;

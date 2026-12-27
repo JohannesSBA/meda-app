@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { minutesToTime, parseClosure, parsePlace, parseSpaceSetup, timeToMinutes, typedHours } from "@/lib/organizations/space-setup-rules";
+import { everyDay, hoursRuns, isSameEveryDay, minutesToTime, parseClosure, parsePlace, parseSpaceSetup, timeToMinutes, typedHours } from "@/lib/organizations/space-setup-rules";
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -64,4 +64,24 @@ it("needs an area and a pin for the venue", () => {
   expect(parsePlace(form({ area: "Bole", latitude: "8.99", longitude: "38.78" }))).toMatchObject({ ok: true, place: { area: "Bole", latitude: 8.99, longitude: 38.78 } });
   expect(parsePlace(form({ area: "", latitude: "91", longitude: "38" }))).toMatchObject({ ok: false, errors: { area: "required", pin: "required" } });
   expect(parsePlace(form({ area: "x".repeat(41), latitude: "8", longitude: "38" }))).toMatchObject({ ok: false, errors: { area: "too-long" } });
+});
+
+it("puts days in a row with the same hours together (MED-77)", () => {
+  const day = (weekday: number, closesMinute = 1320) => ({ weekday, opensMinute: 480, closesMinute });
+  const run = { opensMinute: 480, closesMinute: 1320 };
+  expect(hoursRuns([1, 2, 3, 4, 5, 6, 7].map((weekday) => day(weekday)))).toEqual([{ ...run, from: 1, to: 7 }]);
+  // Closed on Thursday, longer on Saturday.
+  expect(hoursRuns([day(1), day(2), day(3), day(5), day(6, 1440), day(7)])).toEqual([
+    { ...run, from: 1, to: 3 },
+    { ...run, from: 5, to: 5 },
+    { ...run, closesMinute: 1440, from: 6, to: 6 },
+    { ...run, from: 7, to: 7 },
+  ]);
+  expect(hoursRuns([])).toEqual([]);
+});
+
+it("knows when every day has the same hours", () => {
+  const same = everyDay({ opens: "08:00", closes: "22:00" });
+  expect(isSameEveryDay(same)).toBe(true);
+  expect(isSameEveryDay({ ...same, 7: { opens: "", closes: "" } })).toBe(false);
 });

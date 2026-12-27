@@ -39,6 +39,11 @@ export async function requireSetup() {
   return { workspace, setup: await loadSetup(workspace.organizationId) };
 }
 
+/** For a wizard action that saves through the workspace's own functions, which know nothing of the flag: to the calendar when it was turned off since the form opened. */
+export async function leaveIfSetupIsOff(): Promise<void> {
+  if (!(await featureEnabled("partner_onboarding"))) redirect(PARTNER_ROUTES.calendar);
+}
+
 /** `ownerId` is the signed-in person; each change checks that they own a partner. */
 export const answerOffers = withErrorReporting(
   ({ ownerId }: { ownerId: string; offers: PartnerOffer }) => ({ operation: "organizations.save_offers", userId: ownerId }),

@@ -6,7 +6,7 @@ import { events, eventSeries, featureFlags, organizationMembers, organizations, 
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
 import type { NewEventInput } from "@/lib/events/new-event";
-import { addClosure, findSpaceDetails, findVenuePlace, removeClosure, saveSpaceSetup, saveVenuePlace } from "@/lib/organizations/space-setup";
+import { addClosure, addSpaceLike, findSpaceDetails, findVenuePlace, listSpaceHours, removeClosure, saveSpaceSetup, saveVenuePlace, saveWholeSpace } from "@/lib/organizations/space-setup";
 
 /** A pitch's hours, rate and closures, and nothing placed on a closed one however it is made (MED-60). */
 
@@ -68,6 +68,41 @@ describe("the rate and opening hours", () => {
       expect(await saveSpaceSetup(db, { ownerId: "owner", spaceId, setup })).toEqual({ ok: false, reason: "gone" });
       expect(await findSpaceDetails(db, { organizationId, spaceId, now: NOW })).toBeNull();
     }
+  });
+});
+
+describe("a pitch saved whole (MED-77)", () => {
+  const setup = { hourlyRateSantim: 150_000, hours: [1, 2].map((weekday) => ({ weekday, opensMinute: 480, closesMinute: 1320 })) };
+  const pitches = async () => {
+    const rows = await db.select().from(organizationSpaces).where(eq(organizationSpaces.organizationId, organizationId));
+    const hours = await listSpaceHours(db, rows.map(({ id }) => id));
+    return Object.fromEntries(rows.map(({ id, name, hourlyRateSantim }) => [name, [hourlyRateSantim, hours.get(id)?.length ?? 0]]));
+  };
+
+  it("is added, or changed, with its name, rate and hours", async () => {
+    expect(await saveWholeSpace(db, { ownerId: "owner", spaceId: null, name: "Far", setup })).toEqual({ ok: true });
+    expect(await saveWholeSpace(db, { ownerId: "owner", spaceId: near, name: "Close by", setup: { ...setup, hours: [setup.hours[0]] } })).toEqual({ ok: true });
+    expect(await pitches()).toEqual({ Far: [150_000, 2], "Close by": [150_000, 1] });
+  });
+
+  it("passes its rate and hours on to the next one", async () => {
+    await saveSpaceSetup(db, { ownerId: "owner", spaceId: near, setup });
+    expect(await addSpaceLike(db, { ownerId: "owner", spaceId: near, name: "Far" })).toEqual({ ok: true });
+    expect(await pitches()).toEqual({ Near: [150_000, 2], Far: [150_000, 2] });
+  });
+
+  it("leaves nothing behind when it's refused", async () => {
+    expect(await saveWholeSpace(db, { ownerId: "owner", spaceId: null, name: "NEAR", setup })).toEqual({ ok: false, reason: "name-used" });
+    expect(await addSpaceLike(db, { ownerId: "owner", spaceId: near, name: "near" })).toEqual({ ok: false, reason: "name-used" });
+    for (const spaceId of [theirs, "not-an-id"]) {
+      expect(await addSpaceLike(db, { ownerId: "owner", spaceId, name: "Far" })).toEqual({ ok: false, reason: "gone" });
+      expect(await saveWholeSpace(db, { ownerId: "owner", spaceId, name: "Far", setup })).toEqual({ ok: false, reason: "gone" });
+    }
+    expect(await saveWholeSpace(db, { ownerId: "staff", spaceId: null, name: "Far", setup })).toEqual({ ok: false, reason: "not-owner" });
+    expect(await pitches()).toEqual({ Near: [null, 0] });
+    await db.insert(organizationSpaces).values(Array.from({ length: 19 }, (_, index) => ({ organizationId, name: `Pitch ${index}` })));
+    expect(await saveWholeSpace(db, { ownerId: "owner", spaceId: null, name: "Far", setup })).toEqual({ ok: false, reason: "too-many" });
+    expect(await addSpaceLike(db, { ownerId: "owner", spaceId: near, name: "Far" })).toEqual({ ok: false, reason: "too-many" });
   });
 });
 

@@ -32,7 +32,7 @@ type SpaceRefusal = "not-owner" | "name-used" | "too-many" | "gone";
 export type SpaceChange = { ok: true } | { ok: false; reason: SpaceRefusal } | { ok: false; reason: "in-use"; /** Events still to come there. */ upcoming: number };
 
 /** Runs a change to the list of the partner `ownerId` owns, and answers for a name the list already has. */
-async function changeList<Result>(db: Database, ownerId: string, change: (tx: Database, organization: OrganizationRow) => Promise<Result>): Promise<Result | SpaceChange> {
+export async function changeList<Result>(db: Database, ownerId: string, change: (tx: Database, organization: OrganizationRow) => Promise<Result>): Promise<Result | SpaceChange> {
   try {
     return await db.transaction(async (tx) => {
       const organization = await lockOwned(tx, ownerId);
@@ -53,11 +53,17 @@ export async function updateSpace(tx: Database, { organizationId, spaceId, value
   return updated.length > 0 ? { ok: true } : { ok: false, reason: "gone" };
 }
 
+/** Adds a pitch inside `changeList`, unless the partner has as many as it can. */
+export async function insertSpace(tx: Database, values: Pick<OrganizationSpaceRow, "organizationId" | "name"> & Partial<OrganizationSpaceRow>): Promise<{ ok: true; id: string } | { ok: false; reason: "too-many" }> {
+  if ((await listSpaces(tx, values.organizationId)).length >= SPACE_LIMITS.count) return { ok: false, reason: "too-many" };
+  const [{ id }] = await tx.insert(organizationSpaces).values(values).returning({ id: organizationSpaces.id });
+  return { ok: true, id };
+}
+
 export async function addSpace(db: Database, { ownerId, name }: { ownerId: string; name: string }): Promise<SpaceChange> {
-  return changeList(db, ownerId, async (tx, { id: organizationId }) => {
-    if ((await listSpaces(tx, organizationId)).length >= SPACE_LIMITS.count) return { ok: false, reason: "too-many" };
-    await tx.insert(organizationSpaces).values({ organizationId, name });
-    return { ok: true };
+  return changeList<SpaceChange>(db, ownerId, async (tx, { id: organizationId }) => {
+    const added = await insertSpace(tx, { organizationId, name });
+    return added.ok ? { ok: true } : added;
   });
 }
 

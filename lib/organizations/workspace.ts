@@ -17,7 +17,7 @@ import { findDeal, findMembership, type Membership } from "@/lib/organizations/q
 import { may, type Permission, type StaffAccess } from "@/lib/organizations/rules";
 import { emailInvite } from "@/lib/organizations/service";
 import { addSpace, listSpaces, renameSpace, restoreSpace, retireSpace } from "@/lib/organizations/spaces";
-import { addClosure, findSpaceDetails, findVenuePlace, listClosuresBetween, listSpaceHours, removeClosure, saveSpaceSetup, saveVenuePlace } from "@/lib/organizations/space-setup";
+import { addClosure, addSpaceLike, findSpaceDetails, findVenuePlace, listClosuresBetween, listSpaceHours, removeClosure, saveSpaceSetup, saveVenuePlace, saveWholeSpace } from "@/lib/organizations/space-setup";
 import type { ClosureInput, SpaceSetup, VenuePlace } from "@/lib/organizations/space-setup-rules";
 import { changeStaffAccess, inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
 import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
@@ -228,6 +228,16 @@ export const loadSpacesInUse = withErrorReporting(
   async (organizationId: string) => (await loadSpaces(organizationId)).filter((space) => !space.retiredAt),
 );
 
+/** The pitches and rooms in use, each with its opening hours, for the setup wizard (MED-77). */
+export const loadPitchesWithHours = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.spaces_with_hours", details: { organizationId } }),
+  async (organizationId: string) => {
+    const spaces = await loadSpacesInUse(organizationId);
+    const hours = await listSpaceHours(getDb(), spaces.map(({ id }) => id));
+    return spaces.map((space) => ({ space, hours: hours.get(space.id) ?? [] }));
+  },
+);
+
 type SpaceRequest = { ownerId: string; spaceId: string };
 
 /** `ownerId` is the signed-in person; each change checks they own a partner, and that the pitch is its own. */
@@ -239,6 +249,16 @@ export const addPitch = withErrorReporting(
 export const renamePitch = withErrorReporting(
   ({ ownerId, spaceId }: SpaceRequest & { name: string }) => ({ operation: "organizations.rename_space", userId: ownerId, details: { spaceId } }),
   (request: SpaceRequest & { name: string }) => renameSpace(getDb(), request),
+);
+
+export const savePitch = withErrorReporting(
+  ({ ownerId, spaceId }: Parameters<typeof saveWholeSpace>[1]) => ({ operation: "organizations.save_space", userId: ownerId, details: { spaceId } }),
+  (request: Parameters<typeof saveWholeSpace>[1]) => saveWholeSpace(getDb(), request),
+);
+
+export const addPitchLike = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { name: string }) => ({ operation: "organizations.add_space_like", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { name: string }) => addSpaceLike(getDb(), request),
 );
 
 export const retirePitch = withErrorReporting(
