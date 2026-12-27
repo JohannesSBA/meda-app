@@ -86,7 +86,7 @@ export const secondStepAction = withErrorReporting(
     const locale = await getLocale();
     if (await getSignedInUser()) redirect(AFTER_SIGN_IN_PATH);
     const code = readSecondStepCode(formData.get("code"));
-    if (!code) return { error: AUTH_COPY[locale].errors.secondStepInvalid, values: {} };
+    if (!code) return { error: AUTH_COPY[locale].errors.secondStepInvalid, field: "code", values: {} };
     const passed = await passSecondStep(code);
     if (!passed.ok) return { error: await explain("second_step", passed, locale), values: {} };
     await rememberBrowser(passed.data.user.email);

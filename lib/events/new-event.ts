@@ -108,7 +108,8 @@ function wholeNumber(value: string): number | null {
   return /^\d{1,6}$/.test(value) ? Number(value) : null;
 }
 
-function coordinate(value: string, limit: number): number | null {
+/** Degrees within `limit` either way, or null. */
+export function parseCoordinate(value: string, limit: number): number | null {
   if (!/^-?\d{1,3}(\.\d{1,10})?$/.test(value)) return null;
   const number = Number(value);
   return Math.abs(number) <= limit ? number : null;
@@ -138,8 +139,8 @@ export function parseNewEvent(
   if (!values.area) errors.area = say.areaRequired;
   else if (values.area.length > limits.areaMax) errors.area = say.tooLong(limits.areaMax);
 
-  const latitude = coordinate(values.latitude, 90);
-  const longitude = coordinate(values.longitude, 180);
+  const latitude = parseCoordinate(values.latitude, 90);
+  const longitude = parseCoordinate(values.longitude, 180);
   if (latitude === null || longitude === null) errors.latitude = say.pinRequired;
 
   const startsAt = addisAbabaToUtc(values.date, values.time);

@@ -213,6 +213,8 @@ As the partner's owner and staff:
 - [ ] Put an event on a pitch, then try a second one there at an overlapping time: by adding, by changing the time or pitch of another event, and with a recurring event. Each is refused and says what is in the way. Straight after, on another pitch, or once the first is cancelled, it works.
 - [ ] Put an event in the way of a recurring event's next new date and run the daily job: the date isn't added, and the series' list says why. Cancel what's in the way and run it again: the date appears.
 - [ ] The calendar and Events narrow to one pitch, and moving between weeks and pages keeps it.
+- [ ] In Settings, the owner saves where the venue is, and opens a pitch's "Hours, rate and closures". A rate, hours for each day, and "Use Monday's hours every day" stay after a reload; half a day or closing before opening is refused. Staff get a "not found" page there.
+- [ ] Close a pitch for two days: no event can be added or moved there until the closure ends or is removed. A closure over an event is refused and names the event.
 
 Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 
