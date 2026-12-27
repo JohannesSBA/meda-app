@@ -303,7 +303,7 @@ export const withdrawInvite = withErrorReporting(
 
 export const changeTeamAccess = withErrorReporting(
   ({ ownerId }: { ownerId: string; userId: string; access: StaffAccess }) => ({ operation: "organizations.change_staff_role", userId: ownerId }),
-  (request: { ownerId: string; userId: string; access: StaffAccess }) => changeStaffAccess(getDb(), request),
+  (request: { ownerId: string; userId: string; access: StaffAccess }) => changeStaffAccess(getDb(), { ...request, now: new Date() }),
 );
 
 export const removeFromTeam = withErrorReporting(

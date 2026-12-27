@@ -15,6 +15,7 @@ export const SECURITY_EVENTS = [
   "second-step-reset",
   "staff-added",
   "staff-removed",
+  "staff-role",
 ] as const;
 export type SecurityEventKind = (typeof SECURITY_EVENTS)[number];
 

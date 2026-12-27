@@ -82,17 +82,18 @@ export async function withdrawStaffInvite(db: Database, { ownerId, inviteId }: {
 /** Gives someone on the staff another role. It counts from their next click, and never changes the owner. */
 export async function changeStaffAccess(
   db: Database,
-  { ownerId, userId, access }: { ownerId: string; userId: string; access: StaffAccess },
+  { ownerId, userId, access, now }: { ownerId: string; userId: string; access: StaffAccess; now: Date },
 ): Promise<{ ok: true } | Refused<"not-owner" | "gone">> {
   return db.transaction(async (tx) => {
     const organization = await lockOwned(tx, ownerId);
     if (!organization) return { ok: false, reason: "not-owner" };
-    const changed = await tx
-      .update(organizationMembers)
-      .set(access)
-      .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.organizationId, organization.id), isStaff))
-      .returning({ userId: organizationMembers.userId });
-    return changed.length > 0 ? { ok: true } : { ok: false, reason: "gone" };
+    const them = and(eq(organizationMembers.userId, userId), eq(organizationMembers.organizationId, organization.id), isStaff);
+    const [current] = await tx.select({ role: organizationMembers.role, seesReports: organizationMembers.seesReports }).from(organizationMembers).where(them);
+    if (!current) return { ok: false, reason: "gone" };
+    if (current.role === access.role && current.seesReports === access.seesReports) return { ok: true };
+    await tx.update(organizationMembers).set(access).where(them);
+    await saveSecurityEvent(tx, { kind: "staff-role", userId, now });
+    return { ok: true };
   });
 }
 

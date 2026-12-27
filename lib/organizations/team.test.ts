@@ -59,7 +59,7 @@ describe("a partner's staff", () => {
     expect([team.members[1], team.invites[0]]).toMatchObject([formerly, formerly]);
     expect(await acceptInvite(db, { code, user: { id: "new", email: EMAIL, emailVerified: true, createdAt: NOW }, now: NOW })).toMatchObject({ ok: true });
     expect(await findMembership(db, "new")).toMatchObject(formerly);
-    expect(await changeStaffAccess(db, { ownerId: "owner", userId: "staff", access: MANAGER })).toEqual({ ok: true });
+    expect(await changeStaffAccess(db, { ownerId: "owner", userId: "staff", access: MANAGER, now: NOW })).toEqual({ ok: true });
     expect(await findMembership(db, "staff")).toMatchObject(MANAGER);
   });
 
@@ -93,13 +93,17 @@ describe("a partner's staff", () => {
 
   it("get another role from the owner only, and a new invite carries the role picked last (MED-64)", async () => {
     const accountant = { role: "accountant", seesReports: false } as const;
-    for (const ownerId of ["staff", "other-owner", "nobody"]) expect(await changeStaffAccess(db, { ownerId, userId: "staff", access: MANAGER })).toMatchObject({ ok: false });
+    await db.delete(securityEvents);
+    for (const ownerId of ["staff", "other-owner", "nobody"]) expect(await changeStaffAccess(db, { ownerId, userId: "staff", access: MANAGER, now: NOW })).toMatchObject({ ok: false });
     expect(await findMembership(db, "staff")).toMatchObject({ role: "manager", seesReports: false });
-    expect(await changeStaffAccess(db, { ownerId: "owner", userId: "staff", access: accountant })).toEqual({ ok: true });
+    expect(await changeStaffAccess(db, { ownerId: "owner", userId: "staff", access: accountant, now: NOW })).toEqual({ ok: true });
     expect(await findMembership(db, "staff")).toMatchObject(accountant);
+    // Saving the same role again is no change.
+    expect(await changeStaffAccess(db, { ownerId: "owner", userId: "staff", access: accountant, now: new Date(NOW.getTime() + 2 * 60 * 60_000) })).toEqual({ ok: true });
     // The owner stays the owner, and someone already removed is no longer there to change.
-    for (const userId of ["owner", "new"]) expect(await changeStaffAccess(db, { ownerId: "owner", userId, access: accountant })).toEqual({ ok: false, reason: "gone" });
+    for (const userId of ["owner", "new"]) expect(await changeStaffAccess(db, { ownerId: "owner", userId, access: accountant, now: NOW })).toEqual({ ok: false, reason: "gone" });
     expect(await findMembership(db, "owner")).toMatchObject({ role: "owner" });
+    expect(await db.select({ kind: securityEvents.kind, userId: securityEvents.userId }).from(securityEvents)).toEqual([{ kind: "staff-role", userId: "staff" }]);
 
     await invite();
     await invite(EMAIL, accountant);
