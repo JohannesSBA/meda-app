@@ -10,6 +10,8 @@ vi.mock("@/lib/admin/viewing-as", () => ({ blockedWhileViewingAs: blocked }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("@/lib/errors", () => ({ withErrorReporting: (_context: unknown, fn: unknown) => fn }));
 vi.mock("@/lib/organizations/workspace", () => pitches);
+const leaveIfSetupIsOff = vi.fn();
+vi.mock("@/lib/organizations/setup-service", () => ({ leaveIfSetupIsOff }));
 vi.mock("next/cache", () => ({ refresh }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -58,6 +60,12 @@ describe("adding pitches in the setup wizard (MED-77)", () => {
     pitches.addPitchLike.mockResolvedValueOnce({ ok: false, reason: "name-used" }).mockResolvedValueOnce({ ok: false, reason: "gone" });
     expect(await addPitchLikeAction("p1", null, form({ name: "Far" }))).toMatchObject({ field: "name", name: "Far" });
     expect(await addPitchLikeAction("p1", null, form({ name: "Far" }))).toEqual({ error: expect.stringContaining("couldn't find"), name: "Far" });
+  });
+
+  it("saves nothing once the wizard was turned off, also from a form that was already open", async () => {
+    leaveIfSetupIsOff.mockRejectedValue(new Error("redirected to /partner"));
+    for (const run of [() => savePitchAction(null, null, form({ name: "Far" })), () => addPitchLikeAction("p1", null, form({ name: "Far" }))]) await expect(run()).rejects.toThrow("redirected to /partner");
+    for (const change of Object.values(pitches)) expect(change).not.toHaveBeenCalled();
   });
 
   it("changes nothing for a visitor or an admin viewing as the owner", async () => {

@@ -7,6 +7,7 @@ import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { withErrorReporting } from "@/lib/errors";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
+import { leaveIfSetupIsOff } from "@/lib/organizations/setup-service";
 import { parseSpaceName, SPACE_LIMITS } from "@/lib/organizations/space-rules";
 import { parseSpaceSetup, type SetupErrors } from "@/lib/organizations/space-setup-rules";
 import type { SpaceChange } from "@/lib/organizations/spaces";
@@ -44,6 +45,7 @@ export const savePitchAction = withErrorReporting(
     const ownerId = await requireUserId();
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
+    await leaveIfSetupIsOff();
     const locale = await getLocale();
     const { errors: say } = SPACE_SETUP_COPY[locale];
     const name = parseSpaceName(formData.get("name"));
@@ -69,6 +71,7 @@ export const addPitchLikeAction = withErrorReporting(
     const typed = String(formData.get("name") ?? "");
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked, name: typed };
+    await leaveIfSetupIsOff();
     const locale = await getLocale();
     const parsed = parseSpaceName(typed);
     if (!parsed.ok) return { error: nameError(parsed.reason, locale), field: "name", name: typed };

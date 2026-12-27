@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { isSettingUp, requireSetup, sendOwnerToSetup } = await import("@/lib/organizations/setup-service");
+const { isSettingUp, leaveIfSetupIsOff, requireSetup, sendOwnerToSetup } = await import("@/lib/organizations/setup-service");
 
 const OWNER = { organizationId: "o1", role: "owner", pausedAt: null } as const;
 const FRESH = { isStarted: false, offers: null, done: [], skipped: [], closedAt: null };
@@ -52,6 +52,12 @@ describe("who sets up a partner (MED-76)", () => {
   it("doesn't send an admin who is viewing as the owner", async () => {
     getSignedInSession.mockResolvedValue({ impersonatedBy: "admin" });
     await expect(sendOwnerToSetup()).resolves.toBeUndefined();
+  });
+
+  it("stops a wizard action once the flag is off", async () => {
+    await expect(leaveIfSetupIsOff()).resolves.toBeUndefined();
+    featureEnabled.mockResolvedValue(false);
+    await expect(leaveIfSetupIsOff()).rejects.toThrow("redirected to /partner");
   });
 
   it("opens the wizard's screens for an owner, not while it's off or the partner is paused", async () => {
