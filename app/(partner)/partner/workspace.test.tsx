@@ -17,7 +17,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/app/(partner)/partner/settings/actions", () => ({ changeRoleAction: vi.fn(), inviteStaffAction: vi.fn(), removeStaffAction: vi.fn(), signOutStaffAction: vi.fn(), withdrawInviteAction: vi.fn() }));
 vi.mock("@/app/(partner)/partner/settings/space-actions", () => ({ addSpaceAction: vi.fn(), renameSpaceAction: vi.fn(), retireSpaceAction: vi.fn(), restoreSpaceAction: vi.fn() }));
-vi.mock("@/app/(partner)/partner/setup-list-actions", () => ({ showSetupListAction: vi.fn() }));
 vi.mock("@/app/(partner)/partner/settings/setup-actions", () => ({ savePlaceAction: vi.fn() }));
 vi.mock("@/app/(app)/settings/_components/settings-sections", () => ({
   Section: ({ title, children }: { title: string; children: React.ReactNode }) => <section aria-label={title}>{children}</section>,
@@ -27,7 +26,8 @@ const { Calendar } = await import("@/app/(partner)/partner/_components/calendar"
 const { WorkspaceNav } = await import("@/app/(partner)/partner/_components/workspace-nav");
 const { EventsList } = await import("@/app/(partner)/partner/events/_components/events-list");
 const { BookingsList } = await import("@/app/(partner)/partner/bookings/_components/bookings-list");
-const { OwnerSections } = await import("@/app/(partner)/partner/settings/_components/owner-sections");
+const { SettingsMenu } = await import("@/app/(partner)/partner/settings/_components/settings-menu");
+const { VenueSection } = await import("@/app/(partner)/partner/settings/_components/venue-section");
 const { parseEventsFilter } = await import("@/lib/organizations/event-filter");
 const { monthWeeks, weekDays } = await import("@/lib/organizations/calendar");
 
@@ -356,20 +356,42 @@ it("lets a receptionist book a pitch but not add an event, and takes the account
   await expect(Calendar(params())).rejects.toThrow("redirected to /partner/reports");
 });
 
+const MEMBER = { role: "manager" as const, seesReports: false, name: "Sara", email: "sara@pitch.et", joinedAt: NOW };
+const OWNER_SETTINGS = {
+  deal: { dealAmountSantim: 500_000, dealPeriod: "month" as const, paidUntil: "2026-12-01" },
+  team: { members: [{ ...MEMBER, userId: "owner", role: "owner" as const, name: "Owner" }, { ...MEMBER, userId: "staff", seesReports: true }], invites: [{ id: "i1", role: "receptionist" as const, seesReports: false, email: "new@pitch.et", expiresAt: NOW }] },
+  place: null,
+  spaces: [{ ...PITCH, name: "Near pitch", hourlyRateSantim: 150_000 }, { ...PITCH, id: "p2", name: "Old pitch", retiredAt: NOW }],
+};
+const USER = { id: "u1", name: "Sara", email: "sara@pitch.et", createdAt: NOW };
+
+describe("the settings menu (MED-84)", () => {
+  const menu = (id: string) => within(screen.getByRole("region", { name: id })).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
+
+  it("has a line for each of the owner's settings, with what's there now", () => {
+    render(<SettingsMenu user={USER} access={{ role: "owner", seesReports: false }} venue={OWNER_SETTINGS} secondStep={{ isOn: false }} hasWelcome={false} now={NOW} locale="en" />);
+    expect(menu("Your venue")).toEqual([
+      ["Pitches and rooms1 in use", "/partner/settings/pitches"],
+      ["Where you areNot set yet", "/partner/settings/place"],
+      ["Staff2 people · 1 invite waiting", "/partner/settings/team"],
+      [expect.stringMatching(/^Your dealPayment has been due since/), "/partner/settings/deal"],
+      ["Getting paidYour bank account and the host terms", "/partner/settings/payouts"],
+    ]);
+    expect(menu("Your account").map(([, href]) => href)).toEqual(["name", "email", "password", "second-step", "devices", "language", "notifications", "delete"].map((name) => (name === "second-step" ? "/auth/second-step/set-up" : `/partner/settings/${name}`)));
+  });
+
+  it("shows staff their own account only, with their role first", () => {
+    render(<SettingsMenu user={USER} access={{ role: "receptionist", seesReports: false }} venue={null} secondStep={null} hasWelcome now={NOW} locale="en" />);
+    expect(screen.queryByRole("region", { name: "Your venue" })).not.toBeInTheDocument();
+    expect(menu("Your account")[0]).toEqual(["Your roleReceptionist", "/partner/welcome"]);
+    expect(menu("Your account")).toHaveLength(8);
+  });
+});
+
 it("shows the owner the deal and a way to remove staff, but not themselves", () => {
-  const member = { role: "manager" as const, seesReports: false, name: "Sara", email: "sara@pitch.et", joinedAt: NOW };
-  render(
-    <OwnerSections
-      hasHiddenSetup={false}
-      deal={{ dealAmountSantim: 500_000, dealPeriod: "month", paidUntil: "2026-12-01" }}
-      team={{ members: [{ ...member, userId: "owner", role: "owner", name: "Owner" }, { ...member, userId: "staff", seesReports: true }], invites: [{ id: "i1", role: "receptionist", seesReports: false, email: "new@pitch.et", expiresAt: NOW }] }}
-      place={null}
-      tiles={{ url: "/tiles/{z}/{x}/{y}", attribution: "", maxZoom: 19, referrerPolicy: "strict-origin" }}
-      spaces={[{ ...PITCH, name: "Near pitch", hourlyRateSantim: 150_000 }, { ...PITCH, id: "p2", name: "Old pitch", retiredAt: NOW }]}
-      now={NOW}
-      locale="en"
-    />,
-  );
+  for (const setting of ["pitches", "team", "deal"] as const) {
+    render(<VenueSection setting={setting} settings={OWNER_SETTINGS} tiles={{ url: "/tiles/{z}/{x}/{y}", attribution: "", maxZoom: 19, referrerPolicy: "strict-origin" }} now={NOW} locale="en" />);
+  }
   expect(within(screen.getByRole("region", { name: "Your deal" })).getByText(/Payment has been due since/)).toBeInTheDocument();
   const pitches = within(screen.getByRole("region", { name: "Pitches and rooms" }));
   expect(pitches.getByText("Retire Near pitch")).toBeInTheDocument();

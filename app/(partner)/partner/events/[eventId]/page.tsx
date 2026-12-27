@@ -12,13 +12,13 @@ import { may } from "@/lib/organizations/rules";
 import { loadRental, requireWorkspace } from "@/lib/organizations/workspace";
 import { PARTNER_EVENTS_COPY } from "@/lib/partner-events-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
-import { copyEventPath, PARTNER_ROUTES, partnerCheckInPath } from "@/lib/routes";
+import { copyEventPath, PARTNER_ROUTES, partnerCheckInPath, partnerSettingPath } from "@/lib/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: MANAGE_COPY[await getLocale()].metaTitle, robots: { index: false } };
 }
 
-const PATHS = { back: () => PARTNER_ROUTES.events, checkIn: partnerCheckInPath, settings: PARTNER_ROUTES.settings };
+const PATHS = { back: () => PARTNER_ROUTES.events, checkIn: partnerCheckInPath, payouts: partnerSettingPath("payouts") };
 
 async function PartnerEvent({ params }: { params: PageProps<"/partner/events/[eventId]">["params"] }) {
   const [{ eventId }, workspace, locale] = await Promise.all([params, requireWorkspace("takeBookings"), getLocale()]);

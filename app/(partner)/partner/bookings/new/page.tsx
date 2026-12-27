@@ -13,7 +13,7 @@ import { may } from "@/lib/organizations/rules";
 import { loadBookingChoices, requireWorkspace } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PITCH_BOOKING_COPY } from "@/lib/pitch-booking-copy";
-import { PARTNER_ROUTES } from "@/lib/routes";
+import { partnerSettingPath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 
 type Props = PageProps<"/partner/bookings/new">;
@@ -34,7 +34,7 @@ async function BookPitch({ searchParams }: Pick<Props, "searchParams">) {
       <div className="grid max-w-prose gap-2 text-lg">
         <p>{spaces.length === 0 ? copy.setup.noPitches : copy.setup.noPlace}</p>
         {may(workspace, "manageVenue") ? (
-          <Link href={PARTNER_ROUTES.settings} className={`${TEXT_LINK} justify-self-start`}>
+          <Link href={partnerSettingPath(spaces.length === 0 ? "pitches" : "place")} className={`${TEXT_LINK} justify-self-start`}>
             {copy.setup.open}
           </Link>
         ) : (

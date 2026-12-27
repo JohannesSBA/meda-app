@@ -48,8 +48,8 @@ import { loadPictures, picturesEnabled } from "@/lib/pictures/service";
 const BACK =
   "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
-type ManagePaths = { back: (eventId: string) => string; checkIn: (eventId: string) => string; settings: string };
-const HOST_PATHS: ManagePaths = { back: eventPath, checkIn: checkInPath, settings: SIGNED_IN_ROUTES.settings };
+type ManagePaths = { back: (eventId: string) => string; checkIn: (eventId: string) => string; /** Where the bank account is added. */ payouts: string };
+const HOST_PATHS: ManagePaths = { back: eventPath, checkIn: checkInPath, payouts: `${SIGNED_IN_ROUTES.settings}#settings-payouts-title` };
 
 /**
  * Loads the event for whoever runs it; anyone else gets the not-found screen. The partner workspace
@@ -276,7 +276,7 @@ export async function ManageScreen({
           {money.hasPayoutAccount ? null : (
             <FeatureGate feature="chapa_payments"><div className="grid gap-2">
               <p className="max-w-prose text-base text-muted">{copy.earnings.noAccount}</p>
-              <Link href={`${paths.settings}#settings-payouts-title`} className={BACK}>
+              <Link href={paths.payouts} className={BACK}>
                 {copy.earnings.addAccount}
               </Link>
             </div></FeatureGate>

@@ -62,7 +62,7 @@ it("says so when there is nothing yet, and how to see how full the pitches are",
   load.loadReport.mockResolvedValue({ ...report, overTime: { size: "day", buckets: [{ from: "2026-12-24", to: "2026-12-24", santim: 0 }] }, byPitch: [], use: null, busy: null, unpaid: [] });
   await open();
   for (const text of ["Nothing with a price was booked on these days.", "No bookings on these days.", "Nothing was played on these days.", "Everyone has paid."]) expect(screen.getByText(text)).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Set opening hours" })).toHaveAttribute("href", "/partner/settings");
+  expect(screen.getByRole("link", { name: "Set opening hours" })).toHaveAttribute("href", "/partner/settings/pitches");
 });
 
 it("is only for those who see the reports", async () => {

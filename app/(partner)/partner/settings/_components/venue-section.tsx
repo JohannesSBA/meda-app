@@ -4,23 +4,20 @@ import { InviteRow, roleText } from "@/app/(partner)/partner/settings/_component
 import { InviteStaffForm } from "@/app/(partner)/partner/settings/_components/invite-staff-form";
 import { TeamButton } from "@/app/(partner)/partner/settings/_components/team-button";
 import { changeRoleAction, inviteStaffAction, removeStaffAction, signOutStaffAction, withdrawInviteAction } from "@/app/(partner)/partner/settings/actions";
-import { showSetupListAction } from "@/app/(partner)/partner/setup-list-actions";
 import { savePlaceAction } from "@/app/(partner)/partner/settings/setup-actions";
 import { DEVICES_COPY } from "@/lib/devices/copy";
 import { PlaceForm } from "@/app/(partner)/partner/settings/_components/place-form";
 import { Spaces } from "@/app/(partner)/partner/settings/_components/spaces";
-import type { OrganizationSpaceRow } from "@/lib/db/schema";
 import { formatDay, formatEtb } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import type { MapTiles } from "@/lib/maps/tiles";
 import type { Deal } from "@/lib/organizations/queries";
-import type { KnownPlace } from "@/lib/organizations/space-setup";
 import { dealState } from "@/lib/organizations/rules";
 import type { StaffInvite, TeamMember } from "@/lib/organizations/team";
-import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
-import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
-import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
+import type { OwnerSettings } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
+import type { VenueSetting } from "@/lib/routes";
+import { venueSettingTitle } from "@/lib/partner-settings-copy";
 import { addisAbabaDate } from "@/lib/time";
 
 function DealSummary({ deal, now, locale }: { deal: Deal; now: Date; locale: Locale }) {
@@ -78,33 +75,19 @@ function Team({ members, invites, now, locale }: { members: TeamMember[]; invite
   );
 }
 
-type OwnerSectionsProps = { deal: Deal | null; spaces: OrganizationSpaceRow[]; place: KnownPlace | null; tiles: MapTiles; team: { members: TeamMember[]; invites: StaffInvite[] }; now: Date; /** Whether the owner hid the list of what's left to set up (MED-81). */ hasHiddenSetup: boolean; locale: Locale };
+type VenueSectionProps = { setting: Exclude<VenueSetting, "payouts">; settings: OwnerSettings; tiles: MapTiles; now: Date; locale: Locale };
 
-/** What only the owner sees in Settings: the pitches, where the venue is, the staff and the deal with Meda. */
-export function OwnerSections({ deal, spaces, place, tiles, team, now, hasHiddenSetup, locale }: OwnerSectionsProps) {
-  const copy = PARTNER_WORKSPACE_COPY[locale];
+/** One of the venue's settings, which only the owner sees: the pitches, where the venue is, the staff or the deal with Meda (MED-84). */
+export function VenueSection({ setting, settings: { deal, spaces, place, team }, tiles, now, locale }: VenueSectionProps) {
+  const parts = {
+    pitches: <Spaces spaces={spaces} locale={locale} />,
+    place: <PlaceForm place={place} tiles={tiles} action={savePlaceAction} />,
+    team: <Team {...team} now={now} locale={locale} />,
+    deal: deal ? <DealSummary deal={deal} now={now} locale={locale} /> : null,
+  };
   return (
-    <>
-      {hasHiddenSetup ? (
-        <Section id="settings-setup-title" title={PARTNER_SETUP_COPY[locale].list.title}>
-          <p className="text-base">{PARTNER_SETUP_COPY[locale].list.hidden}</p>
-          <TeamButton action={showSetupListAction} label={PARTNER_SETUP_COPY[locale].list.show} />
-        </Section>
-      ) : null}
-      <Section id="settings-spaces-title" title={PARTNER_SPACES_COPY[locale].title}>
-        <Spaces spaces={spaces} locale={locale} />
-      </Section>
-      <Section id="settings-place-title" title={SPACE_SETUP_COPY[locale].place.title}>
-        <PlaceForm place={place} tiles={tiles} action={savePlaceAction} />
-      </Section>
-      <Section id="settings-staff-title" title={copy.team.title}>
-        <Team {...team} now={now} locale={locale} />
-      </Section>
-      {deal ? (
-        <Section id="settings-deal-title" title={copy.deal.title}>
-          <DealSummary deal={deal} now={now} locale={locale} />
-        </Section>
-      ) : null}
-    </>
+    <Section id={`settings-${setting}-title`} title={venueSettingTitle(setting, locale)} isPage>
+      {parts[setting]}
+    </Section>
   );
 }

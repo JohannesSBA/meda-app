@@ -56,6 +56,15 @@ describe("SettingsSections", () => {
     expect(screen.getByText(/^At least 12 characters/)).toBeInTheDocument();
   });
 
+  it("shows and loads just one setting on a page of its own (MED-84)", async () => {
+    signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
+    devices.mockClear();
+    render(await SettingsSections({ only: "name" }));
+    expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-labelledby"))).toEqual(["settings-name-title"]);
+    expect(screen.getByRole("heading", { level: 1, name: "Name" })).toBeInTheDocument();
+    expect(devices).not.toHaveBeenCalled();
+  });
+
   it("lets the person pick a language, with the current one pressed", async () => {
     signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
     render(await SettingsSections());

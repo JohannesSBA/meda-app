@@ -27,8 +27,8 @@ const en = {
   } satisfies Record<StaffWelcome["missing"][number], string>,
   askOwner: "Only the owner can do this, in Settings. Ask them to.",
   open: { calendar: "Open the calendar", reports: "Open the reports" } satisfies Record<ReturnType<typeof firstScreen>, string>,
-  /** In Settings, back to this screen. */
-  settings: { title: "Your role", open: "See what you can do here" },
+  /** Its line in Settings. */
+  settings: { title: "Your role" },
 };
 
 /** Amharic is a draft until a native speaker has read it (issue #35). */
@@ -53,5 +53,5 @@ export const STAFF_WELCOME_COPY = defineCopies(en, {
   missing: { pitches: "ምንም ሜዳ አልተጨመረም።", place: "ቦታው የት እንደሆነ አልተሞላም።" },
   askOwner: "ይህን በቅንብሮች ውስጥ ማድረግ የሚችሉት ባለቤቱ ብቻ ናቸው። ይጠይቋቸው።",
   open: { calendar: "ቀን መቁጠሪያውን ክፈት", reports: "ሪፖርቶቹን ክፈት" },
-  settings: { title: "የሥራ ድርሻዎ", open: "እዚህ ማድረግ የሚችሉትን ይመልከቱ" },
+  settings: { title: "የሥራ ድርሻዎ" },
 });

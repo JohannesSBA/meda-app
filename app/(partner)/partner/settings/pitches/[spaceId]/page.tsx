@@ -18,7 +18,8 @@ import { typedHours } from "@/lib/organizations/space-setup-rules";
 import { loadSpaceDetails, requireWorkspace } from "@/lib/organizations/workspace";
 import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
-import { PARTNER_ROUTES } from "@/lib/routes";
+import { venueSettingTitle } from "@/lib/partner-settings-copy";
+import { partnerSettingPath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 
 type Props = PageProps<"/partner/settings/pitches/[spaceId]">;
@@ -77,8 +78,8 @@ export default async function PitchSetupPage({ params }: Props) {
   const locale = await getLocale();
   return (
     <main className="grid w-full flex-1 content-start gap-6 px-4 py-8 md:gap-8 md:px-0 md:py-12">
-      <Link href={PARTNER_ROUTES.settings} className={`${TEXT_LINK} min-h-11 content-center justify-self-start`}>
-        {SPACE_SETUP_COPY[locale].back}
+      <Link href={partnerSettingPath("pitches")} className={`${TEXT_LINK} min-h-11 content-center justify-self-start`}>
+        {venueSettingTitle("pitches", locale)}
       </Link>
       <Suspense fallback={<LoadingRows label={PARTNER_WORKSPACE_COPY[locale].loading} />}>
         <PitchSetup params={params} />
