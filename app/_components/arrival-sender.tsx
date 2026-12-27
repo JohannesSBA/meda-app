@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { doorState, tidyDoor } from "@/lib/tickets/door-store";
+import { doorState, tidyDoor, updateDoor } from "@/lib/tickets/door-store";
 import { sendArrivals } from "@/lib/tickets/send-arrivals";
 
 const RETRY_MS = 30_000;
@@ -13,7 +13,10 @@ const RETRY_MS = 30_000;
 export function ArrivalSender() {
   useEffect(() => {
     const send = () => {
-      if (document.visibilityState === "visible" && doorState().unsent.length > 0) void sendArrivals();
+      if (document.visibilityState !== "visible") return;
+      // Another tab may have kept arrivals since this one last looked.
+      updateDoor();
+      if (doorState().unsent.length > 0) void sendArrivals();
     };
     tidyDoor(Date.now());
     send();
