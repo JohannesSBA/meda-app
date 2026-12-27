@@ -1,12 +1,13 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { loadSecondStep } from "@/lib/auth/second-step";
 import { getSignedInSession } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
 import { featureEnabled } from "@/lib/feature-flags/service";
-import { findSetup, leaveStep, putOffSetup, saveOffers } from "@/lib/organizations/setup";
-import { isSetupOpen, type PartnerOffer, type SetupStep } from "@/lib/organizations/setup-rules";
+import { findSetup, leaveStep, putOffSetup, saveOffers, setListHidden } from "@/lib/organizations/setup";
+import { isSetupOpen, setupList, type PartnerOffer, type SetupItem, type SetupStep } from "@/lib/organizations/setup-rules";
 import { requireWorkspace, type Workspace } from "@/lib/organizations/workspace";
 import { PARTNER_ROUTES } from "@/lib/routes";
 
@@ -29,6 +30,14 @@ export async function isSettingUp({ role, pausedAt, organizationId }: Pick<Works
 export async function sendOwnerToSetup(): Promise<void> {
   if (!(await isSettingUp(await requireWorkspace()))) return;
   if (!(await getSignedInSession())?.impersonatedBy) redirect(PARTNER_ROUTES.setup);
+}
+
+/** What is left to set up, for the owner's calendar and Settings (MED-81). Null for staff, for a paused partner, during the wizard and while it's off. */
+export async function loadSetupList(workspace: Workspace): Promise<{ items: SetupItem[]; isHidden: boolean } | null> {
+  const { role, pausedAt, organizationId, user } = workspace;
+  if (role !== "owner" || pausedAt || !(await featureEnabled("partner_onboarding")) || (await isSettingUp(workspace))) return null;
+  const [setup, secondStep] = await Promise.all([loadSetup(organizationId), loadSecondStep(user.id)]);
+  return { items: setupList(setup, secondStep.isOn || secondStep.use !== "not-offered" ? secondStep : null), isHidden: setup.listHiddenAt !== null };
 }
 
 /** The partner and how far it is, for the wizard's screens. A 404 for staff and while the wizard is off; a paused partner's owner goes to the calendar, which says so. */
@@ -58,4 +67,9 @@ export const goOnFromStep = withErrorReporting(
 export const finishSetupLater = withErrorReporting(
   ({ ownerId }: { ownerId: string; now: Date }) => ({ operation: "organizations.put_off_setup", userId: ownerId }),
   (request: { ownerId: string; now: Date }) => putOffSetup(getDb(), request),
+);
+
+export const changeListHidden = withErrorReporting(
+  ({ ownerId }: { ownerId: string; isHidden: boolean; now: Date }) => ({ operation: "organizations.hide_setup_list", userId: ownerId }),
+  (request: { ownerId: string; isHidden: boolean; now: Date }) => setListHidden(getDb(), request),
 );

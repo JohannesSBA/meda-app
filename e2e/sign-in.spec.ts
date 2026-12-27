@@ -4,6 +4,7 @@ import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { totpCode } from "@/lib/auth/test-totp";
 import { E2E_ADMIN_ID, openTestDatabase } from "./database";
+import { withFlagToItself } from "./feature-flags";
 import { countSessions, signInAs } from "./session";
 import { latestToast, toast } from "./toasts";
 
@@ -300,21 +301,23 @@ test("an admin with only a password reaches no admin screen until the second ste
 });
 
 test("a partner's owner is asked for the second step and can say not now (MED-44)", async ({ context, page }) => {
+  test.slow();
   const { db, schema } = database;
   const owner = await addAccount();
   const [{ id: organizationId }] = await db.insert(schema.organizations).values({ name: `Pitch ${owner.id}`, dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: schema.organizations.id });
   await db.insert(schema.organizationMembers).values({ userId: owner.id, organizationId, role: "owner" });
-  // Through with setting up, or partner-setup.spec.ts turning the wizard on would send them there.
-  await db.insert(schema.organizationSetups).values({ organizationId, closedAt: new Date() });
-  await signInAs(context, owner);
-  await page.goto("/partner");
-  const ask = page.getByRole("region", { name: "Protect your partner account" });
-  await expect(ask.getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "/auth/second-step/set-up");
-  await ask.getByRole("button", { name: "Not now" }).click();
-  await expect(ask).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(ask).toHaveCount(0);
+  // With the setup wizard off: with it on, the card is a line in the list of what's left (partner-setup.spec.ts).
+  await withFlagToItself(database, "partner_onboarding", async () => {
+    await signInAs(context, owner);
+    await page.goto("/partner");
+    const ask = page.getByRole("region", { name: "Protect your partner account" });
+    await expect(ask.getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "/auth/second-step/set-up");
+    await ask.getByRole("button", { name: "Not now" }).click();
+    await expect(ask).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(ask).toHaveCount(0);
+  });
 });
 
 test("a guessing attack is counted for admins without the email it was aimed at (MED-47)", async ({ context, page }) => {

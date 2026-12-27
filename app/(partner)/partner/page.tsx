@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Calendar } from "@/app/(partner)/partner/_components/calendar";
-import { AskSecondStep } from "@/app/(partner)/partner/_components/ask-second-step";
 import { Screen } from "@/app/(partner)/partner/_components/screen";
 import { SetupDone } from "@/app/(partner)/partner/_components/setup-done";
+import { SetupList } from "@/app/(partner)/partner/_components/setup-list";
 import { getLocale } from "@/lib/i18n/server";
 import { sendOwnerToSetup } from "@/lib/organizations/setup-service";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -20,7 +20,7 @@ export default async function PartnerCalendarPage({ searchParams }: PageProps<"/
   return (
     <Screen title={copy.calendar.title} loading={copy.loading}>
       {params.setup === "done" ? <SetupDone /> : null}
-      <AskSecondStep />
+      <SetupList />
       <Calendar searchParams={searchParams} />
     </Screen>
   );

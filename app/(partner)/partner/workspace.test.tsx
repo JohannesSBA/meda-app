@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/app/(partner)/partner/settings/actions", () => ({ changeRoleAction: vi.fn(), inviteStaffAction: vi.fn(), removeStaffAction: vi.fn(), signOutStaffAction: vi.fn(), withdrawInviteAction: vi.fn() }));
 vi.mock("@/app/(partner)/partner/settings/space-actions", () => ({ addSpaceAction: vi.fn(), renameSpaceAction: vi.fn(), retireSpaceAction: vi.fn(), restoreSpaceAction: vi.fn() }));
+vi.mock("@/app/(partner)/partner/setup-list-actions", () => ({ showSetupListAction: vi.fn() }));
 vi.mock("@/app/(partner)/partner/settings/setup-actions", () => ({ savePlaceAction: vi.fn() }));
 vi.mock("@/app/(app)/settings/_components/settings-sections", () => ({
   Section: ({ title, children }: { title: string; children: React.ReactNode }) => <section aria-label={title}>{children}</section>,
@@ -359,6 +360,7 @@ it("shows the owner the deal and a way to remove staff, but not themselves", () 
   const member = { role: "manager" as const, seesReports: false, name: "Sara", email: "sara@pitch.et", joinedAt: NOW };
   render(
     <OwnerSections
+      hasHiddenSetup={false}
       deal={{ dealAmountSantim: 500_000, dealPeriod: "month", paidUntil: "2026-12-01" }}
       team={{ members: [{ ...member, userId: "owner", role: "owner", name: "Owner" }, { ...member, userId: "staff", seesReports: true }], invites: [{ id: "i1", role: "receptionist", seesReports: false, email: "new@pitch.et", expiresAt: NOW }] }}
       place={null}

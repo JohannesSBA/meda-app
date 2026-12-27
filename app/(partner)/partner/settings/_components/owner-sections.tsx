@@ -4,6 +4,7 @@ import { InviteRow, roleText } from "@/app/(partner)/partner/settings/_component
 import { InviteStaffForm } from "@/app/(partner)/partner/settings/_components/invite-staff-form";
 import { TeamButton } from "@/app/(partner)/partner/settings/_components/team-button";
 import { changeRoleAction, inviteStaffAction, removeStaffAction, signOutStaffAction, withdrawInviteAction } from "@/app/(partner)/partner/settings/actions";
+import { showSetupListAction } from "@/app/(partner)/partner/setup-list-actions";
 import { savePlaceAction } from "@/app/(partner)/partner/settings/setup-actions";
 import { DEVICES_COPY } from "@/lib/devices/copy";
 import { PlaceForm } from "@/app/(partner)/partner/settings/_components/place-form";
@@ -16,6 +17,7 @@ import type { Deal } from "@/lib/organizations/queries";
 import type { KnownPlace } from "@/lib/organizations/space-setup";
 import { dealState } from "@/lib/organizations/rules";
 import type { StaffInvite, TeamMember } from "@/lib/organizations/team";
+import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
 import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
 import { PARTNER_SPACES_COPY } from "@/lib/partner-spaces-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -76,13 +78,19 @@ function Team({ members, invites, now, locale }: { members: TeamMember[]; invite
   );
 }
 
-type OwnerSectionsProps = { deal: Deal | null; spaces: OrganizationSpaceRow[]; place: KnownPlace | null; tiles: MapTiles; team: { members: TeamMember[]; invites: StaffInvite[] }; now: Date; locale: Locale };
+type OwnerSectionsProps = { deal: Deal | null; spaces: OrganizationSpaceRow[]; place: KnownPlace | null; tiles: MapTiles; team: { members: TeamMember[]; invites: StaffInvite[] }; now: Date; /** Whether the owner hid the list of what's left to set up (MED-81). */ hasHiddenSetup: boolean; locale: Locale };
 
 /** What only the owner sees in Settings: the pitches, where the venue is, the staff and the deal with Meda. */
-export function OwnerSections({ deal, spaces, place, tiles, team, now, locale }: OwnerSectionsProps) {
+export function OwnerSections({ deal, spaces, place, tiles, team, now, hasHiddenSetup, locale }: OwnerSectionsProps) {
   const copy = PARTNER_WORKSPACE_COPY[locale];
   return (
     <>
+      {hasHiddenSetup ? (
+        <Section id="settings-setup-title" title={PARTNER_SETUP_COPY[locale].list.title}>
+          <p className="text-base">{PARTNER_SETUP_COPY[locale].list.hidden}</p>
+          <TeamButton action={showSetupListAction} label={PARTNER_SETUP_COPY[locale].list.show} />
+        </Section>
+      ) : null}
       <Section id="settings-spaces-title" title={PARTNER_SPACES_COPY[locale].title}>
         <Spaces spaces={spaces} locale={locale} />
       </Section>

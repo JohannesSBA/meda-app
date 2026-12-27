@@ -5,7 +5,7 @@ import type { Database } from "@/lib/db/client";
 import { events, featureFlags, organizationInvites, organizationMembers, organizations, organizationSetups, organizationSpaces } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
-import { findSetup, leaveStep, putOffSetup, saveOffers } from "@/lib/organizations/setup";
+import { findSetup, leaveStep, putOffSetup, saveOffers, setListHidden } from "@/lib/organizations/setup";
 
 const NOW = new Date("2026-12-27T12:00:00Z");
 const ownerId = "owner";
@@ -32,7 +32,7 @@ beforeEach(async () => {
 
 describe("setting up a partner (MED-76)", () => {
   it("starts with nothing done", async () => {
-    expect(await findSetup(db, organizationId)).toEqual({ isStarted: false, offers: null, done: [], skipped: [], closedAt: null });
+    expect(await findSetup(db, organizationId)).toEqual({ isStarted: false, offers: null, done: [], skipped: [], closedAt: null, listHiddenAt: null });
   });
 
   it("keeps the answer, and goes to the step that fits it", async () => {
@@ -65,11 +65,26 @@ describe("setting up a partner (MED-76)", () => {
 
   it("is over after the last step, or when the owner puts it off, keeping the answers", async () => {
     await saveOffers(db, { ownerId, offers: "pitches" });
-    expect(await leaveStep(db, { ownerId, step: "first", now: NOW })).toEqual({ ok: true, next: null });
+    expect(await leaveStep(db, { ownerId, step: "first", now: NOW })).toEqual({ ok: true, next: "done" });
     expect(await findSetup(db, organizationId)).toMatchObject({ offers: "pitches", closedAt: NOW });
     await db.delete(organizationSetups);
     expect(await putOffSetup(db, { ownerId, now: NOW })).toEqual({ ok: true, next: null });
     expect(await findSetup(db, organizationId)).toMatchObject({ isStarted: true, offers: null, closedAt: NOW });
+  });
+
+  it("goes back to the calendar from a step they return to after setting up (MED-81)", async () => {
+    await saveOffers(db, { ownerId, offers: "pitches" });
+    await putOffSetup(db, { ownerId, now: NOW });
+    expect(await leaveStep(db, { ownerId, step: "place", now: NOW })).toEqual({ ok: true, next: null });
+    expect(await saveOffers(db, { ownerId, offers: "events" })).toEqual({ ok: true, next: null });
+  });
+
+  it("hides the list of what's left and brings it back, without starting the wizard", async () => {
+    expect(await setListHidden(db, { ownerId, isHidden: true, now: NOW })).toEqual({ ok: true, next: null });
+    expect(await findSetup(db, organizationId)).toMatchObject({ isStarted: false, listHiddenAt: NOW });
+    await setListHidden(db, { ownerId, isHidden: false, now: NOW });
+    expect(await findSetup(db, organizationId)).toMatchObject({ isStarted: false, listHiddenAt: null });
+    expect(await setListHidden(db, { ownerId: "manager", isHidden: true, now: NOW })).toEqual({ ok: false, reason: "not-owner" });
   });
 
   it("changes nothing for staff or strangers, or while the wizard is off", async () => {

@@ -951,6 +951,8 @@ export const organizationSetups = pgTable(
     skippedSteps: text("skipped_steps", { enum: SETUP_STEPS }).array().notNull().default(sql`'{}'::text[]`),
     /** When they went through every step or put the rest off. From then on nothing sends them back. */
     closedAt: timestamp("closed_at", { withTimezone: true, mode: "date" }),
+    /** When the owner hid the list of what's left from the calendar (MED-81). Settings brings it back. */
+    listHiddenAt: timestamp("list_hidden_at", { withTimezone: true, mode: "date" }),
   },
   (table) => [
     check("organization_setups_offers_known", sql`${table.offers} in (${oneOf(PARTNER_OFFERS)})`),

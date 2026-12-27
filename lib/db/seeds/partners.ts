@@ -30,7 +30,7 @@ type SeedPartner = {
   /** Where the venue is. */
   place?: Pick<OrganizationRow, "area" | "latitude" | "longitude">;
   /** What its owner answered and skipped in the setup wizard, and whether they are through with it. */
-  setup?: { offers: PartnerOffer; skipped?: readonly SetupStep[]; closed?: true };
+  setup?: { offers: PartnerOffer; skipped?: readonly SetupStep[]; closed?: true; /** Hid the list of what's left from the calendar. */ listHidden?: true };
 };
 
 export const PARTNERS = {
@@ -65,7 +65,7 @@ export const PARTNERS = {
     place: { area: "Bole", latitude: 8.9956, longitude: 38.7869 },
     setup: { offers: "both", closed: true },
   },
-  paused: { name: "Sarbet Futsal Hall", deal: { dealAmountSantim: 4_800_000, dealPeriod: "year" }, paidUntil: -25, daysOnMeda: 390, paused: true, team: [{ person: "bereket", role: "owner" }], setup: { offers: "events", skipped: ["place", "team"], closed: true } },
+  paused: { name: "Sarbet Futsal Hall", deal: { dealAmountSantim: 4_800_000, dealPeriod: "year" }, paidUntil: -25, daysOnMeda: 390, paused: true, team: [{ person: "bereket", role: "owner" }], setup: { offers: "events", skipped: ["place", "team"], closed: true, listHidden: true } },
   /** Signing in as its owner opens the setup wizard at the third step. */
   settingUp: {
     name: "Gerji Football Ground",
@@ -134,7 +134,7 @@ export const partners: SeedArea = {
       }),
     );
     await db.insert(organizationSetups).values(
-      all.flatMap(([key, { setup, daysOnMeda }]) => (setup ? [{ organizationId: partnerId(key), offers: setup.offers, skippedSteps: [...(setup.skipped ?? [])], closedAt: setup.closed ? daysFrom(now, -daysOnMeda + 1) : null }] : [])),
+      all.flatMap(([key, { setup, daysOnMeda }]) => (setup ? [{ organizationId: partnerId(key), offers: setup.offers, skippedSteps: [...(setup.skipped ?? [])], closedAt: setup.closed ? daysFrom(now, -daysOnMeda + 1) : null, listHiddenAt: setup.listHidden ? daysFrom(now, -daysOnMeda + 2) : null }] : [])),
     );
     await db.insert(organizationMembers).values(
       all.flatMap(([key, partner]) =>

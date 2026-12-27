@@ -23,19 +23,22 @@ export async function findSetup(db: Database, organizationId: string): Promise<S
   const { setup, hasPlace, hasPitch, hasTeam, hasEvent } = row;
   const isDone: Record<SetupStep, boolean> = { welcome: Boolean(setup?.offers), pitches: hasPitch, place: hasPlace, team: hasTeam, first: hasEvent };
   return {
-    isStarted: setup !== null,
+    // Hiding the list alone (MED-81) doesn't start anything.
+    isStarted: setup !== null && Boolean(setup.offers || setup.skippedSteps.length > 0 || setup.closedAt),
     offers: setup?.offers ?? null,
     done: (Object.keys(isDone) as SetupStep[]).filter((step) => isDone[step]),
     skipped: setup?.skippedSteps ?? [],
     closedAt: setup?.closedAt ?? null,
+    listHiddenAt: setup?.listHiddenAt ?? null,
   };
 }
 
-/** `next` is null after the last step. */
-export type SetupChange = { ok: true; next: SetupStep | null } | { ok: false; reason: "not-owner" | "feature-disabled" };
+/** Where the owner goes on: a step, "done" right after the last one, or null for the calendar, also from a step they came back to later. */
+export type NextStep = SetupStep | "done" | null;
+export type SetupChange = { ok: true; next: NextStep } | { ok: false; reason: "not-owner" | "feature-disabled" };
 
 /** Runs a change to the setup of the partner `ownerId` owns, one at a time. */
-async function changeSetup(db: Database, ownerId: string, change: (tx: Database, organizationId: string) => Promise<SetupStep | null>): Promise<SetupChange> {
+async function changeSetup(db: Database, ownerId: string, change: (tx: Database, organizationId: string) => Promise<NextStep>): Promise<SetupChange> {
   return db.transaction(async (tx) => {
     const organization = await lockOwned(tx, ownerId);
     if (!organization) return { ok: false, reason: "not-owner" };
@@ -50,8 +53,9 @@ async function save(tx: Database, organizationId: string, values: Partial<Omit<t
 
 export function saveOffers(db: Database, { ownerId, offers }: { ownerId: string; offers: PartnerOffer }): Promise<SetupChange> {
   return changeSetup(db, ownerId, async (tx, organizationId) => {
+    const { closedAt } = await findSetup(tx, organizationId);
     await save(tx, organizationId, { offers });
-    return stepBeside("welcome", offers, 1);
+    return closedAt ? null : stepBeside("welcome", offers, 1);
   });
 }
 
@@ -62,7 +66,7 @@ export function leaveStep(db: Database, { ownerId, step, now }: { ownerId: strin
     const next = stepBeside(step, offers, 1);
     const isSkipped = !done.includes(step) && !skipped.includes(step);
     await save(tx, organizationId, { skippedSteps: isSkipped ? [...skipped, step] : [...skipped], closedAt: closedAt ?? (next ? null : now) });
-    return next;
+    return closedAt ? null : (next ?? "done");
   });
 }
 
@@ -70,6 +74,14 @@ export function leaveStep(db: Database, { ownerId, step, now }: { ownerId: strin
 export function putOffSetup(db: Database, { ownerId, now }: { ownerId: string; now: Date }): Promise<SetupChange> {
   return changeSetup(db, ownerId, async (tx, organizationId) => {
     await save(tx, organizationId, { closedAt: now });
+    return null;
+  });
+}
+
+/** Hides the list of what's left from the calendar, or brings it back (MED-81). */
+export function setListHidden(db: Database, { ownerId, isHidden, now }: { ownerId: string; isHidden: boolean; now: Date }): Promise<SetupChange> {
+  return changeSetup(db, ownerId, async (tx, organizationId) => {
+    await save(tx, organizationId, { listHiddenAt: isHidden ? now : null });
     return null;
   });
 }
