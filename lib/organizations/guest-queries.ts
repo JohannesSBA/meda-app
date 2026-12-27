@@ -12,10 +12,10 @@ import { guestNameSql } from "@/lib/people/queries";
 
 /** A partner's guests and what each of them booked (MED-36). Every query is limited to one partner's events. */
 
-const guestIdSql = sql<string>`coalesce(${bookings.userId}, ${bookings.contactId}::text)`;
+export const guestIdSql = sql<string>`coalesce(${bookings.userId}, ${bookings.contactId}::text)`;
 
 /** Leaves out holds that ran out before the guest paid: they never became a booking. */
-function everBookedSql(now: Date): SQL {
+export function everBookedSql(now: Date): SQL {
   return or(isNull(bookings.holdExpiresAt), liveBookingSql("bookings", now)) as SQL;
 }
 

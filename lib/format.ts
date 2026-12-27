@@ -124,6 +124,21 @@ export function formatCount(count: number, locale: Locale = DEFAULT_LOCALE): str
   return new Intl.NumberFormat(INTL_LOCALES[locale], { maximumFractionDigits: 0 }).format(count);
 }
 
+/** "Dec 21", or "Dec" for a whole month, for a calendar day under a chart. */
+export function formatAxisDay(day: string, locale: Locale = DEFAULT_LOCALE, { monthOnly = false } = {}): string {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "short", day: monthOnly ? undefined : "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** "42%" for 0.42. */
+export function formatShare(share: number, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.NumberFormat(INTL_LOCALES[locale], { style: "percent", maximumFractionDigits: 0 }).format(share);
+}
+
+/** "1.5" hours for 90 minutes, with at most one decimal. */
+export function formatHours(minutes: number, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.NumberFormat(INTL_LOCALES[locale], { maximumFractionDigits: 1 }).format(minutes / 60);
+}
+
 /** The calendar people in Ethiopia live by: thirteen months, seven or eight years behind the Gregorian one. */
 function ethiopianFormat(locale: Locale, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { ...options, calendar: "ethiopic", timeZone: "UTC" });

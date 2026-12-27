@@ -44,6 +44,10 @@ export const PARTNER_ROUTES = {
   guests: `${SIGNED_IN_ROUTES.partner}/guests`,
   /** What the partner earned and spent, for its owner (MED-62). */
   money: `${SIGNED_IN_ROUTES.partner}/money`,
+  /** What was booked, paid and played, for its owner (MED-63). */
+  reports: `${SIGNED_IN_ROUTES.partner}/reports`,
+  /** Downloads one table of the report. Takes the same params, and `what` (MED-63). */
+  exportReport: `${SIGNED_IN_ROUTES.partner}/reports/export`,
   settings: `${SIGNED_IN_ROUTES.partner}/settings`,
   notifications: `${SIGNED_IN_ROUTES.partner}/notifications`,
 } as const;

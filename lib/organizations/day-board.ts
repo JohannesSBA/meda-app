@@ -13,7 +13,8 @@ const USUAL_HOURS = { opensMinute: 6 * HOUR, closesMinute: DAY_MINUTES } as cons
 const MIN_FREE_MINUTES = 30;
 
 type Timed = { startsAt: Date; durationMinutes: number };
-type Stretch = { from: number; to: number };
+/** Minutes after midnight. */
+export type Stretch = { from: number; to: number };
 export type DayBlock<Event> =
   | (Stretch & { kind: "event"; event: Event })
   | (Stretch & { kind: "closed"; reason: string })
@@ -27,13 +28,13 @@ export type PitchDay<Event> = {
 };
 
 /** The part of a day that something from `startsAt` to `endsAt` takes. It may have started the day before, or go on into the next. */
-function within(dayStart: Date, startsAt: Date, endsAt: Date): Stretch {
+export function within(dayStart: Date, startsAt: Date, endsAt: Date): Stretch {
   const minutes = (at: Date) => Math.min(Math.max((at.getTime() - dayStart.getTime()) / 60_000, 0), DAY_MINUTES);
   return { from: minutes(startsAt), to: minutes(endsAt) };
 }
 
 /** What is left of `open` around `busy`, which comes soonest first. */
-function gaps(open: Stretch, busy: readonly Stretch[]): Stretch[] {
+export function gaps(open: Stretch, busy: readonly Stretch[]): Stretch[] {
   const free: Stretch[] = [];
   let from = open.from;
   for (const stretch of busy) {

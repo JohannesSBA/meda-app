@@ -3,32 +3,35 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
-import { BookingIcon, CalendarIcon, GuestsIcon, ListIcon, MoneyIcon, SettingsIcon } from "@/app/(app)/_components/icons";
+import { BookingIcon, CalendarIcon, GuestsIcon, ListIcon, ReportsIcon, SettingsIcon } from "@/app/(app)/_components/icons";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PARTNER_ROUTES } from "@/lib/routes";
 
-type Tab = { name: "calendar" | "events" | "bookings" | "guests" | "money" | "settings"; Icon: ComponentType<{ className?: string }> };
+type Tab = { name: "calendar" | "events" | "bookings" | "guests" | "reports" | "settings"; Icon: ComponentType<{ className?: string }> };
 
 const TABS: readonly Tab[] = [
   { name: "calendar", Icon: CalendarIcon },
   { name: "events", Icon: ListIcon },
   { name: "bookings", Icon: BookingIcon },
   { name: "guests", Icon: GuestsIcon },
-  { name: "money", Icon: MoneyIcon },
+  { name: "reports", Icon: ReportsIcon },
   { name: "settings", Icon: SettingsIcon },
 ];
 
-/** The calendar is the workspace's first page, so only its own address marks it as open. */
-function isOpen(href: string, pathname: string): boolean {
-  return pathname === href || (href !== PARTNER_ROUTES.calendar && pathname.startsWith(`${href}/`));
+const isUnder = (path: string, pathname: string) => pathname === path || pathname.startsWith(`${path}/`);
+
+/** The calendar is the workspace's first page, so only its own address marks it as open. Money is a part of the reports. */
+function isOpen(name: Tab["name"], pathname: string): boolean {
+  if (name === "calendar") return pathname === PARTNER_ROUTES.calendar;
+  return isUnder(PARTNER_ROUTES[name], pathname) || (name === "reports" && isUnder(PARTNER_ROUTES.money, pathname));
 }
 
-/** The workspace's sections, with the money for its owner only: a column beside the page, or a bar within thumb reach on phones. */
-export function WorkspaceNav({ showsMoney }: { showsMoney: boolean }) {
+/** The workspace's sections, with the reports for its owner only: a column beside the page, or a bar within thumb reach on phones. */
+export function WorkspaceNav({ showsReports }: { showsReports: boolean }) {
   const copy = PARTNER_WORKSPACE_COPY[useLocale()].nav;
   const pathname = usePathname();
-  const tabs = TABS.filter(({ name }) => showsMoney || name !== "money");
+  const tabs = TABS.filter(({ name }) => showsReports || name !== "reports");
   return (
     <nav
       aria-label={copy.label}
@@ -37,7 +40,7 @@ export function WorkspaceNav({ showsMoney }: { showsMoney: boolean }) {
       <ul className="grid auto-cols-fr grid-flow-col md:grid-flow-row md:auto-cols-auto md:grid-cols-1 md:gap-1">
         {tabs.map(({ name, Icon }) => {
           const href = PARTNER_ROUTES[name];
-          const open = isOpen(href, pathname);
+          const open = isOpen(name, pathname);
           return (
             <li key={name} className="min-w-0">
               <Link

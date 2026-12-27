@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, isNull, lt, sql, sum } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { directPayments, events, moneyEntries, organizationSpaces, payments, users, type MoneyEntryRow } from "@/lib/db/schema";
-import type { MoneyEntryInput } from "@/lib/money/rules";
+import type { MoneyEntryInput, MoneyPeriod } from "@/lib/money/rules";
 import { isUuid } from "@/lib/uuid";
 
 /** What a partner spent and earned (MED-62). Only its owner reads or changes this. */
@@ -30,14 +30,13 @@ export async function markMoneyEntryRemoved(db: Database, { organizationId, entr
   return removed.length > 0;
 }
 
-/** The days from `from` up to but not including `to`, and the moments they start. */
-export type MoneyPeriod = { from: string; to: string; startsAt: Date; endsAt: Date };
-type PeriodRequest = { organizationId: string; period: MoneyPeriod };
+/** `spaceId` keeps only what is for one pitch, which leaves out what is for the whole venue. */
+type PeriodRequest = { organizationId: string; period: MoneyPeriod; spaceId?: string | null };
 
 export type MoneyEntry = Pick<MoneyEntryRow, "id" | "kind" | "category" | "amountSantim" | "method" | "day" | "note"> & { spaceName: string | null; recordedBy: string | null };
 
 /** Newest day first. */
-export async function listMoneyEntries(db: Database, { organizationId, period }: PeriodRequest): Promise<MoneyEntry[]> {
+export async function listMoneyEntries(db: Database, { organizationId, period, spaceId }: PeriodRequest): Promise<MoneyEntry[]> {
   return db
     .select({
       id: moneyEntries.id,
@@ -53,7 +52,7 @@ export async function listMoneyEntries(db: Database, { organizationId, period }:
     .from(moneyEntries)
     .leftJoin(organizationSpaces, eq(organizationSpaces.id, moneyEntries.spaceId))
     .leftJoin(users, eq(users.id, moneyEntries.recordedBy))
-    .where(and(eq(moneyEntries.organizationId, organizationId), isNull(moneyEntries.removedAt), gte(moneyEntries.day, period.from), lt(moneyEntries.day, period.to)))
+    .where(and(eq(moneyEntries.organizationId, organizationId), isNull(moneyEntries.removedAt), gte(moneyEntries.day, period.from), lt(moneyEntries.day, period.to), spaceId ? eq(moneyEntries.spaceId, spaceId) : undefined))
     .orderBy(desc(moneyEntries.day), desc(moneyEntries.createdAt), moneyEntries.id);
 }
 
@@ -61,18 +60,19 @@ export async function listMoneyEntries(db: Database, { organizationId, period }:
  * What guests paid in the period, by when it was paid and not by when they play: recorded by the
  * team, or through Chapa less Meda's fee. Undone and refunded payments don't count.
  */
-export async function bookingIncomeSantim(db: Database, { organizationId, period }: PeriodRequest): Promise<number> {
+export async function bookingIncomeSantim(db: Database, { organizationId, period, spaceId }: PeriodRequest): Promise<number> {
+  const theirs = and(eq(events.organizationId, organizationId), spaceId ? eq(events.spaceId, spaceId) : undefined);
   const [[direct], [online]] = await Promise.all([
     db
       .select({ santim: sum(directPayments.amountSantim) })
       .from(directPayments)
       .innerJoin(events, eq(events.id, directPayments.eventId))
-      .where(and(eq(events.organizationId, organizationId), isNull(directPayments.undoneAt), gte(directPayments.createdAt, period.startsAt), lt(directPayments.createdAt, period.endsAt))),
+      .where(and(theirs, isNull(directPayments.undoneAt), gte(directPayments.createdAt, period.startsAt), lt(directPayments.createdAt, period.endsAt))),
     db
       .select({ santim: sql<string | null>`sum(${payments.amountSantim}::bigint - ${payments.medaFeeSantim})` })
       .from(payments)
       .innerJoin(events, eq(events.id, payments.eventId))
-      .where(and(eq(events.organizationId, organizationId), eq(payments.status, "paid"), gte(payments.verifiedAt, period.startsAt), lt(payments.verifiedAt, period.endsAt))),
+      .where(and(theirs, eq(payments.status, "paid"), gte(payments.verifiedAt, period.startsAt), lt(payments.verifiedAt, period.endsAt))),
   ]);
   return Number(direct.santim ?? 0) + Number(online.santim ?? 0);
 }

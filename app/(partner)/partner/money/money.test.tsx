@@ -49,8 +49,8 @@ it("goes from month to month, and says when one is empty", async () => {
 it("is not found for staff, whose menu doesn't have it either", async () => {
   load.requireWorkspace.mockResolvedValue({ organizationId: "o1", role: "staff" });
   await expect(open()).rejects.toThrow("not found");
-  const { rerender } = render(<WorkspaceNav showsMoney={false} />);
-  expect(screen.queryByRole("link", { name: "Money" })).not.toBeInTheDocument();
-  rerender(<WorkspaceNav showsMoney />);
-  expect(screen.getByRole("link", { name: "Money" })).toHaveAttribute("aria-current", "page");
+  const { rerender } = render(<WorkspaceNav showsReports={false} />);
+  expect(screen.queryByRole("link", { name: "Reports" })).not.toBeInTheDocument();
+  rerender(<WorkspaceNav showsReports />);
+  expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page");
 });

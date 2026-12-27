@@ -14,6 +14,7 @@
   --chalk: #f3eddf;
   --clay: #c43200;
   --on-clay: #f3eddf;
+  --chart: #23603a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -27,6 +28,7 @@
     --chalk: #e8e1cf;
     --clay: #ff7a4d;
     --on-clay: #111712;
+    --chart: #4f9e6b;
   }
 }
 
@@ -40,6 +42,8 @@
   --color-chalk: var(--chalk);
   --color-clay: var(--clay);
   --color-on-clay: var(--on-clay);
+  /* Bars and heat cells in reports: the pitch green, light enough to read in dark mode. */
+  --color-chart: var(--chart);
   --font-sans: var(--font-figtree), var(--font-ethiopic), system-ui, sans-serif;
   --font-display: var(--font-anybody), var(--font-ethiopic), system-ui, sans-serif;
 }

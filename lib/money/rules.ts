@@ -74,12 +74,16 @@ export function moneyTotals(bookingsSantim: number, entries: readonly { kind: Mo
   return { bookingsSantim, incomeSantim, expensesSantim, leftSantim: bookingsSantim + incomeSantim - expensesSantim };
 }
 
-/** A month as the days and moments it runs between, in Addis Ababa. */
-export function monthPeriod(month: string): { from: string; to: string; startsAt: Date; endsAt: Date } {
-  const from = `${month}-01`;
-  const to = `${addMonths(month, 1)}-01`;
+/** The days from `from` up to but not including `to`, and the moments they start in Addis Ababa. */
+export type MoneyPeriod = { from: string; to: string; startsAt: Date; endsAt: Date };
+
+export function dayPeriod(from: string, to: string): MoneyPeriod {
   const startsAt = dayStart(from);
   const endsAt = dayStart(to);
-  if (!startsAt || !endsAt) throw new RangeError(`Expected a month, got ${month}`);
+  if (!startsAt || !endsAt) throw new RangeError(`Expected days, got ${from} to ${to}`);
   return { from, to, startsAt, endsAt };
+}
+
+export function monthPeriod(month: string): MoneyPeriod {
+  return dayPeriod(`${month}-01`, `${addMonths(month, 1)}-01`);
 }
