@@ -3,6 +3,7 @@ import { AppHeaderFrame } from "@/app/(app)/_components/app-header";
 import { ViewingAsBanner } from "@/app/(app)/_components/viewing-as-banner";
 import { WorkspaceHeader } from "@/app/(partner)/partner/_components/workspace-header";
 import { WorkspaceNav } from "@/app/(partner)/partner/_components/workspace-nav";
+import { ArrivalSender } from "@/app/_components/arrival-sender";
 import { LocaleFrame } from "@/app/_components/locale-frame";
 import { ReaderSiteFooter } from "@/app/_components/site-footer";
 import { FeatureFlagsFrame } from "@/components/feature-flags/frame";
@@ -48,6 +49,7 @@ export default function WorkspaceLayout({ children }: LayoutProps<"/partner">) {
           <Suspense fallback={null}>
             <ViewingAsBanner />
           </Suspense>
+          <ArrivalSender />
           <WorkspaceFrame>{children}</WorkspaceFrame>
         </FeatureFlagsFrame>
       </LocaleFrame>

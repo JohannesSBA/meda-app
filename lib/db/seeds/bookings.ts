@@ -1,6 +1,6 @@
 import { inArray, or } from "drizzle-orm";
 import type { BookingChange, BookingWas } from "@/lib/bookings/history-rules";
-import { bookingChanges, bookings as bookingsTable, directPayments, events as eventsTable, payments, type NewBookingRow } from "@/lib/db/schema";
+import { bookingChanges, bookings as bookingsTable, checkInProblems, directPayments, events as eventsTable, payments, type NewBookingRow } from "@/lib/db/schema";
 import { EVENTS, eventId, startOf, type EventKey } from "@/lib/db/seeds/events";
 import { emailOf, PEOPLE, type PersonKey } from "@/lib/db/seeds/people";
 import { contactId, type ContactKey } from "@/lib/db/seeds/partners";
@@ -8,6 +8,7 @@ import { daysFrom, isSeeded, minutesFrom, seedId, type SeedArea } from "@/lib/db
 import type { DirectPaymentMethod } from "@/lib/payments/direct-rules";
 import { TX_REF_PREFIX, type PaymentStatus, type RefundMethod } from "@/lib/payments/rules";
 import { feeSantim } from "@/lib/payouts/rules";
+import type { CheckInProblem } from "@/lib/tickets/rules";
 
 const FEE_BASIS_POINTS = 500;
 const HOLD_MINUTES = 15;
@@ -60,6 +61,7 @@ export const BOOKINGS: readonly SeedBooking[] = [
   { event: "arenaPickup", guest: "abel", spots: 1, state: "cancelled" },
   { event: "arenaPast", guest: "yonas", spots: 5, state: "checked-in" },
   { event: "arenaPast", guest: "abel", spots: 3, state: "confirmed" },
+  { event: "arenaPast", guest: "liya", spots: 1, state: "cancelled" },
   { event: "pausedFutsal", guest: "liya", spots: 2, state: "confirmed" },
   ...pastGuests("payoutDue", 4),
   ...pastGuests("payoutSending", 3),
@@ -140,7 +142,7 @@ function bookingRow(booking: Pick<SeedBooking, "event" | "spots" | "state">, who
     case "confirmed":
       return { ...base, status: "confirmed" };
     case "checked-in":
-      return { ...base, status: "confirmed", checkedInAt: minutesFrom(startOf(booking.event, now), 5) };
+      return { ...base, status: "confirmed", checkedInAt: minutesFrom(startOf(booking.event, now), 5), checkInId: seedId(`arrival:${whose.id}`) };
     case "holding":
       return { ...base, status: "pending", holdExpiresAt: minutesFrom(now, HOLD_MINUTES) };
     case "lapsed":
@@ -207,6 +209,19 @@ function changeRows(now: Date): (typeof bookingChanges.$inferInsert)[] {
   });
 }
 
+/** People let in at the arena's past game while the phone had no internet, whose ticket turned out not to be good. */
+function checkInProblemRows(now: Date): (typeof checkInProblems.$inferInsert)[] {
+  const bookingOf = (key: string) => seedId(`booking:arenaPast:${key}`);
+  const people: { reason: CheckInProblem; bookingId?: string }[] = [
+    { reason: "already-in", bookingId: bookingOf("contact:kebede") },
+    { reason: "not-confirmed", bookingId: bookingOf("liya") },
+    { reason: "other-event" },
+    { reason: "not-found" },
+    { reason: "bad-code" },
+  ];
+  return people.map((row, index) => ({ ...row, id: seedId(`check-in-problem:${row.reason}`), eventId: eventId("arenaPast"), arrivedAt: minutesFrom(startOf("arenaPast", now), 10 + index), createdAt: minutesFrom(startOf("arenaPast", now), 40) }));
+}
+
 export const bookings: SeedArea = {
   name: "bookings",
   async clear(db) {
@@ -224,6 +239,7 @@ export const bookings: SeedArea = {
       ...HAND_BOOKINGS.map((booking) => bookingRow(booking, { id: seedId(`booking:${booking.event}:contact:${booking.contact}`), contactId: contactId(booking.contact) }, now)),
     ]);
     await db.insert(payments).values(BOOKINGS.flatMap((booking) => (booking.payment ? [paymentRow(booking, booking.payment, now)] : [])));
+    await db.insert(checkInProblems).values(checkInProblemRows(now));
     await db.insert(bookingChanges).values(changeRows(now));
     await db.insert(directPayments).values(DIRECT_PAYMENTS.map((payment) => directPaymentRow(payment, now)));
   },

@@ -5,13 +5,14 @@ import { isBanned } from "@/lib/admin/queries";
 import { emailCode } from "@/lib/auth/code-emails";
 import { readAuthConfig } from "@/lib/auth/config";
 import { COOKIE_PREFIX, createAuth, type Auth } from "@/lib/auth/create-auth";
+import { SIGN_IN_PATH } from "@/lib/auth/return-path";
 import type { SessionUser, SignedInSession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { isDueToNote, noteSeen } from "@/lib/devices/queries";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** Where signed-out visitors are sent when they open a page that needs an account. */
-export const SIGN_IN_PATH = "/auth/sign-in";
+export { SIGN_IN_PATH };
 /** Where people land after signing in or creating an account. */
 export const AFTER_SIGN_IN_PATH = SIGNED_IN_ROUTES.dashboard;
 export const SIGN_UP_PATH = "/auth/sign-up";

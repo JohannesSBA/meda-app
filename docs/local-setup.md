@@ -117,7 +117,13 @@ every existing ticket code invalid.
 
 Camera scanning on the check-in screen works on any phone, but needs HTTPS or `localhost` (so not
 `http://<your-ip>:3000` on an iPhone). Browsers with a built-in QR reader (`BarcodeDetector`, Chrome on
-Android) use it; others, iPhones included, download the small jsQR reader when the host starts scanning.
+Android) use it; others, iPhones included, download the small jsQR reader.
+
+Checking in without internet (MED-91) also needs HTTPS or `localhost`, and only works in a production
+build: `npm run dev` doesn't register the service worker, which would hide your changes behind a kept
+page. Try it with `npm run build && npm start`: open the check-in screen, wait for "Works without
+internet", then switch the network off in the browser's developer tools and reload. To start over, clear
+the site's data there.
 
 ### Ending unpaid holds
 

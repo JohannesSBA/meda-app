@@ -147,6 +147,16 @@ export const PRIVACY: LegalDocument = {
             "If you turned on the second step, a cookie that waits for its code after your password (10 minutes). If you own a partner account and said not now to it, one that remembers so for 30 days.",
           ],
         },
+        { kind: "p", text: "So that a door without internet doesn't stop anyone, your browser also keeps, on your device:" },
+        {
+          kind: "list",
+          items: [
+            "Tickets you opened: the event, your spots and the code.",
+            "If you check people in: the event's guest list, with names, spots and who has arrived, and a fingerprint of each ticket that can't be used to make one. Not phone numbers, emails or payments.",
+            "Guests you let in without internet, until they are sent to Meda.",
+          ],
+        },
+        { kind: "p", text: "Tickets and guest lists are deleted when you sign out, or when you next open Meda more than 6 hours after the event ended. A list with arrivals still to send stays until they are sent, for a week after the event at most." },
       ],
     },
     {

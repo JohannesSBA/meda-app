@@ -16,6 +16,7 @@ import { GROUPS_COPY } from "@/lib/groups-copy";
 import type { Copies } from "@/lib/i18n/copy";
 import { LEGAL_COPY } from "@/lib/legal-copy";
 import { MANAGE_COPY } from "@/lib/manage-copy";
+import { DOOR_COPY, OFFLINE_COPY } from "@/lib/offline-copy";
 import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
 import { PAGER_COPY } from "@/lib/pagination";
@@ -54,6 +55,8 @@ const TRANSLATED: Record<string, Copies<unknown>> = {
   AUTH_COPY,
   BOOKING_COPY,
   CHECK_IN_COPY,
+  DOOR_COPY,
+  OFFLINE_COPY,
   DASHBOARD_COPY,
   EVENT_FORM_COPY,
   EVENT_PAGE_COPY,

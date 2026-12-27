@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { bookings, events, users, type NewEventRow } from "@/lib/db/schema";
@@ -67,8 +68,8 @@ describe("ticket queries", () => {
   });
 
   it("lists confirmed guests by name, and checks in once", async () => {
-    expect(await markCheckedIn(db, { bookingId: ids.tirunesh, now: first })).toBe(true);
-    expect(await markCheckedIn(db, { bookingId: ids.tirunesh, now: new Date("2026-12-19T13:30:00Z") })).toBe(false);
+    expect(await markCheckedIn(db, { bookingId: ids.tirunesh, arrivalId: randomUUID(), at: first, now: first })).toBe(true);
+    expect(await markCheckedIn(db, { bookingId: ids.tirunesh, arrivalId: randomUUID(), at: new Date("2026-12-19T13:30:00Z"), now: new Date("2026-12-19T13:30:00Z") })).toBe(false);
 
     expect(await listGuests(db, eventId)).toEqual([
       { bookingId: ids.abebe, name: "Abebe Bikila", spots: 2, checkedInAt: null },

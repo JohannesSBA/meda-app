@@ -4,6 +4,8 @@
  * can't be used to send people to another site after they sign in.
  */
 
+export const SIGN_IN_PATH = "/auth/sign-in";
+
 /** The query parameter that carries the page to return to: /auth/sign-in?next=/my-events. */
 export const RETURN_PARAM = "next";
 

@@ -110,10 +110,17 @@ Use Chapa's test numbers (`0900123456`, OTP `12345`). Any other number fails.
 | 7.3 | Host opens "Check people in", types the guest's code | Checked in; counts update. |
 | 7.4 | Type the same code again | "Already checked in at …", not a second check-in. |
 | 7.5 | Change one character of the code; use a code from another event | Refused. |
-| 7.6 | Scan the QR with the camera (Android Chrome) | Checks in. On iPhone the camera button explains it isn't supported; typing works. |
+| 7.6 | Scan the QR with the camera (Android Chrome, iPhone) | Checks in. |
 | 7.7 | Find a guest by name and check them in | Works; a cancelled booking can't be checked in. |
 | 7.8 | A guest (not the host) opens `/events/<id>/check-in` | Not found. |
 | 7.9 | Two devices scan the same ticket at the same moment | One says checked in; the other says "Already checked in". |
+| 7.10 | Open check-in, wait for "Works without internet", switch on flight mode, then scan and check in by name | Guests are let in, "No internet" and the number of unsent arrivals show. |
+| 7.11 | Still in flight mode, reload the page, scan one of those tickets again | The saved list opens, and the ticket was "already checked in". |
+| 7.12 | In flight mode, scan a ticket booked after the list was saved | "Can't confirm this ticket. Booked late?" with "Let them in" and "Don't let them in". |
+| 7.13 | Switch flight mode off | Within seconds "Every arrival is sent", with the times the guests came. A late booking is checked in. |
+| 7.14 | Let the same guest in on two phones in flight mode, then bring both back online | Counted once, and listed under "Check these entries". |
+| 7.15 | Open a ticket, switch on flight mode, reload | The ticket and its QR code still show. |
+| 7.16 | Do 7.10 and 7.11 with Meda added to an iPhone's home screen and in Safari | The same. |
 
 ## 8. Managing your event (host)
 
