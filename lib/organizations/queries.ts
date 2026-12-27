@@ -6,7 +6,7 @@ import type { Access } from "@/lib/organizations/rules";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 export type PartnerOwner = { userId: string; name: string; email: string; joinedAt: Date };
-export type PartnerInvite = { email: string; expiresAt: Date };
+export type PartnerInvite = { email: string; sentAt: Date; expiresAt: Date };
 /** A partner as admins see it: the deal, plus its owner or the invite waiting for one. */
 export type Partner = OrganizationRow & { owner: PartnerOwner | null; invite: PartnerInvite | null };
 
@@ -26,7 +26,7 @@ function toPartner({ organization, member, profile, invite }: PartnerRow): Partn
   return {
     ...organization,
     owner: member && profile ? { userId: member.userId, joinedAt: member.joinedAt, name: profile.name, email: profile.email } : null,
-    invite: invite ? { email: invite.email, expiresAt: invite.expiresAt } : null,
+    invite: invite ? { email: invite.email, sentAt: invite.createdAt, expiresAt: invite.expiresAt } : null,
   };
 }
 

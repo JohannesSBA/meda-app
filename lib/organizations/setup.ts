@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { organizationSetups, organizations } from "@/lib/db/schema";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
@@ -8,20 +8,9 @@ import { isExempt, stepBeside, type PartnerOffer, type Setup, type SetupStep } f
 
 /** How far a partner is with setting up, and the owner's answers to it (MED-76). */
 
-export async function findSetup(db: Database, organizationId: string): Promise<Setup> {
-  const [row] = await db
-    .select({
-      setup: organizationSetups,
-      hasPlace: sql<boolean>`${organizations.area} is not null`,
-      hasPitch: sql<boolean>`exists (select 1 from organization_spaces s where s.organization_id = ${organizationId} and s.retired_at is null)`,
-      hasTeam: sql<boolean>`exists (select 1 from organization_members m where m.organization_id = ${organizationId} and m.role <> 'owner') or exists (select 1 from organization_invites i where i.organization_id = ${organizationId} and i.role <> 'owner')`,
-      hasEvent: sql<boolean>`exists (select 1 from events e where e.organization_id = ${organizationId})`,
-    })
-    .from(organizations)
-    .leftJoin(organizationSetups, eq(organizationSetups.organizationId, organizations.id))
-    .where(eq(organizations.id, organizationId));
-  if (!row) throw new Error(`No partner ${organizationId}`);
-  const { setup, hasPlace, hasPitch, hasTeam, hasEvent } = row;
+type SetupFacts = { setup: typeof organizationSetups.$inferSelect | null; hasPlace: boolean; hasPitch: boolean; hasTeam: boolean; hasEvent: boolean };
+
+function toSetup({ setup, hasPlace, hasPitch, hasTeam, hasEvent }: SetupFacts): Setup {
   const isDone: Record<SetupStep, boolean> = { welcome: Boolean(setup?.offers), pitches: hasPitch, place: hasPlace, team: hasTeam, first: hasEvent };
   return {
     // Hiding the list alone (MED-81) doesn't start anything.
@@ -32,6 +21,29 @@ export async function findSetup(db: Database, organizationId: string): Promise<S
     closedAt: setup?.closedAt ?? null,
     listHiddenAt: setup?.listHiddenAt ?? null,
   };
+}
+
+/** Each partner's setup, by partner. */
+export async function findSetups(db: Database, organizationIds: string[]): Promise<Map<string, Setup>> {
+  const rows = await db
+    .select({
+      id: organizations.id,
+      setup: organizationSetups,
+      hasPlace: sql<boolean>`${organizations.area} is not null`,
+      hasPitch: sql<boolean>`exists (select 1 from organization_spaces s where s.organization_id = ${organizations.id} and s.retired_at is null)`,
+      hasTeam: sql<boolean>`exists (select 1 from organization_members m where m.organization_id = ${organizations.id} and m.role <> 'owner') or exists (select 1 from organization_invites i where i.organization_id = ${organizations.id} and i.role <> 'owner')`,
+      hasEvent: sql<boolean>`exists (select 1 from events e where e.organization_id = ${organizations.id})`,
+    })
+    .from(organizations)
+    .leftJoin(organizationSetups, eq(organizationSetups.organizationId, organizations.id))
+    .where(inArray(organizations.id, organizationIds));
+  return new Map(rows.map(({ id, ...facts }) => [id, toSetup(facts)]));
+}
+
+export async function findSetup(db: Database, organizationId: string): Promise<Setup> {
+  const setup = (await findSetups(db, [organizationId])).get(organizationId);
+  if (!setup) throw new Error(`No partner ${organizationId}`);
+  return setup;
 }
 
 /** Whatever the partner ever had counts, cancelled or long ago too, but not money someone removed again. */

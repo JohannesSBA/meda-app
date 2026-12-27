@@ -17,6 +17,7 @@ import { inviteEmail } from "@/lib/organizations/emails";
 import type { DealInput } from "@/lib/organizations/partner-form";
 import { findInvite, findMembership, getPartner, listPartners } from "@/lib/organizations/queries";
 import { decideInvite, type InviteDecision, type InviteUser, type OrganizationRole } from "@/lib/organizations/rules";
+import { findSetups } from "@/lib/organizations/setup";
 import { partnerInviteCode, partnerInvitePath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 import { isUuid } from "@/lib/uuid";
@@ -42,13 +43,18 @@ export const loadPartners = withErrorReporting(
   async ({ page, now }: { page: number; now: Date }) => {
     const db = getDb();
     const [partners, isOpen] = await Promise.all([listPartners(db, { page, today: addisAbabaDate(now) }), featureEnabled("partner_workspace", db)]);
-    return { partners, isOpen };
+    return { partners, setups: await findSetups(db, partners.items.map(({ id }) => id)), isOpen };
   },
 );
 
 export const loadPartner = withErrorReporting(
   (organizationId: string) => ({ operation: "organizations.admin_detail", details: { organizationId } }),
-  async (organizationId: string) => (isUuid(organizationId) ? getPartner(getDb(), organizationId) : null),
+  async (organizationId: string) => {
+    if (!isUuid(organizationId)) return null;
+    const [partner, setups] = await Promise.all([getPartner(getDb(), organizationId), findSetups(getDb(), [organizationId])]);
+    const setup = setups.get(organizationId);
+    return partner && setup ? { ...partner, setup } : null;
+  },
 );
 
 export const addPartner = withErrorReporting(

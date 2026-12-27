@@ -6,7 +6,7 @@ import { bookings, events, featureFlags, moneyEntries, organizationInvites, orga
 import { createTestDb } from "@/lib/db/test-db";
 import { addPeople } from "@/lib/db/test-people";
 
-import { findSetup, findStarted, leaveStep, putOffSetup, saveOffers, setListHidden } from "@/lib/organizations/setup";
+import { findSetup, findSetups, findStarted, leaveStep, putOffSetup, saveOffers, setListHidden } from "@/lib/organizations/setup";
 import { isSetupOpen } from "@/lib/organizations/setup-rules";
 
 const NOW = new Date("2026-12-27T12:00:00Z");
@@ -35,6 +35,15 @@ beforeEach(async () => {
 describe("setting up a partner (MED-76)", () => {
   it("starts with nothing done", async () => {
     expect(await findSetup(db, organizationId)).toEqual({ isStarted: false, offers: null, done: [], skipped: [], closedAt: null, listHiddenAt: null });
+  });
+
+  it("reads several partners at once, each with its own data (MED-86)", async () => {
+    const [other] = await db.insert(organizations).values({ name: "Gerji pitch", dealAmountSantim: 1, dealPeriod: "month" }).returning();
+    await db.insert(organizationSpaces).values({ organizationId: other.id, name: "Pitch A" });
+    const setups = await findSetups(db, [organizationId, other.id]);
+    expect(setups.get(organizationId)?.done).toEqual([]);
+    expect(setups.get(other.id)?.done).toEqual(["pitches"]);
+    expect((await findSetups(db, [])).size).toBe(0);
   });
 
   it("keeps the answer, and goes to the step that fits it", async () => {
