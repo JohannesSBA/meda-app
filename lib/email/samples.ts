@@ -24,6 +24,7 @@ export function emailSamples(): Record<string, Record<string, EmailMessage>> {
   const ticket = appUrl("/tickets/sample");
   const event = appUrl("/events/sample");
   const booking = { to, name, event: FOOTBALL, spots: 2, totalSantim: 30_000, payment: "online", link: ticket } as const;
+  const receipt = { to, name, event: FOOTBALL, amountSantim: 30_000, txRef: "meda-sample-1", link: ticket };
   const change = { to, resetLink: appUrl("/auth/forgot-password"), contactLink: appUrl("/contact") };
   const invite = { to, organizationName: "Bole Arena", link: appUrl("/partner-invite/sample") };
 
@@ -47,7 +48,8 @@ export function emailSamples(): Record<string, Record<string, EmailMessage>> {
       "long-title": bookingConfirmedEmail({ ...booking, event: LONG }),
     },
     paymentReceiptEmail: {
-      paid: paymentReceiptEmail({ to, name, eventTitle: FOOTBALL.title, amountSantim: 30_000, txRef: "meda-sample-1", link: ticket }),
+      paid: paymentReceiptEmail(receipt),
+      "event-deleted": paymentReceiptEmail({ ...receipt, event: null, link: appUrl("/") }),
     },
     eventChangedEmail: {
       "one-date": eventChangedEmail({ to, name, events: [FOOTBALL], link: event }),
