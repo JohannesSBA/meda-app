@@ -7,7 +7,8 @@ import type { GuestBooking, GuestDetails } from "@/lib/organizations/guest-queri
 const load = { loadWorkspaceGuests: vi.fn(), loadWorkspaceGuest: vi.fn() };
 const editGuestAction = vi.fn();
 const eraseGuestAction = vi.fn();
-vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace: async () => ({ organizationId: "o1", role: "manager" }), ...load }));
+const seesReports = vi.fn(() => true);
+vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace: async () => ({ organizationId: "o1", role: "manager", seesReports: seesReports() }), ...load }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -83,6 +84,18 @@ describe("the guest list", () => {
   });
 });
 
+it("keeps what a guest paid in all from those who don't see totals, but not what each booking still needs", async () => {
+  seesReports.mockReturnValueOnce(false).mockReturnValueOnce(false);
+  load.loadWorkspaceGuests.mockResolvedValue(page([GUEST]));
+  const { unmount } = renderWithToaster(await list());
+  expect(screen.getByRole("listitem")).toHaveTextContent("3 bookings");
+  expect(screen.getByRole("listitem")).not.toHaveTextContent("Paid");
+  unmount();
+  renderWithToaster(await open(GUEST, [{ ...BOOKING, paidSantim: 15_000 }]));
+  expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(["Bookings", "Checked in", "No-shows"]);
+  expect(screen.getByRole("listitem")).toHaveTextContent(/150.*on Meda/);
+});
+
 describe("a guest's page", () => {
   it("shows every event they booked and what they paid", async () => {
     renderWithToaster(
@@ -101,6 +114,7 @@ describe("a guest's page", () => {
     expect(rows[2]).toHaveTextContent(/Didn't come.*on Meda/);
     expect(rows[3]).toHaveTextContent("Cancelled");
     expect(rows[3]).not.toHaveTextContent("paid");
+    expect(screen.getByText("Paid", { selector: "dt" }).nextSibling).toHaveTextContent("300");
     expect(screen.getByRole("link", { name: "0911 234 567" })).toHaveAttribute("href", "tel:+251911234567");
   });
 

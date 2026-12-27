@@ -13,6 +13,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import type { GuestBooking, GuestDetails } from "@/lib/organizations/guest-queries";
+import { may } from "@/lib/organizations/rules";
 import { loadWorkspaceGuest, requireWorkspace } from "@/lib/organizations/workspace";
 import { parsePage, type Page } from "@/lib/pagination";
 import { PARTNER_GUESTS_COPY } from "@/lib/partner-guests-copy";
@@ -22,17 +23,17 @@ import { slotName } from "@/lib/pitch-booking-copy";
 import { PARTNER_ROUTES, partnerEventPath, partnerGuestPath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 
-function Totals({ guest, locale }: { guest: GuestDetails; locale: Locale }) {
+function Totals({ guest, showsMoney, locale }: { guest: GuestDetails; showsMoney: boolean; locale: Locale }) {
   const { totals, noShowNote } = PARTNER_GUESTS_COPY[locale].guest;
   const figures = [
     [totals.bookings, guest.events],
     [totals.arrived, guest.arrived],
     [totals.noShows, guest.noShows],
-    [totals.paid, guest.paidSantim > 0 ? formatEtb(guest.paidSantim, locale) : totals.nothing],
+    ...(showsMoney ? [[totals.paid, guest.paidSantim > 0 ? formatEtb(guest.paidSantim, locale) : totals.nothing]] : []),
   ];
   return (
     <div className="grid gap-3">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-rule py-5 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-rule py-5 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
         {figures.map(([label, value]) => (
           <div key={label}>
             <dt className="text-base text-muted">{label}</dt>
@@ -136,7 +137,7 @@ function History({ bookings, path, now, locale }: { bookings: Page<GuestBooking>
 
 type GuestScreenProps = Pick<PageProps<"/partner/guests/[guestId]">, "params" | "searchParams">;
 
-/** Who a guest is to the partner: how often they came, what they paid and every event they booked. */
+/** Who a guest is to the partner: how often they came, every event they booked and, for those who see totals, what they paid in all. */
 export async function GuestScreen({ params, searchParams }: GuestScreenProps) {
   const [{ guestId }, query, workspace, locale] = await Promise.all([params, searchParams, requireWorkspace("takeBookings"), getLocale()]);
   const now = new Date();
@@ -152,7 +153,7 @@ export async function GuestScreen({ params, searchParams }: GuestScreenProps) {
         </Link>
         <h1 className="font-title text-4xl break-words md:text-5xl">{guest.name ?? (guest.contactId ? copy.erased : MANAGE_COPY[locale].unknownName)}</h1>
       </div>
-      <Totals guest={guest} locale={locale} />
+      <Totals guest={guest} showsMoney={may(workspace, "seeReports")} locale={locale} />
       <section aria-labelledby="guest-history-title" className="grid gap-4">
         <h2 id="guest-history-title" className="text-xl font-semibold">
           {copy.guest.history}

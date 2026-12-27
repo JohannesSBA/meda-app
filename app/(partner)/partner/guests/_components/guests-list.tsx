@@ -9,6 +9,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import type { WorkspaceGuest } from "@/lib/organizations/guest-queries";
+import { may } from "@/lib/organizations/rules";
 import { loadWorkspaceGuests, requireWorkspace } from "@/lib/organizations/workspace";
 import { parsePage } from "@/lib/pagination";
 import { PARTNER_GUESTS_COPY } from "@/lib/partner-guests-copy";
@@ -33,7 +34,7 @@ function GuestSearch({ query, locale }: { query: string; locale: Locale }) {
   );
 }
 
-function GuestRow({ guest, locale }: { guest: WorkspaceGuest; locale: Locale }) {
+function GuestRow({ guest, showsMoney, locale }: { guest: WorkspaceGuest; showsMoney: boolean; locale: Locale }) {
   const copy = PARTNER_GUESTS_COPY[locale];
   return (
     <li className="grid gap-x-6 gap-y-1 py-4 text-base sm:grid-cols-[minmax(0,1fr)_10rem_12rem] md:px-2">
@@ -47,7 +48,7 @@ function GuestRow({ guest, locale }: { guest: WorkspaceGuest; locale: Locale }) 
       <p className="tabular-nums">
         {copy.bookings(guest.events)}
         <span className="block text-muted">{PARTNER_WORKSPACE_COPY[locale].spots(guest.spots)}</span>
-        {guest.paidSantim > 0 ? <span className="block">{copy.paid(formatEtb(guest.paidSantim, locale))}</span> : null}
+        {showsMoney && guest.paidSantim > 0 ? <span className="block">{copy.paid(formatEtb(guest.paidSantim, locale))}</span> : null}
       </p>
       <p className="text-muted">
         {copy.arrived(guest.arrived)}
@@ -64,6 +65,7 @@ export async function GuestsList({ searchParams }: { searchParams: PageProps<"/p
   const query = parseSearchQuery(params.q);
   const guests = await loadWorkspaceGuests({ organizationId: workspace.organizationId, query, page: parsePage(params.page), now: new Date() });
   const hrefFor = (page: number) => listHref(PARTNER_ROUTES.guests, { q: query, page });
+  const showsMoney = may(workspace, "seeReports");
   const isEmpty = guests.items.length === 0;
 
   return (
@@ -75,7 +77,7 @@ export async function GuestsList({ searchParams }: { searchParams: PageProps<"/p
         <>
           <ul className="divide-y divide-rule border-y border-rule">
             {guests.items.map((guest) => (
-              <GuestRow key={guest.id} guest={guest} locale={locale} />
+              <GuestRow key={guest.id} guest={guest} showsMoney={showsMoney} locale={locale} />
             ))}
           </ul>
           <Pager page={guests} hrefFor={hrefFor} locale={locale} />
