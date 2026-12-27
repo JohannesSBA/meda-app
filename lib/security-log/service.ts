@@ -1,9 +1,9 @@
 import "server-only";
 import { after } from "next/server";
-import { appUrl } from "@/lib/app-url";
 import { getDb } from "@/lib/db/client";
 import { logger, reportError } from "@/lib/errors";
 import { LIMITS, PUBLIC_LIMITS } from "@/lib/limits/rules";
+import type { OwnerNotice } from "@/lib/email/owner-email";
 import { notifyOwner } from "@/lib/notify-owner";
 import { ADMIN_ROUTES } from "@/lib/routes";
 import { claimAlert, countRefusals, deleteOldSecurityEvents, findUserIdByEmail, readSecurityReport, releaseAlert, saveSecurityEvent, type SecurityReport } from "@/lib/security-log/queries";
@@ -49,20 +49,19 @@ async function alertOnSpike(limit: AnyLimit, now: Date): Promise<void> {
   if (sent === "failed") await releaseAlert(getDb(), { limit, now });
 }
 
-function refusalAlert(limit: AnyLimit, times: number): { subject: string; text: string } {
+function refusalAlert(limit: AnyLimit, times: number): OwnerNotice {
   const name = SECURITY_LOG_COPY.en.limits[limit];
   const rule = limit in LIMITS ? "LIMITS" : limit in PUBLIC_LIMITS ? "PUBLIC_LIMITS" : "";
   return {
+    status: "look",
     subject: `Many refused tries: ${name.toLowerCase()}`,
-    text: [
-      `Meda refused ${times} tries this hour because of the "${name}" limit.`,
-      "",
-      "Someone may be attacking, or the limit may be too low and is turning real people away.",
-      `See the last days: ${appUrl(ADMIN_ROUTES.security)}`,
-      `The limit is ${rule}.${limit} in lib/limits/rules.ts.`,
-      "",
-      "You get at most one of these emails an hour for each limit.",
-    ].join("\n"),
+    text: "Someone may be attacking, or the limit may be too low and is turning real people away. You get at most one of these emails an hour for each limit.",
+    facts: [
+      { label: "Limit", value: name },
+      { label: "Refused", value: `${times} tries this hour` },
+      { label: "Set in", value: `${rule}.${limit} in lib/limits/rules.ts` },
+    ],
+    action: { label: "See the last days", path: ADMIN_ROUTES.security },
   };
 }
 

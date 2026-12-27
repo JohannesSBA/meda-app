@@ -38,7 +38,7 @@ export const clearEventReview = withErrorReporting(
       return { ok: true, title: event.title } as const;
     });
     if (!result.ok) return result;
-    await notifyOwner({ subject: `Event live after review: ${result.title}`, text: `Admin ${adminId} checked ${result.title} (${eventId}) and let it go live.` }, { logger });
+    await notifyOwner({ status: "info", subject: `Event live after review: ${result.title}`, text: `Admin ${adminId} checked ${result.title} (${eventId}) and let it go live.` }, { logger });
     return { ok: true };
   },
 );

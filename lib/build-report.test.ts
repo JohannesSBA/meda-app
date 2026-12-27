@@ -1,27 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { buildReportEmail, createOutputTail } from "@/lib/build-report";
+import { buildNotice, createOutputTail } from "@/lib/build-report";
 
 const finishedAt = new Date("2026-12-18T00:00:00Z");
 
-describe("buildReportEmail", () => {
+describe("buildNotice", () => {
   it("reports a success without the build output", () => {
-    expect(
-      buildReportEmail({ exitCode: 0, durationMs: 41_600, outputTail: ["noise"], commit: "abc1234", finishedAt }),
-    ).toEqual({
+    expect(buildNotice({ exitCode: 0, durationMs: 41_600, outputTail: ["noise"], commit: "abc1234", finishedAt })).toEqual({
+      status: "info",
       subject: "Build succeeded (abc1234)",
-      text: ["The build succeeded after 42s.", "", "Finished: 2026-12-18T00:00:00.000Z", "Commit: abc1234"].join(
-        "\n",
-      ),
+      text: "The build succeeded after 42s.",
+      facts: [
+        { label: "Finished", value: "2026-12-18T00:00:00.000Z" },
+        { label: "Commit", value: "abc1234" },
+      ],
     });
   });
 
   it("reports a failure with the end of the output", () => {
-    const email = buildReportEmail(
-      { exitCode: 1, durationMs: 9_000, outputTail: ["Type error", "Failed to type check."], finishedAt },
-    );
-    expect(email.subject).toBe("Build FAILED");
-    expect(email.text).toContain("The build failed with exit code 1 after 9s.");
-    expect(email.text).toMatch(/Last lines of the build output:\n\nType error\nFailed to type check\.$/);
+    const outputTail = ["Type error", "Failed to type check."];
+    expect(buildNotice({ exitCode: 1, durationMs: 9_000, outputTail, finishedAt })).toMatchObject({
+      status: "failed",
+      subject: "Build FAILED",
+      text: "The build failed with exit code 1 after 9s.",
+      logs: [{ label: "Last lines of the build output", text: "Type error\nFailed to type check." }],
+    });
   });
 });
 

@@ -45,12 +45,12 @@ describe("an attack on sign-in (MED-47)", () => {
     for (let tries = 0; tries < 200; tries += 1) await checkLimit("signIn", { email: "victim@example.com" });
     await afterResponse();
     expect(notifyOwner).toHaveBeenCalledOnce();
-    const [{ subject, text }] = notifyOwner.mock.calls[0];
-    expect(subject).toBe("Many refused tries: signing in");
-    expect(text).toContain("https://meda.example/admin/security");
+    const [notice] = notifyOwner.mock.calls[0];
+    expect(notice.subject).toBe("Many refused tries: signing in");
+    expect(notice).toMatchObject({ status: "look", action: { path: "/admin/security" } });
     const stored = await test.db.select().from(securityEvents);
     expect(stored.find(({ kind }) => kind === "refused")).toMatchObject({ limit: "signIn", userId: null, times: 190 });
-    expect(JSON.stringify(stored) + text).not.toMatch(/victim|196\.188/);
+    expect(JSON.stringify([stored, notice])).not.toMatch(/victim|196\.188/);
   });
 
   it("says nothing below the number that is worth an email", async () => {

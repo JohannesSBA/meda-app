@@ -35,7 +35,7 @@ import { listPaymentsWithoutBooking } from "@/lib/payments/direct";
 import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
 import { contactsFor } from "@/lib/people/queries";
-import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
+import { ADMIN_ROUTES, EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { featureEnabled } from "@/lib/feature-flags/service";
 import { cancelLaterDates, changeLaterDates, type CancelLaterResult, type ChangeLaterResult, type GuestDates } from "@/lib/series/change";
@@ -196,7 +196,13 @@ async function alertOwnerOfReview({ eventId, title, flags }: { eventId: string; 
   await notifyOwner(
     {
       subject: `Event held for review: ${title}`,
-      text: `The event ${title} (${eventId}) tripped red flags: ${flags.join(", ")}. It is not on sale until an admin lets it go live on /admin/reviews.`,
+      status: "look",
+      text: "This event tripped red flags. It is not on sale until an admin lets it go live.",
+      facts: [
+        { label: "Event", value: `${title} (${eventId})` },
+        { label: "Red flags", value: flags },
+      ],
+      action: { label: "Review the event", path: ADMIN_ROUTES.reviews },
     },
     { logger },
   );

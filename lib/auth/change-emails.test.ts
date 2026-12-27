@@ -29,7 +29,7 @@ describe("emails about a changed account (MED-45)", () => {
   ] as const)("tells the person about %s and what to do if it wasn't them", async (change, subject) => {
     await tellAboutAccountChange(user, change);
     expect(recordAccountEvent).toHaveBeenCalledExactlyOnceWith(change, { userId: "me" });
-    expect(send).toHaveBeenCalledWith({ to: "abebe@example.com", subject, text: expect.stringContaining("https://meda.example/auth/forgot-password") });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: "abebe@example.com", subject, text: expect.stringContaining("https://meda.example/auth/forgot-password") }));
     expect(send.mock.calls[0][0].text).toContain("https://meda.example/contact");
   });
 

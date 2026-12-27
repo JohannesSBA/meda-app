@@ -1,5 +1,7 @@
 import "server-only";
+import { ownerEmail } from "@/lib/email/owner-email";
 import type { AlertConfig } from "@/lib/errors/alert-config";
+import { alertNotice } from "@/lib/errors/alert-notice";
 import { hideQueryValues } from "@/lib/errors/hide-query-values";
 import type { Logger } from "@/lib/errors/logger";
 import { redact, redactUrl } from "@/lib/errors/redact";
@@ -94,10 +96,9 @@ export function createErrorReporter({
     rememberEmail(lastEmailedAt, fingerprint, occurredAt.getTime());
 
     try {
-      await sendEmail({
-        to: config.to,
-        ...buildAlertEmail({ incident, context, summary, occurredAt, config }),
-      });
+      await sendEmail(
+        ownerEmail({ to: config.to, environment: config.environment, notice: alertNotice({ incidentId: incident.id, context, summary, occurredAt, config }) }),
+      );
       incident.email = "sent";
     } catch (emailError) {
       // Let the next occurrence try again instead of staying silent for the whole window.
@@ -132,7 +133,7 @@ export function createErrorReporter({
   };
 }
 
-type ErrorSummary = { name: string; message: string; stack?: string; digest?: string; cause?: unknown };
+export type ErrorSummary = { name: string; message: string; stack?: string; digest?: string; cause?: unknown };
 
 /** Turns any thrown value (not only Error) into something we can log and email. */
 export function summarize(error: unknown): ErrorSummary {
@@ -156,48 +157,4 @@ function rememberEmail(map: Map<string, number>, fingerprint: string, at: number
     const oldest = map.keys().next().value;
     if (oldest !== undefined) map.delete(oldest);
   }
-}
-
-const SUBJECT_MESSAGE_LIMIT = 120;
-
-function buildAlertEmail({
-  incident,
-  context,
-  summary,
-  occurredAt,
-  config,
-}: {
-  incident: Incident;
-  context: ErrorContext;
-  summary: ErrorSummary;
-  occurredAt: Date;
-  config: AlertConfig;
-}) {
-  const message =
-    summary.message.length > SUBJECT_MESSAGE_LIMIT
-      ? `${summary.message.slice(0, SUBJECT_MESSAGE_LIMIT - 1)}…`
-      : summary.message;
-  const subject = `[Meda ${config.environment}] ${context.operation} failed: ${message}`;
-
-  const lines = [
-    `Incident: ${incident.id}`,
-    `Time (UTC): ${occurredAt.toISOString()}`,
-    `Environment: ${config.environment}`,
-    `Operation: ${context.operation}`,
-    `User: ${context.userId ?? "not signed in / unknown"}`,
-    context.request ? `Request: ${context.request.method ?? ""} ${context.request.path ?? ""}`.trim() : null,
-    "",
-    `Error: ${summary.name}: ${summary.message}`,
-    summary.digest ? `Digest: ${summary.digest}` : null,
-    "",
-    "Details:",
-    JSON.stringify(redact(context.details ?? {}), null, 2),
-    summary.cause !== undefined ? `\nCause:\n${JSON.stringify(summary.cause, null, 2)}` : null,
-    "",
-    "Stack:",
-    summary.stack ?? "(no stack)",
-    "",
-    `Search the server logs for incidentId "${incident.id}". The same error is emailed at most once every ${Math.round(config.throttleMs / 60_000)} min.`,
-  ];
-  return { subject, text: lines.filter((line) => line !== null).join("\n") };
 }

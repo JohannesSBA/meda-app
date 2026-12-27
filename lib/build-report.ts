@@ -1,4 +1,5 @@
 import "server-only";
+import type { OwnerNotice } from "@/lib/email/owner-email";
 
 export type BuildResult = {
   exitCode: number;
@@ -10,20 +11,15 @@ export type BuildResult = {
   finishedAt: Date;
 };
 
-/** The email for a finished build: success or failure, and the output tail when it failed. */
-export function buildReportEmail(result: BuildResult) {
-  const ok = result.exitCode === 0;
-  const seconds = Math.round(result.durationMs / 1000);
-  const lines = [
-    `The build ${ok ? "succeeded" : `failed with exit code ${result.exitCode}`} after ${seconds}s.`,
-    "",
-    `Finished: ${result.finishedAt.toISOString()}`,
-    ...(result.commit ? [`Commit: ${result.commit}`] : []),
-    ...(ok ? [] : ["", "Last lines of the build output:", "", ...result.outputTail]),
-  ];
+/** What the owner is told about a finished build: success or failure, and the output tail when it failed. */
+export function buildNotice({ exitCode, durationMs, outputTail, commit, finishedAt }: BuildResult): OwnerNotice {
+  const ok = exitCode === 0;
   return {
-    subject: `Build ${ok ? "succeeded" : "FAILED"}${result.commit ? ` (${result.commit})` : ""}`,
-    text: lines.join("\n"),
+    status: ok ? "info" : "failed",
+    subject: `Build ${ok ? "succeeded" : "FAILED"}${commit ? ` (${commit})` : ""}`,
+    text: `The build ${ok ? "succeeded" : `failed with exit code ${exitCode}`} after ${Math.round(durationMs / 1000)}s.`,
+    facts: [{ label: "Finished", value: finishedAt.toISOString() }, ...(commit ? [{ label: "Commit", value: commit }] : [])],
+    ...(ok ? {} : { logs: [{ label: "Last lines of the build output", text: outputTail.join("\n") }] }),
   };
 }
 

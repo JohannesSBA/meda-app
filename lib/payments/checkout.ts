@@ -1,3 +1,4 @@
+import type { EventSummary } from "@/lib/events/email-facts";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { findBooking, findBookingById, liveSpotsTaken, lockEventForBooking } from "@/lib/bookings/queries";
 import { isLiveBooking, PENDING_HOLD_MINUTES } from "@/lib/bookings/rules";
@@ -124,8 +125,8 @@ export type ConfirmResult =
       userId: string | null;
       payerEmail: string | null;
       bookingId: string | null;
-      /** The event's name, when known. */
-      eventTitle: string | null;
+      /** The event, known to the call that settled it. */
+      event: EventSummary | null;
       /** True only for the call that settled it, so receipts and alerts go out once. */
       settledNow: boolean;
     };
@@ -144,7 +145,7 @@ export async function confirmPayment(
   if (!isTxRef(txRef)) return { outcome: "unknown" };
   const known = await findPaymentByTxRef(db, txRef);
   if (!known) return { outcome: "unknown" };
-  const settled = (row: typeof known, settledNow: boolean, eventTitle: string | null = null): ConfirmResult => ({
+  const settled = (row: typeof known, settledNow: boolean, event: EventSummary | null = null): ConfirmResult => ({
     outcome: settledOutcome(row.status),
     eventId: row.eventId,
     txRef: row.txRef,
@@ -152,7 +153,7 @@ export async function confirmPayment(
     userId: row.userId,
     payerEmail: row.payerEmail,
     bookingId: row.bookingId,
-    eventTitle,
+    event,
     settledNow,
   });
   if (isSettled(known.status)) return settled(known, false);
@@ -194,6 +195,6 @@ export async function confirmPayment(
       }
     }
     await setPaymentStatus(tx, { txRef, status, chapaReference: verified.reference, now });
-    return settled({ ...payment, status }, true, event?.title ?? null);
+    return settled({ ...payment, status }, true, event);
   });
 }

@@ -10,6 +10,7 @@ import { paymentReceiptEmail } from "@/lib/payments/emails";
 import { checkChapaRefund, markRefundedByHand, refundWithChapa, retryChapaRefund, type ChapaRefundResult, type RefundResult } from "@/lib/payments/refunds";
 import { type RefundNotice } from "@/lib/payments/rules";
 import { readFeeBasisPoints } from "@/lib/payouts/rules";
+import { namesFor } from "@/lib/people/queries";
 import { eventPath, paymentReturnPath, ticketPath } from "@/lib/routes";
 
 /** Chapa callback route: Chapa calls it (GET) when a payment finishes. */
@@ -66,11 +67,12 @@ async function emailReceipt(result: Extract<ConfirmResult, { outcome: "paid" | "
   try {
     const send = appEmailSender();
     if (!send || !result.payerEmail) return;
+    const payer = result.userId ? (await namesFor(getDb(), [result.userId])).get(result.userId) : undefined;
     await send(
       paymentReceiptEmail({
         to: result.payerEmail,
-        name: "",
-        eventTitle: result.eventTitle ?? "your event",
+        name: payer ?? "",
+        event: result.event,
         amountSantim: result.amountSantim,
         txRef: result.txRef,
         link: appUrl(result.bookingId ? ticketPath(result.bookingId) : result.eventId ? eventPath(result.eventId) : "/"),

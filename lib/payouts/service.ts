@@ -5,7 +5,9 @@ import { logger, reportError, withErrorReporting } from "@/lib/errors";
 import { checkLimit } from "@/lib/limits/service";
 import { ChapaError, createChapaGateway, readChapaConfig, type ChapaBank, type PayoutGateway } from "@/lib/payments/chapa";
 import { recordAdminAction } from "@/lib/admin/queries";
+import { formatEtb } from "@/lib/format";
 import { notifyOwner } from "@/lib/notify-owner";
+import { ADMIN_ROUTES } from "@/lib/routes";
 import { eventEarnings, findHostPayout, findPayoutAccount, listPayoutsForReview, reviewPayout, savePayoutAccount, type PayoutForReview } from "@/lib/payouts/queries";
 import { bankHoldUntil, hostPayoutStage, readPayoutPolicy, type HostPayoutStage } from "@/lib/payouts/release";
 import { chapaSplitValue, lastFour, parsePayoutAccount, readFeeBasisPoints, type Earnings, type PayoutAccountField } from "@/lib/payouts/rules";
@@ -142,9 +144,19 @@ export const reviewHeldPayout = withErrorReporting(
     if (!decided) return { ok: false, reason: "not-in-review" };
     const verb = release ? "released" : "stopped";
     const { payout, refundsOwed } = decided;
-    const refunds = release ? "" : ` ${refundsOwed} payment(s) are now owed back to guests.`;
     await notifyOwner(
-      { subject: `Admin ${verb} a host payout`, text: `Admin ${adminId} ${verb} the payout ${payout.id} for event ${payout.eventId ?? "(deleted)"}: ${payout.amountSantim} santim.${refunds}` },
+      {
+        status: "info",
+        subject: `Admin ${verb} a host payout`,
+        text: `Admin ${adminId} ${verb} a host payout.`,
+        facts: [
+          { label: "Payout", value: payout.id },
+          { label: "Event", value: payout.eventId ?? "(deleted)" },
+          { label: "Amount", value: formatEtb(payout.amountSantim) },
+          ...(release ? [] : [{ label: "Refunds owed", value: String(refundsOwed) }]),
+        ],
+        action: release ? { label: "Open payouts", path: ADMIN_ROUTES.payouts } : { label: "Open refunds", path: ADMIN_ROUTES.refunds },
+      },
       { logger },
     );
     return { ok: true };

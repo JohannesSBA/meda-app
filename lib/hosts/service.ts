@@ -59,7 +59,7 @@ export const changeHostSelling = withErrorReporting(
     });
     // Every admin action is emailed to the owner (AGENTS.md §17), after it is saved.
     if (result.ok) {
-      await notifyOwner({ subject: `Admin ${DONE[change]} ${account.name}`, text: `Admin ${adminId} ${DONE[change]} ${account.name} (${userId}).` }, { logger });
+      await notifyOwner({ status: "info", subject: `Admin ${DONE[change]} ${account.name}`, text: `Admin ${adminId} ${DONE[change]} ${account.name} (${userId}).` }, { logger });
     }
     return result;
   },
