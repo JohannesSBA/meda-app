@@ -15,6 +15,7 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { notify } from "@/lib/notifications/queries";
 import { addDays } from "@/lib/organizations/calendar";
 import { lockWorkspace, type LockedWorkspace } from "@/lib/organizations/queries";
+import { may } from "@/lib/organizations/rules";
 import { checkSpaceFree } from "@/lib/organizations/spaces";
 import { reviewEventEdits, reviewNewEvents, type ReviewedEdit } from "@/lib/review/check";
 import type { ReviewFlag } from "@/lib/review/rules";
@@ -35,7 +36,7 @@ type LaterDates = { workspace: LockedWorkspace; series: EventSeriesRow; current:
 async function lockLaterDates(tx: Database, { eventId, hostId, now }: { eventId: string; hostId: string; now: Date }): Promise<{ ok: false; reason: LaterRefusal } | ({ ok: true } & LaterDates)> {
   if (!hostId) throw new Error("lockLaterDates needs the id of who is changing them");
   const workspace = await lockWorkspace(tx, hostId);
-  if (!workspace || !isUuid(eventId)) return { ok: false, reason: "not-host" };
+  if (!workspace || !may(workspace, "runEvents") || !isUuid(eventId)) return { ok: false, reason: "not-host" };
   const [event] = await tx.select().from(events).where(and(eq(events.id, eventId), eq(events.organizationId, workspace.organizationId)));
   if (!event?.seriesId || !event.seriesDate) return { ok: false, reason: "not-host" };
   const [series] = await tx.select().from(eventSeries).where(eq(eventSeries.id, event.seriesId)).for("update");

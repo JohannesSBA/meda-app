@@ -34,7 +34,7 @@ export async function canEditGallery(db: Database, owner: PictureOwner, userId: 
   if (!isUuid(owner.id) || !userId) return false;
   if (owner.kind === "event") {
     const [row] = await db.select({ organizerId: events.organizerId, organizationId: events.organizationId }).from(events).where(eq(events.id, owner.id));
-    return row ? runsEvent(row, await loadEventActor(db, userId)) : false;
+    return row ? runsEvent(row, await loadEventActor(db, userId), "runEvents") : false;
   }
   const [row] = await db
     .select({ role: groupMembers.role })

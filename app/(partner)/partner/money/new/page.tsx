@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Screen } from "@/app/(partner)/partner/_components/screen";
 import { MoneyForm } from "@/app/(partner)/partner/money/_components/money-form";
 import { addMoneyAction } from "@/app/(partner)/partner/money/actions";
@@ -21,8 +20,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 async function NewMoney({ searchParams }: Pick<Props, "searchParams">) {
-  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace(), getLocale()]);
-  if (workspace.role !== "owner") notFound();
+  const [params, workspace, locale] = await Promise.all([searchParams, requireWorkspace("recordMoney"), getLocale()]);
   const kind = moneyKind(params.kind) ?? "expense";
   const spaces = await loadSpacesInUse(workspace.organizationId);
   return (
@@ -36,7 +34,7 @@ async function NewMoney({ searchParams }: Pick<Props, "searchParams">) {
   );
 }
 
-/** Writes down an expense, or with `?kind=income` other income (MED-62). For the owner only. */
+/** Writes down an expense, or with `?kind=income` other income (MED-62). */
 export default async function NewMoneyPage({ searchParams }: Props) {
   const [{ kind }, locale] = await Promise.all([searchParams, getLocale()]);
   return (

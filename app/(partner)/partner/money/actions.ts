@@ -16,7 +16,7 @@ import { partnerMoneyPath } from "@/lib/routes";
 export type MoneyFormState = { error: string; errors: MoneyErrors; values: MoneyValues } | null;
 export type RemoveMoneyState = { error: string } | null;
 
-/** The signed-in person's id. Whether they own the partner is checked where the change is made. */
+/** The signed-in person's id. What their role allows is checked where the change is made. */
 async function requireUserId(): Promise<string> {
   const user = await getSignedInUser();
   if (!user) redirect(SIGN_IN_PATH);
@@ -27,7 +27,7 @@ async function requireUserId(): Promise<string> {
 export const addMoneyAction = withErrorReporting(
   (...[kind]: [MoneyKind, MoneyFormState, FormData]) => ({ operation: "money.add_action", details: { kind } }),
   async (kind: MoneyKind, _previous: MoneyFormState, formData: FormData): Promise<MoneyFormState> => {
-    const ownerId = await requireUserId();
+    const actorId = await requireUserId();
     const values = moneyValues(formData);
     const refuse = (error: string, errors: MoneyErrors = {}) => ({ error, errors, values });
     const blocked = await blockedWhileViewingAs();
@@ -36,9 +36,9 @@ export const addMoneyAction = withErrorReporting(
     const now = new Date();
     const parsed = parseMoneyEntry(kind, values, now);
     if (!parsed.ok) return refuse(copy.errors.summary, parsed.errors);
-    const limited = await refusedByLimit("recordMoney", { account: ownerId });
+    const limited = await refusedByLimit("recordMoney", { account: actorId });
     if (limited) return refuse(limited);
-    const result = await recordMoney({ ownerId, entry: parsed.entry, now });
+    const result = await recordMoney({ actorId, entry: parsed.entry, now });
     if (result.ok) redirect(partnerMoneyPath(parsed.entry.day.slice(0, 7)));
     return refuse(copy.errors[result.reason]);
   },
@@ -47,10 +47,10 @@ export const addMoneyAction = withErrorReporting(
 export const removeMoneyAction = withErrorReporting(
   (entryId: string) => ({ operation: "money.remove_action", details: { entryId } }),
   async (entryId: string): Promise<RemoveMoneyState> => {
-    const ownerId = await requireUserId();
+    const actorId = await requireUserId();
     const blocked = await blockedWhileViewingAs();
     if (blocked) return { error: blocked };
-    const result = await removeMoney({ ownerId, entryId, now: new Date() });
+    const result = await removeMoney({ actorId, entryId, now: new Date() });
     if (!result.ok) return { error: MONEY_COPY[await getLocale()].errors[result.reason] };
     refresh();
     return null;

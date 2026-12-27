@@ -7,14 +7,14 @@ const en = {
   title: { owner: (name: string) => `Run ${name} on Meda`, staff: (name: string) => `Join ${name} on Meda` },
   signUpBody: {
     owner: (email: string) => `You're invited as the owner. Create your account with ${email}. Once you've confirmed the address, you can accept here.`,
-    staff: (email: string) => `You're invited to the staff. Create your account with ${email}. Once you've confirmed the address, you can accept here.`,
+    staff: (email: string, role: string) => `You're invited to the staff. Your role: ${role}. Create your account with ${email}. Once you've confirmed the address, you can accept here.`,
   },
   createAccount: "Create account",
   haveAccount: "Already created it?",
   signIn: "Sign in",
   readyBody: {
     owner: (email: string) => `You're signed in as ${email}. Accept to become the owner.`,
-    staff: (email: string) => `You're signed in as ${email}. Accept to join the staff.`,
+    staff: (email: string, role: string) => `You're signed in as ${email}. Accept to join the staff. Your role: ${role}.`,
   },
   accept: "Accept invite",
   accepting: "Accepting…",
@@ -47,14 +47,14 @@ export const PARTNER_INVITE_COPY = defineCopies(en, {
   title: { owner: (name) => `${name}ን በMeda ያስተዳድሩ`, staff: (name) => `በMeda ላይ ${name}ን ይቀላቀሉ` },
   signUpBody: {
     owner: (email) => `እንደ ባለቤት ተጋብዘዋል። በ${email} መለያዎን ይፍጠሩ፣ አድራሻውን ካረጋገጡ በኋላ እዚህ መቀበል ይችላሉ።`,
-    staff: (email) => `ሠራተኛ እንዲሆኑ ተጋብዘዋል። በ${email} መለያዎን ይፍጠሩ፣ አድራሻውን ካረጋገጡ በኋላ እዚህ መቀበል ይችላሉ።`,
+    staff: (email, role) => `ሠራተኛ እንዲሆኑ ተጋብዘዋል። የሥራ ድርሻዎ፦ ${role}። በ${email} መለያዎን ይፍጠሩ፣ አድራሻውን ካረጋገጡ በኋላ እዚህ መቀበል ይችላሉ።`,
   },
   createAccount: "መለያ ይፍጠሩ",
   haveAccount: "አስቀድመው ፈጥረዋል?",
   signIn: "ይግቡ",
   readyBody: {
     owner: (email) => `በ${email} ገብተዋል። ባለቤት ለመሆን ይቀበሉ።`,
-    staff: (email) => `በ${email} ገብተዋል። ከሠራተኞቹ ጋር ለመቀላቀል ይቀበሉ።`,
+    staff: (email, role) => `በ${email} ገብተዋል። ከሠራተኞቹ ጋር ለመቀላቀል ይቀበሉ። የሥራ ድርሻዎ፦ ${role}።`,
   },
   accept: "ግብዣውን ተቀበል",
   accepting: "በመቀበል ላይ…",

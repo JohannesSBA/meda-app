@@ -14,11 +14,12 @@ import { findWorkspaceGuest, listGuestBookings, listWorkspaceGuests } from "@/li
 import { findEventNote, saveEventNote, type NoteInput } from "@/lib/organizations/event-notes";
 import type { EventsFilter, WorkspaceView } from "@/lib/organizations/event-filter";
 import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
+import { may, type Permission, type StaffAccess } from "@/lib/organizations/rules";
 import { emailInvite } from "@/lib/organizations/service";
 import { addSpace, listSpaces, renameSpace, restoreSpace, retireSpace } from "@/lib/organizations/spaces";
 import { addClosure, findSpaceDetails, findVenuePlace, listClosuresBetween, listSpaceHours, removeClosure, saveSpaceSetup, saveVenuePlace } from "@/lib/organizations/space-setup";
 import type { ClosureInput, SpaceSetup, VenuePlace } from "@/lib/organizations/space-setup-rules";
-import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
+import { changeStaffAccess, inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
 import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { listBlockedDates } from "@/lib/series/extend";
@@ -37,13 +38,16 @@ export const loadMembership = cache(
 
 export type Workspace = Membership & { user: SessionUser };
 
-/** Who is working in which partner. Every workspace screen starts here: a regular account gets a 404. */
-export const requireWorkspace = cache(async (): Promise<Workspace> => {
+/**
+ * Who is working in which partner. Every workspace screen starts here: a regular account gets a 404,
+ * and so does a member whose role doesn't include `permission` (MED-64).
+ */
+export const requireWorkspace = cache(async (permission?: Permission): Promise<Workspace> => {
   const user = await getSignedInUser();
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
   const membership = await loadMembership(user.id);
-  if (!membership) notFound();
+  if (!membership || (permission && !may(membership, permission))) notFound();
   return { ...membership, user };
 });
 
@@ -285,16 +289,21 @@ export const loadOwnerSettings = withErrorReporting(
 
 /** Invites staff and emails the link. `ownerId` is the signed-in person; the change itself checks they own a partner. */
 export const inviteToTeam = withErrorReporting(
-  ({ ownerId }: { ownerId: string; email: string; now: Date }) => ({ operation: "organizations.invite_staff", userId: ownerId }),
-  async (request: { ownerId: string; email: string; now: Date }) => {
+  ({ ownerId }: { ownerId: string; email: string; access: StaffAccess; now: Date }) => ({ operation: "organizations.invite_staff", userId: ownerId }),
+  async (request: { ownerId: string; email: string; access: StaffAccess; now: Date }) => {
     const result = await inviteStaff(getDb(), request);
-    return result.ok ? { ok: true as const, emailed: await emailInvite(request.ownerId, "staff", result.invite) } : result;
+    return result.ok ? { ok: true as const, emailed: await emailInvite(request.ownerId, request.access.role, result.invite) } : result;
   },
 );
 
 export const withdrawInvite = withErrorReporting(
   ({ ownerId }: { ownerId: string; inviteId: string }) => ({ operation: "organizations.withdraw_invite", userId: ownerId }),
   async (request: { ownerId: string; inviteId: string }) => (isUuid(request.inviteId) ? withdrawStaffInvite(getDb(), request) : { ok: true as const }),
+);
+
+export const changeTeamAccess = withErrorReporting(
+  ({ ownerId }: { ownerId: string; userId: string; access: StaffAccess }) => ({ operation: "organizations.change_staff_role", userId: ownerId }),
+  (request: { ownerId: string; userId: string; access: StaffAccess }) => changeStaffAccess(getDb(), { ...request, now: new Date() }),
 );
 
 export const removeFromTeam = withErrorReporting(

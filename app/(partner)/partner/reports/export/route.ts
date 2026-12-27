@@ -29,12 +29,12 @@ async function tableCsv(what: ReportTable, request: TableRequest, locale: Locale
   }
 }
 
-/** Downloads one table of the report for the same days and pitch (MED-63). For the owner, also while the partner is paused. */
+/** Downloads one table of the report for the same days and pitch (MED-63). For those who see the reports, also while the partner is paused. */
 export const GET = withErrorReporting({ operation: "partner_reports.export_route" }, async (request: NextRequest): Promise<Response> => {
-  const [workspace, locale] = await Promise.all([requireWorkspace(), getLocale()]);
+  const [workspace, locale] = await Promise.all([requireWorkspace("seeReports"), getLocale()]);
   const params = Object.fromEntries(request.nextUrl.searchParams);
   const what = REPORT_TABLES.find((table) => table === params.what);
-  if (workspace.role !== "owner" || !what) notFound();
+  if (!what) notFound();
   const limit = await checkLimit("exportReport", { account: workspace.user.id });
   if (!limit.ok) return tooManyTriesResponse(limit.waitMinutes, locale);
   const now = new Date();

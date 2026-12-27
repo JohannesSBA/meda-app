@@ -9,6 +9,7 @@ import { formatDay, formatEtb, formatShortDate, formatTime, formatTimeRange } fr
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { eventsHref, hasChoices, hasDates, parseEventsFilter } from "@/lib/organizations/event-filter";
+import { may } from "@/lib/organizations/rules";
 import { loadFilterChoices, loadWorkspaceEvents, loadWorkspaceSeries, requireWorkspace } from "@/lib/organizations/workspace";
 import type { ListedEvent } from "@/lib/organizations/workspace-queries";
 import { parsePage } from "@/lib/pagination";
@@ -59,7 +60,7 @@ function EventItem({ event, showsMoney, showsVisibility, locale }: { event: List
 
 /** The partner's events: upcoming or past ones, or those that match a search and filters (MED-57), such as one series' dates (MED-53). */
 export async function EventsList({ searchParams }: Pick<PageProps<"/partner/events">, "searchParams">) {
-  const [params, workspace, locale, isPublicOpen] = await Promise.all([searchParams, requireWorkspace(), getLocale(), isPublicSideOpen()]);
+  const [params, workspace, locale, isPublicOpen] = await Promise.all([searchParams, requireWorkspace("takeBookings"), getLocale(), isPublicSideOpen()]);
   const copy = PARTNER_WORKSPACE_COPY[locale];
   const words = PARTNER_EVENTS_COPY[locale];
   const pitchWords = PARTNER_SPACES_COPY[locale].blocked;
@@ -84,7 +85,7 @@ export async function EventsList({ searchParams }: Pick<PageProps<"/partner/even
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Dates reach both ways from today, so with them there is nothing to switch. */}
         {hasDates(filter) ? null : <ViewLinks current={view} hrefFor={(other) => eventsHref(path, { ...filter, view: other })} locale={locale} />}
-        {workspace.pausedAt ? null : (
+        {workspace.pausedAt || !may(workspace, "runEvents") ? null : (
           <Link href={PARTNER_ROUTES.newEvent} className={actionClassName("primary", "ml-auto")}>
             {copy.events.add}
           </Link>
@@ -141,7 +142,7 @@ export async function EventsList({ searchParams }: Pick<PageProps<"/partner/even
         <>
           <ul className="divide-y divide-rule border-y border-rule">
             {events.items.map((event) => (
-              <EventItem key={event.id} event={event} showsMoney={workspace.role === "owner"} showsVisibility={isPublicOpen} locale={locale} />
+              <EventItem key={event.id} event={event} showsMoney={may(workspace, "seeReports")} showsVisibility={isPublicOpen} locale={locale} />
             ))}
           </ul>
           <Pager page={events} hrefFor={(page) => eventsHref(path, { ...filter, page })} locale={locale} />

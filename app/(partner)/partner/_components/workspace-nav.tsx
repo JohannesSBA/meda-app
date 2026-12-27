@@ -5,33 +5,36 @@ import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
 import { BookingIcon, CalendarIcon, GuestsIcon, ListIcon, ReportsIcon, SettingsIcon } from "@/app/(app)/_components/icons";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { may, type Access, type Permission } from "@/lib/organizations/rules";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { PARTNER_ROUTES } from "@/lib/routes";
 
-type Tab = { name: "calendar" | "events" | "bookings" | "guests" | "reports" | "settings"; Icon: ComponentType<{ className?: string }> };
+type Tab = { name: "calendar" | "events" | "bookings" | "guests" | "reports" | "money" | "settings"; Icon: ComponentType<{ className?: string }>; needs?: Permission };
 
 const TABS: readonly Tab[] = [
-  { name: "calendar", Icon: CalendarIcon },
-  { name: "events", Icon: ListIcon },
-  { name: "bookings", Icon: BookingIcon },
-  { name: "guests", Icon: GuestsIcon },
-  { name: "reports", Icon: ReportsIcon },
+  { name: "calendar", Icon: CalendarIcon, needs: "takeBookings" },
+  { name: "events", Icon: ListIcon, needs: "takeBookings" },
+  { name: "bookings", Icon: BookingIcon, needs: "takeBookings" },
+  { name: "guests", Icon: GuestsIcon, needs: "takeBookings" },
+  { name: "reports", Icon: ReportsIcon, needs: "seeReports" },
+  { name: "money", Icon: ReportsIcon, needs: "recordMoney" },
   { name: "settings", Icon: SettingsIcon },
 ];
 
 const isUnder = (path: string, pathname: string) => pathname === path || pathname.startsWith(`${path}/`);
 
-/** The calendar is the workspace's first page, so only its own address marks it as open. Money is a part of the reports. */
+/** The calendar is the workspace's first page, so only its own address marks it as open. For those who see the reports, money is a part of them. */
 function isOpen(name: Tab["name"], pathname: string): boolean {
   if (name === "calendar") return pathname === PARTNER_ROUTES.calendar;
   return isUnder(PARTNER_ROUTES[name], pathname) || (name === "reports" && isUnder(PARTNER_ROUTES.money, pathname));
 }
 
-/** The workspace's sections, with the reports for its owner only: a column beside the page, or a bar within thumb reach on phones. */
-export function WorkspaceNav({ showsReports }: { showsReports: boolean }) {
+/** The workspace's sections, those someone's role includes: a column beside the page, or a bar within thumb reach on phones. */
+export function WorkspaceNav({ access }: { access: Access }) {
   const copy = PARTNER_WORKSPACE_COPY[useLocale()].nav;
   const pathname = usePathname();
-  const tabs = TABS.filter(({ name }) => showsReports || name !== "reports");
+  const seesReports = may(access, "seeReports");
+  const tabs = TABS.filter(({ name, needs }) => (!needs || may(access, needs)) && !(name === "money" && seesReports));
   return (
     <nav
       aria-label={copy.label}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dealState, decideInvite, isCalendarDay, nextPaidUntil, normalizeEmail } from "@/lib/organizations/rules";
+import { dealState, decideInvite, isCalendarDay, may, nextPaidUntil, normalizeEmail, type Access, type Permission } from "@/lib/organizations/rules";
 
 describe("dealState", () => {
   it("covers the paid-until day itself, and is overdue the day after", () => {
@@ -48,5 +48,18 @@ describe("decideInvite", () => {
 
   it("expires at the moment it says", () => {
     expect(decideInvite({ invite, user, now: invite.expiresAt })).toBe("expired");
+  });
+});
+
+describe("may", () => {
+  const allowed = (access: Access) => PERMISSIONS.filter((permission) => may(access, permission));
+  const PERMISSIONS: Permission[] = ["runEvents", "takeBookings", "recordMoney", "seeReports", "manageVenue"];
+
+  it("gives each role its part of the work, and the totals to a manager only when the owner says so (MED-64)", () => {
+    expect(allowed({ role: "owner", seesReports: false })).toEqual(PERMISSIONS);
+    expect(allowed({ role: "manager", seesReports: false })).toEqual(["runEvents", "takeBookings", "recordMoney"]);
+    expect(allowed({ role: "manager", seesReports: true })).toEqual(["runEvents", "takeBookings", "recordMoney", "seeReports"]);
+    expect(allowed({ role: "receptionist", seesReports: false })).toEqual(["takeBookings"]);
+    expect(allowed({ role: "accountant", seesReports: false })).toEqual(["recordMoney", "seeReports"]);
   });
 });

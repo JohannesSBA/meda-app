@@ -1,5 +1,5 @@
 import { etbToSantim } from "@/lib/events/new-event";
-import { DEAL_PERIODS, isCalendarDay, normalizeEmail, type DealPeriod } from "@/lib/organizations/rules";
+import { DEAL_PERIODS, isCalendarDay, normalizeEmail, STAFF_ROLES, type DealPeriod, type StaffAccess } from "@/lib/organizations/rules";
 
 export const PARTNER_LIMITS = { nameMax: 80, amountMaxEtb: 1_000_000, notesMax: 1000, emailMax: 254 } as const;
 
@@ -54,6 +54,12 @@ export function parseEmailField(formData: FormData): Parsed<string> {
   if (!email) return { ok: false, errors: { email: "required" } };
   if (email.length > PARTNER_LIMITS.emailMax || !EMAIL_SHAPE.test(email)) return { ok: false, errors: { email: "email" } };
   return { ok: true, input: email };
+}
+
+/** The role an owner picked for someone (MED-64), or null when they picked none. The reports are a choice for managers only. */
+export function parseStaffAccess(formData: FormData): StaffAccess | null {
+  const role = STAFF_ROLES.find((known) => known === formData.get("role"));
+  return role ? { role, seesReports: role === "manager" && formData.get("seesReports") === "yes" } : null;
 }
 
 export function parseDeal(formData: FormData): Parsed<DealInput> {

@@ -26,12 +26,12 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
  * locked, so bookings can't slip in between the check and the write.
  */
 
-/** The event, locked, when `hostId` runs it: as its host, or as someone in the partner it belongs to. */
+/** The event, locked, when `hostId` runs it: as its host, or as the owner or a manager of the partner it belongs to. */
 async function lockHostedEvent(tx: Database, { eventId, hostId }: { eventId: string; hostId: string }): Promise<EventRow | null> {
   if (!isUuid(eventId)) return null;
   const actor = await lockEventActor(tx, hostId);
   const [row] = await tx.select().from(events).where(eq(events.id, eventId)).for("update");
-  return row && !row.isRental && runsEvent(row, actor) ? row : null;
+  return row && !row.isRental && runsEvent(row, actor, "runEvents") ? row : null;
 }
 
 /** People holding spots at the event at `now` whom Meda can reach: guests a partner added by hand are left out. */

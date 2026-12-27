@@ -8,14 +8,17 @@ import {
   groupEventsByDay,
   hasFinished,
   hasStarted,
+  isOwnEvent,
   isSoldOut,
   MAX_SPOTS_PER_BOOKING,
   myEventRole,
   runsEvent,
+  type EventActor,
   sortByStart,
   spotsLeft,
   type EventListing,
 } from "@/lib/events/rules";
+import type { OrganizationRole } from "@/lib/organizations/rules";
 
 function makeEvent(overrides: Partial<EventListing>): EventListing {
   return {
@@ -171,14 +174,26 @@ describe("hasStarted", () => {
 describe("runsEvent", () => {
   it("goes by the partner for a partner's event, and by the host for any other", () => {
     const partners = { organizerId: "owner", organizationId: "bole" };
-    expect(runsEvent(partners, { userId: "staff", organizationId: "bole" })).toBe(true);
-    expect(runsEvent(partners, { userId: "staff", organizationId: "other" })).toBe(false);
+    const manager = { role: "manager", seesReports: false } as const;
+    const nobody = { organizationId: null, access: null };
+    const runs = (event: Parameters<typeof runsEvent>[0], actor: EventActor) => runsEvent(event, actor, "runEvents");
+    expect(runs(partners, { userId: "staff", organizationId: "bole", access: manager })).toBe(true);
+    expect(runs(partners, { userId: "staff", organizationId: "other", access: manager })).toBe(false);
     // Its organizer, once they left the partner.
-    expect(runsEvent(partners, { userId: "owner", organizationId: null })).toBe(false);
-    expect(runsEvent({ organizerId: "host", organizationId: null }, { userId: "host", organizationId: null })).toBe(true);
-    expect(runsEvent({ organizerId: "host", organizationId: null }, { userId: "guest", organizationId: null })).toBe(false);
+    expect(runs(partners, { userId: "owner", ...nobody })).toBe(false);
+    expect(runs({ organizerId: "host", organizationId: null }, { userId: "host", ...nobody })).toBe(true);
+    expect(runs({ organizerId: "host", organizationId: null }, { userId: "guest", ...nobody })).toBe(false);
     // An event whose host deleted their account belongs to nobody.
-    expect(runsEvent({ organizerId: null, organizationId: null }, { userId: "guest", organizationId: null })).toBe(false);
+    expect(runs({ organizerId: null, organizationId: null }, { userId: "guest", ...nobody })).toBe(false);
+  });
+
+  it("goes by the role in the partner, though the event stays everyone's own (MED-64)", () => {
+    const event = { organizerId: "owner", organizationId: "bole" };
+    const as = (role: OrganizationRole) => ({ userId: "staff", organizationId: "bole", access: { role, seesReports: false } });
+    expect(runsEvent(event, as("receptionist"), "takeBookings")).toBe(true);
+    expect(runsEvent(event, as("receptionist"), "runEvents")).toBe(false);
+    expect(runsEvent(event, as("accountant"), "takeBookings")).toBe(false);
+    expect(isOwnEvent(event, as("accountant"))).toBe(true);
   });
 });
 

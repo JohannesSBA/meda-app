@@ -155,7 +155,7 @@ describe("adding events", () => {
 });
 
 describe("sign-up", () => {
-  const invite = (email: string, expiresAt: Date) => db.insert(organizationInvites).values({ organizationId, role: "staff", email, codeHash: `hash-${email}`, expiresAt });
+  const invite = (email: string, expiresAt: Date) => db.insert(organizationInvites).values({ organizationId, role: "manager", email, codeHash: `hash-${email}`, expiresAt });
 
   it("needs a partner invite that still works", async () => {
     await invite("new@pitch.et", new Date(NOW.getTime() + 1));

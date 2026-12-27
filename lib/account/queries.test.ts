@@ -84,7 +84,7 @@ describe("deleteAccountData", () => {
     const [partner] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 500_000, dealPeriod: "month" }).returning({ id: organizations.id });
     await db.insert(organizationMembers).values([
       { userId: owner, organizationId: partner.id, role: "owner" },
-      { userId: "partner-staff", organizationId: partner.id, role: "staff" },
+      { userId: "partner-staff", organizationId: partner.id, role: "manager" },
     ]);
     await deleteAccountData(db, { userId: owner, now: NOW });
     expect(await db.select({ userId: organizationMembers.userId }).from(organizationMembers)).toEqual([{ userId: "partner-staff" }]);

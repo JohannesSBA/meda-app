@@ -81,7 +81,7 @@ beforeEach(async () => {
   organizationId = bole.id;
   await db.insert(organizationMembers).values([
     { userId: "owner", organizationId, role: "owner" },
-    { userId: "staff", organizationId, role: "staff" },
+    { userId: "staff", organizationId, role: "manager" },
     { userId: "other", organizationId: other.id, role: "owner" },
   ]);
   await db.update(featureFlags).set({ enabled: true }).where(eq(featureFlags.key, "recurring_events"));

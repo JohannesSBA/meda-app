@@ -36,7 +36,7 @@ describe("AskSecondStep (MED-44)", () => {
     jar.has.mockImplementation((name: string) => name === ASK_LATER_COOKIE);
     expect(await AskSecondStep()).toBeNull();
     jar.has.mockReturnValue(false);
-    requireWorkspace.mockResolvedValue({ role: "staff", user: { id: "u2" } });
+    requireWorkspace.mockResolvedValue({ role: "manager", user: { id: "u2" } });
     expect(await AskSecondStep()).toBeNull();
   });
 

@@ -23,6 +23,7 @@ import { endDevices } from "@/lib/devices/service";
 import { reportError, withErrorReporting } from "@/lib/errors";
 import { rememberBrowser } from "@/lib/auth/known-browser";
 import { findPasswordOwner, passwordProblem } from "@/lib/auth/password-rules";
+import { may } from "@/lib/organizations/rules";
 import { loadMembership } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
@@ -153,7 +154,8 @@ export const addPayoutAccountAction = withErrorReporting(
     if (blocked) return { error: blocked };
     const locale = await getLocale();
     // Only a partner's owner is paid (MED-18), so its staff have no payout account to set up.
-    if ((await loadMembership(user.id))?.role === "staff") return { error: PARTNER_WORKSPACE_COPY[locale].team.errors["not-owner"] };
+    const membership = await loadMembership(user.id);
+    if (membership && !may(membership, "manageVenue")) return { error: PARTNER_WORKSPACE_COPY[locale].team.errors["not-owner"] };
     const password = typed(formData, "password");
     if (!password) return { error: AUTH_COPY[locale].errors.passwordRequired, field: "password" };
     const confirmed = await confirmPassword(user, password);

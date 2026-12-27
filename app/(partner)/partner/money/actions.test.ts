@@ -43,7 +43,7 @@ beforeEach(() => {
 
 it("saves as the signed-in person and opens that month", async () => {
   await expect(add()).rejects.toThrow("redirected to /partner/money?month=2026-11");
-  expect(changes.recordMoney).toHaveBeenCalledWith({ ownerId: "owner", entry, now: NOW });
+  expect(changes.recordMoney).toHaveBeenCalledWith({ actorId: "owner", entry, now: NOW });
   expect(refusedByLimit).toHaveBeenCalledWith("recordMoney", { account: "owner" });
 });
 
@@ -52,13 +52,13 @@ it("keeps what was typed when it's refused", async () => {
   refusedByLimit.mockResolvedValueOnce("Too many tries.");
   expect(await add()).toEqual({ error: "Too many tries.", errors: {}, values: VALUES });
   expect(changes.recordMoney).not.toHaveBeenCalled();
-  changes.recordMoney.mockResolvedValue({ ok: false, reason: "not-owner" });
-  expect(await add()).toMatchObject({ error: "Only the owner can change this." });
+  changes.recordMoney.mockResolvedValue({ ok: false, reason: "not-allowed" });
+  expect(await add()).toMatchObject({ error: "Your role doesn't include this. Ask the owner." });
 });
 
 it("removes one, and says when it was gone already", async () => {
   expect(await removeMoneyAction("m1")).toBeNull();
-  expect(changes.removeMoney).toHaveBeenCalledWith({ ownerId: "owner", entryId: "m1", now: NOW });
+  expect(changes.removeMoney).toHaveBeenCalledWith({ actorId: "owner", entryId: "m1", now: NOW });
   expect(refresh).toHaveBeenCalledOnce();
   changes.removeMoney.mockResolvedValue({ ok: false, reason: "already-removed" });
   expect(await removeMoneyAction("m1")).toEqual({ error: "This was already removed." });

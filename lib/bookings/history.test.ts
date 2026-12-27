@@ -39,7 +39,7 @@ beforeEach(async () => {
   await addPeople(db, "owner", "staff");
   const [partner] = await db.insert(organizations).values({ name: "Bole pitch", dealAmountSantim: 1, dealPeriod: "month", area: "Bole", latitude: 8.99, longitude: 38.78 }).returning({ id: organizations.id });
   organizationId = partner.id;
-  await db.insert(organizationMembers).values([{ userId: "owner", organizationId, role: "owner" }, { userId: "staff", organizationId, role: "staff" }]);
+  await db.insert(organizationMembers).values([{ userId: "owner", organizationId, role: "owner" }, { userId: "staff", organizationId, role: "manager" }]);
   const spaces = await db.insert(organizationSpaces).values([{ organizationId, name: "Near" }, { organizationId, name: "Far" }]).returning({ id: organizationSpaces.id });
   [near, far] = spaces.map(({ id }) => id);
 });

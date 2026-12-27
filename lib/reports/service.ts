@@ -68,7 +68,8 @@ export const reportEvent = withErrorReporting(
       const decision = decideReport({
         event,
         reporterBooked,
-        ...(await loadEventActor(tx, userId)),
+        userId,
+        organizationId: (await loadEventActor(tx, userId)).organizationId,
         alreadyReported: event ? await hasReported(tx, { eventId, userId }) : false,
         reportsToday: await reportsSince(tx, { userId, since: new Date(now.getTime() - DAY_MS) }),
         policy,

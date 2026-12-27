@@ -57,10 +57,11 @@ it("downloads guests, payments and the summary", async () => {
   expect(await lines("what=summary")).toEqual(expect.arrayContaining(["Days,2026-12-01 – 2026-12-24", "Pitch,All pitches", "Booked (ETB),1000", "Left over (ETB),-500", "By pitch: Not on a pitch (ETB),1000", "Returning guests (%),66.7", "How full your pitches are: Evenings and weekends (%),"]));
 });
 
-it("is not found for staff, or for a table there isn't", async () => {
+it("is only for those who see the reports, and not found for a table there isn't", async () => {
   await expect(get("what=secrets")).rejects.toThrow("not found");
-  requireWorkspace.mockResolvedValue({ organizationId: "o1", user: { id: "staff" }, role: "staff", pausedAt: null });
+  requireWorkspace.mockRejectedValue(new Error("not found"));
   await expect(get("what=guests")).rejects.toThrow("not found");
+  expect(requireWorkspace).toHaveBeenCalledWith("seeReports");
   expect(load.loadReportGuests).not.toHaveBeenCalled();
 });
 

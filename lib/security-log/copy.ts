@@ -24,6 +24,7 @@ const en = {
     "second-step-reset": "Second step reset from the server",
     "staff-added": "Joined a partner's staff",
     "staff-removed": "Removed from a partner's staff",
+    "staff-role": "Given another role on a partner's staff",
   } satisfies Record<AccountEventKind, string> as Record<AccountEventKind, string>,
   limits: {
     signIn: "Signing in",
@@ -81,6 +82,7 @@ const am: typeof en = {
     "second-step-reset": "ሁለተኛው ደረጃ ከአገልጋዩ ዳግም ተጀምሯል",
     "staff-added": "የአጋር ሠራተኛ ሆነዋል",
     "staff-removed": "ከአጋር ሠራተኞች ተወግደዋል",
+    "staff-role": "በአጋር ሠራተኞች ውስጥ ሌላ የሥራ ድርሻ ተሰጥቷቸዋል",
   },
   limits: {
     signIn: "መግባት",

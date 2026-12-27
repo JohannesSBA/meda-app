@@ -5,7 +5,7 @@ import type { BucketSize } from "@/lib/partner-reports/rules";
 /** Words for a partner's report (MED-63). */
 const en = {
   title: "Reports",
-  intro: "How the venue is doing. Only you, the owner, see this.",
+  intro: "How the venue is doing.",
   sections: { label: "Reports", overview: "Overview", money: "Money" },
   filter: {
     presets: "Days",
@@ -111,7 +111,7 @@ const en = {
 /** The Amharic is a draft for a native speaker to check. */
 export const PARTNER_REPORTS_COPY = defineCopies(en, {
   title: "ሪፖርቶች",
-  intro: "ቦታዎ እንዴት እየሄደ እንደሆነ። ይህን የሚያዩት ባለቤቱ እርስዎ ብቻ ነዎት።",
+  intro: "ቦታዎ እንዴት እየሄደ እንደሆነ።",
   sections: { label: "ሪፖርቶች", overview: "አጠቃላይ", money: "ገንዘብ" },
   filter: {
     presets: "ቀናት",

@@ -17,7 +17,7 @@ async function WorkspaceFrame({ children }: { children: ReactNode }) {
     <>
       <WorkspaceHeader name={workspace.organizationName} />
       <div className="mx-auto flex w-full max-w-7xl flex-1 md:gap-8 md:px-8">
-        <WorkspaceNav showsReports={workspace.role === "owner"} />
+        <WorkspaceNav access={{ role: workspace.role, seesReports: workspace.seesReports }} />
         <div className="flex min-w-0 flex-1 flex-col">
           {workspace.pausedAt ? (
             <p role="status" className="mx-4 mt-6 rounded-lg bg-clay/10 px-4 py-3 text-base font-medium md:mx-0">
@@ -36,7 +36,7 @@ async function WorkspaceFrame({ children }: { children: ReactNode }) {
 }
 
 /**
- * Where a partner's owner and staff work (MED-18), apart from the pages everyone else sees. A
+ * Where a partner's owner and staff work (MED-18), each by their role (MED-64), apart from the pages everyone else sees. A
  * regular account gets a 404. Layouts don't run again between pages, so each page also calls
  * `requireWorkspace`.
  */

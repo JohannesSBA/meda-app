@@ -6,9 +6,6 @@ vi.mock("@/lib/organizations/workspace", () => ({ requireWorkspace: load.require
 vi.mock("@/lib/money/service", () => ({ loadMoneyMonth: load.loadMoneyMonth }));
 vi.mock("@/app/(partner)/partner/money/actions", () => ({ removeMoneyAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  notFound: () => {
-    throw new Error("not found");
-  },
   usePathname: () => "/partner/money",
 }));
 
@@ -20,7 +17,7 @@ const expense = { id: "m1", kind: "expense", category: "maintenance", amountSant
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-24T12:00:00Z"), toFake: ["Date"] });
-  load.requireWorkspace.mockResolvedValue({ organizationId: "o1", role: "owner" });
+  load.requireWorkspace.mockResolvedValue({ organizationId: "o1", role: "owner", seesReports: false });
   load.loadMoneyMonth.mockResolvedValue({ entries: [expense], totals: { bookingsSantim: 200_000, incomeSantim: 0, expensesSantim: 350_000, leftSantim: -150_000 } });
 });
 
@@ -46,11 +43,23 @@ it("goes from month to month, and says when one is empty", async () => {
   expect(screen.getByText("Left over").nextSibling).toHaveTextContent("0 ETB");
 });
 
-it("is not found for staff, whose menu doesn't have it either", async () => {
-  load.requireWorkspace.mockResolvedValue({ organizationId: "o1", role: "staff" });
-  await expect(open()).rejects.toThrow("not found");
-  const { rerender } = render(<WorkspaceNav showsReports={false} />);
+it("shows a manager without the reports what was written down, and no totals (MED-64)", async () => {
+  const manager = { role: "manager", seesReports: false } as const;
+  load.requireWorkspace.mockResolvedValue({ organizationId: "o1", ...manager });
+  await open();
+  expect(load.requireWorkspace).toHaveBeenCalledWith("recordMoney");
+  expect(screen.getByRole("listitem")).toHaveTextContent(/Maintenance, Near pitch/);
+  expect(screen.getByRole("link", { name: "Add expense" })).toBeInTheDocument();
+  expect(screen.queryByText("Left over")).not.toBeInTheDocument();
+  expect(screen.queryByText("−1,500 ETB")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Overview" })).not.toBeInTheDocument();
+});
+
+it("is its own section in the menu only for those who don't see the reports", () => {
+  const { rerender } = render(<WorkspaceNav access={{ role: "manager", seesReports: false }} />);
   expect(screen.queryByRole("link", { name: "Reports" })).not.toBeInTheDocument();
-  rerender(<WorkspaceNav showsReports />);
+  expect(screen.getByRole("link", { name: "Money" })).toHaveAttribute("aria-current", "page");
+  rerender(<WorkspaceNav access={{ role: "manager", seesReports: true }} />);
+  expect(screen.queryByRole("link", { name: "Money" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page");
 });

@@ -23,9 +23,9 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db/client", () => ({ getDb: () => db }));
 const { recordMoney, removeMoney } = await import("@/lib/money/service");
 
-const add = (entry: Partial<MoneyEntryInput> = {}, ownerId = "owner") => recordMoney({ ownerId, entry: { ...water, ...entry }, now: NOW });
+const add = (entry: Partial<MoneyEntryInput> = {}, actorId = "owner") => recordMoney({ actorId, entry: { ...water, ...entry }, now: NOW });
 const list = (id = organizationId) => listMoneyEntries(db, { organizationId: id, period });
-const remove = (entryId: string, ownerId = "owner") => removeMoney({ ownerId, entryId, now: NOW });
+const remove = (entryId: string, actorId = "owner") => removeMoney({ actorId, entryId, now: NOW });
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
@@ -35,25 +35,25 @@ beforeEach(async () => {
   await db.delete(payments);
   await db.delete(events);
   await db.delete(organizations);
-  await addPeople(db, "owner", "staff", "other");
+  await addPeople(db, "owner", "staff", "accountant", "other");
   const deal = { dealAmountSantim: 1, dealPeriod: "month" } as const;
   const [bole, other] = await db.insert(organizations).values([{ ...deal, name: "Bole" }, { ...deal, name: "Other" }]).returning({ id: organizations.id });
   [organizationId, otherId] = [bole.id, other.id];
-  await db.insert(organizationMembers).values([{ userId: "owner", organizationId, role: "owner" }, { userId: "staff", organizationId, role: "staff" }, { userId: "other", organizationId: otherId, role: "owner" }]);
+  await db.insert(organizationMembers).values([{ userId: "owner", organizationId, role: "owner" }, { userId: "staff", organizationId, role: "receptionist" }, { userId: "accountant", organizationId, role: "accountant" }, { userId: "other", organizationId: otherId, role: "owner" }]);
   const spaces = await db.insert(organizationSpaces).values([{ organizationId, name: "Near" }, { organizationId: otherId, name: "Theirs" }]).returning({ id: organizationSpaces.id });
   [pitch, othersPitch] = spaces.map(({ id }) => id);
 });
 afterAll(() => close());
 
 describe("expenses and other income", () => {
-  it("are written down and removed by the owner only, and the row stays", async () => {
-    for (const actor of ["staff", "nobody"]) expect(await add({}, actor)).toEqual({ ok: false, reason: "not-owner" });
-    expect(await add({ spaceId: pitch, note: "Tank" })).toEqual({ ok: true });
+  it("are written down and removed by those whose role allows it, and the row stays", async () => {
+    for (const actor of ["staff", "nobody"]) expect(await add({}, actor)).toEqual({ ok: false, reason: "not-allowed" });
+    expect(await add({ spaceId: pitch, note: "Tank" }, "accountant")).toEqual({ ok: true });
     const [entry, ...rest] = await list();
     expect(entry).toMatchObject({ category: "water", amountSantim: 80_000, day: "2026-12-20", spaceName: "Near", note: "Tank", recordedBy: expect.any(String) });
     expect(rest).toEqual([]);
     expect(await list(otherId)).toEqual([]);
-    expect(await remove(entry.id, "staff")).toEqual({ ok: false, reason: "not-owner" });
+    expect(await remove(entry.id, "staff")).toEqual({ ok: false, reason: "not-allowed" });
     expect(await remove(entry.id, "other")).toEqual({ ok: false, reason: "already-removed" });
     expect(await remove("nope")).toEqual({ ok: false, reason: "already-removed" });
     expect(await remove(entry.id)).toEqual({ ok: true });

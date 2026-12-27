@@ -28,7 +28,7 @@ import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { ALL_MONEY_CATEGORIES, MONEY_CATEGORIES, MONEY_KINDS } from "@/lib/money/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
-import { DEAL_PERIODS, ORGANIZATION_ROLES } from "@/lib/organizations/rules";
+import { DEAL_PERIODS, ORGANIZATION_ROLES, type OrganizationRole } from "@/lib/organizations/rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
 import { SECURITY_EVENTS, type AnyLimit } from "@/lib/security-log/rules";
 import { REVIEW_FLAGS } from "@/lib/review/rules";
@@ -69,7 +69,7 @@ export const events = pgTable(
      */
     organizerId: text("organizer_id"),
     /**
-     * The partner running it (MED-18): everyone in the partner manages it (`runsEvent` in lib/events/rules.ts), and
+     * The partner running it (MED-18): its team runs it, each by their role (`runsEvent` in lib/events/rules.ts), and
      * `organizerId` is the partner's owner, who is paid for it. Null for everyone else's events.
      */
     organizationId: uuid("organization_id").references((): AnyPgColumn => organizations.id, { onDelete: "restrict" }),
@@ -965,6 +965,17 @@ export const eventSeries = pgTable(
 
 export type EventSeriesRow = typeof eventSeries.$inferSelect;
 
+/**
+ * "staff" is what everyone but the owner was before the roles (MED-64). The version before still
+ * writes it while a new one starts, so it is stored as it is and read as "manager". The next
+ * release turns the rows into "manager" and drops it (MED-88).
+ */
+const STORED_ROLES = [...ORGANIZATION_ROLES, "staff"];
+const organizationRole = customType<{ data: OrganizationRole; driverData: string }>({
+  dataType: () => "text",
+  fromDriver: (stored) => (stored === "staff" ? "manager" : (stored as OrganizationRole)),
+});
+
 /** Who runs a partner. An account belongs to one partner at most, so its workspace is never ambiguous. */
 export const organizationMembers = pgTable(
   "organization_members",
@@ -974,12 +985,15 @@ export const organizationMembers = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    role: text("role", { enum: ORGANIZATION_ROLES }).notNull(),
+    role: organizationRole("role").notNull(),
+    /** Whether the owner lets this manager see the reports (MED-64). The other roles always do or never do. */
+    seesReports: boolean("sees_reports").notNull().default(false),
     joinedAt: timestamp("joined_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
     index("organization_members_organization_idx").on(table.organizationId),
-    check("organization_members_role_known", sql`${table.role} in (${oneOf(ORGANIZATION_ROLES)})`),
+    check("organization_members_role_known", sql`${table.role} in (${oneOf(STORED_ROLES)})`),
+    check("organization_members_reports_managers", sql`not ${table.seesReports} or ${table.role} = 'manager'`),
   ],
 );
 
@@ -996,7 +1010,9 @@ export const organizationInvites = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     /** Lowercase. */
     email: text("email").notNull(),
-    role: text("role", { enum: ORGANIZATION_ROLES }).notNull(),
+    role: organizationRole("role").notNull(),
+    /** Whether the owner lets this manager see the reports (MED-64). The other roles always do or never do. */
+    seesReports: boolean("sees_reports").notNull().default(false),
     codeHash: text("code_hash").notNull(),
     /** When this address was first invited. An account older than this isn't a partner account. */
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -1007,7 +1023,8 @@ export const organizationInvites = pgTable(
     uniqueIndex("organization_invites_code_idx").on(table.codeHash),
     index("organization_invites_organization_idx").on(table.organizationId),
     check("organization_invites_email_lowercase", sql`${table.email} = lower(${table.email})`),
-    check("organization_invites_role_known", sql`${table.role} in (${oneOf(ORGANIZATION_ROLES)})`),
+    check("organization_invites_role_known", sql`${table.role} in (${oneOf(STORED_ROLES)})`),
+    check("organization_invites_reports_managers", sql`not ${table.seesReports} or ${table.role} = 'manager'`),
   ],
 );
 
