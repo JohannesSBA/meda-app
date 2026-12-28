@@ -22,7 +22,8 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "tsx scripts/seed.ts",
     "emails:preview": "tsx --conditions=react-server scripts/preview-emails.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:check-additive": "tsx scripts/check-migrations.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1194.0",
@@ -56,6 +57,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
+    "squawk-cli": "2.77.0",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.16",
     "typescript": "^5",

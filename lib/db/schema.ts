@@ -45,6 +45,9 @@ import { PROFILE_PICTURE_MAX_BYTES, PROFILE_PICTURE_TYPES } from "@/lib/profile/
  * Database schema: the single source of truth for Meda's tables.
  * After changing it, run `npm run db:generate` to write a migration into `drizzle/`.
  *
+ * Nothing is ever dropped or renamed in the database. A column or table no longer in use stays here with
+ * `obsolete` in front of its key: `obsoleteKind: text("kind")` (docs/releasing.md, "Migrations only add").
+ *
  * Times are `timestamptz` and always stored in UTC (AGENTS.md §10).
  * Money is an integer number of santim (1 ETB = 100 santim).
  */
