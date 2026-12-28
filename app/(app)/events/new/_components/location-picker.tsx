@@ -9,12 +9,14 @@ import { useLocale } from "@/lib/i18n/locale-context";
 import { DEFAULT_MAP_CENTER } from "@/lib/events/new-event";
 import type { MapTiles } from "@/lib/maps/tiles";
 
-
 type Pin = { latitude: string; longitude: string };
+
+/** How far below the screen the map starts to load, so it is there by the time someone reaches it. */
+const LOAD_AHEAD = "600px 0px";
 
 /**
  * Picks the venue's position: tap the map, use the phone's location, or type coordinates.
- * Leaflet and the map load only once the map itself is on screen, so a form that stays closed
+ * Leaflet and the map load only once the map is nearly on screen, so a form that stays closed
  * or a map nobody scrolls to costs nothing. The coordinates are plain inputs, so the form also works without the map.
  */
 export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles; defaultValue: Pin; error?: string }) {
@@ -25,7 +27,10 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
   const map = useRef<LeafletMap | null>(null);
   const tileSource = useRef(tiles);
   const initial = useRef(defaultValue);
-  const place = useRef<(latitude: number, longitude: number) => void>(() => {});
+  // Until the map is there, a found or typed position is where it will open.
+  const place = useRef((latitude: number, longitude: number) => {
+    initial.current = { latitude: String(latitude), longitude: String(longitude) };
+  });
 
   useEffect(() => {
     const element = container.current;
@@ -34,11 +39,14 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
     const load = () => void import("leaflet").then(draw);
     const observer =
       "IntersectionObserver" in window
-        ? new IntersectionObserver(([entry]) => {
-            if (!entry.isIntersecting) return;
-            observer?.disconnect();
-            load();
-          })
+        ? new IntersectionObserver(
+            ([entry]) => {
+              if (!entry.isIntersecting) return;
+              observer?.disconnect();
+              load();
+            },
+            { rootMargin: LOAD_AHEAD },
+          )
         : null;
     if (observer) observer.observe(element);
     else load();
