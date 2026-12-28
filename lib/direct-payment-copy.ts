@@ -32,7 +32,8 @@ const en = {
     "not-yours": "You no longer run this event.",
   } satisfies Record<DirectPaymentRefusal | "already-undone" | "not-yours", string>,
   totals: {
-    title: "Paid to you directly",
+    title: "Payments",
+    state: (received: string | null, toPay: string | null) => [received ? `${received} received` : "Nothing received yet", toPay ? `${toPay} to pay` : null].filter(Boolean).join(", "),
     received: "Received",
     toPay: "Still to pay",
     none: "Nothing",
@@ -73,7 +74,8 @@ export const DIRECT_PAYMENT_COPY = defineCopies(en, {
     "not-yours": "ከእንግዲህ ይህን ዝግጅት አያስተዳድሩም።",
   },
   totals: {
-    title: "በቀጥታ ለእርስዎ የተከፈለ",
+    title: "ክፍያዎች",
+    state: (received, toPay) => [received ? `${received} ተቀብለዋል` : "ገና ምንም አልተቀበሉም", toPay ? `${toPay} ይቀራል` : null].filter(Boolean).join("፣ "),
     received: "የተቀበሉት",
     toPay: "ገና ያልተከፈለ",
     none: "ምንም",

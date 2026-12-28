@@ -1,5 +1,6 @@
 import { NoteForm } from "@/app/(partner)/partner/events/[eventId]/_components/note-form";
 import { saveNoteAction } from "@/app/(partner)/partner/events/[eventId]/actions";
+import { MenuSection } from "@/components/ui/menu-section";
 import { formatDay } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import { loadEventNote } from "@/lib/organizations/workspace";
@@ -12,17 +13,12 @@ export async function EventNote({ eventId, organizationId, locale }: { eventId: 
   const copy = PARTNER_EVENTS_COPY[locale].note;
   const day = note ? formatDay(addisAbabaDate(note.updatedAt), locale) : null;
   return (
-    <section aria-labelledby="note-title" className="grid gap-3">
-      <div className="grid gap-1">
-        <h2 id="note-title" className="text-2xl font-semibold">
-          {copy.title}
-        </h2>
-        <p className="text-base text-muted">
-          {copy.intro}
-          {day ? ` ${note?.by ? copy.savedBy(note.by, day) : copy.savedOn(day)}.` : null}
-        </p>
-      </div>
+    <MenuSection id="note-title" title={copy.title} state={note?.body.split("\n", 1)[0] ?? copy.none}>
+      <p className="text-base text-muted">
+        {copy.intro}
+        {day ? ` ${note?.by ? copy.savedBy(note.by, day) : copy.savedOn(day)}.` : null}
+      </p>
       <NoteForm saved={note ? { body: note.body, savedAt: note.updatedAt.toISOString() } : null} action={saveNoteAction.bind(null, eventId)} />
-    </section>
+    </MenuSection>
   );
 }

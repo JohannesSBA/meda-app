@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { addPeople, person } from "@/tests/support/test-people";
 import { openTestDatabase } from "@/tests/support/browser/database";
 import { readEmail } from "@/tests/support/browser/fake-mailbox";
+import { openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
 
@@ -47,11 +48,12 @@ test.describe("host manages an event", () => {
     await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 204 }));
     await page.goto(`/events/${eventId}`);
     await page.getByRole("link", { name: "Manage event" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Manage event");
-    await expect(page.getByText("3 of 10 spots taken")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.getByRole("heading", { name: "3 of 10 spots booked" })).toBeVisible();
     await expect(page.getByRole("main").getByText("Derartu Tulu")).toBeVisible();
 
     // Message everyone booked: the guest gets it by email and in the app (issue #60).
+    await openSection(page, "Message everyone booked");
     await page.getByLabel("Message", { exact: true }).fill("Bring water and studs. See you at 6.");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(toast(page, "Sent to 1 person.")).toBeVisible();
@@ -68,6 +70,7 @@ test.describe("host manages an event", () => {
     await guestContext.close();
 
     // Capacity can't drop below the 3 spots already held.
+    await openSection(page, "Time, place and price");
     await page.getByLabel("Spots", { exact: true }).fill("2");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("People already hold 3 spots, so there must be at least 3.")).toBeVisible();
@@ -75,13 +78,14 @@ test.describe("host manages an event", () => {
     await page.getByLabel("Spots", { exact: true }).fill("12");
     await page.getByLabel("Start time (EAT)", { exact: true }).fill("19:00");
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("3 of 12 spots taken")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "3 of 12 spots booked" })).toBeVisible();
     const notices = await database.db
       .select({ kind: database.schema.notifications.kind })
       .from(database.schema.notifications)
       .where(eq(database.schema.notifications.userId, guest));
     expect(notices.map((row) => row.kind).sort()).toEqual(["event_changed", "host_message"]);
 
+    await openSection(page, "More");
     await page.getByRole("button", { name: "Cancel event" }).click();
     // The box must be ticked first; the browser says so and nothing happens.
     await expect(page.getByText("This event is cancelled. Guests have been told.")).toHaveCount(0);

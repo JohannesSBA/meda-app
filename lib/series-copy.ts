@@ -33,7 +33,7 @@ const en = {
   /** On an event's public page (MED-55). */
   otherDates: "Other dates",
   event: {
-    title: "Recurring event",
+    editState: "This date, or all later ones",
     leftOver: "This date no longer follows its series. It stayed because someone booked it or you changed it on its own, so move or cancel it by itself.",
     seeAll: "See all its dates",
   },
@@ -91,7 +91,7 @@ export const SERIES_COPY = defineCopies(en, {
   mark: "ይደጋገማል",
   otherDates: "ሌሎች ቀኖች",
   event: {
-    title: "ተደጋጋሚ ዝግጅት",
+    editState: "ይህ ቀን ወይም ቀጣዮቹ ሁሉ",
     leftOver: "ይህ ቀን ከእንግዲህ ተከታታዩን አይከተልም። የቀረው ሰው ስለያዘው ወይም ለብቻው ስለቀየሩት ነው፤ ስለዚህ ለብቻው ያዛውሩት ወይም ይሰርዙት።",
     seeAll: "ሁሉንም ቀኖቹን ይመልከቱ",
   },

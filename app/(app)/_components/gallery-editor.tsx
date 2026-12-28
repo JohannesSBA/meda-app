@@ -110,7 +110,7 @@ export function GalleryEditor({ pictures, enabled, hint, uploadAction, removeAct
       ) : (
         <label
           className={actionClassName(
-            pictures.length === 0 ? "primary" : "quiet",
+            "quiet",
             `justify-self-start has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink ${isBusy ? "pointer-events-none opacity-70" : "cursor-pointer"}`,
           )}
         >

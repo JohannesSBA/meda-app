@@ -14,8 +14,8 @@ type Pin = { latitude: string; longitude: string };
 
 /**
  * Picks the venue's position: tap the map, use the phone's location, or type coordinates.
- * Leaflet loads only on this screen and only after the form is on screen, so it never
- * delays the page. The coordinates are plain inputs, so the form also works without the map.
+ * Leaflet and the map load only once the map itself is on screen, so a form that stays closed
+ * or a map nobody scrolls to costs nothing. The coordinates are plain inputs, so the form also works without the map.
  */
 export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles; defaultValue: Pin; error?: string }) {
   const copy = EVENT_FORM_COPY[useLocale()];
@@ -28,8 +28,21 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
   const place = useRef<(latitude: number, longitude: number) => void>(() => {});
 
   useEffect(() => {
+    const element = container.current;
+    if (!element) return;
     let cancelled = false;
-    import("leaflet").then((L) => {
+    const load = () => void import("leaflet").then(draw);
+    const observer =
+      "IntersectionObserver" in window
+        ? new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting) return;
+            observer?.disconnect();
+            load();
+          })
+        : null;
+    if (observer) observer.observe(element);
+    else load();
+    function draw(L: typeof import("leaflet")) {
       if (cancelled || !container.current) return;
       const start = toNumbers(initial.current) ?? DEFAULT_MAP_CENTER;
       // The brand colour from app/globals.css, so the pin follows light and dark mode.
@@ -48,9 +61,10 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
         place.current(event.latlng.lat, event.latlng.lng);
       });
       map.current = created;
-    });
+    }
     return () => {
       cancelled = true;
+      observer?.disconnect();
       map.current?.remove();
       map.current = null;
     };
