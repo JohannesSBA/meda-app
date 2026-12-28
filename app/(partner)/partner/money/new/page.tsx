@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Screen } from "@/app/(partner)/partner/_components/screen";
 import { MoneyForm } from "@/app/(partner)/partner/money/_components/money-form";
 import { addMoneyAction } from "@/app/(partner)/partner/money/actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { getLocale } from "@/lib/i18n/server";
 import { MONEY_COPY } from "@/lib/money-copy";
 import { moneyKind } from "@/lib/money/rules";
@@ -27,7 +27,7 @@ async function NewMoney({ searchParams }: Pick<Props, "searchParams">) {
     <>
       <p className="max-w-prose text-lg text-muted">{MONEY_COPY[locale].form.intro[kind]}</p>
       <MoneyForm key={kind} kind={kind} spaces={spaces.map(({ id, name }) => ({ id, name }))} today={addisAbabaDate(new Date())} action={addMoneyAction.bind(null, kind)} />
-      <Link href={PARTNER_ROUTES.money} className={`${TEXT_LINK} justify-self-start text-base`}>
+      <Link href={PARTNER_ROUTES.money} className={LONE_LINK}>
         {MONEY_COPY[locale].form.back}
       </Link>
     </>

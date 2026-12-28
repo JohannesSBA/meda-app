@@ -146,6 +146,9 @@ public/         static assets
 
 - Tailwind utility classes only. No CSS modules, styled-components or inline `style` unless a value is truly dynamic.
 - Design tokens (colors, fonts, spacing) live in `app/globals.css` under `@theme`. Don't hard-code hex values in components.
+- `pitch` is a background green. For words that say something went well ("Paid", "Verified"), use `text-good`, which stays readable in dark mode; `tests/repo.tests/colors.test.ts` checks the text colors in both modes.
+- Text links use `TEXT_LINK` or, on a line of their own, `LONE_LINK` (`components/ui/link-styles.ts`). Anything else you press that is shorter than 44px and stands alone gets the `tap-area` utility.
+- The font files hold only the weights, widths and letters Meda draws (`app/fonts/README.md`). A new heading weight or language name needs them regenerated, and `tests/browser.tests/fonts.spec.ts` holds the page to its font budget.
 - Build mobile first; support dark mode. [GUESS]
 - **The logo** (MED-90) is `Brand` in `components/ui/brand.tsx`: the mark and Meda's name, sized by the text around them, green on paper and cream in dark mode, with one person in clay. Crowded headers pass `compact`, which shows the mark alone on phones. Use it wherever the name stands for Meda, never the word alone. `app/icon.svg` draws the same shapes (a test compares them); `app/favicon.ico`, `app/apple-icon.png` and `public/app-icon-*.png` are pictures of it, so make them again if the logo changes.
 - Merge conditional classes with a helper (`cn()` in `lib/utils.ts`). [GUESS: clsx + tailwind-merge]

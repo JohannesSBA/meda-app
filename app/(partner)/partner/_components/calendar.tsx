@@ -5,8 +5,8 @@ import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing
 import { MonthGrid } from "@/app/(partner)/partner/_components/month-grid";
 import { DayBoard } from "@/app/(partner)/partner/_components/day-board";
 import { WeekGrid } from "@/app/(partner)/partner/_components/week-grid";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { ViewLinks } from "@/components/ui/view-links";
 import { formatDay, formatDayRange, formatEthiopianDay, formatEthiopianMonths, formatMonthYear } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";

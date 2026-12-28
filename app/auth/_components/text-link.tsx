@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 
 /** A plain link between auth screens, such as "Back to sign in". */
 export function TextLink({ href, children }: { href: string; children: string }) {

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { SettingsSections } from "@/app/(app)/settings/_components/settings-sections";
 import { LoadingRows } from "@/app/(partner)/partner/_components/screen";
 import { VenueSection } from "@/app/(partner)/partner/settings/_components/venue-section";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { getLocale } from "@/lib/i18n/server";
 import { mapTiles } from "@/lib/maps/tiles";
 import { may } from "@/lib/organizations/rules";

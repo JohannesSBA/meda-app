@@ -4,7 +4,7 @@ import { Section } from "@/app/(app)/settings/_components/settings-sections";
 import { listHref } from "@/app/(partner)/partner/_components/lists";
 import { EditGuest } from "@/app/(partner)/partner/guests/[guestId]/_components/edit-guest";
 import { editGuestAction, eraseGuestAction } from "@/app/(partner)/partner/guests/[guestId]/actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { LONE_LINK, TEXT_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { bookingStatus } from "@/lib/bookings/rules";
 import { DIRECT_PAYMENT_COPY } from "@/lib/direct-payment-copy";
@@ -55,12 +55,12 @@ function Details({ guest, locale }: { guest: GuestDetails; locale: Locale }) {
   return (
     <>
       {phone ? (
-        <a href={`tel:${phone}`} className={`${TEXT_LINK} justify-self-start text-base`}>
+        <a href={`tel:${phone}`} className={`${TEXT_LINK} inline-flex min-h-11 items-center justify-self-start text-base`}>
           {formatPhone(phone)}
         </a>
       ) : null}
       {email ? (
-        <a href={`mailto:${email}`} className={`${TEXT_LINK} justify-self-start text-base break-all`}>
+        <a href={`mailto:${email}`} className={`${TEXT_LINK} inline-flex min-h-11 items-center justify-self-start text-base break-all`}>
           {email}
         </a>
       ) : null}
@@ -112,7 +112,7 @@ function History({ bookings, path, now, locale }: { bookings: Page<GuestBooking>
           return (
             <li key={booking.id} className={`grid gap-x-6 gap-y-1 py-4 text-base sm:grid-cols-[minmax(0,1fr)_auto] ${status === "cancelled" ? "text-muted" : ""}`}>
               <div className="min-w-0">
-                <Link href={partnerEventPath(event.id)} className={`${TEXT_LINK} text-lg break-words`}>
+                <Link href={partnerEventPath(event.id)} className={`${TEXT_LINK} tap-area text-lg break-words`}>
                   {slotName(event, locale)}
                 </Link>
                 <time dateTime={iso} className="block text-muted">
@@ -148,7 +148,7 @@ export async function GuestScreen({ params, searchParams }: GuestScreenProps) {
   return (
     <>
       <div className="grid gap-3">
-        <Link href={PARTNER_ROUTES.guests} className={`${TEXT_LINK} justify-self-start text-base`}>
+        <Link href={PARTNER_ROUTES.guests} className={LONE_LINK}>
           {copy.guest.back}
         </Link>
         <h1 className="font-title text-4xl break-words md:text-5xl">{guest.name ?? (guest.contactId ? copy.erased : MANAGE_COPY[locale].unknownName)}</h1>

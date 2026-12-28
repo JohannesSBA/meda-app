@@ -5,6 +5,7 @@
  * red-brown earth around Addis Ababa. Light first; dark mode follows the OS.
  */
 :root {
+  color-scheme: light dark;
   --paper: #f3eddf;
   --ink: #17201a;
   --muted: #4f574f;
@@ -16,6 +17,7 @@
   --on-clay: #f3eddf;
   --chart: #23603a;
   --mark: #23603a;
+  --good: #23603a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -31,6 +33,7 @@
     --on-clay: #111712;
     --chart: #4f9e6b;
     --mark: #ece6d6;
+    --good: #7cc795;
   }
 }
 
@@ -48,8 +51,12 @@
   --color-chart: var(--chart);
   /* The people in the logo: green on paper, cream in dark mode. */
   --color-mark: var(--mark);
-  --font-sans: var(--font-figtree), var(--font-ethiopic), system-ui, sans-serif;
-  --font-display: var(--font-anybody), var(--font-ethiopic), system-ui, sans-serif;
+  /* Words that say something went well, such as "Paid". The pitch green is for backgrounds only: it is too dark to read in dark mode. */
+  --color-good: var(--good);
+  --font-sans: var(--font-figtree), var(--font-ethiopic), var(--font-ethiopic-extended), system-ui, sans-serif;
+  --font-display: var(--font-anybody), var(--font-ethiopic), var(--font-ethiopic-extended), system-ui, sans-serif;
+  /* The languages' own names, in the language switch. */
+  --font-language: var(--font-figtree), var(--font-language-names), system-ui, sans-serif;
 }
 
 html {
@@ -74,6 +81,29 @@ body {
   font-weight: 560;
   letter-spacing: -0.012em;
   line-height: 1;
+}
+
+/*
+ * Makes a link or button that stands alone at least 44px tall to a finger, without moving what is
+ * around it. Not for links inside a sentence: their areas would cover the lines above and below.
+ */
+@utility tap-area {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: max(100%, 2.75rem);
+    transform: translateY(-50%);
+  }
+}
+
+/* The map's own buttons are 30px on a phone; a thumb needs 44. */
+.leaflet-container.leaflet-touch .leaflet-bar a {
+  width: 2.75rem;
+  height: 2.75rem;
+  line-height: 2.75rem;
 }
 
 /* Toasts rise a few pixels as they appear (components/ui/toaster.tsx); reduced motion skips it. */

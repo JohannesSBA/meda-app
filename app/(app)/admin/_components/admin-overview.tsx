@@ -6,6 +6,7 @@ import { ConfirmPasswordForm } from "@/app/(app)/admin/_components/confirm-passw
 import { banAccountAction, changeHostSellingAction, deleteAccountAction, deleteEventAction, unbanAccountAction, viewAsAction } from "@/app/(app)/admin/actions";
 import type { HostSellingChange } from "@/lib/hosts/service";
 import { ActionButton } from "@/components/ui/action-button";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { FEATURE_FLAGS_COPY } from "@/lib/feature-flags-copy";
 import { ADMIN_COPY, ADMIN_DONE_NOTICES, parseAdminNotice } from "@/lib/admin-copy";
 import type { AdminAccount, AdminEvent, AdminLogEntry } from "@/lib/admin/queries";
@@ -23,8 +24,6 @@ import { UrlToast } from "@/components/ui/toaster";
 
 type Copy = (typeof ADMIN_COPY)[Locale];
 
-const LINK =
-  "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 const FIELD =
   "min-h-12 rounded-lg border border-rule bg-paper px-4 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 const TAG = "inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold";
@@ -80,7 +79,7 @@ function AccountRow({ account, adminId, query, copy, locale, now }: { account: A
             {account.name}
             {account.userId === adminId ? <span className={`${TAG} bg-ink/8`}>{c.youTag}</span> : null}
             {account.isAdmin ? <span className={`${TAG} bg-ink/8`}>{c.adminTag}</span> : null}
-            {account.ban ? <span className={`${TAG} bg-clay/15 text-clay`}>{c.bannedTag}</span> : null}
+            {account.ban ? <span className={`${TAG} bg-clay/15 text-ink`}>{c.bannedTag}</span> : null}
           </p>
           <p className="text-base text-muted break-all">{account.email}</p>
           <p className="font-mono text-sm text-muted break-all">{account.userId}</p>
@@ -158,11 +157,11 @@ function EventRow({ event, query, copy, locale, now }: { event: AdminEvent; quer
       <article aria-label={event.title} className="grid gap-3 py-4 md:px-2">
         <div className="grid min-w-0 gap-1">
           <p className="flex flex-wrap items-center gap-2 text-lg font-semibold break-words">
-            <Link href={eventPath(event.id)} className={LINK}>
+            <Link href={eventPath(event.id)} className={TEXT_LINK}>
               {event.title}
             </Link>
             {status ? <span className={`${TAG} bg-ink/8`}>{status}</span> : null}
-            {event.hostBanned ? <span className={`${TAG} bg-clay/15 text-clay`}>{c.hostBanned}</span> : null}
+            {event.hostBanned ? <span className={`${TAG} bg-clay/15 text-ink`}>{c.hostBanned}</span> : null}
           </p>
           <p className="text-base text-muted">
             {[when(event.startsAt, locale), event.hostName ? c.hostedBy(event.hostName) : event.hostId ? null : c.noHost].filter(Boolean).join(" · ")}
@@ -210,7 +209,7 @@ export async function AdminOverview({ searchParams }: { searchParams: Promise<Re
 
   return (
     <div className="grid gap-10">
-      <Link href={ADMIN_ROUTES.featureFlags} className={LINK}>{FEATURE_FLAGS_COPY[locale].title}</Link>
+      <Link href={ADMIN_ROUTES.featureFlags} className={TEXT_LINK}>{FEATURE_FLAGS_COPY[locale].title}</Link>
       <form role="search" action={ADMIN_ROUTES.home} className="flex flex-wrap items-end gap-3">
         <label className="grid min-w-0 flex-1 basis-64 gap-1 text-base font-medium">
           {copy.search}

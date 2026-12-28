@@ -23,7 +23,7 @@ export function ReportFilters({ filter, spaces, locale }: { filter: ReportFilter
             key={preset}
             href={reportHref(PARTNER_ROUTES.reports, { ...filter, preset })}
             aria-current={preset === filter.preset ? "true" : undefined}
-            className={`flex min-h-11 items-center rounded-lg px-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${preset === filter.preset ? "bg-clay/10 text-clay" : "text-muted hover:bg-ink/6 hover:text-ink"}`}
+            className={`flex min-h-11 items-center rounded-lg px-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${preset === filter.preset ? "bg-ink/8 text-ink" : "text-muted hover:bg-ink/6 hover:text-ink"}`}
           >
             {copy.preset[preset]}
           </Link>

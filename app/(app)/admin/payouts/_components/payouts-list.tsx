@@ -16,7 +16,7 @@ import { UrlToast } from "@/components/ui/toaster";
 import { PAYOUT_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 const LINK =
-  "rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+  "tap-area rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /** Payouts under review, each with Release and Stop. Admins only (issue #82). */
 export async function PayoutsList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

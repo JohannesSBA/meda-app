@@ -21,7 +21,7 @@ export function CoverThumb({ url, label, size = "row" }: { url: string | null; l
     <span
       aria-hidden="true"
       data-testid="cover-fallback"
-      className={`${shape} ${text} grid shrink-0 place-items-center rounded-md bg-pitch font-display font-semibold tracking-wide text-chalk`}
+      className={`${shape} ${text} grid shrink-0 place-items-center rounded-md bg-pitch font-title tracking-wide text-chalk`}
     >
       {initialsFor(label, label)}
     </span>

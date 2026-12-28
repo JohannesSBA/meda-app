@@ -17,7 +17,7 @@ export function LanguageToggle({ locale, label }: { locale: Locale; label: (lang
         type="submit"
         lang={LOCALE_TAGS[other]}
         aria-label={label(LOCALE_NAMES[other])}
-        className={`flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-semibold text-ink transition-colors hover:bg-ink/6 md:px-3 ${FOCUS}`}
+        className={`flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 font-language text-sm font-semibold text-ink transition-colors hover:bg-ink/6 md:px-3 ${FOCUS}`}
       >
         <span aria-hidden="true" className="md:hidden">
           {LOCALE_SHORT_NAMES[other]}
@@ -44,7 +44,7 @@ export function LanguageChoice({ locale, label }: { locale: Locale; label: strin
             value={option}
             lang={LOCALE_TAGS[option]}
             aria-pressed={current}
-            className={`flex min-h-11 items-center rounded-full px-5 text-base font-semibold ring-[1.5px] ring-inset transition-colors ${FOCUS} ${
+            className={`flex min-h-11 items-center rounded-full px-5 font-language text-base font-semibold ring-[1.5px] ring-inset transition-colors ${FOCUS} ${
               current ? "bg-ink text-paper ring-ink" : "text-ink ring-rule hover:bg-ink/6"
             }`}
           >

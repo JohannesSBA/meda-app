@@ -5,7 +5,7 @@ import { BookingHistory } from "@/app/(partner)/partner/_components/booking-hist
 import { DirectPayments } from "@/app/(partner)/partner/events/[eventId]/_components/direct-payment";
 import { EventNote } from "@/app/(partner)/partner/events/[eventId]/_components/event-note";
 import { markPaidAction, undoPaidAction } from "@/app/(partner)/partner/events/[eventId]/actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { LONE_LINK, TEXT_LINK } from "@/components/ui/link-styles";
 import { BOOKING_HISTORY_COPY } from "@/lib/booking-history-copy";
 import type { HistoryEntry } from "@/lib/bookings/history-rules";
 import type { Rental } from "@/lib/bookings/rentals";
@@ -33,7 +33,7 @@ export async function RentalScreen({ rental, history, workspace, locale }: { ren
   return (
     <>
       <div className="grid gap-1">
-        <Link href={partnerDayPath(day)} className={`${TEXT_LINK} mb-2 justify-self-start text-base`}>
+        <Link href={partnerDayPath(day)} className={`${LONE_LINK} mb-2`}>
           {words.back}
         </Link>
         <h1 className="font-title text-4xl break-words md:text-5xl">{name}</h1>

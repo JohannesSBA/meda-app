@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { EmptyList, listHref } from "@/app/(partner)/partner/_components/lists";
-import { FIELD, LABEL, TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { LONE_LINK, TEXT_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { MAX_SEARCH_LENGTH, parseSearchQuery } from "@/lib/events/search";
 import { formatDay, formatEtb } from "@/lib/format";
@@ -41,7 +42,7 @@ function GuestRow({ guest, showsMoney, locale }: { guest: WorkspaceGuest; showsM
   return (
     <li className="grid gap-x-6 gap-y-1 py-4 text-base sm:grid-cols-[minmax(0,1fr)_10rem_12rem] md:px-2">
       <div className="min-w-0">
-        <Link href={partnerGuestPath(guest.id)} className={`${TEXT_LINK} text-lg break-words`}>
+        <Link href={partnerGuestPath(guest.id)} className={`${TEXT_LINK} tap-area text-lg break-words`}>
           {guest.name ?? (guest.contactId ? copy.erased : MANAGE_COPY[locale].unknownName)}
         </Link>
         {guest.phone ? <p className="tabular-nums">{formatPhone(guest.phone)}</p> : null}
@@ -88,7 +89,7 @@ export async function GuestsList({ searchParams }: { searchParams: PageProps<"/p
         </>
       )}
       {query ? (
-        <Link href={PARTNER_ROUTES.guests} className={`${TEXT_LINK} justify-self-start text-base`}>
+        <Link href={PARTNER_ROUTES.guests} className={LONE_LINK}>
           {copy.clearSearch}
         </Link>
       ) : null}

@@ -7,8 +7,8 @@ import { PersonRecord } from "@/app/(app)/_components/person-record";
 import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import { removeProfilePictureAction, uploadProfilePictureAction } from "@/app/(app)/profile/actions";
 import { PictureForm } from "@/app/(app)/profile/_components/picture-form";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { nextUpHref } from "@/lib/dashboard/rules";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
@@ -22,8 +22,6 @@ import { PROFILE_COPY } from "@/lib/profile-copy";
 import { loadProfileOverview } from "@/lib/profile/overview";
 import { canUsePublicSide } from "@/lib/public-side";
 import { EVENT_SEARCH_PATH, groupPath, personPath, SIGNED_IN_ROUTES } from "@/lib/routes";
-
-const LINK = `${TEXT_LINK} justify-self-start text-base`;
 
 /** The signed-in person's own profile: who they are, their record, what they're going to and their groups, with the picture controls. */
 export async function ProfileDetails() {
@@ -85,7 +83,7 @@ export async function ProfileDetails() {
                   </li>
                 ))}
               </ul>
-              <Link href={SIGNED_IN_ROUTES.myEvents} className={LINK}>
+              <Link href={SIGNED_IN_ROUTES.myEvents} className={LONE_LINK}>
                 {copy.nextUp.seeAll}
               </Link>
             </>
@@ -131,7 +129,7 @@ export async function ProfileDetails() {
           ) : (
             <p className="border-t border-rule pt-5 text-lg">{copy.groups.empty}</p>
           )}
-          <Link href={SIGNED_IN_ROUTES.myGroups} className={LINK}>
+          <Link href={SIGNED_IN_ROUTES.myGroups} className={LONE_LINK}>
             {groups.length > 0 ? copy.groups.seeAll : copy.groups.start}
           </Link>
         </section>
@@ -153,11 +151,11 @@ export async function ProfileDetails() {
           </h2>
           <p className="text-base text-muted">{canBrowse && host?.hasPublicProfile ? copy.publicProfile.shown : copy.publicProfile.none}</p>
           {canBrowse && host?.hasPublicProfile ? (
-            <Link href={personPath(user.id)} className={LINK}>
+            <Link href={personPath(user.id)} className={LONE_LINK}>
               {copy.publicProfile.see}
             </Link>
           ) : null}
-          <Link href={SIGNED_IN_ROUTES.settings} className={LINK}>
+          <Link href={SIGNED_IN_ROUTES.settings} className={LONE_LINK}>
             {copy.editDetails}
           </Link>
         </section>

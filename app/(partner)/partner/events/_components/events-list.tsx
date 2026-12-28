@@ -2,8 +2,8 @@ import Link from "next/link";
 import { EventFilters } from "@/app/(partner)/partner/events/_components/event-filters";
 import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { EmptyList, ViewLinks } from "@/app/(partner)/partner/_components/lists";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { LONE_LINK, TEXT_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
 import { formatDay, formatEtb, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
@@ -97,7 +97,7 @@ export async function EventsList({ searchParams }: Pick<PageProps<"/partner/even
       </div>
       <EventFilters key={eventsHref(path, filter)} filter={filter} choices={choices} locale={locale} />
       {isNarrowed ? (
-        <Link href={path} className={`${TEXT_LINK} justify-self-start text-base`}>
+        <Link href={path} className={LONE_LINK}>
           {words.clear}
         </Link>
       ) : null}

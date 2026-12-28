@@ -4,9 +4,9 @@ import { changePartnerAction, editPartnerAction, inviteOwnerAction } from "@/app
 import { DealStatus } from "@/app/(app)/admin/partners/_components/deal-status";
 import { PartnerForm } from "@/app/(app)/admin/partners/_components/partner-form";
 import { SetupStatus } from "@/app/(app)/admin/partners/_components/setup-status";
-import { LINK } from "@/app/(app)/admin/partners/_components/styles";
 import { InviteOwnerForm } from "@/app/(app)/admin/partners/[organizationId]/_components/invite-owner-form";
 import { ActionButton } from "@/components/ui/action-button";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_PARTNERS_COPY, parsePartnerNotice } from "@/lib/admin-partners-copy";
 import { getSignedInUser } from "@/lib/auth/server";
@@ -128,7 +128,7 @@ function SetupSection({ setup, owner, locale }: { setup: Setup; owner: PartnerOw
             {stepStates(setup).map(({ step, state }) => (
               <li key={step} className="flex justify-between gap-4 py-2.5 text-base">
                 <span>{copy.steps[step]}</span>
-                <span className={state === "done" ? "font-semibold text-pitch" : "text-muted"}>{copy.states[state]}</span>
+                <span className={state === "done" ? "font-semibold text-good" : "text-muted"}>{copy.states[state]}</span>
               </li>
             ))}
           </ul>
@@ -155,7 +155,7 @@ export async function PartnerDetails({ params, searchParams }: PageProps<"/admin
   return (
     <>
       <div className="grid gap-3">
-        <Link href={ADMIN_ROUTES.partners} className={LINK}>
+        <Link href={ADMIN_ROUTES.partners} className={LONE_LINK}>
           {copy.back}
         </Link>
         <h1 className="font-title text-4xl break-words md:text-5xl">{partner.name}</h1>

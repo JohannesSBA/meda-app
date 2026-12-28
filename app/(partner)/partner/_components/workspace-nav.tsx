@@ -49,7 +49,7 @@ export function WorkspaceNav({ access }: { access: Access }) {
               <Link
                 href={href}
                 aria-current={open ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 text-center text-xs font-medium transition-colors hover:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-base ${open ? "font-semibold text-clay md:bg-clay/10" : "text-ink"}`}
+                className={`flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 text-center text-xs font-medium transition-colors hover:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-base ${open ? "font-semibold text-clay md:bg-ink/8 md:text-ink" : "text-ink"}`}
               >
                 <Icon className="size-6 shrink-0" />
                 <span className="max-w-full truncate">{copy[name]}</span>

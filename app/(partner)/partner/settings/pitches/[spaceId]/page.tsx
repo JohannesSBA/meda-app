@@ -8,7 +8,7 @@ import { TeamButton } from "@/app/(partner)/partner/settings/_components/team-bu
 import { ClosureForm } from "@/app/(partner)/partner/settings/pitches/[spaceId]/_components/closure-form";
 import { SetupForm } from "@/app/(partner)/partner/settings/pitches/[spaceId]/_components/setup-form";
 import { removeClosureAction } from "@/app/(partner)/partner/settings/setup-actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import type { SpaceClosureRow } from "@/lib/db/schema";
 import { santimToEtb } from "@/lib/events/new-event";
 import { formatShortDate, formatTime } from "@/lib/format";

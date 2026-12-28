@@ -2,9 +2,9 @@
 
 import { useActionState } from "react";
 import type { SetupFormState } from "@/app/(setup)/partner/setup/actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { ActionToast } from "@/components/ui/toaster";
 import { actionClassName } from "@/components/ui/action-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 
 const LOOKS = {
   primary: actionClassName("primary"),

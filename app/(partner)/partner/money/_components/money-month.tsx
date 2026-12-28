@@ -4,8 +4,8 @@ import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing
 import { ReportSections } from "@/app/(partner)/partner/_components/report-sections";
 import { RemoveMoney } from "@/app/(partner)/partner/money/_components/remove-money";
 import { removeMoneyAction } from "@/app/(partner)/partner/money/actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { DIRECT_PAYMENT_COPY } from "@/lib/direct-payment-copy";
 import { formatDay, formatEtb, formatEthiopianMonths, formatMonthYear, formatTotal } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
@@ -42,7 +42,7 @@ function Entry({ entry, locale }: { entry: MoneyEntry; locale: Locale }) {
         </p>
       </div>
       <div className="grid justify-items-end">
-        <p className={`text-lg font-semibold tabular-nums ${isExpense ? "" : "text-pitch"}`}>
+        <p className={`text-lg font-semibold tabular-nums ${isExpense ? "" : "text-good"}`}>
           <span className="sr-only">{list.kinds[entry.kind]} </span>
           {isExpense ? `−${amount}` : `+${amount}`}
         </p>

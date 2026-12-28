@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import type { Attendee } from "@/lib/events/manage";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
@@ -31,12 +31,12 @@ export function AttendeeList({ attendees, now, locale = DEFAULT_LOCALE, renderCo
               <span className="text-lg font-medium break-words">{row.name ?? copy.unknownName}</span>
               <span className="text-base text-muted tabular-nums">{TICKET_COPY[locale].spots(row.spots)}</span>
               {row.contact?.phone ? (
-                <a href={`tel:${row.contact.phone}`} className={`${TEXT_LINK} justify-self-start tabular-nums`}>
+                <a href={`tel:${row.contact.phone}`} className={`${TEXT_LINK} inline-flex min-h-11 items-center justify-self-start tabular-nums`}>
                   {formatPhone(row.contact.phone)}
                 </a>
               ) : null}
               {row.contact?.email ? (
-                <a href={`mailto:${row.contact.email}`} className={`${TEXT_LINK} justify-self-start break-all`}>
+                <a href={`mailto:${row.contact.email}`} className={`${TEXT_LINK} inline-flex min-h-11 items-center justify-self-start break-all`}>
                   {row.contact.email}
                 </a>
               ) : null}
@@ -45,7 +45,7 @@ export function AttendeeList({ attendees, now, locale = DEFAULT_LOCALE, renderCo
             <span className="flex flex-wrap gap-2 text-sm font-medium">
               {row.contact ? <span className="px-1 py-1 text-muted">{HAND_BOOKING_COPY[locale].byHand}</span> : null}
               <span className="rounded-full px-3 py-1 ring-1 ring-rule">{copy.status[status]}</span>
-              {row.paid ? <span className="rounded-full bg-pitch/10 px-3 py-1 text-pitch">{copy.paid}</span> : null}
+              {row.paid ? <span className="rounded-full bg-good/10 px-3 py-1 text-good">{copy.paid}</span> : null}
               {row.checkedInAt ? <span className="rounded-full bg-pitch px-3 py-1 text-paper">{copy.checkedIn}</span> : null}
             </span>
             {renderControls?.(row)}

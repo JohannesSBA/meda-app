@@ -17,6 +17,7 @@ import { GalleryEditor } from "@/app/(app)/_components/gallery-editor";
 import { CopyLink } from "@/components/ui/copy-link";
 import { mapTiles } from "@/lib/maps/tiles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { appUrl } from "@/lib/app-url";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
@@ -44,9 +45,6 @@ import { addisAbabaDate } from "@/lib/time";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
 import type { PictureOwner } from "@/lib/pictures/rules";
 import { loadPictures, picturesEnabled } from "@/lib/pictures/service";
-
-const BACK =
-  "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 type ManagePaths = { back: (eventId: string) => string; checkIn: (eventId: string) => string; /** Where the bank account is added. */ payouts: string };
 const HOST_PATHS: ManagePaths = { back: eventPath, checkIn: checkInPath, payouts: `${SIGNED_IN_ROUTES.settings}#settings-payouts-title` };
@@ -107,7 +105,7 @@ export async function ManageScreen({
   return (
     <>
       <div className="grid gap-1">
-        <Link href={paths.back(eventId)} className={BACK}>
+        <Link href={paths.back(eventId)} className={LONE_LINK}>
           {backLabel ?? copy.back}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -134,7 +132,7 @@ export async function ManageScreen({
           </h2>
           <p className="text-base">{describePattern(series, locale)}</p>
           {editable && !followed ? <p className="max-w-prose text-base font-medium">{SERIES_COPY[locale].event.leftOver}</p> : null}
-          <Link href={partnerSeriesPath(series.id)} className={BACK}>
+          <Link href={partnerSeriesPath(series.id)} className={LONE_LINK}>
             {SERIES_COPY[locale].event.seeAll}
           </Link>
         </section>
@@ -276,7 +274,7 @@ export async function ManageScreen({
           {money.hasPayoutAccount ? null : (
             <FeatureGate feature="chapa_payments"><div className="grid gap-2">
               <p className="max-w-prose text-base text-muted">{copy.earnings.noAccount}</p>
-              <Link href={paths.payouts} className={BACK}>
+              <Link href={paths.payouts} className={LONE_LINK}>
                 {copy.earnings.addAccount}
               </Link>
             </div></FeatureGate>

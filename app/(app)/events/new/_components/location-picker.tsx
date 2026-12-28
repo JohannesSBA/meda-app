@@ -105,7 +105,7 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
         </p>
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-ink">{copy.coordinates.toggle}</summary>
+        <summary className="tap-area w-fit cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-ink">{copy.coordinates.toggle}</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">
             <span>{copy.coordinates.latitude}</span>

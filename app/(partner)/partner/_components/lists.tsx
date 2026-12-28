@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import type { Locale } from "@/lib/i18n/locales";
 import type { WorkspaceView } from "@/lib/organizations/event-filter";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -41,7 +41,7 @@ export function EmptyList({ page, firstPage, empty, locale }: { page: number; fi
     <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
       <h2 className="text-xl font-semibold">{page > 1 ? pastEnd.title(page) : empty.title}</h2>
       {page > 1 ? (
-        <Link href={firstPage} className={`${TEXT_LINK} justify-self-start`}>
+        <Link href={firstPage} className={LONE_LINK}>
           {pastEnd.firstPage}
         </Link>
       ) : (

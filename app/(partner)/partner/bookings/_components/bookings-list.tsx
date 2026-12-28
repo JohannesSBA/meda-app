@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { EmptyList, listHref, ViewLinks } from "@/app/(partner)/partner/_components/lists";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { bookingStatus } from "@/lib/bookings/rules";
 import { formatShortDate, formatTime } from "@/lib/format";
@@ -65,7 +65,7 @@ export async function BookingsList({ searchParams }: { searchParams: PageProps<"
                   </p>
                   <p className="text-base font-medium sm:text-right">
                     {booking.checkedInAt ? manage.checkedIn : manage.status[status]}
-                    {booking.paid ? <span className="block text-pitch">{manage.paid}</span> : null}
+                    {booking.paid ? <span className="block text-good">{manage.paid}</span> : null}
                   </p>
                 </li>
               );

@@ -27,6 +27,7 @@ import { loadDevices } from "@/lib/devices/service";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { LanguageChoice } from "@/app/_components/language-switch";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 
 type SectionProps = { id: string; title: string; /** The only one on its page, so its title is the page's (MED-84). */ isPage?: boolean; children: ReactNode };
 
@@ -88,9 +89,6 @@ function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Local
     </>
   );
 }
-
-const TEXT_LINK =
-  "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /** Whether the host accepted the host terms (issue #87), with the way to accept them. */
 function HostTerms({ acceptedAt, locale }: { acceptedAt: Date | null; locale: Locale }) {
