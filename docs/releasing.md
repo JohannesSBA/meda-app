@@ -59,7 +59,7 @@ CI checks this on every pull request (`npm run db:check-additive`). It refuses d
 To stop using a column or a table, mark it obsolete:
 
 1. In `lib/db/schema.ts`, put `obsolete` in front of its key and keep its name in the database: `kind: text("kind")` becomes `obsoleteKind: text("kind")`. Say in its comment since when, and what replaced it.
-2. Remove everything that no longer compiles, and its test data. Search for the database name too: SQL written as text isn't checked by the compiler.
+2. Remove everything that no longer compiles, and its test data. Then search for the old key and the database name: the compiler misses SQL written as text, and rows built in a helper before they are saved.
 3. If the column is required and has no default, new rows need one: add `.default(…)`, or drop `.notNull()`.
 4. Run `npm run db:generate`. It finds nothing to change unless step 3 did.
 
