@@ -31,7 +31,17 @@ const ONLY_ADD = new Set([
 /** Squawk doesn't flag deleted rows, and doesn't read inside `DO` blocks and functions. */
 const REMOVES = /\bdelete\s+from\b|\btruncate\b|\bdrop\s+(?:column|table|schema)\b|\brename\s+(?:column|to)\b/i;
 
+/** Text that isn't run as SQL, or runs only as part of a block: block bodies, comments, quoted names and values. */
+const NOT_CODE = /(\$\w*\$)[\s\S]*?\1|\/\*[\s\S]*?\*\/|--.*|"[^"]*"|'(?:[^']|'')*'/g;
+const COMMENT = /\/\*[\s\S]*?\*\/|--.*/g;
+
 const IGNORE = /^\s*--\s*squawk-ignore/;
+
+/** The same text with everything but its line breaks blanked, so a position in the SQL still gives the line. */
+const blank = (text: string) => text.replace(/[^\n]/g, " ");
+
+/** The SQL that runs. A block's body keeps its quoted text, because `EXECUTE '…'` runs it. */
+const codeOf = (sql: string) => sql.replace(NOT_CODE, (text, block?: string) => (block ? text.replace(COMMENT, blank) : blank(text)));
 
 function runSquawk(sql: string): Problem[] {
   const run = spawnSync("node_modules/.bin/squawk", ["--reporter", "json", "--stdin-filepath", "migration.sql"], { input: sql, encoding: "utf8" });
@@ -49,8 +59,7 @@ export function problemsIn(sql: string): Problem[] {
   // Read again with the ignore comments made harmless, so they can't hide a rule in ONLY_ADD.
   problems.push(...runSquawk(sql.replaceAll("squawk-ignore", "squawk_ignore")).filter((problem) => ONLY_ADD.has(problem.rule)));
 
-  // Comments go, but the length of the text stays, so a position in it still gives the line.
-  const code = sql.replace(/--.*$/gm, (comment) => " ".repeat(comment.length));
+  const code = codeOf(sql);
   for (const match of code.matchAll(new RegExp(REMOVES, "gi"))) {
     const line = code.slice(0, match.index).split("\n").length;
     if (!problems.some((problem) => problem.line === line && ONLY_ADD.has(problem.rule))) {
@@ -67,18 +76,30 @@ export function problemsIn(sql: string): Problem[] {
   return problems.sort((a, b) => a.line - b.line);
 }
 
-/** The values a check such as `"role" in ('owner', 'manager')` allows, or null for any other check. */
-function allowedValues(check: string | undefined): string[] | null {
-  const list = check?.match(/^\S+ in \(([^()]*)\)$/i)?.[1];
-  return list === undefined ? null : [...list.matchAll(/'([^']*)'/g)].map((match) => match[1]);
+/**
+ * The values each list in a check allows, such as `"role" in ('owner', 'manager')`. A check can have several, also for
+ * one column, so each is named after its column and its place among that column's lists.
+ */
+function allowedValues(check: string): Map<string, string[]> {
+  const lists = new Map<string, string[]>();
+  for (const [, column, list] of check.matchAll(/([\w".]+) in \(([^()]*)\)/gi)) {
+    if (column.toLowerCase() === "not") continue;
+    let place = 1;
+    while (lists.has(`${column} ${place}`)) place += 1;
+    lists.set(`${column} ${place}`, [...list.matchAll(/'((?:[^']|'')*)'/g)].map((match) => match[1]));
+  }
+  return lists;
 }
 
-/** Values the database accepts before and no longer after, as `check: value`. */
+/** Values the database accepts before and no longer after, as `check: value`. A list that is gone allows everything. */
 export function removedValues(before: Snapshot, after: Snapshot): string[] {
   return Object.entries(before.tables).flatMap(([table, { checkConstraints = {} }]) =>
     Object.entries(checkConstraints).flatMap(([name, check]) => {
-      const kept = allowedValues(after.tables[table]?.checkConstraints?.[name]?.value);
-      return kept ? (allowedValues(check.value) ?? []).filter((value) => !kept.includes(value)).map((value) => `${name}: ${value}`) : [];
+      const now = allowedValues(after.tables[table]?.checkConstraints?.[name]?.value ?? "");
+      return [...allowedValues(check.value)].flatMap(([list, values]) => {
+        const kept = now.get(list);
+        return kept ? values.filter((value) => !kept.includes(value)).map((value) => `${name}: ${value}`) : [];
+      });
     }),
   );
 }

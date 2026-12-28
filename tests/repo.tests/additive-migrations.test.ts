@@ -14,6 +14,9 @@ describe("problemsIn", () => {
     ["filling in a new column", `UPDATE "events" SET "note" = '' WHERE "note" IS NULL;`],
     ["a feature flag", `INSERT INTO feature_flags (key) VALUES ('x') ON CONFLICT (key) DO NOTHING;`],
     ["a comment about dropping", `-- We never drop column "kind" or delete from "events".\nALTER TABLE "events" ADD COLUMN "note" text;`],
+    ["a value that reads like SQL", `ALTER TABLE "events" ADD COLUMN "note" text DEFAULT 'it''s truncate';`],
+    ["a column named like SQL", `ALTER TABLE "events" ADD COLUMN "truncate" text;`],
+    ["a block comment about dropping", `/* Never drop column kind,\n or delete from events. */\nALTER TABLE "events" ADD COLUMN "note" text;`],
   ])("allows %s", (_, sql) => {
     expect(problemsIn(sql)).toEqual([]);
   });
@@ -28,6 +31,7 @@ describe("problemsIn", () => {
     ["deleting rows", `DELETE FROM "events" WHERE "kind" = 'x';`, "only-add"],
     ["emptying a table", `TRUNCATE "events";`, "only-add"],
     ["dropping a column inside a block", `DO $$ BEGIN ALTER TABLE events DROP COLUMN kind; END $$;`, "only-add"],
+    ["running text that drops a column", `DO $body$ BEGIN EXECUTE 'ALTER TABLE events DROP COLUMN kind'; END $body$;`, "only-add"],
   ])("refuses %s, also with an ignore comment", (_, sql, rule) => {
     expect(rules(sql)).toEqual([rule]);
     expect(rules(`-- Nobody uses it.\n-- squawk-ignore ${rule}\n${sql}`)).toContain(rule);
@@ -52,6 +56,12 @@ describe("removedValues", () => {
 
   it("names a value the database would stop accepting", () => {
     expect(removedValues(before, roles(`"members"."role" in ('owner', 'manager')`))).toEqual(["role_known: staff"]);
+  });
+
+  it("reads every list in a check with several", () => {
+    const check = (first: string, second: string) => roles(`(kind = 'expense' and category in (${first})) or (kind = 'income' and category in (${second}))`);
+    expect(removedValues(check("'water', 'other'", "'rental', 'other'"), check("'water', 'other'", "'rental'"))).toEqual(["role_known: other"]);
+    expect(removedValues(check("'water'", "'rental'"), check("'water', 'other'", "'rental', 'other'"))).toEqual([]);
   });
 
   it("allows more values, and checks that aren't lists", () => {
