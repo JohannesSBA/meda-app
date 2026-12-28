@@ -5,12 +5,11 @@ import { ActionToast } from "@/components/ui/toaster";
 import { GuestField } from "@/app/(partner)/partner/_components/guest-field";
 import type { EditGuestState, EraseGuestState } from "@/app/(partner)/partner/guests/[guestId]/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { MenuSection } from "@/components/ui/menu-section";
 import { HAND_BOOKING_LIMITS } from "@/lib/bookings/hand-form";
 import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { PARTNER_GUESTS_COPY } from "@/lib/partner-guests-copy";
-
-const SUMMARY = "min-h-11 w-fit cursor-pointer content-center text-base font-semibold";
 
 type EditGuestProps = {
   /** As the team last saved them, with the phone number written the local way. */
@@ -28,10 +27,9 @@ export function EditGuest({ saved, editAction, eraseAction }: EditGuestProps) {
   const [erased, submitErase, isErasing] = useActionState(eraseAction, null);
   const refused = edited && "error" in edited ? edited : null;
   return (
-    <div className="grid gap-1">
-      <details>
-        <summary className={SUMMARY}>{copy.edit}</summary>
-        <form action={submitEdit} className="grid gap-5 py-3" noValidate>
+    <div className="border-t border-rule">
+      <MenuSection id="edit-guest" title={copy.edit}>
+        <form action={submitEdit} className="grid max-w-xl gap-5" noValidate>
           {/* Keyed by what is saved, so the fields show it after a change. */}
           <div key={JSON.stringify(saved)} className="grid gap-5">
             <GuestField name="name" defaultValue={saved.name} refused={refused}>
@@ -52,17 +50,16 @@ export function EditGuest({ saved, editAction, eraseAction }: EditGuestProps) {
             {isSaving ? copy.saving : copy.save}
           </ActionButton>
         </form>
-      </details>
-      <details>
-        <summary className={SUMMARY}>{copy.erase}</summary>
-        <form action={submitErase} className="grid gap-3 py-3">
+      </MenuSection>
+      <MenuSection id="erase-guest" title={copy.erase}>
+        <form action={submitErase} className="grid max-w-xl gap-3">
           <p className="text-base">{copy.eraseWarning(saved.name)}</p>
           <ActionButton type="submit" variant="quiet" disabled={isErasing} className="justify-self-start">
             {isErasing ? copy.erasing : copy.eraseConfirm(saved.name)}
           </ActionButton>
           <ActionToast state={erased} />
         </form>
-      </details>
+      </MenuSection>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ListedEvent } from "@/lib/organizations/workspace-queries";
 
@@ -378,12 +378,12 @@ describe("the lists", () => {
   it("shows who came and the note to everyone, and what was collected only to the owner (MED-57)", async () => {
     load.loadWorkspaceEvents.mockResolvedValue(page([{ ...EVENT, arrived: 3, collectedSantim: 45_000, note: "Lights failed" }]));
     const { unmount } = render(await EventsList(params()));
-    expect(screen.getByText("3 arrived")).toBeInTheDocument();
-    expect(screen.getByText("450 ETB collected")).toBeInTheDocument();
+    expect(screen.getByText(/3 arrived/)).toBeInTheDocument();
+    expect(screen.getByText(/450 ETB collected/)).toBeInTheDocument();
     unmount();
     requireWorkspace.mockResolvedValue({ ...PARTNER, role: "manager" });
     render(await EventsList(params()));
-    expect(screen.getByText("3 arrived")).toBeInTheDocument();
+    expect(screen.getByText(/3 arrived/)).toBeInTheDocument();
     expect(screen.getByText("Lights failed")).toBeInTheDocument();
     expect(screen.queryByText(/collected/)).not.toBeInTheDocument();
   });
@@ -393,7 +393,7 @@ describe("the lists", () => {
     load.loadWorkspaceBookings.mockResolvedValue(page([booking, { ...booking, id: "b2", guestName: null, status: "pending", holdExpiresAt: new Date(NOW.getTime() - 1), paid: false }]));
     render(await BookingsList(params()));
     const [first, second] = screen.getAllByRole("listitem");
-    expect(first).toHaveTextContent(/Tirunesh.*2 spots.*Friday 5-a-side.*Paid/);
+    expect(first).toHaveTextContent(/Tirunesh.*Friday 5-a-side.*2 spots.*Paid/);
     expect(second).toHaveTextContent("Cancelled");
     expect(screen.queryByRole("link", { name: "Book a pitch" })).not.toBeInTheDocument();
   });
@@ -403,8 +403,9 @@ describe("the lists", () => {
     const event = { id: "r1", title: "Pitch booking", startsAt: EVENT.startsAt, isRental: true, spaceName: "Far pitch" };
     load.loadWorkspaceBookings.mockResolvedValue(page([{ id: "b1", guestName: "Kebede", spots: 1, status: "confirmed", holdExpiresAt: null, checkedInAt: null, paid: false, event }]));
     render(await BookingsList(params()));
-    expect(screen.getByRole("link", { name: "Pitch booking, Far pitch" })).toHaveAttribute("href", "/partner/events/r1");
-    expect(screen.queryByText("1 spot")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Kebede" })).toHaveAttribute("href", "/partner/events/r1");
+    expect(screen.getByText("Pitch booking, Far pitch")).toBeInTheDocument();
+    expect(screen.queryByText(/1 spot/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Book a pitch" })).toHaveAttribute("href", "/partner/bookings/new");
   });
 });
@@ -485,12 +486,15 @@ it("shows the owner the deal and a way to remove staff, but not themselves", () 
   expect(pitches.getByRole("button", { name: "Use Old pitch again" })).toBeInTheDocument();
   expect(pitches.queryByText("Retire Old pitch")).not.toBeInTheDocument();
   const staff = screen.getByRole("region", { name: "Staff" });
-  // Behind the closed "Remove" summary until it's opened.
+  // In the closed row until it's opened, and removing asks again.
+  expect(within(staff).getByRole("button", { name: /everywhere$/ })).not.toBeVisible();
+  fireEvent.click(within(staff).getByText("Sara"));
+  fireEvent.click(within(staff).getByText("new@pitch.et"));
   expect(within(staff).getByText("Remove Sara")).toBeInTheDocument();
   expect(within(staff).getAllByRole("button", { name: /everywhere$/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Sign Sara out everywhere"]);
   expect(within(staff).queryByText("Remove Owner")).not.toBeInTheDocument();
   expect(within(staff).getByText("Manager, sees the reports · sara@pitch.et")).toBeInTheDocument();
   expect(within(staff).getByText(/^Receptionist · /)).toBeInTheDocument();
-  expect(within(staff).getAllByText("Change role")).toHaveLength(1);
+  expect(within(staff).getAllByRole("button", { name: "Save role" })).toHaveLength(1);
   expect(within(staff).getByRole("button", { name: /new@pitch\.et/ })).toBeInTheDocument();
 });

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { ChevronDownIcon } from "@/app/(app)/_components/icons";
-import { CalendarMenu } from "@/app/(partner)/partner/_components/calendar-menu";
+import { ChoiceMenu } from "@/app/(partner)/partner/_components/choice-menu";
 import { DayList } from "@/app/(partner)/partner/_components/day-list";
 import { FirstThingBlock } from "@/app/(partner)/partner/_components/first-thing-block";
 import { MonthGrid } from "@/app/(partner)/partner/_components/month-grid";
@@ -165,7 +165,9 @@ export async function Calendar({ searchParams, notice }: CalendarProps) {
               {board ? ` · ${copy.calendar.onDay(board.events.length)}` : null}
             </p>
           </div>
-          <CalendarMenu label={copy.calendar.show} groups={hasPitches ? [kinds, pitches] : [kinds]} />
+          <div className="shrink-0 md:hidden">
+            <ChoiceMenu label={copy.calendar.show} groups={hasPitches ? [kinds, pitches] : [kinds]} />
+          </div>
         </div>
         {showsBook || showsAdd ? (
           <ActionDock>

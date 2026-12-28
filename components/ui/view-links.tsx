@@ -9,7 +9,7 @@ export function ViewLinks({ label, links }: { label: string; links: readonly { h
           key={href}
           href={href}
           aria-current={isCurrent ? "page" : undefined}
-          className="flex min-h-11 shrink-0 items-center rounded-full px-5 py-2 text-base font-semibold text-muted aria-[current=page]:bg-paper aria-[current=page]:text-ink aria-[current=page]:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="flex min-h-11 shrink-0 items-center rounded-full px-5 py-2 text-base font-semibold text-muted not-aria-[current=page]:hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {text}
         </Link>

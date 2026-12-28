@@ -18,7 +18,7 @@ export function ChangeRoleForm({ access, action }: ChangeRoleFormProps) {
   const copy = PARTNER_WORKSPACE_COPY[useLocale()].team;
   const [state, formAction, isPending] = useActionState(action, null);
   return (
-    <form action={formAction} onSubmit={submitInPlace(formAction)} className="grid gap-3 py-2">
+    <form action={formAction} onSubmit={submitInPlace(formAction)} className="grid gap-3">
       <RoleFields access={access} error={fieldErrorOf(state, "role")} />
       <ActionToast state={state} />
       <ActionButton type="submit" variant="quiet" disabled={isPending} className="justify-self-start">

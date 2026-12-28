@@ -123,7 +123,7 @@ test.describe("partners", () => {
     await staff.page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Guests" }).click();
     await expect(staff.page.getByRole("listitem").filter({ hasText: "Derartu Tulu" })).toBeVisible();
     await staff.page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Bookings" }).click();
-    await expect(staff.page.getByRole("link", { name: title })).toBeVisible();
+    await expect(staff.page.getByRole("listitem").filter({ hasText: title }).first()).toBeVisible();
     await staff.page.goto("/partner/settings");
     await expect(staff.page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
     await expect(staff.page.getByRole("link", { name: /^Name/ })).toBeVisible();
@@ -204,6 +204,7 @@ test.describe("partners", () => {
     await expect(owner.page.getByRole("heading", { level: 1, name: "Staff" })).toBeVisible();
     // Signing in saved the name below over the seeded one.
     const removeStaff = `Remove Name ${people.staff}`;
+    await openRow(owner.page.getByRole("listitem").filter({ hasText: `Name ${people.staff}` }));
     await owner.page.getByText("Remove", { exact: true }).click();
     await owner.page.getByRole("button", { name: removeStaff }).click();
     await expect(owner.page.getByRole("button", { name: removeStaff })).toHaveCount(0);
@@ -278,7 +279,7 @@ test.describe("partners", () => {
     await expect(row.getByRole("button", { name: "Save spots" })).toBeVisible();
     await expect(row.getByRole("button", { name: /^Cancel/ })).toHaveCount(0);
     await page.goto("/partner/guests");
-    await expect(page.getByRole("listitem").filter({ hasText: "Kebede Worku" })).toContainText("Checked in once");
+    await expect(page.getByRole("listitem").filter({ hasText: "Kebede Worku" })).toContainText("1 booking");
 
     // Found by phone, corrected, then erased when he asks (MED-36).
     await page.getByRole("searchbox", { name: "Find a guest by name or phone" }).fill("0999");
@@ -792,11 +793,12 @@ test.describe("partners", () => {
     await page.getByLabel("Amount (ETB)").fill("5000");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(list.getByRole("listitem")).toHaveCount(2);
-    const left = page.getByText("Left over").filter({ visible: true }).locator("xpath=following-sibling::dd");
-    await expect(left).toHaveText("800 ETB");
+    const left = page.getByRole("heading", { level: 1, name: /^Left over/ });
+    await expect(left).toContainText(" 800 ETB");
+    await openRow(list.getByRole("listitem").filter({ hasText: "Electricity" }));
     await list.getByRole("button", { name: "Remove Electricity, 4,200 ETB" }).click();
     await expect(list.getByRole("listitem")).toHaveCount(1);
-    await expect(left).toHaveText("5,000 ETB");
+    await expect(left).toContainText(" 5,000 ETB");
     await context.close();
 
     const staffContext = await browser.newContext();
@@ -892,14 +894,14 @@ test.describe("partners", () => {
     await staff.goto("/partner/money");
     await expect(menu).toHaveText(["Calendar", "Events", "Bookings", "Guests", "Money", "Settings"]);
     await expect(staff.getByRole("listitem").filter({ hasText: "Water" })).toBeVisible();
-    await expect(staff.getByText("Left over")).toHaveCount(0);
+    await expect(staff.getByText(/^Left over/)).toHaveCount(0);
     await missing("/partner/reports");
 
     await owner.page.goto("/partner/settings/team");
     const row = owner.page.getByRole("region", { name: "Staff" }).getByRole("listitem").filter({ hasText: "Dawit Staff" });
     const seesReports = row.getByLabel("Can see the reports and totals");
     const change = async (role: string, pick?: () => Promise<void>) => {
-      if (!(await row.getByRole("button", { name: "Save role" }).isVisible())) await row.getByText("Change role").click();
+      if (!(await row.getByRole("button", { name: "Save role" }).isVisible())) await openRow(row);
       await row.getByRole("radio", { name: role }).check();
       await pick?.();
       await row.getByRole("button", { name: "Save role" }).click();
@@ -908,7 +910,7 @@ test.describe("partners", () => {
     await expect(row.getByText(/^Manager, sees the reports · /)).toBeVisible();
     await staff.goto("/partner/money");
     await expect(menu).toHaveText(["Calendar", "Events", "Bookings", "Guests", "Reports", "Settings"]);
-    await expect(staff.getByText("Left over").filter({ visible: true })).toBeVisible();
+    await expect(staff.getByRole("heading", { level: 1, name: /^Left over/ })).toBeVisible();
 
     // The event's screen was open while the role changed: saving there is refused.
     await staff.goto(`/partner/events/${eventId}`);

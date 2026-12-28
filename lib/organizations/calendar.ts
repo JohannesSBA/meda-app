@@ -68,6 +68,14 @@ export function addMonths(month: string, count: number): string {
   return new Date(Date.UTC(year, number - 1 + count, 1)).toISOString().slice(0, 7);
 }
 
+/** The months to offer in a menu, latest first: a year of them around the shown one, and always the current one. */
+export function monthChoices(shown: string, current: string): string[] {
+  const ahead = addMonths(shown, 6);
+  const latest = ahead < current ? ahead : current;
+  const months = Array.from({ length: 12 }, (_, back) => addMonths(latest, -back));
+  return latest === current ? months : [current, ...months];
+}
+
 /** The month as whole weeks, Monday first, with the days around it that fill the first and last week. */
 export function monthWeeks(month: string): string[][] {
   const afterMonth = `${addMonths(month, 1)}-01`;

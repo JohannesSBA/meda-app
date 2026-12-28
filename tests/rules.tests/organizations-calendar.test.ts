@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, dayStart, mondayOf, monthOfWeek, monthWeeks, parseDay, parseMonth, parseSpan, weekDays, weekOfMonth } from "@/lib/organizations/calendar";
+import { addDays, addMonths, dayStart, mondayOf, monthChoices, monthOfWeek, monthWeeks, parseDay, parseMonth, parseSpan, weekDays, weekOfMonth } from "@/lib/organizations/calendar";
 
 // Already January in Addis Ababa.
 const NOW = new Date("2026-12-31T22:00:00Z");
@@ -45,5 +45,20 @@ describe("the partner calendar's dates", () => {
     expect(december[4].at(-1)).toBe("2027-01-03");
     // February 2027 starts on a Monday and fits in four weeks exactly.
     expect(monthWeeks("2027-02")).toHaveLength(4);
+  });
+});
+
+describe("monthChoices", () => {
+  it("offers the last year up to this month", () => {
+    const months = monthChoices("2026-12", "2026-12");
+    expect(months).toHaveLength(12);
+    expect([months[0], months.at(-1)]).toEqual(["2026-12", "2026-01"]);
+  });
+
+  it("moves along with an older month, and keeps this month at the top", () => {
+    const months = monthChoices("2025-03", "2026-12");
+    expect(months.slice(0, 2)).toEqual(["2026-12", "2025-09"]);
+    expect(months).toContain("2025-03");
+    expect(months.at(-1)).toBe("2024-10");
   });
 });

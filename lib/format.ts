@@ -124,6 +124,11 @@ export function formatMonthYear(iso: string, locale: Locale = DEFAULT_LOCALE, ti
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "long", year: "numeric", timeZone }).format(new Date(iso));
 }
 
+/** "Dec" for a day such as "2026-12-18". */
+export function formatShortMonth(day: string, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "short", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+}
+
 /** A whole count with the reader's digit grouping: "1,250". */
 export function formatCount(count: number, locale: Locale = DEFAULT_LOCALE): string {
   return new Intl.NumberFormat(INTL_LOCALES[locale], { maximumFractionDigits: 0 }).format(count);

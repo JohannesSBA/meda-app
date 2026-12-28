@@ -18,9 +18,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/app/(partner)/partner/guests/[guestId]/actions", () => ({ editGuestAction, eraseGuestAction }));
-vi.mock("@/app/(app)/settings/_components/settings-sections", () => ({
-  Section: ({ title, children }: { title: string; children: React.ReactNode }) => <section aria-label={title}>{children}</section>,
-}));
 
 const { GuestsList } = await import("@/app/(partner)/partner/guests/_components/guests-list");
 const { GuestScreen } = await import("@/app/(partner)/partner/guests/[guestId]/_components/guest-screen");
@@ -53,14 +50,14 @@ afterEach(() => {
 });
 
 describe("the guest list", () => {
-  it("shows each guest's visits, no-shows and payments, and opens them", async () => {
+  it("shows how often each guest booked and didn't come, and opens them", async () => {
     load.loadWorkspaceGuests.mockResolvedValue(page([GUEST, { ...GUEST, id: "c2", contactId: "c2", name: null, phone: null, noShows: 0, paidSantim: 0 }]));
     renderWithToaster(await list());
     const [first, second] = screen.getAllByRole("listitem");
-    expect(first).toHaveTextContent(/Kebede Worku.*0911 234 567.*Dec 20, 2026.*3 bookings.*4 spots.*Paid.*300.*Checked in once.*2 no-shows/);
+    expect(first).toHaveTextContent(/Kebede Worku.*0911 234 567.*Dec 20, 2026.*3 bookings.*2 no-shows/);
     expect(within(first).getByRole("link")).toHaveAttribute("href", "/partner/guests/c1");
     expect(second).toHaveTextContent("Details erased");
-    expect(second).not.toHaveTextContent(/no-show|Paid/);
+    expect(second).not.toHaveTextContent("no-show");
   });
 
   it("searches, and keeps the search while paging", async () => {
@@ -87,12 +84,7 @@ describe("the guest list", () => {
 });
 
 it("keeps what a guest paid in all from those who don't see totals, but not what each booking still needs", async () => {
-  seesReports.mockReturnValueOnce(false).mockReturnValueOnce(false);
-  load.loadWorkspaceGuests.mockResolvedValue(page([GUEST]));
-  const { unmount } = renderWithToaster(await list());
-  expect(screen.getByRole("listitem")).toHaveTextContent("3 bookings");
-  expect(screen.getByRole("listitem")).not.toHaveTextContent("Paid");
-  unmount();
+  seesReports.mockReturnValueOnce(false);
   renderWithToaster(await open(GUEST, [{ ...BOOKING, paidSantim: 15_000 }]));
   expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(["Bookings", "Checked in", "No-shows"]);
   expect(screen.getByRole("listitem")).toHaveTextContent(/150.*on Meda/);
@@ -110,10 +102,10 @@ describe("a guest's page", () => {
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Kebede Worku");
     const rows = screen.getAllByRole("listitem");
-    expect(rows[0]).toHaveTextContent(/Friday 5-a-side.*Dec 25, 2026.*Confirmed · 2 spots.*Not paid yet/);
+    expect(rows[0]).toHaveTextContent(/Friday 5-a-side.*Dec 25, 2026.*2 spots.*Not paid yet.*Confirmed/);
     expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/partner/events/e1");
-    expect(rows[1]).toHaveTextContent(/Checked in.*in cash/);
-    expect(rows[2]).toHaveTextContent(/Didn't come.*on Meda/);
+    expect(rows[1]).toHaveTextContent(/in cash.*Checked in/);
+    expect(rows[2]).toHaveTextContent(/on Meda.*Didn't come/);
     expect(rows[3]).toHaveTextContent("Cancelled");
     expect(rows[3]).not.toHaveTextContent("paid");
     expect(screen.getByText("Paid", { selector: "dt" }).nextSibling).toHaveTextContent("300");

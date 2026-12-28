@@ -6,6 +6,7 @@ import { leaveSetupStepAction } from "@/app/(setup)/partner/setup/actions";
 import { inviteFromSetupAction, withdrawFromSetupAction } from "@/app/(setup)/partner/setup/team-actions";
 import { StepButton } from "@/app/(setup)/partner/setup/_components/step-button";
 import { actionClassName } from "@/components/ui/action-styles";
+import { ListRow } from "@/components/ui/list-row";
 import type { Locale } from "@/lib/i18n/locales";
 import type { StaffInvite, TeamMember } from "@/lib/organizations/team";
 import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";
@@ -38,14 +39,9 @@ export function TeamStep({ team, isInviting, now, nav, locale }: TeamStepProps) 
           <h2 id="setup-team-title" className="text-xl font-semibold">
             {copy.added}
           </h2>
-          <ul className="divide-y divide-rule border-y border-rule">
+          <ul className="border-t border-rule">
             {staff.map((member) => (
-              <li key={member.userId} className="py-3">
-                <p className="text-lg font-medium break-words">{member.name}</p>
-                <p className="text-base break-words text-muted">
-                  {roleText(member, locale)} · {member.email}
-                </p>
-              </li>
+              <ListRow key={member.userId} title={member.name} detail={`${roleText(member, locale)} · ${member.email}`} />
             ))}
             {team.invites.map((invite) => (
               <InviteRow key={invite.id} invite={invite} withdraw={withdrawFromSetupAction} now={now} locale={locale} />
