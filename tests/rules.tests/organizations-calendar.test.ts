@@ -20,11 +20,12 @@ describe("the partner calendar's dates", () => {
     expect(addMonths("2027-01", -1)).toBe("2026-12");
   });
 
-  it("shows a week named by any of its days, or else a month (MED-56)", () => {
+  it("shows a week named by any of its days, a month, or else today (MED-56)", () => {
     expect(parseSpan({ week: "2026-12-23" }, NOW)).toEqual({ monday: "2026-12-21" });
     expect(parseSpan({ week: "2026-12-23", month: "2026-02" }, NOW)).toEqual({ monday: "2026-12-21" });
     expect(parseSpan({ week: "2026-13-01", month: "2026-02" }, NOW)).toEqual({ month: "2026-02" });
-    expect(parseSpan({}, NOW)).toEqual({ month: "2027-01" });
+    expect(parseSpan({ month: "soon" }, NOW)).toEqual({ month: "2027-01" });
+    expect(parseSpan({}, NOW)).toEqual({ day: "2027-01-01" });
   });
 
   it("keeps its place when switching between a week and a month", () => {

@@ -15,6 +15,7 @@ const en = {
   views: { label: "Which events", upcoming: "Upcoming", past: "Past" },
   pastEnd: { title: (page: number) => `Nothing on page ${page}`, firstPage: "Go to the first page" },
   spotsBooked: (taken: number, capacity: number) => `${taken} of ${capacity} booked`,
+  spotsTaken: (taken: number, capacity: number) => `${taken} of ${capacity}`,
   spots: (count: number) => (count === 1 ? "1 spot" : `${count} spots`),
   eventStatus: { cancelled: "Cancelled", review: "Being checked by Meda", salesPaused: "Bookings stopped after reports" },
   calendar: {
@@ -28,6 +29,10 @@ const en = {
     allOn: (day: string) => `See everything on ${day}`,
     todayMark: "Today",
     freeDay: "Nothing scheduled",
+    onDay: (count: number) => (count === 0 ? "Nothing scheduled" : `${count} on the calendar`),
+    nextUp: { now: (until: string) => `On now, until ${until}`, at: (time: string) => `Next, at ${time}`, on: (day: string, time: string) => `Next, ${day} at ${time}`, until: (time: string) => `until ${time}`, open: "Open", checkIn: "Check in" },
+    later: "Later today",
+    earlier: "Earlier today",
   },
   events: {
     title: "Events",
@@ -131,6 +136,7 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
   views: { label: "የትኞቹ ዝግጅቶች", upcoming: "የሚመጡ", past: "ያለፉ" },
   pastEnd: { title: (page) => `በገጽ ${page} ላይ ምንም የለም`, firstPage: "ወደ መጀመሪያው ገጽ ሂድ" },
   spotsBooked: (taken, capacity) => `ከ${capacity} ${taken} ተይዘዋል`,
+  spotsTaken: (taken, capacity) => `${taken} ከ${capacity}`,
   spots: (count) => `${count} ቦታ`,
   eventStatus: { cancelled: "ተሰርዟል", review: "Meda እያጣራው ነው", salesPaused: "ከሪፖርቶች በኋላ ማስያዝ ቆሟል" },
   calendar: {
@@ -139,6 +145,10 @@ export const PARTNER_WORKSPACE_COPY = defineCopies(en, {
     month: { name: "ወር", previous: "ያለፈው ወር", next: "ቀጣዩ ወር", today: "ይህ ወር", empty: "በዚህ ወር የታቀደ ነገር የለም።" },
     week: { name: "ሳምንት", previous: "ያለፈው ሳምንት", next: "ቀጣዩ ሳምንት", today: "ይህ ሳምንት", empty: "በዚህ ሳምንት የታቀደ ነገር የለም።" },
     day: { name: "ቀን", previous: "ያለፈው ቀን", next: "ቀጣዩ ቀን", today: "ዛሬ" },
+    onDay: (count) => (count === 0 ? "የታቀደ ነገር የለም" : `${count} በቀን መቁጠሪያው ላይ`),
+    nextUp: { now: (until) => `አሁን በመካሄድ ላይ፣ እስከ ${until}`, at: (time) => `ቀጣይ፣ በ${time}`, on: (day, time) => `ቀጣይ፣ ${day} በ${time}`, until: (time) => `እስከ ${time}`, open: "ክፈት", checkIn: "እንግዶችን ተቀበል" },
+    later: "ዛሬ በኋላ",
+    earlier: "ዛሬ ቀደም ብሎ",
     weekdays: ["ሰኞ", "ማክሰ", "ረቡዕ", "ሐሙስ", "ዓርብ", "ቅዳሜ", "እሑድ"],
     more: (count) => `${count} ተጨማሪ`,
     allOn: (day) => `በ${day} ያለውን ሁሉ ይመልከቱ`,

@@ -19,12 +19,13 @@ export function parseDay(value: string | string[] | undefined): string | null {
 /** What the calendar shows: a month, the week that starts on `monday` (MED-56), or one day of every pitch (MED-61). */
 export type CalendarSpan = { month: string } | { monday: string } | { day: string };
 
-/** The day in `?day=`, else the week in `?week=`, named by any of its days, or else a month. */
+/** The day in `?day=`, else the week in `?week=`, named by any of its days, else the month in `?month=`. Without any of them it is today, which is what a team opens the calendar for. */
 export function parseSpan({ day, week, month }: Record<string, string | string[] | undefined>, now: Date): CalendarSpan {
   const oneDay = parseDay(day);
   if (oneDay) return { day: oneDay };
   const inWeek = parseDay(week);
-  return inWeek ? { monday: mondayOf(inWeek) } : { month: parseMonth(month, now) };
+  if (inWeek) return { monday: mondayOf(inWeek) };
+  return month ? { month: parseMonth(month, now) } : { day: addisAbabaDate(now) };
 }
 
 /** When a day starts in Addis Ababa, or null when there is no such day. */

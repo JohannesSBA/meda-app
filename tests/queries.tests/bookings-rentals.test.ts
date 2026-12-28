@@ -12,7 +12,7 @@ import { cancelHostedEvent } from "@/lib/events/manage";
 import { getPartnerHostCard } from "@/lib/hosts/card-queries";
 import { dayStart } from "@/lib/organizations/calendar";
 import { parseEventsFilter } from "@/lib/organizations/event-filter";
-import { listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
+import { findNextUp, listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { markPaidDirectly } from "@/lib/payments/direct";
 
 /** A whole pitch booked by one guest (MED-61). */
@@ -153,6 +153,19 @@ describe("where a pitch booking shows", () => {
     expect((await listWorkspaceEvents(db, { organizationId, filter: parseEventsFilter({}), page: 1, now: NOW })).items).toEqual([]);
     expect((await listFilterChoices(db, organizationId)).kinds).toEqual([]);
     expect(await getPartnerHostCard(db, organizationId, new Date("2027-01-01T00:00:00Z"))).toMatchObject({ eventsHosted: 0 });
+  });
+
+  it("is what comes next until it's over, on its own pitch (MED-95)", async () => {
+    const startsAt = new Date("2026-12-24T14:00:00Z");
+    const eventId = await booked({ startsAt, durationMinutes: 60 });
+    await booked({ startsAt: new Date("2026-12-25T14:00:00Z"), durationMinutes: 60 });
+    const next = (minutesIn: number, spaceId: string | null = near) => findNextUp(db, { organizationId, spaceId, now: new Date(startsAt.getTime() + minutesIn * 60_000) });
+    expect(await next(-30)).toMatchObject({ id: eventId, spaceId: near });
+    expect(await next(59, null)).toMatchObject({ id: eventId });
+    expect(await next(61)).toMatchObject({ startsAt: new Date("2026-12-25T14:00:00Z") });
+    expect(await next(0, far)).toBeNull();
+    await db.update(events).set({ cancelledAt: NOW }).where(eq(events.id, eventId));
+    expect(await next(0)).toMatchObject({ startsAt: new Date("2026-12-25T14:00:00Z") });
   });
 
   it("is on both days when it runs past midnight", async () => {

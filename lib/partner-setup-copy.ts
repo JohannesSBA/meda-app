@@ -65,7 +65,7 @@ const en = {
   /** What's left, above the calendar and in Settings. */
   list: {
     title: "Left to set up",
-    progress: (done: number, of: number) => `${done} of ${of} done`,
+    left: (count: number) => (count === 1 ? "1 setup step left" : `${count} setup steps left`),
     done: "Done",
     hide: "Hide",
     hideName: "Hide what's left to set up",
@@ -147,7 +147,7 @@ export const PARTNER_SETUP_COPY = defineCopies(en, {
   finished: "ቀን መቁጠሪያዎ ዝግጁ ነው። ያስገቡትን በቅንብሮች ውስጥ መቀየር ይችላሉ።",
   list: {
     title: "ለማዋቀር የቀሩ",
-    progress: (done, of) => `ከ${of} ${done} ተጠናቀዋል`,
+    left: (count) => `ለማዋቀር ${count} ደረጃ ቀርቷል`,
     done: "ተጠናቋል",
     hide: "ደብቅ",
     hideName: "ለማዋቀር የቀሩትን ደብቅ",

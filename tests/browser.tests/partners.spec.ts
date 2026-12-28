@@ -396,10 +396,12 @@ test.describe("partners", () => {
     const page = await context.newPage();
 
     await page.goto("/partner?month=2099-12");
+    // Phones keep the choices behind one button.
+    if (isMobile) await page.getByLabel(/^What to show: Month/).click();
     await page.getByRole("navigation", { name: "What to show" }).getByRole("link", { name: "Week" }).click();
-    await expect(page.getByRole("heading", { name: /^Nov 30/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Nov 30/ })).toBeVisible();
     await page.goto("/partner?week=2099-12-23");
-    await expect(page.getByRole("heading", { name: /^Dec 21/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Dec 21/ })).toBeVisible();
     const boxes = await Promise.all(["Near pitch", "Far pitch", "Late game"].map((name) => page.getByRole("link", { name }).boundingBox()));
     const [near, far, late] = boxes.map((box) => box ?? { x: 0, y: 0, width: 0, height: 0 }).toSorted((a, b) => a.y - b.y || a.x - b.x);
     if (isMobile) {
@@ -594,7 +596,7 @@ test.describe("partners", () => {
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
 
-  test("a partner lists its pitches, and one never takes two events at once (MED-58)", async ({ browser }) => {
+  test("a partner lists its pitches, and one never takes two events at once (MED-58)", async ({ browser, isMobile }) => {
     test.slow();
     const { db, schema } = database;
     const tag = randomUUID().slice(0, 8);
@@ -649,6 +651,7 @@ test.describe("partners", () => {
 
     await page.goto("/partner?week=2099-12-30");
     await expect(page.getByRole("link", { name: /Whole pitch rental/ })).toHaveCount(2);
+    if (isMobile) await page.getByLabel(/^What to show: Week/).click();
     await page.getByRole("navigation", { name: "Pitch or room" }).getByRole("link", { name: "Far pitch" }).click();
     await expect(page.getByRole("link", { name: /Whole pitch rental/ })).toHaveCount(1);
 
@@ -986,7 +989,8 @@ test.describe("partners", () => {
 
     // The hour is gone, and nobody can book over it.
     await page.goto(`/partner?day=${day}`);
-    await expect(page.getByRole("link", { name: /Kebede Worku.*1,750 ETB to pay/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Kebede Worku/ })).toBeVisible();
+    await expect(page.getByText("1,750 ETB to pay").filter({ visible: true })).toHaveCount(1);
     await expect(page.getByRole("link", { name: /^Book Near pitch at 6:00\sPM$/ })).toHaveCount(0);
     await page.goto(`/partner/bookings/new?pitch=${spaces[1].id}&day=${day}&time=19:00`);
     await page.getByLabel("Guest's name").fill("Almaz");
