@@ -41,7 +41,7 @@ export function Toaster({ children, aboveTabBar = false }: { children: ReactNode
         aria-label={copy.region}
         className={[
           "pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:w-96 sm:items-stretch sm:px-0",
-          aboveTabBar ? "bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6" : "bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-6",
+          aboveTabBar ? "bottom-[calc(5.5rem+var(--dock)+env(safe-area-inset-bottom))] md:bottom-6" : "bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-6",
         ].join(" ")}
       >
         {toasts.length > 0 ? (

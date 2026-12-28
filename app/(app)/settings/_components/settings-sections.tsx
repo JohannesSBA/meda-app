@@ -76,7 +76,7 @@ function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Local
           {holdUntil && now < holdUntil ? <p className="text-base">{copy.onHold(`${formatShortDate(holdUntil.toISOString(), locale)}, ${formatTime(holdUntil.toISOString(), locale)}`)}</p> : null}
           <p className="text-base">{settings.account.splitApprovedAt ? copy.approved : copy.held}</p>
           <details className="group grid gap-4">
-            <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.change}</summary>
+            <summary className="min-h-11 cursor-pointer content-center text-base font-semibold">{copy.change}</summary>
             <div className="pt-3">{form}</div>
           </details>
         </>

@@ -28,7 +28,7 @@ const FIELD =
   "min-h-12 rounded-lg border border-rule bg-paper px-4 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 const TAG = "inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold";
 const SUMMARY =
-  "inline-flex min-h-11 cursor-pointer list-none items-center rounded-md px-3 text-base font-semibold text-clay hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink [&::-webkit-details-marker]:hidden";
+  "inline-flex min-h-11 cursor-pointer list-none items-center rounded-md px-3 text-base font-semibold text-ink hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink [&::-webkit-details-marker]:hidden";
 
 function when(date: Date, locale: Locale): string {
   const iso = date.toISOString();

@@ -94,7 +94,7 @@ function AddPayment({ bookingId, name, leftSantim, isFirst, markAction }: Pick<D
   const methodId = `method-${bookingId}`;
   return (
     <details>
-      <summary aria-label={isFirst ? copy.markPaidFor(name) : copy.addPaymentFor(name)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">
+      <summary aria-label={isFirst ? copy.markPaidFor(name) : copy.addPaymentFor(name)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold">
         {isFirst ? copy.markPaid : copy.addPayment}
       </summary>
       <form action={submitPaid} className="grid gap-4 py-2" noValidate>

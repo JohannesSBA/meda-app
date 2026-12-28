@@ -96,7 +96,7 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
           type="button"
           onClick={useMyLocation}
           disabled={status === "locating"}
-          className="min-h-11 rounded-full px-4 font-semibold text-clay ring-[1.5px] ring-current ring-inset hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+          className="min-h-11 rounded-full px-4 bg-ink/8 font-semibold text-ink hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
         >
           {status === "locating" ? copy.locating : copy.useMyLocation}
         </button>

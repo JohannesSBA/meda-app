@@ -64,7 +64,7 @@ function Notification({ item, copy, locale, href }: { item: NotificationItem; co
           <button
             type="submit"
             aria-label={copy.markReadLabel(message)}
-            className="-ml-3 min-h-11 rounded-lg px-3 text-base font-semibold text-clay md:ml-0 transition-colors hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="-ml-3 min-h-11 rounded-lg px-3 text-base font-semibold text-ink md:ml-0 transition-colors hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {copy.markRead}
           </button>

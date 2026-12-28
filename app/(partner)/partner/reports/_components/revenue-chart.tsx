@@ -60,7 +60,7 @@ export function RevenueChart({ size, buckets, locale }: { size: BucketSize; buck
         </ol>
       </div>
       <details>
-        <summary className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">{copy.table}</summary>
+        <summary className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold">{copy.table}</summary>
         <table className="w-full max-w-md text-base">
           <thead>
             <tr className="border-b border-rule text-left text-muted">

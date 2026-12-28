@@ -38,7 +38,7 @@ export function WorkspaceNav({ access }: { access: Access }) {
   return (
     <nav
       aria-label={copy.label}
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] md:sticky md:top-16 md:bottom-auto md:z-auto md:w-48 md:shrink-0 md:self-start md:border-0 md:py-12"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] max-md:in-[:root:has([data-action-dock])]:border-t-0 md:sticky md:top-16 md:bottom-auto md:z-auto md:w-48 md:shrink-0 md:self-start md:border-0 md:py-12"
     >
       <ul className="grid auto-cols-fr grid-flow-col md:grid-flow-row md:auto-cols-auto md:grid-cols-1 md:gap-1">
         {tabs.map(({ name, Icon }) => {
@@ -49,7 +49,7 @@ export function WorkspaceNav({ access }: { access: Access }) {
               <Link
                 href={href}
                 aria-current={open ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 text-center text-xs font-medium transition-colors hover:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-base ${open ? "font-semibold text-clay md:bg-ink/8 md:text-ink" : "text-ink"}`}
+                className={`flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 text-center text-xs font-medium transition-colors hover:text-ink md:hover:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-base ${open ? "font-bold text-ink md:bg-ink md:text-paper md:hover:bg-ink" : "text-muted"}`}
               >
                 <Icon className="size-6 shrink-0" />
                 <span className="max-w-full truncate">{copy[name]}</span>

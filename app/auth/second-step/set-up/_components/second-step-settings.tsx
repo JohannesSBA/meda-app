@@ -135,7 +135,7 @@ function SetUp({ isOn, doneHref, children }: { isOn: boolean; doneHref: string; 
   );
 }
 
-const SUMMARY = "min-h-11 cursor-pointer content-center text-base font-semibold text-clay";
+const SUMMARY = "min-h-11 cursor-pointer content-center text-base font-semibold";
 
 /** Once it's on: new backup codes, and turning it off. */
 function Manage({ canTurnOff, turnOffAction, turnOffState, isTurningOff, doneHref }: { canTurnOff: boolean; turnOffAction: (formData: FormData) => void; turnOffState: TurnOffState; isTurningOff: boolean; doneHref: string }) {

@@ -31,10 +31,10 @@ export default async function StaffWelcomePage() {
               <li key={task} className="border-t border-rule">
                 <Link href={STAFF_TASK_LINKS[task].href} className="group flex items-center justify-between gap-4 py-4 focus-visible:outline-2 focus-visible:outline-ink">
                   <span className="grid gap-0.5">
-                    <span className="text-lg font-semibold text-clay underline-offset-4 group-hover:underline">{copy.tasks[task].name}</span>
+                    <span className="text-lg font-semibold text-ink underline-offset-4 group-hover:underline">{copy.tasks[task].name}</span>
                     <span className="text-base text-muted">{copy.tasks[task].hint}</span>
                   </span>
-                  <ChevronRightIcon className="size-5 shrink-0 text-clay" />
+                  <ChevronRightIcon className="size-5 shrink-0" />
                 </Link>
               </li>
             ))}

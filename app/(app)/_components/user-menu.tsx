@@ -106,7 +106,7 @@ export function UserMenu({ user, isAdmin = false, isPartner = false, canHost = t
           </ul>
         </nav>
         <form action={signOut} onSubmit={forgetSaved} className="mt-2 border-t border-rule pt-2">
-          <button type="submit" disabled={isSigningOut} className={`${ITEM} text-clay disabled:cursor-wait disabled:opacity-70`}>
+          <button type="submit" disabled={isSigningOut} className={`${ITEM} disabled:cursor-wait disabled:opacity-70`}>
             {isSigningOut ? copy.menu.signingOut : copy.menu.signOut}
           </button>
           <ActionToast state={signOutState} />

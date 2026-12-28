@@ -13,7 +13,7 @@ import type { GalleryPicture } from "@/lib/pictures/gallery";
 
 /** Small text buttons under each picture, still a full tap target. */
 const PICTURE_BUTTON =
-  "min-h-11 rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-70";
+  "min-h-11 rounded-sm text-base font-semibold text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-70";
 
 type Action = (previous: GalleryFormState, formData: FormData) => Promise<GalleryFormState>;
 

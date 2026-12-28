@@ -12,7 +12,7 @@ export function RemoveMoney({ label, action }: { label: string; action: () => Pr
   const [state, formAction, isPending] = useActionState(action, null);
   return (
     <form action={formAction} className="grid justify-items-end gap-1">
-      <button type="submit" disabled={isPending} aria-label={label} className="min-h-11 rounded-md px-2 text-base font-semibold text-clay hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60">
+      <button type="submit" disabled={isPending} aria-label={label} className="min-h-11 rounded-md px-2 text-base font-semibold text-ink hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60">
         {isPending ? copy.removing : copy.remove}
       </button>
       <ActionToast state={state} />

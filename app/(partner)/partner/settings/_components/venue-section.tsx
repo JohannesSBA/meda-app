@@ -49,14 +49,14 @@ function Team({ members, invites, now, locale }: { members: TeamMember[]; invite
             {member.role !== "owner" ? (
               <>
                 <details>
-                  <summary aria-label={copy.changeRoleOf(member.name)} className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">
+                  <summary aria-label={copy.changeRoleOf(member.name)} className="min-h-11 cursor-pointer content-center text-base font-semibold">
                     {copy.changeRole}
                   </summary>
                   <ChangeRoleForm key={`${member.role}-${member.seesReports}`} access={{ role: member.role, seesReports: member.seesReports }} action={changeRoleAction.bind(null, member.userId)} />
                 </details>
                 <TeamButton action={signOutStaffAction.bind(null, member.userId)} label={devices.signOut} name={devices.signOutFor(member.name)} />
                 <details>
-                  <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.remove}</summary>
+                  <summary className="min-h-11 cursor-pointer content-center text-base font-semibold">{copy.remove}</summary>
                   <div className="grid gap-3 py-2">
                     <p className="text-base">{copy.removeWarning(member.name)}</p>
                     <TeamButton action={removeStaffAction.bind(null, member.userId)} label={copy.removeConfirm(member.name)} />

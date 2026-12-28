@@ -10,7 +10,7 @@ import { HAND_BOOKING_COPY } from "@/lib/hand-booking-copy";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { PARTNER_GUESTS_COPY } from "@/lib/partner-guests-copy";
 
-const SUMMARY = "min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay";
+const SUMMARY = "min-h-11 w-fit cursor-pointer content-center text-base font-semibold";
 
 type EditGuestProps = {
   /** As the team last saved them, with the phone number written the local way. */

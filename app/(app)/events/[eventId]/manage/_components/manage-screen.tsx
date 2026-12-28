@@ -201,7 +201,7 @@ export async function ManageScreen({
                     ) : null}
                     {history.has(row.bookingId) ? (
                       <details className="w-full">
-                        <summary aria-label={BOOKING_HISTORY_COPY[locale].historyOf(row.name ?? copy.unknownName)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">
+                        <summary aria-label={BOOKING_HISTORY_COPY[locale].historyOf(row.name ?? copy.unknownName)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold">
                           {BOOKING_HISTORY_COPY[locale].title}
                         </summary>
                         <div className="py-2">

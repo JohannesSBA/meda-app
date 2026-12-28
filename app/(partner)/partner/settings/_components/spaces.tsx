@@ -37,7 +37,7 @@ export function Spaces({ spaces, locale }: { spaces: OrganizationSpaceRow[]; loc
                     {setup.open}
                   </Link>
                   <details>
-                    <summary aria-label={`${copy.rename.open}: ${name}`} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">
+                    <summary aria-label={`${copy.rename.open}: ${name}`} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold">
                       {copy.rename.open}
                     </summary>
                     <div className="grid gap-6 py-2">

@@ -30,7 +30,7 @@ export function ReportFilters({ filter, spaces, locale }: { filter: ReportFilter
         ))}
       </nav>
       <details open={filter.preset === null || filter.spaceId !== null}>
-        <summary className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">{copy.more}</summary>
+        <summary className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold">{copy.more}</summary>
         <form action={PARTNER_ROUTES.reports} className="grid gap-4 py-3">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
             <label className={FIELD_LABEL}>

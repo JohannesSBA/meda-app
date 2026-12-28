@@ -18,6 +18,7 @@
   --chart: #23603a;
   --mark: #23603a;
   --good: #23603a;
+  --raised: #fffbf1;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,6 +35,7 @@
     --chart: #4f9e6b;
     --mark: #ece6d6;
     --good: #7cc795;
+    --raised: #1d261f;
   }
 }
 
@@ -53,6 +55,8 @@
   --color-mark: var(--mark);
   /* Words that say something went well, such as "Paid". The pitch green is for backgrounds only: it is too dark to read in dark mode. */
   --color-good: var(--good);
+  /* The one card that holds what matters most on a screen (components/ui/lead-card.tsx). */
+  --color-raised: var(--raised);
   --font-sans: var(--font-figtree), var(--font-ethiopic), var(--font-ethiopic-extended), system-ui, sans-serif;
   --font-display: var(--font-anybody), var(--font-ethiopic), var(--font-ethiopic-extended), system-ui, sans-serif;
   /* The languages' own names, in the language switch. */
@@ -104,6 +108,21 @@ body {
   width: 2.75rem;
   height: 2.75rem;
   line-height: 2.75rem;
+}
+
+/*
+ * Phones: a screen's main button is docked above the tab bar (components/ui/action-dock.tsx). What
+ * would end up under it, the end of the page and the toasts, moves up by its height.
+ */
+:root {
+  --dock: 0rem;
+}
+
+@media (width < 48rem) {
+  :root:has([data-action-dock]) {
+    --dock: 4.5rem;
+    scroll-padding-bottom: 9rem;
+  }
 }
 
 /* Toasts rise a few pixels as they appear (components/ui/toaster.tsx); reduced motion skips it. */
