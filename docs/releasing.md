@@ -32,6 +32,9 @@ git push -u origin fix-on-release
 ```
 
 Open a pull request from that branch into `release`, titled `Release v2027.01.15.2: <what it fixes>`, then continue from step 3 above.
+Git now counts the fix as two different changes, so the next release can conflict with it. If it does, open that release from a branch instead of `main`:
+check that `release` holds nothing `main` lacks, then `git switch -c next-release origin/main && git merge -s ours origin/release`.
+
 A fix that needs a migration can't be picked alone when `main` holds older migrations that aren't released: cut a full release instead.
 
 ## Undo a release
