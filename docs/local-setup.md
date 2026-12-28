@@ -60,6 +60,9 @@ authenticator app. The seeds need the same `BETTER_AUTH_SECRET` as the app for t
 `npm run db:migrate` applies whatever in `drizzle/` a database is missing and is safe to run again. Run it after every
 pull. The production image applies them itself when it starts (step 12).
 
+`drizzle/0000_start.sql` replaced all earlier migrations. A database that had every one of them carries on as it is. If yours
+stopped earlier, `db:migrate` says so: run `npm run db:reset`, then `db:migrate` and `db:seed`.
+
 `npm run db:studio` opens Drizzle Studio to look at the data.
 
 ## 4. Email: Mailpit
