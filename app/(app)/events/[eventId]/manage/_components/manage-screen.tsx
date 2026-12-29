@@ -233,7 +233,7 @@ export async function ManageScreen({
 
         {/* Kept apart from the totals, which only some of the team see. */}
         {byHand && paymentsWithoutBooking.length > 0 ? (
-          <MenuSection id="deleted-title" title={directWords.deletedAccounts} state={formatEtb(sumPayments(paymentsWithoutBooking), locale)}>
+          <MenuSection id="deleted-title" title={directWords.deletedAccounts} state={showsMoney ? formatEtb(sumPayments(paymentsWithoutBooking), locale) : undefined}>
             <ul className="divide-y divide-rule">
               {paymentsWithoutBooking.map((payment) => (
                 <li key={payment.id} className="py-3">
