@@ -56,7 +56,7 @@ export default async function proxy(request: NextRequest) {
 export const config = {
   // Pages that need an account, and the public paths with a limit (publicLimitFor). Everything
   // else stays out of here. Next reads this statically, so it can't be built from
-  // SIGNED_IN_ROUTES; proxy.test.ts keeps them in step.
+  // SIGNED_IN_ROUTES; tests/routes.tests/proxy.test.ts keeps them in step.
   matcher: [
     "/",
     "/events",

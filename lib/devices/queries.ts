@@ -64,7 +64,7 @@ export async function signOutStaffMember(db: Database, { ownerId, userId, now }:
     db
       .select({ one: sql`1` })
       .from(organizationMembers)
-      .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.organizationId, owned.id), eq(organizationMembers.role, "staff"))),
+      .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.organizationId, owned.id), ne(organizationMembers.role, "owner"))),
   );
   await db.delete(sessions).where(and(ownDevices(userId, now), isTheirStaff));
   return { ok: true };

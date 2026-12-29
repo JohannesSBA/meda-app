@@ -77,6 +77,17 @@ export function pitchDay<Event extends Timed>({ dayStart, weekday, hours, events
   return { open, blocks: [...busy, ...free].sort((a, b) => a.from - b.from) };
 }
 
+/** The first free hour on any of these pitches that hasn't started at `nowMinute`, and which pitch it's on. */
+export function firstFree<Pitch extends PitchDay<unknown>>(pitches: readonly Pitch[], nowMinute: number): { pitch: Pitch; from: number; minutes: number } | null {
+  let first: { pitch: Pitch; from: number; minutes: number } | null = null;
+  for (const pitch of pitches) {
+    for (const block of pitch.blocks) {
+      if (block.kind === "free" && block.from >= nowMinute && (!first || block.from < first.from)) first = { pitch, from: block.from, minutes: block.minutes };
+    }
+  }
+  return first;
+}
+
 /** The whole hours the board covers: every pitch's opening hours, and anything outside them. A plain day when all are closed. */
 export function boardHours(pitches: readonly PitchDay<unknown>[]): Stretch {
   const shown = pitches.flatMap(({ open, blocks }) => [...(open ? [open] : []), ...blocks]);

@@ -51,6 +51,21 @@ jobs:
       # the packages the live app uses can fail this. Dependabot reports the rest.
       - run: npm audit --package-lock-only --omit=dev --audit-level=high
 
+  additive:
+    name: Migrations only add
+    # Compares with the branch the pull request goes into, so a push has nothing to compare.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: npm run db:check-additive -- "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+
   database:
     name: Migrations and seeds
     runs-on: ubuntu-latest
@@ -132,7 +147,7 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The tests read and write a real Postgres (e2e/database.ts).
+    # The tests read and write a real Postgres (tests/support/browser/database.ts).
     services: *postgres
     steps:
       - uses: actions/checkout@v7

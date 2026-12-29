@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { markAllNotificationsReadAction, markNotificationReadAction } from "@/app/(app)/notifications/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
@@ -15,9 +16,6 @@ import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 
 type NotificationsCopy = (typeof NOTIFICATIONS_COPY)[Locale];
-
-const LINK =
-  "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /** Where the list and its events live: the partner workspace has its own (MED-18). */
 type NotificationPaths = { list: string; event: (eventId: string) => string };
@@ -51,7 +49,7 @@ function Notification({ item, copy, locale, href }: { item: NotificationItem; co
           <span>{message}</span>
         </h3>
         <p className="text-base break-words">
-          <Link href={href} className={LINK}>
+          <Link href={href} className={LONE_LINK}>
             {item.event.title}
           </Link>{" "}
           · {formatShortDate(item.event.startsAt.toISOString(), locale)}, {item.event.area}
@@ -66,7 +64,7 @@ function Notification({ item, copy, locale, href }: { item: NotificationItem; co
           <button
             type="submit"
             aria-label={copy.markReadLabel(message)}
-            className="-ml-3 min-h-11 rounded-lg px-3 text-base font-semibold text-clay md:ml-0 transition-colors hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="-ml-3 min-h-11 rounded-lg px-3 text-base font-semibold text-ink md:ml-0 transition-colors hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {copy.markRead}
           </button>
@@ -93,7 +91,7 @@ export async function NotificationsList({ searchParams, paths = REGULAR_PATHS }:
         <h2 className="text-xl font-semibold">{pastEnd ? copy.pastEnd.title(page.page) : copy.empty.title}</h2>
         <p className="text-base text-muted">{pastEnd ? copy.pastEnd.body : copy.empty.body}</p>
         {pastEnd ? (
-          <Link href={hrefFor(1)} className={LINK}>
+          <Link href={hrefFor(1)} className={LONE_LINK}>
             {copy.pastEnd.firstPage}
           </Link>
         ) : null}

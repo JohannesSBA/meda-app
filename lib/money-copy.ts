@@ -4,16 +4,16 @@ import { MONEY_LIMITS, type MoneyCategory, type MoneyField, type MoneyKind } fro
 /** Words for a partner's expenses and other income (MED-62). */
 const en = {
   title: "Money",
-  intro: "What came in and what you spent. Only you, the owner, see this.",
-  month: { previous: "Previous month", next: "Next month", current: "This month" },
+  month: "Month",
   add: { expense: "Add expense", income: "Add income" } satisfies Record<MoneyKind, string>,
   totals: {
-    bookings: "Paid by guests",
-    income: "Other income",
-    expenses: "Expenses",
-    left: "Left over",
-    note: "Counted by the day money was paid, from what your team wrote down. It's an estimate, not checked accounts.",
+    left: (month: string) => `Left over in ${month}`,
+    cameIn: "Came in",
+    spent: "Spent",
+    from: (guests: string, other: string) => `${guests} from guests, ${other} other income.`,
+    note: "An estimate from what your team wrote down, by the day it was paid.",
   },
+  noTotals: "This is what the team wrote down. The owner decides who sees the totals.",
   list: {
     title: "Expenses and other income",
     empty: "Nothing written down for this month.",
@@ -22,6 +22,7 @@ const en = {
     remove: "Remove",
     removeOne: (what: string, amount: string) => `Remove ${what}, ${amount}`,
     removing: "Removing…",
+    removeWarning: "Removing it takes it out of the totals.",
   },
   categories: {
     salaries: "Salaries",
@@ -49,7 +50,7 @@ const en = {
     note: "Note (optional)",
     save: "Save",
     saving: "Saving…",
-    back: "Back to money",
+    back: "Money",
   },
   errors: {
     summary: "Check the marked fields.",
@@ -60,7 +61,7 @@ const en = {
       method: "Choose how it was paid.",
       note: `Keep the note under ${MONEY_LIMITS.noteMax} characters.`,
     } satisfies Record<MoneyField, string>,
-    "not-owner": "Only the owner can change this.",
+    "not-allowed": "Your role doesn't include this. Ask the owner.",
     "no-space": "That pitch isn't yours anymore. Choose another.",
     "already-removed": "This was already removed.",
   },
@@ -69,16 +70,16 @@ const en = {
 /** The Amharic is a draft for a native speaker to check. */
 export const MONEY_COPY = defineCopies(en, {
   title: "ገንዘብ",
-  intro: "የገባው ገንዘብና ያወጡት ወጪ። ይህን የሚያዩት ባለቤቱ እርስዎ ብቻ ነዎት።",
-  month: { previous: "ያለፈው ወር", next: "የሚቀጥለው ወር", current: "ይህ ወር" },
+  month: "ወር",
   add: { expense: "ወጪ ጨምር", income: "ገቢ ጨምር" },
   totals: {
-    bookings: "እንግዶች የከፈሉት",
-    income: "ሌላ ገቢ",
-    expenses: "ወጪዎች",
-    left: "የቀረ",
-    note: "ገንዘቡ በተከፈለበት ቀን፣ ቡድንዎ ከመዘገበው የተቆጠረ። ግምት እንጂ የተረጋገጠ ሂሳብ አይደለም።",
+    left: (month) => `በ${month} የቀረ`,
+    cameIn: "የገባ",
+    spent: "የወጣ",
+    from: (guests, other) => `${guests} ከእንግዶች፣ ${other} ከሌላ ገቢ።`,
+    note: "ቡድንዎ ከመዘገበው፣ በተከፈለበት ቀን የተቆጠረ ግምት።",
   },
+  noTotals: "ይህ ቡድኑ የመዘገበው ነው። ድምሮቹን ማን እንደሚያይ የሚወስነው ባለቤቱ ነው።",
   list: {
     title: "ወጪዎችና ሌላ ገቢ",
     empty: "ለዚህ ወር የተመዘገበ ነገር የለም።",
@@ -87,6 +88,7 @@ export const MONEY_COPY = defineCopies(en, {
     remove: "አስወግድ",
     removeOne: (what, amount) => `${what}፣ ${amount} አስወግድ`,
     removing: "በማስወገድ ላይ…",
+    removeWarning: "ካስወገዱት ከድምሩ ይወጣል።",
   },
   categories: {
     salaries: "ደመወዝ",
@@ -114,7 +116,7 @@ export const MONEY_COPY = defineCopies(en, {
     note: "ማስታወሻ (አማራጭ)",
     save: "አስቀምጥ",
     saving: "በማስቀመጥ ላይ…",
-    back: "ወደ ገንዘብ ተመለስ",
+    back: "ገንዘብ",
   },
   errors: {
     summary: "ምልክት የተደረገባቸውን ይመልከቱ።",
@@ -125,7 +127,7 @@ export const MONEY_COPY = defineCopies(en, {
       method: "እንዴት እንደተከፈለ ይምረጡ።",
       note: `ማስታወሻው ከ${MONEY_LIMITS.noteMax} ፊደላት አይብለጥ።`,
     },
-    "not-owner": "ይህን መቀየር የሚችለው ባለቤቱ ብቻ ነው።",
+    "not-allowed": "ይህ በእርስዎ የሥራ ድርሻ ውስጥ አይካተትም። ባለቤቱን ይጠይቁ።",
     "no-space": "ያ ሜዳ ከእንግዲህ የእርስዎ አይደለም። ሌላ ይምረጡ።",
     "already-removed": "ይህ አስቀድሞ ተወግዷል።",
   },

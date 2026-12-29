@@ -3,7 +3,7 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { PAGER_COPY, type Page } from "@/lib/pagination";
 
 const LINK =
-  "inline-flex min-h-11 items-center rounded-lg px-4 font-semibold text-clay ring-[1.5px] ring-current ring-inset transition-colors hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+  "inline-flex min-h-11 items-center rounded-lg px-4 bg-ink/8 font-semibold text-ink transition-colors hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /** Previous and next links under a server-paginated list. Renders nothing when everything fits on one page. */
 export function Pager({

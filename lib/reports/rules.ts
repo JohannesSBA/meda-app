@@ -1,5 +1,5 @@
 import type { EventVisibility } from "@/lib/events/visibility";
-import { runsEvent } from "@/lib/events/rules";
+import { isOwnEvent } from "@/lib/events/rules";
 
 /**
  * Guests reporting an event (issue #85). Pure rules: no database, no Next, so client
@@ -70,7 +70,7 @@ export function decideReport({
 }): { ok: true } | { ok: false; reason: ReportRefusal } {
   if (!userId) throw new Error("decideReport needs the reporter's id");
   if (!event) return { ok: false, reason: "not-found" };
-  if (runsEvent(event, { userId, organizationId })) return { ok: false, reason: "host" };
+  if (isOwnEvent(event, { userId, organizationId })) return { ok: false, reason: "host" };
   if (event.visibility === "private" && !reporterBooked) return { ok: false, reason: "not-found" };
   if (event.cancelledAt !== null) return { ok: false, reason: "cancelled" };
   if (alreadyReported) return { ok: false, reason: "already-reported" };

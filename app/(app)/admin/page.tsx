@@ -21,7 +21,7 @@ function Placeholder({ label }: { label: string }) {
 }
 
 const SECTION_LINK =
-  "inline-flex min-h-11 items-center rounded-md px-3 text-base font-semibold text-clay ring-1 ring-rule hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+  "inline-flex min-h-11 items-center rounded-md px-3 text-base bg-ink/8 font-semibold text-ink hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /**
  * Meda's admin page (issue #80). Everyone who isn't an admin gets a 404 from AdminOverview,

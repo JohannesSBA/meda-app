@@ -29,7 +29,7 @@ lib/<area>/
   rules.ts      pure TypeScript: validation, domain rules, types. No Drizzle, no getDb(), no Next.
                 Unit-tested without a database. Client components may import it.
   queries.ts    data access: takes `db: Database` (or a transaction) first, returns domain values.
-                No forms, no pages, no getDb(). Tested against PGlite (lib/db/test-db.ts).
+                No forms, no pages, no getDb(). Tested against PGlite (tests/support/test-db.ts).
   service.ts    (only when needed) use cases that combine several queries, a transaction, or
                 side effects such as email, payments and notifications. Calls getDb() and reports errors.
 ```
@@ -44,7 +44,7 @@ through `lib/<area>/service.ts`, so the page never orders the steps itself.
 **3. Transactions.** Neon is now reached through its serverless driver's WebSocket `Pool`
 (Node 22's built-in WebSocket, no new dependency) instead of HTTP. Every `Database`, on Neon,
 local Postgres and PGlite, supports `db.transaction(async (tx) => …)`, and `tx` is itself a
-`Database`, so query functions work unchanged inside a transaction. `lib/db/transaction.test.ts`
+`Database`, so query functions work unchanged inside a transaction. `tests/queries.tests/db-transaction.test.ts`
 pins that contract. Services open the transaction; queries never do.
 
 **4. Shared rules have one home.** "An event has finished" is `hasFinished` in

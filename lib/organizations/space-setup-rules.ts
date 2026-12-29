@@ -37,6 +37,28 @@ export function typedHours(hours: readonly DayHours[]): TypedHours {
   return Object.fromEntries(entries) as TypedHours;
 }
 
+/** The same opening hours on every day of the week. */
+export function everyDay(times: TypedHours[Weekday]): TypedHours {
+  return Object.fromEntries(WEEKDAYS.map((weekday) => [weekday, times])) as TypedHours;
+}
+
+export function isSameEveryDay(hours: TypedHours): boolean {
+  return WEEKDAYS.every((weekday) => hours[weekday].opens === hours[1].opens && hours[weekday].closes === hours[1].closes);
+}
+
+/** Days in a row with the same hours, such as Monday to Friday, in the order of the week. A closed day is in none. */
+export function hoursRuns(hours: readonly DayHours[]): (Pick<DayHours, "opensMinute" | "closesMinute"> & { from: Weekday; to: Weekday })[] {
+  const runs: ReturnType<typeof hoursRuns> = [];
+  for (const weekday of WEEKDAYS) {
+    const day = hours.find((row) => row.weekday === weekday);
+    if (!day) continue;
+    const last = runs.at(-1);
+    if (last?.to === weekday - 1 && last.opensMinute === day.opensMinute && last.closesMinute === day.closesMinute) last.to = weekday;
+    else runs.push({ from: weekday, to: weekday, opensMinute: day.opensMinute, closesMinute: day.closesMinute });
+  }
+  return runs;
+}
+
 const typed = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
 
 type HoursProblem = "half" | "order";

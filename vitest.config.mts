@@ -9,8 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    setupFiles: ["./vitest.setup.ts"],
-    include: ["**/*.test.{ts,tsx}"],
-    exclude: ["node_modules/**", ".next/**", "e2e/**", ".agents/**", ".taste-skill/**"],
+    setupFiles: ["./tests/support/vitest.setup.ts"],
+    include: ["tests/**/*.test.{ts,tsx}"],
   },
 });

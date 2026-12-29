@@ -51,7 +51,7 @@ export function EventSummary({
           {href ? (
             <Link
               href={href}
-              className="rounded-sm underline decoration-rule decoration-2 underline-offset-4 hover:decoration-clay focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="tap-area rounded-sm underline decoration-rule decoration-2 underline-offset-4 hover:decoration-clay focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {event.title}
             </Link>

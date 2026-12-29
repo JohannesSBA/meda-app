@@ -351,6 +351,41 @@
       "when": 1798386935985,
       "tag": "0049_add_money_records",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798389299372,
+      "tag": "0050_add_staff_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798391090722,
+      "tag": "0051_add_partner_setup",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798391091516,
+      "tag": "0052_add_partner_onboarding_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798399053249,
+      "tag": "0053_offline_check_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798407600823,
+      "tag": "0054_add_setup_list_hidden",
+      "breakpoints": true
     }
   ]
 }

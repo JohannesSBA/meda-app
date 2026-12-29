@@ -25,6 +25,11 @@ export async function rememberReturnPath(formData: FormData): Promise<void> {
   });
 }
 
+/** The remembered page, kept for later: the code screen names the invite someone came from (MED-85). */
+export async function readReturnPath(): Promise<string | null> {
+  return safeReturnPath((await cookies()).get(RETURN_COOKIE)?.value);
+}
+
 /** The remembered page to go to after signing in, or `fallback`. Forgets it, so it is used once. */
 export async function takeReturnPath(fallback: string): Promise<string> {
   const jar = await cookies();

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { dayName } from "@/app/(partner)/partner/_components/day-label";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import type { Locale } from "@/lib/i18n/locales";
 import type { CalendarDay } from "@/lib/organizations/workspace-queries";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";

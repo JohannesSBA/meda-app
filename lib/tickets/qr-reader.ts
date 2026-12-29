@@ -68,10 +68,11 @@ export function jsqrReader(jsQR: Jsqr, canvas: HTMLCanvasElement): QrReader {
   };
 }
 
-/** The best reader this browser has: its own, or jsQR downloaded now. */
-export async function createQrReader(): Promise<QrReader> {
+const downloadJsqr = async (): Promise<Jsqr> => (await import("jsqr")).default;
+
+/** The best reader this browser has: its own, or jsQR, downloaded now unless `loadJsqr` already has it. */
+export async function createQrReader(loadJsqr = downloadJsqr): Promise<QrReader> {
   const Detector = await builtInDetector();
   if (Detector) return detectorReader(Detector);
-  const { default: jsQR } = await import("jsqr");
-  return jsqrReader(jsQR, document.createElement("canvas"));
+  return jsqrReader(await loadJsqr(), document.createElement("canvas"));
 }

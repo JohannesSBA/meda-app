@@ -13,11 +13,13 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type AuthFormState } from "@/
 
 type AuthFormProps = {
   mode: "sign-in" | "sign-up";
+  /** The address an invite was sent to, already filled in. */
+  invitedEmail?: { address: string; hint: string };
   action: (previous: AuthFormState, formData: FormData) => Promise<AuthFormState>;
 };
 
 /** Email-and-password form for signing in or creating an account. */
-export function AuthForm({ mode, action }: AuthFormProps) {
+export function AuthForm({ mode, invitedEmail, action }: AuthFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
   const words = AUTH_COPY[useLocale()];
   const copy = mode === "sign-in" ? words.signIn : words.signUp;
@@ -56,10 +58,15 @@ export function AuthForm({ mode, action }: AuthFormProps) {
           inputMode="email"
           autoComplete="email"
           required
-          defaultValue={state?.values.email}
-          {...fieldErrorProps("email", fieldErrorOf(state, "email"))}
+          defaultValue={state?.values.email ?? invitedEmail?.address}
+          {...fieldErrorProps("email", fieldErrorOf(state, "email"), invitedEmail ? "email-hint" : undefined)}
           className={FIELD}
         />
+        {invitedEmail ? (
+          <p id="email-hint" className="text-sm text-muted">
+            {invitedEmail.hint}
+          </p>
+        ) : null}
         <FieldError of="email" message={fieldErrorOf(state, "email")} />
       </div>
 

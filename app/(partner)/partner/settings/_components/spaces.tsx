@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SpaceNameForm } from "@/app/(partner)/partner/settings/_components/space-name-form";
 import { TeamButton } from "@/app/(partner)/partner/settings/_components/team-button";
 import { addSpaceAction, renameSpaceAction, restoreSpaceAction, retireSpaceAction } from "@/app/(partner)/partner/settings/space-actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import type { OrganizationSpaceRow } from "@/lib/db/schema";
 import { formatEtb } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
@@ -37,7 +37,7 @@ export function Spaces({ spaces, locale }: { spaces: OrganizationSpaceRow[]; loc
                     {setup.open}
                   </Link>
                   <details>
-                    <summary aria-label={`${copy.rename.open}: ${name}`} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">
+                    <summary aria-label={`${copy.rename.open}: ${name}`} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold">
                       {copy.rename.open}
                     </summary>
                     <div className="grid gap-6 py-2">

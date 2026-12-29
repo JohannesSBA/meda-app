@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PartnerGuestPage({ params, searchParams }: PageProps<"/partner/guests/[guestId]">) {
   const copy = PARTNER_WORKSPACE_COPY[await getLocale()];
   return (
-    <main className="grid w-full max-w-3xl flex-1 content-start gap-10 px-4 py-8 md:px-0 md:py-12">
+    <main className="grid w-full max-w-3xl flex-1 content-start gap-6 px-4 md:gap-8 py-8 md:px-0 md:py-12">
       <Suspense fallback={<LoadingRows label={copy.loading} />}>
         <GuestScreen params={params} searchParams={searchParams} />
       </Suspense>

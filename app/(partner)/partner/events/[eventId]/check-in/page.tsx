@@ -5,7 +5,7 @@ import { LoadingRows } from "@/app/(partner)/partner/_components/screen";
 import { getLocale } from "@/lib/i18n/server";
 import { requireWorkspace } from "@/lib/organizations/workspace";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
-import { partnerEventPath } from "@/lib/routes";
+import { partnerCheckInPath, partnerEventPath } from "@/lib/routes";
 import { CHECK_IN_COPY } from "@/lib/ticket-copy";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,8 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function PartnerCheckIn({ params }: { params: PageProps<"/partner/events/[eventId]/check-in">["params"] }) {
-  await requireWorkspace();
-  return <CheckInScreen params={params} backPath={partnerEventPath} />;
+  await requireWorkspace("takeBookings");
+  return <CheckInScreen params={params} backPath={partnerEventPath} pathFor={partnerCheckInPath} />;
 }
 
 /** Checking guests in at a partner's event. Works while the partner is paused, for guests who already booked. */

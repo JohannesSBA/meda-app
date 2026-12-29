@@ -2,11 +2,11 @@ import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { organizationInvites, organizationMembers, organizations, users, type OrganizationInviteRow, type OrganizationRow } from "@/lib/db/schema";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
-import type { OrganizationRole } from "@/lib/organizations/rules";
+import type { Access } from "@/lib/organizations/rules";
 import { pageWindow, toPage, type Page } from "@/lib/pagination";
 
 export type PartnerOwner = { userId: string; name: string; email: string; joinedAt: Date };
-export type PartnerInvite = { email: string; expiresAt: Date };
+export type PartnerInvite = { email: string; sentAt: Date; expiresAt: Date };
 /** A partner as admins see it: the deal, plus its owner or the invite waiting for one. */
 export type Partner = OrganizationRow & { owner: PartnerOwner | null; invite: PartnerInvite | null };
 
@@ -26,7 +26,7 @@ function toPartner({ organization, member, profile, invite }: PartnerRow): Partn
   return {
     ...organization,
     owner: member && profile ? { userId: member.userId, joinedAt: member.joinedAt, name: profile.name, email: profile.email } : null,
-    invite: invite ? { email: invite.email, expiresAt: invite.expiresAt } : null,
+    invite: invite ? { email: invite.email, sentAt: invite.createdAt, expiresAt: invite.expiresAt } : null,
   };
 }
 
@@ -70,7 +70,7 @@ export async function findDeal(db: Database, organizationId: string): Promise<De
 }
 
 /** What a member's change needs to know about their partner, with its row held until the transaction ends. */
-export type LockedWorkspace = { organizationId: string; role: OrganizationRole; pausedAt: Date | null; /** Null after an owner deleted their account. */ ownerId: string | null };
+export type LockedWorkspace = Access & { organizationId: string; pausedAt: Date | null; /** Null after an owner deleted their account. */ ownerId: string | null };
 
 /**
  * The partner `userId` belongs to, or null for a regular account. A shared lock: members can work at
@@ -85,7 +85,7 @@ export async function lockWorkspace(tx: Database, userId: string): Promise<Locke
   const members = await tx.select().from(organizationMembers).where(eq(organizationMembers.organizationId, organizationId));
   const me = members.find((member) => member.userId === userId);
   if (!me) return null;
-  return { organizationId, role: me.role, pausedAt: organization.pausedAt, ownerId: members.find((member) => member.role === "owner")?.userId ?? null };
+  return { organizationId, role: me.role, seesReports: me.seesReports, pausedAt: organization.pausedAt, ownerId: members.find((member) => member.role === "owner")?.userId ?? null };
 }
 
 export type InviteWithPartner = { invite: OrganizationInviteRow; organizationName: string };
@@ -108,7 +108,7 @@ export async function hasWaitingInvite(db: Database, { email, now }: { email: st
   return invite !== undefined;
 }
 
-export type Membership = { organizationId: string; organizationName: string; role: OrganizationRole; pausedAt: Date | null };
+export type Membership = Access & { organizationId: string; organizationName: string; pausedAt: Date | null };
 
 /** The partner this account belongs to, or null for a regular account. */
 export async function findMembership(db: Database, userId: string): Promise<Membership | null> {
@@ -117,6 +117,7 @@ export async function findMembership(db: Database, userId: string): Promise<Memb
       organizationId: organizations.id,
       organizationName: organizations.name,
       role: organizationMembers.role,
+      seesReports: organizationMembers.seesReports,
       pausedAt: organizations.pausedAt,
     })
     .from(organizationMembers)

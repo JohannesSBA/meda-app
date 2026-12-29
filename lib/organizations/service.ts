@@ -17,7 +17,8 @@ import { inviteEmail } from "@/lib/organizations/emails";
 import type { DealInput } from "@/lib/organizations/partner-form";
 import { findInvite, findMembership, getPartner, listPartners } from "@/lib/organizations/queries";
 import { decideInvite, type InviteDecision, type InviteUser, type OrganizationRole } from "@/lib/organizations/rules";
-import { partnerInvitePath } from "@/lib/routes";
+import { findSetups } from "@/lib/organizations/setup";
+import { partnerInviteCode, partnerInvitePath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 import { isUuid } from "@/lib/uuid";
 
@@ -42,13 +43,18 @@ export const loadPartners = withErrorReporting(
   async ({ page, now }: { page: number; now: Date }) => {
     const db = getDb();
     const [partners, isOpen] = await Promise.all([listPartners(db, { page, today: addisAbabaDate(now) }), featureEnabled("partner_workspace", db)]);
-    return { partners, isOpen };
+    return { partners, setups: await findSetups(db, partners.items.map(({ id }) => id)), isOpen };
   },
 );
 
 export const loadPartner = withErrorReporting(
   (organizationId: string) => ({ operation: "organizations.admin_detail", details: { organizationId } }),
-  async (organizationId: string) => (isUuid(organizationId) ? getPartner(getDb(), organizationId) : null),
+  async (organizationId: string) => {
+    if (!isUuid(organizationId)) return null;
+    const [partner, setups] = await Promise.all([getPartner(getDb(), organizationId), findSetups(getDb(), [organizationId])]);
+    const setup = setups.get(organizationId);
+    return partner && setup ? { ...partner, setup } : null;
+  },
 );
 
 export const addPartner = withErrorReporting(
@@ -101,7 +107,8 @@ export const changePartner = withErrorReporting(
 
 export type PartnerInviteView =
   | { state: Exclude<InviteDecision, "expired">; organizationName: string; email: string; role: OrganizationRole }
-  | { state: "expired" | "invalid" | "closed" }
+  | { state: "expired"; organizationName: string; role: OrganizationRole }
+  | { state: "invalid" | "closed" }
   | { state: "accepted"; organizationName: string };
 
 /** What an invite link shows to whoever opened it. */
@@ -115,10 +122,18 @@ export const loadPartnerInvite = withErrorReporting(
     const found = await findInvite(db, code);
     if (!found) return { state: "invalid" };
     const state = decideInvite({ invite: found.invite, user, now });
-    if (state === "expired") return { state };
-    return { state, organizationName: found.organizationName, email: found.invite.email, role: found.invite.role };
+    const { organizationName, invite } = found;
+    if (state === "expired") return { state, organizationName, role: invite.role };
+    return { state, organizationName, email: invite.email, role: invite.role };
   },
 );
+
+/** The invite someone is signing up for, from the page they return to afterwards (MED-85). Null when it isn't an invite, or no longer works. */
+export async function loadInviteOnTheWay(returnTo: string | null, now: Date) {
+  const code = partnerInviteCode(returnTo);
+  const view = code ? await loadPartnerInvite({ code, user: null, now }) : null;
+  return view?.state === "sign-up" ? view : null;
+}
 
 export const acceptPartnerInvite = withErrorReporting(
   ({ user }: { code: string; user: InviteUser & { id: string }; now: Date }) => ({ operation: "organizations.accept_invite", userId: user.id }),

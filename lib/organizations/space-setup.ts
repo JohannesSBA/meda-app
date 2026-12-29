@@ -2,8 +2,8 @@ import { and, asc, desc, eq, gt, inArray, lt } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { events, organizations, organizationSpaces, spaceClosures, spaceHours, type OrganizationSpaceRow, type SpaceClosureRow, type SpaceHoursRow } from "@/lib/db/schema";
 import { closureSlot, type Slot } from "@/lib/organizations/space-rules";
-import type { ClosureInput, SpaceSetup, VenuePlace } from "@/lib/organizations/space-setup-rules";
-import { changeSpace, listClashes, updateSpace, type OneSpace, type SpaceChange } from "@/lib/organizations/spaces";
+import type { ClosureInput, DayHours, SpaceSetup, VenuePlace } from "@/lib/organizations/space-setup-rules";
+import { changeList, changeSpace, insertSpace, listClashes, updateSpace, type OneSpace, type SpaceChange } from "@/lib/organizations/spaces";
 import { lockOwned } from "@/lib/organizations/queries";
 import { isUuid } from "@/lib/uuid";
 
@@ -39,14 +39,48 @@ export async function findSpaceDetails(db: Database, { organizationId, spaceId, 
   return { space, hours: hours.get(spaceId) ?? [], closures };
 }
 
+async function replaceHours(tx: Database, spaceId: string, hours: readonly DayHours[]): Promise<void> {
+  await tx.delete(spaceHours).where(eq(spaceHours.spaceId, spaceId));
+  if (hours.length > 0) await tx.insert(spaceHours).values(hours.map(({ weekday, opensMinute, closesMinute }) => ({ spaceId, weekday, opensMinute, closesMinute })));
+}
+
 /** Replaces the pitch's hourly rate and all its opening hours. What is already booked outside them stays. */
 export async function saveSpaceSetup(db: Database, { ownerId, spaceId, setup }: OneSpace & { setup: SpaceSetup }): Promise<SpaceChange> {
   return changeSpace(db, { ownerId, spaceId }, async (tx, organizationId) => {
     const saved = await updateSpace(tx, { organizationId, spaceId, values: { hourlyRateSantim: setup.hourlyRateSantim } });
-    if (!saved.ok) return saved;
-    await tx.delete(spaceHours).where(eq(spaceHours.spaceId, spaceId));
-    if (setup.hours.length > 0) await tx.insert(spaceHours).values(setup.hours.map((day) => ({ spaceId, ...day })));
+    if (saved.ok) await replaceHours(tx, spaceId, setup.hours);
     return saved;
+  });
+}
+
+/** A new pitch, or one the partner has, with its name, rate and hours saved together or not at all (MED-77). */
+export async function saveWholeSpace(db: Database, { ownerId, spaceId, name, setup }: { ownerId: string; /** Null for a new one. */ spaceId: string | null; name: string; setup: SpaceSetup }): Promise<SpaceChange> {
+  const values = { name, hourlyRateSantim: setup.hourlyRateSantim };
+  if (spaceId === null) {
+    return changeList<SpaceChange>(db, ownerId, async (tx, { id: organizationId }) => {
+      const added = await insertSpace(tx, { organizationId, ...values });
+      if (!added.ok) return added;
+      await replaceHours(tx, added.id, setup.hours);
+      return { ok: true };
+    });
+  }
+  return changeSpace(db, { ownerId, spaceId }, async (tx, organizationId) => {
+    const saved = await updateSpace(tx, { organizationId, spaceId, values });
+    if (saved.ok) await replaceHours(tx, spaceId, setup.hours);
+    return saved;
+  });
+}
+
+/** A new pitch with the rate and hours of one the partner has (MED-77). */
+export async function addSpaceLike(db: Database, { ownerId, spaceId, name }: OneSpace & { name: string }): Promise<SpaceChange> {
+  return changeSpace(db, { ownerId, spaceId }, async (tx, organizationId) => {
+    const [source] = await tx.select({ hourlyRateSantim: organizationSpaces.hourlyRateSantim }).from(organizationSpaces).where(and(eq(organizationSpaces.id, spaceId), eq(organizationSpaces.organizationId, organizationId)));
+    if (!source) return { ok: false, reason: "gone" };
+    const added = await insertSpace(tx, { organizationId, name, ...source });
+    if (!added.ok) return added;
+    const hours = (await listSpaceHours(tx, [spaceId])).get(spaceId) ?? [];
+    await replaceHours(tx, added.id, hours);
+    return { ok: true };
   });
 }
 

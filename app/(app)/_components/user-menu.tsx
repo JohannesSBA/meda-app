@@ -8,6 +8,7 @@ import { signOutAction } from "@/app/auth/actions";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { ADMIN_ROUTES, PARTNER_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { forgetSaved } from "@/lib/tickets/door-store";
 import { ActionToast } from "@/components/ui/toaster";
 
 type MenuLink = { href: string; name: "workspace" | "hostEvent" | "myEvents" | "myGroups" | "profile" | "settings" | "admin" };
@@ -104,8 +105,8 @@ export function UserMenu({ user, isAdmin = false, isPartner = false, canHost = t
             ))}
           </ul>
         </nav>
-        <form action={signOut} className="mt-2 border-t border-rule pt-2">
-          <button type="submit" disabled={isSigningOut} className={`${ITEM} text-clay disabled:cursor-wait disabled:opacity-70`}>
+        <form action={signOut} onSubmit={forgetSaved} className="mt-2 border-t border-rule pt-2">
+          <button type="submit" disabled={isSigningOut} className={`${ITEM} disabled:cursor-wait disabled:opacity-70`}>
             {isSigningOut ? copy.menu.signingOut : copy.menu.signOut}
           </button>
           <ActionToast state={signOutState} />

@@ -8,21 +8,23 @@ import { reportError, withErrorReporting } from "@/lib/errors";
 import { listBookingHistory } from "@/lib/bookings/history";
 import { findRental } from "@/lib/bookings/rentals";
 import { addDays, dayStart, monthWeeks, weekdayOf, weekDays, type CalendarSpan } from "@/lib/organizations/calendar";
-import { pitchDay } from "@/lib/organizations/day-board";
+import { firstFree, pitchDay } from "@/lib/organizations/day-board";
 import { editContact, eraseContact, type ContactInput } from "@/lib/organizations/contacts";
 import { findWorkspaceGuest, listGuestBookings, listWorkspaceGuests } from "@/lib/organizations/guest-queries";
 import { findEventNote, saveEventNote, type NoteInput } from "@/lib/organizations/event-notes";
 import type { EventsFilter, WorkspaceView } from "@/lib/organizations/event-filter";
 import { findDeal, findMembership, type Membership } from "@/lib/organizations/queries";
+import { may, type Permission, type StaffAccess } from "@/lib/organizations/rules";
 import { emailInvite } from "@/lib/organizations/service";
 import { addSpace, listSpaces, renameSpace, restoreSpace, retireSpace } from "@/lib/organizations/spaces";
-import { addClosure, findSpaceDetails, findVenuePlace, listClosuresBetween, listSpaceHours, removeClosure, saveSpaceSetup, saveVenuePlace } from "@/lib/organizations/space-setup";
-import type { ClosureInput, SpaceSetup, VenuePlace } from "@/lib/organizations/space-setup-rules";
-import { inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
-import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
+import { addClosure, addSpaceLike, findSpaceDetails, findVenuePlace, listClosuresBetween, listSpaceHours, removeClosure, saveSpaceSetup, saveVenuePlace, saveWholeSpace } from "@/lib/organizations/space-setup";
+import { minutesToTime, type ClosureInput, type SpaceSetup, type VenuePlace } from "@/lib/organizations/space-setup-rules";
+import { changeStaffAccess, inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
+import { CALENDAR_DAY_EVENTS, findNextUp, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { listBlockedDates } from "@/lib/series/extend";
 import { findSeries, listLeftOverDates } from "@/lib/series/queries";
+import { addisAbabaDate } from "@/lib/time";
 import { isUuid } from "@/lib/uuid";
 
 /** The partner workspace for its screens and actions (MED-18). */
@@ -37,13 +39,16 @@ export const loadMembership = cache(
 
 export type Workspace = Membership & { user: SessionUser };
 
-/** Who is working in which partner. Every workspace screen starts here: a regular account gets a 404. */
-export const requireWorkspace = cache(async (): Promise<Workspace> => {
+/**
+ * Who is working in which partner. Every workspace screen starts here: a regular account gets a 404,
+ * and so does a member whose role doesn't include `permission` (MED-64).
+ */
+export const requireWorkspace = cache(async (permission?: Permission): Promise<Workspace> => {
   const user = await getSignedInUser();
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!user) redirect(SIGN_IN_PATH);
   const membership = await loadMembership(user.id);
-  if (!membership) notFound();
+  if (!membership || (permission && !may(membership, permission))) notFound();
   return { ...membership, user };
 });
 
@@ -112,9 +117,31 @@ export const loadDayBoard = withErrorReporting(
         now,
       }),
     }));
-    return { pitches, elsewhere: events.filter((event) => event.spaceId === null) };
+    return { pitches, events, elsewhere: events.filter((event) => event.spaceId === null) };
   },
 );
+
+/** What is on now or comes next, for the calendar's first card. */
+export const loadNextUp = withErrorReporting(
+  ({ organizationId }: Omit<DayRequest, "day">) => ({ operation: "organizations.next_up", details: { organizationId } }),
+  (request: Omit<DayRequest, "day">) => findNextUp(getDb(), request),
+);
+
+/** How many days ahead the next free hour is looked for: a week shows every weekday's hours. */
+const FREE_HOUR_DAYS = 7;
+
+/** The next hour that a pitch is free, for the setup wizard's first booking (MED-80). Null when nothing is free this week. */
+export async function loadNextFreeHour({ organizationId, now }: { organizationId: string; now: Date }): Promise<{ spaceId: string; day: string; time: string; minutes: number } | null> {
+  const today = addisAbabaDate(now);
+  for (let ahead = 0; ahead < FREE_HOUR_DAYS; ahead += 1) {
+    const day = addDays(today, ahead);
+    const { pitches } = await loadDayBoard({ organizationId, spaceId: null, day, now });
+    const start = dayStart(day);
+    const free = start && firstFree(pitches, (now.getTime() - start.getTime()) / 60_000);
+    if (free) return { spaceId: free.pitch.space.id, day, time: minutesToTime(free.from), minutes: free.minutes };
+  }
+  return null;
+}
 
 /** One of the partner's pitches booked by a guest (MED-61), with who did what to it (MED-62), or null when it isn't one or isn't theirs. */
 export const loadRental = withErrorReporting(
@@ -224,6 +251,16 @@ export const loadSpacesInUse = withErrorReporting(
   async (organizationId: string) => (await loadSpaces(organizationId)).filter((space) => !space.retiredAt),
 );
 
+/** The pitches and rooms in use, each with its opening hours, for the setup wizard (MED-77). */
+export const loadPitchesWithHours = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.spaces_with_hours", details: { organizationId } }),
+  async (organizationId: string) => {
+    const spaces = await loadSpacesInUse(organizationId);
+    const hours = await listSpaceHours(getDb(), spaces.map(({ id }) => id));
+    return spaces.map((space) => ({ space, hours: hours.get(space.id) ?? [] }));
+  },
+);
+
 type SpaceRequest = { ownerId: string; spaceId: string };
 
 /** `ownerId` is the signed-in person; each change checks they own a partner, and that the pitch is its own. */
@@ -235,6 +272,16 @@ export const addPitch = withErrorReporting(
 export const renamePitch = withErrorReporting(
   ({ ownerId, spaceId }: SpaceRequest & { name: string }) => ({ operation: "organizations.rename_space", userId: ownerId, details: { spaceId } }),
   (request: SpaceRequest & { name: string }) => renameSpace(getDb(), request),
+);
+
+export const savePitch = withErrorReporting(
+  ({ ownerId, spaceId }: Parameters<typeof saveWholeSpace>[1]) => ({ operation: "organizations.save_space", userId: ownerId, details: { spaceId } }),
+  (request: Parameters<typeof saveWholeSpace>[1]) => saveWholeSpace(getDb(), request),
+);
+
+export const addPitchLike = withErrorReporting(
+  ({ ownerId, spaceId }: SpaceRequest & { name: string }) => ({ operation: "organizations.add_space_like", userId: ownerId, details: { spaceId } }),
+  (request: SpaceRequest & { name: string }) => addSpaceLike(getDb(), request),
 );
 
 export const retirePitch = withErrorReporting(
@@ -268,6 +315,18 @@ export const reopenPitch = withErrorReporting(
   (request: SpaceRequest & { closureId: string }) => removeClosure(getDb(), request),
 );
 
+/** The staff and who is invited, for the setup wizard (MED-79). */
+export const loadTeam = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.team", details: { organizationId } }),
+  (organizationId: string) => listTeam(getDb(), organizationId),
+);
+
+/** Where the venue is, or a suggestion from its latest event, for the setup wizard (MED-78). */
+export const loadVenuePlace = withErrorReporting(
+  (organizationId: string) => ({ operation: "organizations.venue_place", details: { organizationId } }),
+  (organizationId: string) => findVenuePlace(getDb(), organizationId),
+);
+
 export const changeVenuePlace = withErrorReporting(
   ({ ownerId }: { ownerId: string; place: VenuePlace }) => ({ operation: "organizations.save_venue_place", userId: ownerId }),
   (request: { ownerId: string; place: VenuePlace }) => saveVenuePlace(getDb(), request),
@@ -283,18 +342,25 @@ export const loadOwnerSettings = withErrorReporting(
   },
 );
 
+export type OwnerSettings = Awaited<ReturnType<typeof loadOwnerSettings>>;
+
 /** Invites staff and emails the link. `ownerId` is the signed-in person; the change itself checks they own a partner. */
 export const inviteToTeam = withErrorReporting(
-  ({ ownerId }: { ownerId: string; email: string; now: Date }) => ({ operation: "organizations.invite_staff", userId: ownerId }),
-  async (request: { ownerId: string; email: string; now: Date }) => {
+  ({ ownerId }: { ownerId: string; email: string; access: StaffAccess; now: Date }) => ({ operation: "organizations.invite_staff", userId: ownerId }),
+  async (request: { ownerId: string; email: string; access: StaffAccess; now: Date }) => {
     const result = await inviteStaff(getDb(), request);
-    return result.ok ? { ok: true as const, emailed: await emailInvite(request.ownerId, "staff", result.invite) } : result;
+    return result.ok ? { ok: true as const, emailed: await emailInvite(request.ownerId, request.access.role, result.invite) } : result;
   },
 );
 
 export const withdrawInvite = withErrorReporting(
   ({ ownerId }: { ownerId: string; inviteId: string }) => ({ operation: "organizations.withdraw_invite", userId: ownerId }),
   async (request: { ownerId: string; inviteId: string }) => (isUuid(request.inviteId) ? withdrawStaffInvite(getDb(), request) : { ok: true as const }),
+);
+
+export const changeTeamAccess = withErrorReporting(
+  ({ ownerId }: { ownerId: string; userId: string; access: StaffAccess }) => ({ operation: "organizations.change_staff_role", userId: ownerId }),
+  (request: { ownerId: string; userId: string; access: StaffAccess }) => changeStaffAccess(getDb(), { ...request, now: new Date() }),
 );
 
 export const removeFromTeam = withErrorReporting(

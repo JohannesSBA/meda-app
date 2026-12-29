@@ -7,7 +7,7 @@ import { HostTermsForm } from "@/app/(app)/settings/_components/host-terms-form"
 import { loadHostTermsAcceptedAt } from "@/lib/hosts/service";
 import { HOST_TERMS_ANCHOR } from "@/lib/hosts/terms";
 import { formatShortDate, formatTime } from "@/lib/format";
-import { legalPath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { legalPath, SIGNED_IN_ROUTES, type AccountSetting } from "@/lib/routes";
 import { PayoutAccountForm } from "@/app/(app)/settings/_components/payout-account-form";
 import { loadPayoutSettings, type PayoutSettings } from "@/lib/payouts/service";
 import { bankHoldUntil } from "@/lib/payouts/release";
@@ -27,8 +27,21 @@ import { loadDevices } from "@/lib/devices/service";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { LanguageChoice } from "@/app/_components/language-switch";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 
-export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+type SectionProps = { id: string; title: string; /** The only one on its page, so its title is the page's (MED-84). */ isPage?: boolean; children: ReactNode };
+
+export function Section({ id, title, isPage = false, children }: SectionProps) {
+  if (isPage) {
+    return (
+      <section aria-labelledby={id} className="grid gap-6">
+        <h1 id={id} className="font-title text-4xl break-words md:text-5xl">
+          {title}
+        </h1>
+        <div className="grid max-w-xl gap-3">{children}</div>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby={id} className="grid gap-4 border-t border-rule pt-6 md:grid-cols-[14rem_1fr] md:gap-8">
       <h2 id={id} className="text-xl font-semibold">
@@ -63,7 +76,7 @@ function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Local
           {holdUntil && now < holdUntil ? <p className="text-base">{copy.onHold(`${formatShortDate(holdUntil.toISOString(), locale)}, ${formatTime(holdUntil.toISOString(), locale)}`)}</p> : null}
           <p className="text-base">{settings.account.splitApprovedAt ? copy.approved : copy.held}</p>
           <details className="group grid gap-4">
-            <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.change}</summary>
+            <summary className="min-h-11 cursor-pointer content-center text-base font-semibold">{copy.change}</summary>
             <div className="pt-3">{form}</div>
           </details>
         </>
@@ -76,9 +89,6 @@ function Payouts({ settings, locale }: { settings: PayoutSettings; locale: Local
     </>
   );
 }
-
-const TEXT_LINK =
-  "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /** Whether the host accepted the host terms (issue #87), with the way to accept them. */
 function HostTerms({ acceptedAt, locale }: { acceptedAt: Date | null; locale: Locale }) {
@@ -122,33 +132,47 @@ function Devices({ devices, limit, currentId, locale }: Awaited<ReturnType<typeo
   );
 }
 
+type OneSetting = AccountSetting | "payouts";
+
 /**
  * Every account setting the signed-in person can change, one section each. The partner workspace
- * (MED-18) puts its own sections `first` and hides getting paid from staff: the owner is paid.
+ * (MED-84) has a page for each instead, and asks for that one with `only`.
  */
-export async function SettingsSections({ first, isPaid = true, deleteNote }: { first?: ReactNode; isPaid?: boolean; deleteNote?: string } = {}) {
+export async function SettingsSections({ only, deleteNote }: { only?: OneSetting; deleteNote?: string } = {}) {
   const [session, locale] = await Promise.all([getSignedInSession(), getLocale()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
   if (!session) redirect(SIGN_IN_PATH);
   const { user } = session;
-  const paid = isPaid ? await Promise.all([loadPayoutSettings(user.id), loadHostTermsAcceptedAt(user.id)]) : null;
-  const [passwordOwner, devices, secondStep] = await Promise.all([findPasswordOwner(user.email), loadDevices(user.id), loadSecondStep(user.id)]);
+  const has = (setting: OneSetting) => !only || only === setting;
+  const isPage = only !== undefined;
+  const [payouts, hostTermsAt, passwordOwner, devices, secondStep] = await Promise.all([
+    has("payouts") ? loadPayoutSettings(user.id) : null,
+    has("payouts") ? loadHostTermsAcceptedAt(user.id) : null,
+    has("password") ? findPasswordOwner(user.email) : null,
+    has("devices") ? loadDevices(user.id) : null,
+    only ? null : loadSecondStep(user.id),
+  ]);
   const copy = SETTINGS_COPY[locale];
 
   return (
     <div className="grid gap-8">
-      {first}
-      <Section id="settings-name-title" title={copy.name.title}>
-        <NameForm name={user.name} action={updateNameAction} />
-      </Section>
-      <Section id="settings-email-title" title={copy.email.title}>
-        <p className="text-lg font-medium break-all">{user.email}</p>
-        <p className="text-base text-muted">{copy.email.body}</p>
-      </Section>
-      <Section id="settings-password-title" title={copy.password.title}>
-        <PasswordForm action={changePasswordAction} minLength={passwordOwner?.minLength} />
-      </Section>
-      {secondStep.isOn || secondStep.use !== "not-offered" ? (
+      {has("name") ? (
+        <Section id="settings-name-title" title={copy.name.title} isPage={isPage}>
+          <NameForm name={user.name} action={updateNameAction} />
+        </Section>
+      ) : null}
+      {has("email") ? (
+        <Section id="settings-email-title" title={copy.email.title} isPage={isPage}>
+          <p className="text-lg font-medium break-all">{user.email}</p>
+          <p className="text-base text-muted">{copy.email.body}</p>
+        </Section>
+      ) : null}
+      {has("password") ? (
+        <Section id="settings-password-title" title={copy.password.title} isPage={isPage}>
+          <PasswordForm action={changePasswordAction} minLength={passwordOwner?.minLength} />
+        </Section>
+      ) : null}
+      {secondStep && (secondStep.isOn || secondStep.use !== "not-offered") ? (
         <Section id="settings-second-step-title" title={SECOND_STEP_COPY[locale].settings.title}>
           <p className="text-base">{SECOND_STEP_COPY[locale].settings[secondStep.isOn ? "on" : "off"]}</p>
           <p className="text-base">
@@ -158,31 +182,39 @@ export async function SettingsSections({ first, isPaid = true, deleteNote }: { f
           </p>
         </Section>
       ) : null}
-      <Section id="settings-devices-title" title={DEVICES_COPY[locale].title}>
-        <Devices {...devices} currentId={session.id} locale={locale} />
-      </Section>
-      <Section id="settings-language-title" title={copy.language.title}>
-        <LanguageChoice locale={locale} label={copy.language.label} />
-        <p className="text-base text-muted">{copy.language.body}</p>
-      </Section>
-      {paid ? (
+      {devices ? (
+        <Section id="settings-devices-title" title={DEVICES_COPY[locale].title} isPage={isPage}>
+          <Devices {...devices} currentId={session.id} locale={locale} />
+        </Section>
+      ) : null}
+      {has("language") ? (
+        <Section id="settings-language-title" title={copy.language.title} isPage={isPage}>
+          <LanguageChoice locale={locale} label={copy.language.label} />
+          <p className="text-base text-muted">{copy.language.body}</p>
+        </Section>
+      ) : null}
+      {payouts ? (
         <>
-          <Section id="settings-payouts-title" title={copy.payouts.title}>
-            <Payouts settings={paid[0]} locale={locale} />
+          <Section id="settings-payouts-title" title={copy.payouts.title} isPage={isPage}>
+            <Payouts settings={payouts} locale={locale} />
           </Section>
           <Section id="settings-host-terms-title" title={copy.hostTerms.title}>
-            <HostTerms acceptedAt={paid[1]} locale={locale} />
+            <HostTerms acceptedAt={hostTermsAt} locale={locale} />
           </Section>
         </>
       ) : null}
-      <Section id="settings-notifications-title" title={copy.notifications.title}>
-        <p className="text-base text-muted">{copy.notifications.body}</p>
-      </Section>
-      <Section id="settings-delete-title" title={copy.delete.title}>
-        <p className="text-base text-muted">{copy.delete.body}</p>
-        {deleteNote ? <p className="text-base">{deleteNote}</p> : null}
-        <DeleteAccountForm action={deleteAccountAction} />
-      </Section>
+      {has("notifications") ? (
+        <Section id="settings-notifications-title" title={copy.notifications.title} isPage={isPage}>
+          <p className="text-base text-muted">{copy.notifications.body}</p>
+        </Section>
+      ) : null}
+      {has("delete") ? (
+        <Section id="settings-delete-title" title={copy.delete.title} isPage={isPage}>
+          <p className="text-base text-muted">{copy.delete.body}</p>
+          {deleteNote ? <p className="text-base">{deleteNote}</p> : null}
+          <DeleteAccountForm action={deleteAccountAction} />
+        </Section>
+      ) : null}
     </div>
   );
 }

@@ -41,7 +41,8 @@ const en = {
   duplicate: "Duplicate",
   copiedFrom: (title: string) => `Copied from ${title}. Pick a date and change what's different. Bookings, pictures and notes aren't copied.`,
   note: {
-    title: "Notes",
+    title: "Notes for your team",
+    none: "None yet",
     intro: "Only the owner and staff can see this.",
     label: "Notes about this event",
     save: "Save notes",
@@ -98,7 +99,8 @@ export const PARTNER_EVENTS_COPY = defineCopies(en, {
   duplicate: "ቅጂ ፍጠር",
   copiedFrom: (title) => `ከ${title} የተቀዳ። ቀን ይምረጡና የሚለየውን ይቀይሩ። የተያዙ ቦታዎች፣ ሥዕሎችና ማስታወሻዎች አይቀዱም።`,
   note: {
-    title: "ማስታወሻ",
+    title: "ለቡድንዎ ማስታወሻ",
+    none: "ገና የለም",
     intro: "ይህን ማየት የሚችሉት ባለቤቱና ሠራተኞች ብቻ ናቸው።",
     label: "ስለዚህ ዝግጅት ማስታወሻ",
     save: "ማስታወሻውን አስቀምጥ",

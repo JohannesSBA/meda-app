@@ -1,0 +1,1 @@
+ALTER TABLE "organization_setups" ADD COLUMN "list_hidden_at" timestamp with time zone;

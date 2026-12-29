@@ -29,12 +29,13 @@ import { canOpenEvent, runsEvent } from "@/lib/events/rules";
 import { asShownNow } from "@/lib/events/shown-now";
 import { cancelHostedEvent, editHostedEvent, latestHostMessages, listAttendees, postHostMessage, type CancelEventResult, type EditResult } from "@/lib/events/manage";
 import { lockWorkspace } from "@/lib/organizations/queries";
+import { may } from "@/lib/organizations/rules";
 import { checkSpaceFree, listSpaces } from "@/lib/organizations/spaces";
 import { listPaymentsWithoutBooking } from "@/lib/payments/direct";
 import { listMembers } from "@/lib/groups/members";
 import { notify } from "@/lib/notifications/queries";
 import { contactsFor } from "@/lib/people/queries";
-import { EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
+import { ADMIN_ROUTES, EVENT_SEARCH_PATH, eventPath } from "@/lib/routes";
 import { readFeatureFlag } from "@/lib/feature-flags/queries";
 import { featureEnabled } from "@/lib/feature-flags/service";
 import { cancelLaterDates, changeLaterDates, type CancelLaterResult, type ChangeLaterResult, type GuestDates } from "@/lib/series/change";
@@ -73,7 +74,7 @@ export const loadCanOpenEvent = cache(
       if (!userId) return false;
       const [actor, admin, booking] = await Promise.all([loadEventActor(db, userId), isAdmin(userId), findBooking(db, { eventId: event.id, userId })]);
       return canOpenEvent(event, {
-        runsIt: runsEvent(event, actor),
+        runsIt: runsEvent(event, actor, "takeBookings"),
         isAdmin: admin,
         booking: booking ? (isLiveBooking(booking, new Date()) ? "live" : "ended") : null,
       });
@@ -102,6 +103,8 @@ export type HostEventResult =
   | { ok: false; reason: "paused" | "no-owner" }
   /** A partner's form was sent by someone who isn't in the partner any more. */
   | { ok: false; reason: "not-partner" }
+  /** Their role in the partner doesn't include adding events (MED-64). */
+  | { ok: false; reason: "not-allowed" }
   /** Recurring events are switched off (MED-53). */
   | { ok: false; reason: "feature-disabled" }
   /** Only partners add events while the public side is off (MED-59). */
@@ -150,6 +153,7 @@ export const hostEvent = withErrorReporting(
     const result = await getDb().transaction(async (tx): Promise<HostEventResult> => {
       const workspace = await lockWorkspace(tx, host.id);
       if ((asPartner || repeats) && !workspace) return { ok: false, reason: "not-partner" };
+      if (workspace && !may(workspace, "runEvents")) return { ok: false, reason: "not-allowed" };
       if (!workspace && !(await readFeatureFlag(tx, "public_marketplace")) && !(await hasAdminAccess(tx, host.id))) return { ok: false, reason: "not-open" };
       if (workspace?.pausedAt) return { ok: false, reason: "paused" };
       if (workspace && !workspace.ownerId) return { ok: false, reason: "no-owner" };
@@ -192,19 +196,26 @@ async function alertOwnerOfReview({ eventId, title, flags }: { eventId: string; 
   await notifyOwner(
     {
       subject: `Event held for review: ${title}`,
-      text: `The event ${title} (${eventId}) tripped red flags: ${flags.join(", ")}. It is not on sale until an admin lets it go live on /admin/reviews.`,
+      status: "look",
+      text: "This event tripped red flags. It is not on sale until an admin lets it go live.",
+      facts: [
+        { label: "Event", value: `${title} (${eventId})` },
+        { label: "Red flags", value: flags },
+      ],
+      action: { label: "Review the event", path: ADMIN_ROUTES.reviews },
     },
     { logger },
   );
 }
 
-/** The manage screen: the event and everyone who booked. Null for anyone who doesn't run it, and for a rented pitch, which has a screen of its own. */
+/** The manage screen: the event and everyone who booked. Null for anyone who doesn't take its bookings, and for a rented pitch, which has a screen of its own. */
 export const loadManageView = withErrorReporting(
   ({ eventId, hostId }: { eventId: string; hostId: string; now: Date }) => ({ operation: "events.manage_view", userId: hostId, details: { eventId } }),
   async ({ eventId, hostId, now }: { eventId: string; hostId: string; now: Date }) => {
     const db = getDb();
     const details = await getEventDetails(db, eventId, now);
-    if (!details || details.event.isRental || !runsEvent(details.event, await loadEventActor(db, hostId))) return null;
+    const actor = await loadEventActor(db, hostId);
+    if (!details || details.event.isRental || !runsEvent(details.event, actor, "takeBookings")) return null;
     const { organizationId, seriesId } = details.event;
     const [attendees, paymentsWithoutBooking, series, spaces, history] = await Promise.all([
       listAttendees(db, eventId),
@@ -213,7 +224,7 @@ export const loadManageView = withErrorReporting(
       organizationId ? listSpaces(db, organizationId) : [],
       organizationId ? listBookingHistory(db, { organizationId, eventId }) : new Map<string, HistoryEntry[]>(),
     ]);
-    return { event: details.event, spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking, series, spaces, history };
+    return { event: details.event, canChangeEvent: runsEvent(details.event, actor, "runEvents"), spotsTaken: details.spotsTaken, attendees, paymentsWithoutBooking, series, spaces, history };
   },
 );
 

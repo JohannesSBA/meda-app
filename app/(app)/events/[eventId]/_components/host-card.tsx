@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { UserAvatar } from "@/app/(app)/_components/user-avatar";
 import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { formatCount, formatMonthYear } from "@/lib/format";
 import { GROUPS_COPY } from "@/lib/groups-copy";
@@ -16,9 +17,6 @@ type HostCardProps = {
   profileHref: string | null;
   locale: Locale;
 };
-
-const LINK =
-  "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /**
  * Who is hosting the event and their record on Meda (issue #84), so people can judge a host
@@ -85,7 +83,7 @@ export function HostCard({ host, group, profileHref, locale }: HostCardProps) {
             ) : null}
           </p>
           {group.href ? (
-            <Link href={group.href} className={`${LINK} relative z-10 justify-self-start text-base`}>
+            <Link href={group.href} className={`${TEXT_LINK} relative z-10 justify-self-start text-base`}>
               {words.seeGroup}
             </Link>
           ) : null}

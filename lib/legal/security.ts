@@ -21,7 +21,7 @@ export const SECURITY: LegalDocument = {
             "Too many wrong passwords or codes, and Meda makes you wait before trying again. A code works for 5 minutes and stops after three wrong tries.",
             "Someone guessing your password can't keep you out: a browser you signed in from before gets its own tries.",
             `Settings lists where you're signed in, and you can sign out any device there. An account works on up to ${DEVICE_LIMITS.regular} devices at once, or ${DEVICE_LIMITS.partner} for a partner's team. One more sign-in signs out the device used longest ago.`,
-            "The owner of a partner account can sign a staff member out everywhere.",
+            "The owner of a partner account gives each person on the staff a role, which decides what they see and change, and can sign them out everywhere.",
             "Meda's admins need a second step to use the admin pages: a code from an app on their phone after the password. Owners of partner accounts can turn it on too, in Settings.",
             "Turning on the second step signs out your other devices, and a password reset doesn't turn it off. If you lose your phone, a backup code signs you in once. If you lose those too, write to us, and we check who you are before we turn it off.",
             "Changing your password signs you out of your other sessions. Deleting your account needs your password.",

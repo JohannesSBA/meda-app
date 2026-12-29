@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { changePartnerAction, editPartnerAction, inviteOwnerAction } from "@/app/(app)/admin/partners/actions";
 import { DealStatus } from "@/app/(app)/admin/partners/_components/deal-status";
 import { PartnerForm } from "@/app/(app)/admin/partners/_components/partner-form";
-import { LINK } from "@/app/(app)/admin/partners/_components/styles";
+import { SetupStatus } from "@/app/(app)/admin/partners/_components/setup-status";
 import { InviteOwnerForm } from "@/app/(app)/admin/partners/[organizationId]/_components/invite-owner-form";
 import { ActionButton } from "@/components/ui/action-button";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_PARTNERS_COPY, parsePartnerNotice } from "@/lib/admin-partners-copy";
 import { getSignedInUser } from "@/lib/auth/server";
@@ -13,8 +14,11 @@ import { formatDay, formatEtb } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locales";
 import { dealValues } from "@/lib/organizations/partner-form";
-import type { Partner } from "@/lib/organizations/queries";
+import type { Partner, PartnerOwner } from "@/lib/organizations/queries";
 import { nextPaidUntil } from "@/lib/organizations/rules";
+import { stepStates } from "@/lib/organizations/setup-progress";
+import type { Setup } from "@/lib/organizations/setup-rules";
+import { SETUP_PROGRESS_COPY } from "@/lib/setup-progress-copy";
 import { loadPartner } from "@/lib/organizations/service";
 import { ADMIN_ROUTES } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
@@ -107,6 +111,35 @@ function OwnerSection({ partner, copy, locale, now }: SectionProps) {
   );
 }
 
+/** What the owner did, skipped and has left to set up (MED-86): enough to call about, and nothing about guests or money. */
+function SetupSection({ setup, owner, locale }: { setup: Setup; owner: PartnerOwner | null; locale: Locale }) {
+  const copy = SETUP_PROGRESS_COPY[locale];
+  return (
+    <section aria-labelledby="setup-title" className="grid gap-4 border-t border-rule pt-8">
+      <h2 id="setup-title" className={HEADING}>
+        {copy.title}
+      </h2>
+      {owner ? (
+        <>
+          <p className="text-lg">
+            <SetupStatus setup={setup} joinedAt={owner.joinedAt} locale={locale} />
+          </p>
+          <ul aria-label={copy.stepsLabel} className="max-w-md divide-y divide-rule border-y border-rule">
+            {stepStates(setup).map(({ step, state }) => (
+              <li key={step} className="flex justify-between gap-4 py-2.5 text-base">
+                <span>{copy.steps[step]}</span>
+                <span className={state === "done" ? "font-semibold text-good" : "text-muted"}>{copy.states[state]}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-base text-muted">{copy.waiting}</p>
+      )}
+    </section>
+  );
+}
+
 /** Everything admins do with one partner. Admins only (MED-17). */
 export async function PartnerDetails({ params, searchParams }: PageProps<"/admin/partners/[organizationId]">) {
   const [{ organizationId }, { notice: rawNotice }, user, locale] = await Promise.all([params, searchParams, getSignedInUser(), getLocale()]);
@@ -122,7 +155,7 @@ export async function PartnerDetails({ params, searchParams }: PageProps<"/admin
   return (
     <>
       <div className="grid gap-3">
-        <Link href={ADMIN_ROUTES.partners} className={LINK}>
+        <Link href={ADMIN_ROUTES.partners} className={LONE_LINK}>
           {copy.back}
         </Link>
         <h1 className="font-title text-4xl break-words md:text-5xl">{partner.name}</h1>
@@ -130,6 +163,7 @@ export async function PartnerDetails({ params, searchParams }: PageProps<"/admin
       </div>
       <DealSection partner={partner} copy={copy} locale={locale} now={now} />
       <OwnerSection partner={partner} copy={copy} locale={locale} now={now} />
+      <SetupSection setup={partner.setup} owner={partner.owner} locale={locale} />
       <section aria-labelledby="edit-title" className="grid gap-4 border-t border-rule pt-8">
         <h2 id="edit-title" className={HEADING}>
           {copy.edit.title}

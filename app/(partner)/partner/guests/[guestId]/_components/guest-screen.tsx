@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Section } from "@/app/(app)/settings/_components/settings-sections";
 import { listHref } from "@/app/(partner)/partner/_components/lists";
 import { EditGuest } from "@/app/(partner)/partner/guests/[guestId]/_components/edit-guest";
 import { editGuestAction, eraseGuestAction } from "@/app/(partner)/partner/guests/[guestId]/actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { BackLink } from "@/components/ui/back-link";
+import { LeadCard } from "@/components/ui/lead-card";
+import { TEXT_LINK } from "@/components/ui/link-styles";
+import { ListRow } from "@/components/ui/list-row";
 import { Pager } from "@/components/ui/pager";
 import { bookingStatus } from "@/lib/bookings/rules";
 import { DIRECT_PAYMENT_COPY } from "@/lib/direct-payment-copy";
@@ -13,6 +15,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
 import { MANAGE_COPY } from "@/lib/manage-copy";
 import type { GuestBooking, GuestDetails } from "@/lib/organizations/guest-queries";
+import { may } from "@/lib/organizations/rules";
 import { loadWorkspaceGuest, requireWorkspace } from "@/lib/organizations/workspace";
 import { parsePage, type Page } from "@/lib/pagination";
 import { PARTNER_GUESTS_COPY } from "@/lib/partner-guests-copy";
@@ -22,17 +25,17 @@ import { slotName } from "@/lib/pitch-booking-copy";
 import { PARTNER_ROUTES, partnerEventPath, partnerGuestPath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 
-function Totals({ guest, locale }: { guest: GuestDetails; locale: Locale }) {
+function Totals({ guest, showsMoney, locale }: { guest: GuestDetails; showsMoney: boolean; locale: Locale }) {
   const { totals, noShowNote } = PARTNER_GUESTS_COPY[locale].guest;
   const figures = [
     [totals.bookings, guest.events],
     [totals.arrived, guest.arrived],
     [totals.noShows, guest.noShows],
-    [totals.paid, guest.paidSantim > 0 ? formatEtb(guest.paidSantim, locale) : totals.nothing],
+    ...(showsMoney ? [[totals.paid, guest.paidSantim > 0 ? formatEtb(guest.paidSantim, locale) : totals.nothing]] : []),
   ];
   return (
-    <div className="grid gap-3">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-rule py-5 sm:grid-cols-4">
+    <LeadCard labelledBy="guest-name">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
         {figures.map(([label, value]) => (
           <div key={label}>
             <dt className="text-base text-muted">{label}</dt>
@@ -40,36 +43,33 @@ function Totals({ guest, locale }: { guest: GuestDetails; locale: Locale }) {
           </div>
         ))}
       </dl>
-      <p className="text-sm text-muted">{noShowNote}</p>
-    </div>
+      {guest.noShows > 0 ? <p className="text-sm text-muted">{noShowNote}</p> : null}
+    </LeadCard>
   );
 }
 
-function Details({ guest, locale }: { guest: GuestDetails; locale: Locale }) {
+const REACH = `${TEXT_LINK} tap-area justify-self-start text-lg`;
+
+/** How to reach the guest and what the team noted, or why there's nothing here to change. */
+function Contact({ guest: { contact }, locale }: { guest: GuestDetails; locale: Locale }) {
   const copy = PARTNER_GUESTS_COPY[locale].guest;
-  const { contact } = guest;
-  if (!contact) return <p className="text-base text-muted">{copy.ownAccount}</p>;
-  const { id, name, phone, email, notes } = contact;
-  if (name === null) return <p className="text-base text-muted">{copy.erasedNote}</p>;
+  if (!contact) return <p className="max-w-prose text-base text-muted">{copy.ownAccount}</p>;
+  const { name, phone, email, notes } = contact;
+  if (name === null) return <p className="max-w-prose text-base text-muted">{copy.erasedNote}</p>;
+  if (!phone && !email && !notes) return <p className="text-base text-muted">{copy.noDetails}</p>;
   return (
     <>
       {phone ? (
-        <a href={`tel:${phone}`} className={`${TEXT_LINK} justify-self-start text-base`}>
+        <a href={`tel:${phone}`} className={`${REACH} tabular-nums`}>
           {formatPhone(phone)}
         </a>
       ) : null}
       {email ? (
-        <a href={`mailto:${email}`} className={`${TEXT_LINK} justify-self-start text-base break-all`}>
+        <a href={`mailto:${email}`} className={`${REACH} break-all`}>
           {email}
         </a>
       ) : null}
-      {notes ? <p className="text-base break-words whitespace-pre-line">{notes}</p> : null}
-      {phone || email || notes ? null : <p className="text-base text-muted">{copy.noDetails}</p>}
-      <EditGuest
-        saved={{ name, phone: phone ? formatPhone(phone) : "", email: email ?? "", notes: notes ?? "" }}
-        editAction={editGuestAction.bind(null, id)}
-        eraseAction={eraseGuestAction.bind(null, id)}
-      />
+      {notes ? <p className="max-w-prose text-base break-words whitespace-pre-line">{notes}</p> : null}
     </>
   );
 }
@@ -102,30 +102,26 @@ function History({ bookings, path, now, locale }: { bookings: Page<GuestBooking>
   }
   return (
     <>
-      <ul className="divide-y divide-rule border-y border-rule">
+      <ul className="border-t border-rule">
         {bookings.items.map((booking) => {
           const { event } = booking;
-          const iso = event.startsAt.toISOString();
           const status = bookingStatus(booking, now);
-          const payment = paymentText(booking, status === "cancelled", locale);
+          const isOff = status === "cancelled";
+          const payment = paymentText(booking, isOff, locale);
+          const when = `${formatDay(addisAbabaDate(event.startsAt), locale)}, ${formatTime(event.startsAt.toISOString(), locale)}`;
           return (
-            <li key={booking.id} className={`grid gap-x-6 gap-y-1 py-4 text-base sm:grid-cols-[minmax(0,1fr)_auto] ${status === "cancelled" ? "text-muted" : ""}`}>
-              <div className="min-w-0">
-                <Link href={partnerEventPath(event.id)} className={`${TEXT_LINK} text-lg break-words`}>
-                  {slotName(event, locale)}
-                </Link>
-                <time dateTime={iso} className="block text-muted">
-                  {formatDay(addisAbabaDate(event.startsAt), locale)}, {formatTime(iso, locale)}
-                </time>
-              </div>
-              <div className="sm:text-right">
-                <p className="font-medium">
-                  {booking.checkedInAt ? manage.checkedIn : booking.noShow ? copy.noShow : manage.status[status]}
-                  {event.isRental ? null : <span className="font-normal text-muted tabular-nums"> · {PARTNER_WORKSPACE_COPY[locale].spots(booking.spots)}</span>}
-                </p>
-                {payment ? <p className="tabular-nums">{payment}</p> : null}
-              </div>
-            </li>
+            <ListRow
+              key={booking.id}
+              title={<span className={isOff ? "text-muted" : undefined}>{slotName(event, locale)}</span>}
+              href={partnerEventPath(event.id)}
+              detail={
+                <>
+                  <span className="block">{event.isRental ? when : `${when} · ${PARTNER_WORKSPACE_COPY[locale].spots(booking.spots)}`}</span>
+                  {payment ? <span className={`block tabular-nums ${booking.paidSantim > 0 ? "" : "font-semibold text-clay"}`}>{payment}</span> : null}
+                </>
+              }
+              value={<span className={isOff ? "font-normal text-muted" : undefined}>{booking.checkedInAt ? manage.checkedIn : booking.noShow ? copy.noShow : manage.status[status]}</span>}
+            />
           );
         })}
       </ul>
@@ -136,32 +132,38 @@ function History({ bookings, path, now, locale }: { bookings: Page<GuestBooking>
 
 type GuestScreenProps = Pick<PageProps<"/partner/guests/[guestId]">, "params" | "searchParams">;
 
-/** Who a guest is to the partner: how often they came, what they paid and every event they booked. */
+/** Who a guest is to the partner: how often they came, every event they booked and, for those who see totals, what they paid in all. */
 export async function GuestScreen({ params, searchParams }: GuestScreenProps) {
-  const [{ guestId }, query, workspace, locale] = await Promise.all([params, searchParams, requireWorkspace(), getLocale()]);
+  const [{ guestId }, query, workspace, locale] = await Promise.all([params, searchParams, requireWorkspace("takeBookings"), getLocale()]);
   const now = new Date();
   const found = await loadWorkspaceGuest({ organizationId: workspace.organizationId, guestId, page: parsePage(query.page), now });
   if (!found) notFound();
   const { guest, bookings } = found;
+  const { contact } = guest;
   const copy = PARTNER_GUESTS_COPY[locale];
   return (
     <>
       <div className="grid gap-3">
-        <Link href={PARTNER_ROUTES.guests} className={`${TEXT_LINK} justify-self-start text-base`}>
-          {copy.guest.back}
-        </Link>
-        <h1 className="font-title text-4xl break-words md:text-5xl">{guest.name ?? (guest.contactId ? copy.erased : MANAGE_COPY[locale].unknownName)}</h1>
+        <BackLink href={PARTNER_ROUTES.guests}>{copy.guest.back}</BackLink>
+        <h1 id="guest-name" className="font-title text-4xl break-words md:text-5xl">
+          {guest.name ?? (guest.contactId ? copy.erased : MANAGE_COPY[locale].unknownName)}
+        </h1>
+        <Contact guest={guest} locale={locale} />
       </div>
-      <Totals guest={guest} locale={locale} />
-      <section aria-labelledby="guest-history-title" className="grid gap-4">
+      <Totals guest={guest} showsMoney={may(workspace, "seeReports")} locale={locale} />
+      <section aria-labelledby="guest-history-title" className="grid gap-3">
         <h2 id="guest-history-title" className="text-xl font-semibold">
           {copy.guest.history}
         </h2>
         <History bookings={bookings} path={partnerGuestPath(guest.id)} now={now} locale={locale} />
       </section>
-      <Section id="guest-details-title" title={copy.guest.details}>
-        <Details guest={guest} locale={locale} />
-      </Section>
+      {contact && contact.name !== null ? (
+        <EditGuest
+          saved={{ name: contact.name, phone: contact.phone ? formatPhone(contact.phone) : "", email: contact.email ?? "", notes: contact.notes ?? "" }}
+          editAction={editGuestAction.bind(null, contact.id)}
+          eraseAction={eraseGuestAction.bind(null, contact.id)}
+        />
+      ) : null}
     </>
   );
 }

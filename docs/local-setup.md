@@ -50,7 +50,7 @@ events, refunds, payouts under review, reports, and partners that are active, pa
 when upcoming events have passed. It puts the seeded rows back to how they began and keeps what you made yourself,
 except bookings and payments on a seeded event. It refuses any database that isn't on your machine. Set
 `PICTURE_STORAGE=database` to see the seeded pictures. Sign in as any seeded person with the password
-`meda-test-password`: `selam@example.com` hosts events, `tigist@example.com` owns a partner, `admin@example.com` is an
+`meda-test-password`: `selam@example.com` hosts events, `tigist@example.com` owns a partner, `meron@example.com` owns one that is still being set up, `admin@example.com` is an
 admin, and `lib/db/seeds/people.ts` lists the rest. The admin is also asked for a second step (MED-44): use the backup code `admin-local` or
 `local-admin` (each works once per seed), or add the key `NVSWIYJNNRXWGYLMFV2GK43UFVSGC5DBFVZWKY3PNZSC243UMVYA` to an
 authenticator app. The seeds need the same `BETTER_AUTH_SECRET` as the app for that.
@@ -73,6 +73,9 @@ open http://localhost:8025
 ```
 
 Leave `EMAIL_PROVIDER` and `MAILPIT_URL` empty for the defaults. `EMAIL_PROVIDER=none` turns email off.
+
+To see every email Meda sends without doing what sends it, run `npm run emails:preview`: it fills Mailpit with each one,
+using made-up data. The logo in them shows while the app runs. It refuses to send anywhere but Mailpit.
 
 In production (`APP_ENV=production`), email goes through Resend: create a key at [resend.com/api-keys](https://resend.com/api-keys) and set
 `RESEND_API_KEY`. The default sender (`onboarding@resend.dev`) only delivers to the Resend account's own
@@ -117,7 +120,13 @@ every existing ticket code invalid.
 
 Camera scanning on the check-in screen works on any phone, but needs HTTPS or `localhost` (so not
 `http://<your-ip>:3000` on an iPhone). Browsers with a built-in QR reader (`BarcodeDetector`, Chrome on
-Android) use it; others, iPhones included, download the small jsQR reader when the host starts scanning.
+Android) use it; others, iPhones included, download the small jsQR reader.
+
+Checking in without internet (MED-91) also needs HTTPS or `localhost`, and only works in a production
+build: `npm run dev` doesn't register the service worker, which would hide your changes behind a kept
+page. Try it with `npm run build && npm start`: open the check-in screen, wait for "Works without
+internet", then switch the network off in the browser's developer tools and reload. To start over, clear
+the site's data there.
 
 ### Ending unpaid holds
 
@@ -221,8 +230,8 @@ Set `APP_PORT`, `POSTGRES_PORT` or `MAILPIT_PORT` if 3000, 5432 or 8025 is taken
 your own Mailpit. `npm run db:down` stops everything. For daily work use `npm run dev`: the image has no live reload.
 
 The container applies new migrations before the server starts. If one fails, the server doesn't start, so a deploy
-keeps the old version running. While a deploy switches over, the old version runs against the new tables, so a
-migration must work with both: to remove a column, stop using it in one release and drop it in the next.
+keeps the old version running. While a deploy switches over, the old version runs against the new tables, so
+migrations only add: a column that is no longer needed is marked obsolete and stays (`docs/releasing.md`).
 
 `npm run docker:check` checks a built image: a first start on an empty database, two starting at once, unusable
 settings, and a broken migration. To run the browser tests against the image instead of `npm run build` (Linux only, it uses the host's network):

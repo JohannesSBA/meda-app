@@ -1,6 +1,7 @@
 import type { BookingStatus, EventRow } from "@/lib/db/schema";
 import type { EventKindName } from "@/lib/events/categories";
 import { dayKey, formatWeekday } from "@/lib/format";
+import { may, type Access } from "@/lib/organizations/rules";
 
 export type EventListing = {
   id: string;
@@ -78,17 +79,24 @@ export function hasStarted(event: Pick<EventRow, "startsAt">, now: Date): boolea
   return event.startsAt.getTime() <= now.getTime();
 }
 
-/** Someone acting on an event: their account, and the partner it belongs to, if any (MED-18). */
-export type EventActor = { userId: string; organizationId: string | null };
+/** Someone acting on an event: their account, and the partner it belongs to, if any (MED-18), with what they may do there. */
+export type EventActor = { userId: string; organizationId: string | null; access: Access | null };
+
+/** Whether the event is theirs or their partner's, whatever their role: such an event can't be booked or reported by them. */
+export function isOwnEvent(event: Pick<EventRow, "organizerId" | "organizationId">, { userId, organizationId }: Pick<EventActor, "userId" | "organizationId">): boolean {
+  if (event.organizationId !== null) return event.organizationId === organizationId;
+  return event.organizerId === userId;
+}
 
 /**
- * The one rule for who runs an event: anyone in the partner it belongs to, or else its host.
- * Everything a host can do (edit, cancel, message, check in, pictures) asks this. The server gets
+ * The one rule for who runs an event: its host, or those in the partner it belongs to whose role
+ * allows `permission` (MED-64). Everything a host can do asks this: `runEvents` to edit, cancel,
+ * message or change pictures, `takeBookings` to see who's coming and check them in. The server gets
  * the actor from `loadEventActor` (lib/events/access.ts).
  */
-export function runsEvent(event: Pick<EventRow, "organizerId" | "organizationId">, actor: EventActor): boolean {
-  if (event.organizationId !== null) return event.organizationId === actor.organizationId;
-  return event.organizerId === actor.userId;
+export function runsEvent(event: Pick<EventRow, "organizerId" | "organizationId">, actor: EventActor, permission: "runEvents" | "takeBookings"): boolean {
+  if (!isOwnEvent(event, actor)) return false;
+  return event.organizationId === null || (actor.access !== null && may(actor.access, permission));
 }
 
 /**

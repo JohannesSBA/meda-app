@@ -183,6 +183,17 @@ export async function listDayEvents(db: Database, { organizationId, spaceId, fro
     .orderBy(asc(events.startsAt), asc(events.id));
 }
 
+/** What is on now or comes next, whichever day that is, or null when nothing is coming up. */
+export async function findNextUp(db: Database, { organizationId, spaceId, now }: { organizationId: string; spaceId: string | null; now: Date }): Promise<DayEvent | null> {
+  const [next] = await db
+    .select({ ...eventFields(now), spaceId: events.spaceId, collectedSantim: collectedSantimSql })
+    .from(events)
+    .where(and(eq(events.organizationId, organizationId), isNull(events.cancelledAt), sql`not ${finishedSql(now)}`, spaceId ? eq(events.spaceId, spaceId) : undefined))
+    .orderBy(asc(events.startsAt), asc(events.id))
+    .limit(1);
+  return next ?? null;
+}
+
 export type WorkspaceBooking = {
   id: string;
   guestName: string | null;

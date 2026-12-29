@@ -4,7 +4,7 @@ import { directPayments, events, moneyEntries, organizationSpaces, payments, use
 import type { MoneyEntryInput, MoneyPeriod } from "@/lib/money/rules";
 import { isUuid } from "@/lib/uuid";
 
-/** What a partner spent and earned (MED-62). Only its owner reads or changes this. */
+/** What a partner spent and earned (MED-62). Its owner, managers and accountant change this; who sees the totals is `seeReports` (MED-64). */
 
 /** Whether a pitch belongs to the partner. */
 export async function ownsSpace(db: Database, { organizationId, spaceId }: { organizationId: string; spaceId: string }): Promise<boolean> {

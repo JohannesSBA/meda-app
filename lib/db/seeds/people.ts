@@ -19,10 +19,14 @@ export const PEOPLE = {
   liya: { id: personId("liya"), name: "Liya Mekonnen", daysOnMeda: 75 },
   abel: { id: personId("abel"), name: "Abel Haile", daysOnMeda: 33 },
   marta: { id: personId("marta"), name: "Marta Assefa", daysOnMeda: 12 },
-  /** Partner accounts (partners.ts): two owners and a staff member. */
+  /** Partner accounts (partners.ts): three owners, and a manager, a receptionist and an accountant. */
   tigist: { id: personId("tigist"), name: "Tigist Worku", daysOnMeda: 58 },
   samuel: { id: personId("samuel"), name: "Samuel Kebede", daysOnMeda: 45 },
+  rahel: { id: personId("rahel"), name: "Rahel Mulugeta", daysOnMeda: 30 },
+  dawit: { id: personId("dawit"), name: "Dawit Bekele", daysOnMeda: 28 },
   bereket: { id: personId("bereket"), name: "Bereket Tadesse", daysOnMeda: 380 },
+  /** Halfway through setting up her venue. */
+  meron: { id: personId("meron"), name: "Meron Abebe", daysOnMeda: 1 },
   admin: { id: personId("admin"), name: "Test Admin", daysOnMeda: 300 },
 } as const;
 

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Section } from "@/app/(app)/settings/_components/settings-sections";
@@ -8,7 +7,7 @@ import { TeamButton } from "@/app/(partner)/partner/settings/_components/team-bu
 import { ClosureForm } from "@/app/(partner)/partner/settings/pitches/[spaceId]/_components/closure-form";
 import { SetupForm } from "@/app/(partner)/partner/settings/pitches/[spaceId]/_components/setup-form";
 import { removeClosureAction } from "@/app/(partner)/partner/settings/setup-actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { BackLink } from "@/components/ui/back-link";
 import type { SpaceClosureRow } from "@/lib/db/schema";
 import { santimToEtb } from "@/lib/events/new-event";
 import { formatShortDate, formatTime } from "@/lib/format";
@@ -18,7 +17,8 @@ import { typedHours } from "@/lib/organizations/space-setup-rules";
 import { loadSpaceDetails, requireWorkspace } from "@/lib/organizations/workspace";
 import { SPACE_SETUP_COPY } from "@/lib/partner-space-setup-copy";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
-import { PARTNER_ROUTES } from "@/lib/routes";
+import { venueSettingTitle } from "@/lib/partner-settings-copy";
+import { partnerSettingPath } from "@/lib/routes";
 import { addisAbabaDate } from "@/lib/time";
 
 type Props = PageProps<"/partner/settings/pitches/[spaceId]">;
@@ -49,9 +49,9 @@ function ClosureList({ spaceId, closures, locale }: { spaceId: string; closures:
 
 /** Only the owner sets a pitch up; staff get a 404, like someone from another partner. */
 async function PitchSetup({ params }: Pick<Props, "params">) {
-  const [{ spaceId }, workspace, locale] = await Promise.all([params, requireWorkspace(), getLocale()]);
+  const [{ spaceId }, workspace, locale] = await Promise.all([params, requireWorkspace("manageVenue"), getLocale()]);
   const now = new Date();
-  const details = workspace.role === "owner" ? await loadSpaceDetails({ organizationId: workspace.organizationId, spaceId, now }) : null;
+  const details = await loadSpaceDetails({ organizationId: workspace.organizationId, spaceId, now });
   if (!details) notFound();
   const { space, hours, closures } = details;
   const copy = SPACE_SETUP_COPY[locale];
@@ -77,9 +77,7 @@ export default async function PitchSetupPage({ params }: Props) {
   const locale = await getLocale();
   return (
     <main className="grid w-full flex-1 content-start gap-6 px-4 py-8 md:gap-8 md:px-0 md:py-12">
-      <Link href={PARTNER_ROUTES.settings} className={`${TEXT_LINK} min-h-11 content-center justify-self-start`}>
-        {SPACE_SETUP_COPY[locale].back}
-      </Link>
+      <BackLink href={partnerSettingPath("pitches")}>{venueSettingTitle("pitches", locale)}</BackLink>
       <Suspense fallback={<LoadingRows label={PARTNER_WORKSPACE_COPY[locale].loading} />}>
         <PitchSetup params={params} />
       </Suspense>

@@ -12,7 +12,6 @@ const en = {
   },
   open: "Hours, rate and closures",
   openFor: (name: string) => `Hours, rate and closures of ${name}`,
-  back: "Settings",
   perHour: (price: string) => `${price} an hour`,
   noRate: "No hourly rate yet",
   setup: {
@@ -77,7 +76,6 @@ export const SPACE_SETUP_COPY = defineCopies(en, {
   },
   open: "ሰዓት፣ ዋጋና መዝጊያ",
   openFor: (name) => `የ${name} ሰዓት፣ ዋጋና መዝጊያ`,
-  back: "ቅንብሮች",
   perHour: (price) => `በሰዓት ${price}`,
   noRate: "የሰዓት ዋጋ ገና አልተሞላም",
   setup: {

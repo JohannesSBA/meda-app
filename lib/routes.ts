@@ -1,11 +1,12 @@
 import type { MoneyKind } from "@/lib/money/rules";
 // Relative, not "@/": next.config.ts imports this file, and its loader doesn't resolve the alias.
 import { LEGAL_SLUGS, type LegalSlug } from "./legal/types";
+import type { SetupStep } from "./organizations/setup-rules";
 
 /**
  * Paths of the screens a signed-in person moves between. Client components import this,
  * so it must stay free of server-only code. `proxy.ts` keeps its own literal matcher
- * (Next reads it statically); `proxy.test.ts` checks the two agree.
+ * (Next reads it statically); `tests/routes.tests/proxy.test.ts` checks the two agree.
  */
 export const SIGNED_IN_ROUTES = {
   dashboard: "/dashboard",
@@ -50,16 +51,63 @@ export const PARTNER_ROUTES = {
   exportReport: `${SIGNED_IN_ROUTES.partner}/reports/export`,
   settings: `${SIGNED_IN_ROUTES.partner}/settings`,
   notifications: `${SIGNED_IN_ROUTES.partner}/notifications`,
+  /** Setting up a new partner (MED-76). Opens the first step still to do. */
+  setup: `${SIGNED_IN_ROUTES.partner}/setup`,
+  /** What someone on the staff can do, shown when they join (MED-82). */
+  welcome: `${SIGNED_IN_ROUTES.partner}/welcome`,
 } as const;
+
+/** One step of setting up a new partner. */
+export function partnerSetupPath(step: SetupStep): string {
+  return `${PARTNER_ROUTES.setup}/${step}`;
+}
+
+/** In place of a pitch's id: the form for a new one. */
+export const NEW_PITCH = "new";
+
+/** The pitches step of the setup wizard with one pitch's form open, or an empty one (MED-77). */
+export function partnerSetupPitchPath(pitch: string): string {
+  return `${partnerSetupPath("pitches")}?${new URLSearchParams({ pitch })}`;
+}
+
+/** The team step of the setup wizard with the invite form open (MED-79). */
+export const PARTNER_SETUP_INVITE = `${partnerSetupPath("team")}?invite=yes`;
+
+/** What a partner can start its calendar with. */
+export const FIRST_THINGS = ["booking", "event"] as const;
+export type FirstThing = (typeof FIRST_THINGS)[number];
+
+/** The last step of the setup wizard with one of the two forms open, for a partner that does both (MED-80). */
+export function partnerSetupFirstPath(thing: FirstThing): string {
+  return `${partnerSetupPath("first")}?${new URLSearchParams({ add: thing })}`;
+}
+
+/** The calendar right after setting up, on `day` when something was added there. It says that setup is done (MED-80). */
+export function setupDonePath(day?: string): string {
+  return `${PARTNER_ROUTES.calendar}?${new URLSearchParams({ ...(day ? { day } : {}), setup: "done" })}`;
+}
 
 /** One event in the workspace: its bookings, and everything to change it. */
 export function partnerEventPath(eventId: string): string {
   return `${PARTNER_ROUTES.events}/${encodeURIComponent(eventId)}`;
 }
 
+/** The settings of a partner's venue, for its owner. Each is the end of its address (MED-84). */
+export const VENUE_SETTINGS = ["pitches", "place", "team", "deal", "payouts"] as const;
+export type VenueSetting = (typeof VENUE_SETTINGS)[number];
+
+/** The settings of someone's own account that have a page of their own in the workspace. The second sign-in step has one already. */
+export const ACCOUNT_SETTINGS = ["name", "email", "password", "devices", "language", "notifications", "delete"] as const;
+export type AccountSetting = (typeof ACCOUNT_SETTINGS)[number];
+
+/** One setting in the workspace. */
+export function partnerSettingPath(setting: VenueSetting | AccountSetting): string {
+  return `${PARTNER_ROUTES.settings}/${setting}`;
+}
+
 /** A pitch's rate, opening hours and closures, for the owner (MED-60). */
 export function partnerPitchPath(spaceId: string): string {
-  return `${PARTNER_ROUTES.settings}/pitches/${encodeURIComponent(spaceId)}`;
+  return `${partnerSettingPath("pitches")}/${encodeURIComponent(spaceId)}`;
 }
 
 /** The form that books a pitch, from a free hour of a day. `minutes` only when an hour doesn't fit. */
@@ -96,6 +144,11 @@ export function partnerSeriesPath(seriesId: string): string {
 /** One guest of the partner: every event they booked. `guestId` is their account, or the contact the partner saved. */
 export function partnerGuestPath(guestId: string): string {
   return `${PARTNER_ROUTES.guests}/${encodeURIComponent(guestId)}`;
+}
+
+/** Where staff book a guest who called or walked in (MED-34). */
+export function partnerAddBookingPath(eventId: string): string {
+  return `${partnerEventPath(eventId)}/book`;
 }
 
 export function partnerCheckInPath(eventId: string): string {
@@ -164,6 +217,11 @@ export function checkInPath(eventId: string): string {
   return `/events/${encodeURIComponent(eventId)}/check-in`;
 }
 
+/** Where check-in screens send arrivals (MED-91). */
+export function checkInApi(eventId: string): string {
+  return `/api/check-in/${encodeURIComponent(eventId)}`;
+}
+
 /**
  * Screens anyone can open, signed in or not (issue #36): browsing events never needs an account,
  * only acting on them (booking, hosting) does.
@@ -186,6 +244,11 @@ export const PUBLIC_ROUTES = {
 /** The link emailed to a partner's owner. */
 export function partnerInvitePath(code: string): string {
   return `${PUBLIC_ROUTES.partnerInvite}/${encodeURIComponent(code)}`;
+}
+
+/** The code in the path of a partner's invite link, or null for any other path. */
+export function partnerInviteCode(path: string | null): string | null {
+  return path?.match(/^\/partner-invite\/([\w-]+)$/)?.[1] ?? null;
 }
 
 /** A host's public profile. */

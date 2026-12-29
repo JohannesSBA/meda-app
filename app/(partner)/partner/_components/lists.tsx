@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
+import { ViewLinks } from "@/components/ui/view-links";
 import type { Locale } from "@/lib/i18n/locales";
 import type { WorkspaceView } from "@/lib/organizations/event-filter";
 import { PARTNER_WORKSPACE_COPY } from "@/lib/partner-workspace-copy";
@@ -16,22 +17,9 @@ export function listHref(path: string, { view = "upcoming", page = 1, q }: { vie
 }
 
 /** Switches a list between upcoming and past events. */
-export function ViewLinks({ current, hrefFor, locale }: { current: WorkspaceView; hrefFor: (view: WorkspaceView) => string; locale: Locale }) {
+export function PeriodLinks({ current, hrefFor, locale }: { current: WorkspaceView; hrefFor: (view: WorkspaceView) => string; locale: Locale }) {
   const copy = PARTNER_WORKSPACE_COPY[locale].views;
-  return (
-    <nav aria-label={copy.label} className="flex flex-wrap gap-1 justify-self-start rounded-lg bg-ink/6 p-1">
-      {(["upcoming", "past"] as const).map((view) => (
-        <Link
-          key={view}
-          href={hrefFor(view)}
-          aria-current={view === current ? "page" : undefined}
-          className={`flex min-h-11 items-center rounded-md px-4 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${view === current ? "bg-paper shadow-sm shadow-ink/10" : "text-muted hover:text-ink"}`}
-        >
-          {copy[view]}
-        </Link>
-      ))}
-    </nav>
-  );
+  return <ViewLinks label={copy.label} links={(["upcoming", "past"] as const).map((view) => ({ href: hrefFor(view), text: copy[view], isCurrent: view === current }))} />;
 }
 
 /** Says a list is empty, or that the page asked for is past its end. */
@@ -41,7 +29,7 @@ export function EmptyList({ page, firstPage, empty, locale }: { page: number; fi
     <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
       <h2 className="text-xl font-semibold">{page > 1 ? pastEnd.title(page) : empty.title}</h2>
       {page > 1 ? (
-        <Link href={firstPage} className={`${TEXT_LINK} justify-self-start`}>
+        <Link href={firstPage} className={LONE_LINK}>
           {pastEnd.firstPage}
         </Link>
       ) : (

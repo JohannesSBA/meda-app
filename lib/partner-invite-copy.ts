@@ -6,15 +6,15 @@ const en = {
   metaTitle: "Partner invite · Meda",
   title: { owner: (name: string) => `Run ${name} on Meda`, staff: (name: string) => `Join ${name} on Meda` },
   signUpBody: {
-    owner: (email: string) => `You're invited as the owner. Create your account with ${email}. Once you've confirmed the address, you can accept here.`,
-    staff: (email: string) => `You're invited to the staff. Create your account with ${email}. Once you've confirmed the address, you can accept here.`,
+    owner: (email: string) => `You're invited as the owner. It was sent to ${email}, so create your account with that address.`,
+    staff: (email: string, role: string) => `You're invited to the staff. Your role: ${role}. It was sent to ${email}, so create your account with that address.`,
   },
   createAccount: "Create account",
   haveAccount: "Already created it?",
   signIn: "Sign in",
   readyBody: {
     owner: (email: string) => `You're signed in as ${email}. Accept to become the owner.`,
-    staff: (email: string) => `You're signed in as ${email}. Accept to join the staff.`,
+    staff: (email: string, role: string) => `You're signed in as ${email}. Accept to join the staff. Your role: ${role}.`,
   },
   accept: "Accept invite",
   accepting: "Accepting…",
@@ -24,12 +24,19 @@ const en = {
   wrongEmailTitle: "This invite is for another address",
   wrongEmailBody: (invited: string, current: string) => `It was sent to ${invited}, and you're signed in as ${current}. Sign out from the menu, then open the link again.`,
   problems: {
-    invalid: { title: "This link doesn't work", body: "It may have been used already or replaced by a newer one. If you've accepted it, sign in. Otherwise ask whoever invited you for a new link." },
-    expired: { title: "This invite has expired", body: "Ask whoever invited you to send a new one." },
+    invalid: { title: "This link doesn't work", body: "It may have been used already or replaced by a newer one, so look for the latest email. If you've accepted it, sign in. Otherwise staff can ask the owner for a new link, and owners can ask Meda." },
     closed: { title: "Partner accounts aren't open yet", body: "Your invite is saved. Try the link again later." },
     unverified: { title: "Confirm your email first", body: "Enter the code Meda emailed you, then open this link again." },
     "existing-account": { title: "This account can't become a partner account", body: "It was created before the invite. Ask to be invited with a different address." },
   },
+  expired: {
+    title: "This invite has expired",
+    body: {
+      owner: (name: string) => `Ask Meda for a new one for ${name}.`,
+      staff: (name: string) => `Ask the owner of ${name} to send you a new one.`,
+    },
+  },
+  contactMeda: "Contact Meda",
   acceptErrors: {
     invalid: "This link no longer works. Ask whoever invited you for a new one.",
     expired: "This invite has expired. Ask whoever invited you for a new one.",
@@ -46,15 +53,15 @@ export const PARTNER_INVITE_COPY = defineCopies(en, {
   metaTitle: "የአጋር ግብዣ · Meda",
   title: { owner: (name) => `${name}ን በMeda ያስተዳድሩ`, staff: (name) => `በMeda ላይ ${name}ን ይቀላቀሉ` },
   signUpBody: {
-    owner: (email) => `እንደ ባለቤት ተጋብዘዋል። በ${email} መለያዎን ይፍጠሩ፣ አድራሻውን ካረጋገጡ በኋላ እዚህ መቀበል ይችላሉ።`,
-    staff: (email) => `ሠራተኛ እንዲሆኑ ተጋብዘዋል። በ${email} መለያዎን ይፍጠሩ፣ አድራሻውን ካረጋገጡ በኋላ እዚህ መቀበል ይችላሉ።`,
+    owner: (email) => `እንደ ባለቤት ተጋብዘዋል። ግብዣው የተላከው ወደ ${email} ስለሆነ በዚያ አድራሻ መለያ ይፍጠሩ።`,
+    staff: (email, role) => `ሠራተኛ እንዲሆኑ ተጋብዘዋል። የሥራ ድርሻዎ፦ ${role}። ግብዣው የተላከው ወደ ${email} ስለሆነ በዚያ አድራሻ መለያ ይፍጠሩ።`,
   },
   createAccount: "መለያ ይፍጠሩ",
   haveAccount: "አስቀድመው ፈጥረዋል?",
   signIn: "ይግቡ",
   readyBody: {
     owner: (email) => `በ${email} ገብተዋል። ባለቤት ለመሆን ይቀበሉ።`,
-    staff: (email) => `በ${email} ገብተዋል። ከሠራተኞቹ ጋር ለመቀላቀል ይቀበሉ።`,
+    staff: (email, role) => `በ${email} ገብተዋል። ከሠራተኞቹ ጋር ለመቀላቀል ይቀበሉ። የሥራ ድርሻዎ፦ ${role}።`,
   },
   accept: "ግብዣውን ተቀበል",
   accepting: "በመቀበል ላይ…",
@@ -64,12 +71,19 @@ export const PARTNER_INVITE_COPY = defineCopies(en, {
   wrongEmailTitle: "ይህ ግብዣ ለሌላ አድራሻ ነው",
   wrongEmailBody: (invited, current) => `የተላከው ለ${invited} ነው፣ እርስዎ ግን በ${current} ገብተዋል። ከምናሌው ይውጡና ሊንኩን እንደገና ይክፈቱ።`,
   problems: {
-    invalid: { title: "ይህ ሊንክ አይሠራም", body: "አስቀድሞ ጥቅም ላይ ውሎ ወይም በአዲስ ተተክቶ ሊሆን ይችላል። ተቀብለው ከሆነ ይግቡ። ካልሆነ የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ።" },
-    expired: { title: "ይህ ግብዣ ጊዜው አልፏል", body: "የጋበዘዎት ሰው አዲስ እንዲልክልዎ ይጠይቁ።" },
+    invalid: { title: "ይህ ሊንክ አይሠራም", body: "አስቀድሞ ጥቅም ላይ ውሎ ወይም በአዲስ ተተክቶ ሊሆን ይችላል፣ ስለዚህ የመጨረሻውን ኢሜይል ይፈልጉ። ተቀብለው ከሆነ ይግቡ። ካልሆነ ሠራተኞች ባለቤቱን፣ ባለቤቶች ደግሞ Medaን አዲስ ሊንክ ይጠይቁ።" },
     closed: { title: "የአጋር መለያዎች ገና አልተከፈቱም", body: "ግብዣዎ ተቀምጧል። ሊንኩን በኋላ እንደገና ይሞክሩ።" },
     unverified: { title: "መጀመሪያ ኢሜይልዎን ያረጋግጡ", body: "Meda በኢሜይል የላከልዎን ኮድ ያስገቡ፣ ከዚያ ይህን ሊንክ እንደገና ይክፈቱ።" },
     "existing-account": { title: "ይህ መለያ የአጋር መለያ መሆን አይችልም", body: "ከግብዣው በፊት የተፈጠረ ነው። በሌላ አድራሻ እንዲጋብዙዎ ይጠይቁ።" },
   },
+  expired: {
+    title: "ይህ ግብዣ ጊዜው አልፏል",
+    body: {
+      owner: (name) => `ለ${name} አዲስ ግብዣ Medaን ይጠይቁ።`,
+      staff: (name) => `የ${name} ባለቤት አዲስ እንዲልክልዎ ይጠይቁ።`,
+    },
+  },
+  contactMeda: "Medaን ያግኙ",
   acceptErrors: {
     invalid: "ይህ ሊንክ ከእንግዲህ አይሠራም። የጋበዘዎትን ሰው አዲስ ይጠይቁ።",
     expired: "ይህ ግብዣ ጊዜው አልፏል። የጋበዘዎትን ሰው አዲስ ይጠይቁ።",

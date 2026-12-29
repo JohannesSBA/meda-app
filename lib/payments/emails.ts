@@ -1,34 +1,32 @@
+import { greeting, renderEmail } from "@/lib/email/layout";
 import type { EmailMessage } from "@/lib/email/send-email";
+import { BRAND } from "@/lib/email/theme";
+import { eventFacts, type EventSummary } from "@/lib/events/email-facts";
 import { formatEtb } from "@/lib/format";
 
-/** The receipt a guest gets once Chapa has verified their payment. */
-export function paymentReceiptEmail({
-  to,
-  name,
-  eventTitle,
-  amountSantim,
-  txRef,
-  link,
-}: {
+type Receipt = {
   to: string;
   name: string;
-  eventTitle: string;
+  /** Null when the event is gone. */
+  event: EventSummary | null;
   amountSantim: number;
   txRef: string;
   link: string;
-}): EmailMessage {
-  return {
+};
+
+/** The receipt a guest gets once Chapa has verified their payment. */
+export function paymentReceiptEmail({ to, name, event, amountSantim, txRef, link }: Receipt): EmailMessage {
+  const title = event?.title ?? "your event";
+  return renderEmail({
     to,
-    subject: `Payment received: ${eventTitle}`,
-    text: [
-      `Hi ${name.trim() || "there"},`,
-      "",
-      `We received ${formatEtb(amountSantim)} for ${eventTitle}. Your spots are confirmed.`,
-      `Reference: ${txRef}`,
-      "",
-      `Your ticket (show it at the event): ${link}`,
-      "",
-      "Meda",
-    ].join("\n"),
-  };
+    subject: `Payment received: ${title}`,
+    heading: "We received your payment",
+    blocks: [
+      greeting(name),
+      { kind: "text", text: event ? `Your spots at ${title} are confirmed. Show your ticket at the event.` : "Your spots are confirmed." },
+      { kind: "facts", facts: [...(event ? eventFacts([event]) : []), { label: "Paid", value: formatEtb(amountSantim) }, { label: "Reference", value: txRef }] },
+      { kind: "button", label: event ? "Open your ticket" : `Open ${BRAND}`, url: link },
+    ],
+    reason: `You got this email because you paid for a booking on ${BRAND}.`,
+  });
 }

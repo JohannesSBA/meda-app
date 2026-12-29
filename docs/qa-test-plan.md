@@ -8,7 +8,7 @@ Set up first with [local-setup.md](local-setup.md). Use at least **three account
 stranger), two browsers (or one normal and one private window) so two people can act at once, and a phone
 (or Chrome's device toolbar at 390px).
 
-`e2e/sign-up.spec.ts`, `e2e/partners.spec.ts` and `e2e/partner-invites.spec.ts` run sign-up, password reset and the
+`tests/browser.tests/sign-up.spec.ts`, `tests/browser.tests/partners.spec.ts` and `tests/browser.tests/partner-invites.spec.ts` run sign-up, password reset and the
 partner invites on every pull request, emails included. By hand, look at what they can't: how the emails and screens read.
 
 Legend: **Expect** is what should happen. Anything else is a bug.
@@ -110,10 +110,17 @@ Use Chapa's test numbers (`0900123456`, OTP `12345`). Any other number fails.
 | 7.3 | Host opens "Check people in", types the guest's code | Checked in; counts update. |
 | 7.4 | Type the same code again | "Already checked in at …", not a second check-in. |
 | 7.5 | Change one character of the code; use a code from another event | Refused. |
-| 7.6 | Scan the QR with the camera (Android Chrome) | Checks in. On iPhone the camera button explains it isn't supported; typing works. |
+| 7.6 | Scan the QR with the camera (Android Chrome, iPhone) | Checks in. |
 | 7.7 | Find a guest by name and check them in | Works; a cancelled booking can't be checked in. |
 | 7.8 | A guest (not the host) opens `/events/<id>/check-in` | Not found. |
 | 7.9 | Two devices scan the same ticket at the same moment | One says checked in; the other says "Already checked in". |
+| 7.10 | Open check-in, wait for "Works without internet", switch on flight mode, then scan and check in by name | Guests are let in, "No internet" and the number of unsent arrivals show. |
+| 7.11 | Still in flight mode, reload the page, scan one of those tickets again | The saved list opens, and the ticket was "already checked in". |
+| 7.12 | In flight mode, scan a ticket booked after the list was saved | "Can't confirm this ticket. Booked late?" with "Let them in" and "Don't let them in". |
+| 7.13 | Switch flight mode off | Within seconds "Every arrival is sent", with the times the guests came. A late booking is checked in. |
+| 7.14 | Let the same guest in on two phones in flight mode, then bring both back online | Counted once, and listed under "Check these entries". |
+| 7.15 | Open a ticket, switch on flight mode, reload | The ticket and its QR code still show. |
+| 7.16 | Do 7.10 and 7.11 with Meda added to an iPhone's home screen and in Safari | The same. |
 
 ## 8. Managing your event (host)
 
@@ -165,57 +172,80 @@ Turn on "Partner accounts" at `/admin/feature-flags` first.
 - [ ] `/admin/partners` is a "not found" page for anyone who isn't an admin, signed out too.
 - [ ] Add a partner with a fee and an owner's email. The email arrives with a link, and the partner shows "Not paid yet".
 - [ ] Adding a partner with an email that already has a Meda account is refused.
-- [ ] Open the link signed out: it names the pitch and the invited address. Create the account, enter the code, and you come back to accept.
+- [ ] Open the link signed out: it names the pitch and the invited address. Create the account (your address is already filled in), enter the code, and you come back to accept. The same three steps show on each of these screens (MED-85). Until you pick a language, the invite asks for one.
 - [ ] Create the account but don't enter the code, then open the link again: it still asks you to create an account or sign in, and signing in asks for the code.
 - [ ] Open the link while signed in as someone else: it says the invite is for another address.
-- [ ] A link older than 14 days says the invite has expired, also if it ran out while the page was open.
+- [ ] A link older than 14 days says the invite has expired and who to ask: the owner by the partner's name for staff, Meda for an owner, also if it ran out while the page was open.
 - [ ] An account made before the invite can't accept it.
 - [ ] After accepting, the admin page shows the owner, and the link no longer works for anyone else.
 - [ ] "Mark paid" moves the date one month or year. A date in the past shows "Overdue" and puts the partner at the top of the list.
 - [ ] Pause and resume show on the list, and every change is in the log at `/admin`.
 - [ ] With the flag off, partners can't be added and invites say partner accounts aren't open yet.
 
+Setting up, with "Partner setup wizard" turned on too (MED-76). Turn it off again to test the rest of this section, or press "Finish later":
+
+- [ ] Accept an owner's invite: you land on "Welcome" with the partner's name and "Step 1 of 5", without the workspace menu. "Continue" without an answer asks for one.
+- [ ] Pick "Run events": the pitches step is gone and it says "Step 2 of 4". "Back" shows your answer, and picking "Both" brings the pitches step back.
+- [ ] Sign in on another device: you go on at the same step. Add a pitch in Settings, then open the calendar: the wizard goes on after the pitches step, which says it's done.
+- [ ] MED-77: on the pitches step, add a pitch with a price and the same hours every day, then two more by name only: all three show the same price and hours. A wrong price or an empty name is marked and keeps the rest as typed. "Change" on one, then "Set different hours for some days", changes only that one. Each pitch's free hours show on the calendar's day.
+- [ ] MED-78: on the place step, press "Use my location" on a phone, allow it, type the area and save: it goes on, and Settings shows the same place. Refuse the location: it says so, and tapping the map works. It says that pitches can't be booked without a place, but not to a partner that only runs events.
+- [ ] MED-79: the team step asks whether anyone else works here. "Just me" goes on. "Yes, invite someone" shows what each role does and can't see; invite a receptionist and an accountant one after the other. Both are listed, get their email and show in Settings with their role. An address that already has a Meda account is refused beside the field.
+- [ ] MED-80: the last step has the booking form with the next free hour filled in, or the event form at the venue's place; a partner that does both picks one. Without a pitch or a place it leads back to that step. After saving, the calendar opens on that day and a toast says it's ready, once: reloading doesn't repeat it. "I don't have one yet" ends setup too.
+- [ ] MED-81: skip the place and finish: the calendar shows one line, such as "3 setup steps left". Open it: it links to the place, with the second sign-in step as the last line. Set the place in Settings: it's ticked. "Hide" takes the list away, and Settings brings it back. It's gone once everything is done, and staff never see it.
+- [ ] MED-82: accept a staff invite for each role: you land on "Welcome to" the partner with your role and up to three things to do, and each opens. The button at the end opens the calendar, or the reports for an accountant. Without a pitch or a place it says so, and that only the owner can add it. Settings has "Your role", which leads back there.
+- [ ] "Skip for now" goes to the next step, and after the last one to the calendar. "Finish later" goes there at once. Neither sends you back to the wizard later.
+- [ ] Staff, and the owner of a partner that already has a pitch or an event, land on the calendar as before. Staff get "not found" at `/partner/setup`.
+- [ ] As an admin viewing as a new owner, `/partner` shows the calendar.
+
 As the partner's owner and staff:
 
 - [ ] After accepting, you land on the calendar. `/dashboard`, `/events`, `/my-events`, `/settings` and the home page all lead back to `/partner`.
-- [ ] The calendar switches between month and week. On a computer the week is a grid of hours with events that overlap side by side; on a phone it lists each day, free ones too. Every day also shows its Ethiopian date.
+- [ ] The calendar opens on today: what is on now or next with its button, then the rest of the day. Another day, a week or a month is one tap away; on a phone those choices are behind the button that says "Day".
+- [ ] The calendar switches between day, week and month. On a computer the week is a grid of hours with events that overlap side by side; on a phone it lists each day, free ones too. Every day also shows its Ethiopian date.
 - [ ] A regular account gets a "not found" page at `/partner` and everything under it.
-- [ ] Add a public event as staff. It shows on the calendar for the owner too, and its public page names the partner as the host.
+- [ ] Add a public event as a manager. It shows on the calendar for the owner too, and its public page names the partner as the host.
 - [ ] A new event starts as "Private". Open its public address (`/events/<id>`) signed out and as another account: "not found". It isn't in search or on the map.
-- [ ] Change it to "Link only" under Details: "Share this event" shows a link to copy. The link opens and books for anyone, and the event still isn't in search or on the map.
+- [ ] Change it to "Link only" under "Time, place and price": "Share link" appears beside how many spots are booked. It opens the share sheet on a phone and copies the link on a computer. The link opens and books for anyone, and the event still isn't in search or on the map.
 - [ ] Change it to "Public": it shows in search and on the map.
 - [ ] Change it back to "Private" with a guest booked: that guest can still open and cancel, and nobody else can.
-- [ ] As the owner, invite staff in Settings. The email arrives, and the link lets them join as staff. Withdraw an invite: its link stops working.
-- [ ] Staff can change, cancel, message about and check in for an event the owner added. They don't see the deal, "Getting paid" or earnings.
+- [ ] As the owner, invite staff in Settings: without a role it's refused, and the box "Can see the reports and totals" shows only for a manager. The email and the link name the role, and it's theirs after they join. Withdraw an invite: its link stops working.
+- [ ] A manager can change, cancel, message about and check in for an event the owner added. No staff see the deal, "Getting paid", the pitches or the staff list.
+- [ ] MED-64: a receptionist books a pitch and an event's spots, records payments, checks people in and opens Guests. A guest there shows what each booking was paid, but no total. "Add event", the event's details, messages, pictures and cancelling are gone, and `/partner/events/new`, `/partner/money` and `/partner/reports` aren't found.
+- [ ] An accountant sees "Reports" and "Settings" only, and lands on the reports. They add an expense and download each table; "Still to pay" names don't open anything. `/partner/events`, `/partner/bookings` and `/partner/guests` aren't found.
+- [ ] A manager without the reports has "Money" in the menu: every expense and income, no totals. Open their row in Settings, "Staff", and turn the reports on for them: on their next click it's "Reports", with totals there, in Events and on an event's page.
+- [ ] Change someone's role while they have a screen open that the new role doesn't include: saving there is refused, and nothing changes.
 - [ ] Remove a staff member while they have the workspace open: their next click gives "not found".
 - [ ] More than three events on a day show "more", which opens that day's list.
 - [ ] On Events, search by part of a name and by a venue, then add filters: dates, type, recurring event, status. Pages, "Past" and the download keep them, and "Clear search and filters" drops them. With a date, past and upcoming events show together.
-- [ ] Past events say how many guests arrived, and to the owner how much was collected: online payments plus what the team recorded, without refunded or undone ones. Staff don't see amounts, in the list or the download.
+- [ ] Past events say how many guests arrived, and to those who see the reports how much was collected: online payments plus what the team recorded, without refunded or undone ones. Others don't see amounts, in the list or the download.
 - [ ] "Download as a spreadsheet" opens in Excel or Google Sheets with Amharic readable and every matching event, not only the page. An event named `=1+1` shows as that text, not 2. It still works while the partner is paused.
 - [ ] Write notes on an event. The other person in the partner sees them with your name, and they show in the event list. Open the event in two tabs and save in both: the second is refused, shows the first one's words and keeps yours. Guests never see notes.
-- [ ] "Duplicate" on an event opens the form filled in without a date. The new event has no bookings, pictures or notes, and the old one is unchanged. While paused the button is gone.
+- [ ] "Duplicate", under "More" on an event, opens the form filled in without a date. The new event has no bookings, pictures or notes, and the old one is unchanged. While paused the button is gone.
 - [ ] Pause the partner as an admin: a banner shows, "Add event" is gone, a guest can't book, and guests already booked can still be checked in.
-- [ ] On an event, open "Add a booking" and book a guest with a name, a phone number like 0911 23 45 67 and 2 spots. They show under "Who's coming", on Bookings, Guests and the check-in list, and the calendar count goes up.
-- [ ] Asking for more spots than are left is refused and keeps what you typed. "Change" sets the spots or cancels; a guest who is checked in can't be cancelled.
+- [ ] On an event, press "Add a booking" (always at the bottom on a phone) and book a guest with a name, a phone number like 0911 23 45 67 and 2 spots. The form empties for the next guest. They show under "Who's coming" on the event, on Bookings, Guests and the check-in list, and the calendar count goes up.
+- [ ] Asking for more spots than are left is refused and keeps what you typed. Open a guest's row on the event: "Change" sets the spots or cancels; a guest who is checked in can't be cancelled.
 - [ ] While paused, "Add a booking" is gone and existing ones can still be cancelled.
 - [ ] With "Chapa payments" off, add an event with a price of 150. "They pay you directly" is picked and "Online on Meda" can't be. It publishes without a bank account.
 - [ ] As a guest, book it from its link. The booking is confirmed at once and the page says "Pay the organizer 150 ETB" and that the buyer guarantee doesn't cover it. The email says the same.
 - [ ] As staff, "Mark as paid" with an amount and a method. The row says so, and the guest's page says "You've paid". More than the price is refused; less shows what is still to pay. "Undo payment" brings it back to unpaid.
 - [ ] Once someone has booked, changing how guests pay is refused. It stays refused after they cancel, until their recorded payment is undone.
-- [ ] Only the owner sees "Paid to you directly" with the totals. Cancelling an event with money recorded tells the team to give it back.
+- [ ] Only those who see the reports get "Paid to you directly" with the totals. Cancelling an event with money recorded tells the team to give it back.
 - [ ] A guest who paid directly deletes their account: the money still counts in "Received", and "Undo payment" is offered for it under the guests.
 - [ ] A regular account's form never asks how guests pay.
 - [ ] On Guests, search by part of a name and by part of a phone number (0911, +251 911). Each guest shows bookings, check-ins, no-shows and what they paid.
 - [ ] Open a guest: every event they booked is there, cancelled ones too, with what they paid. Nobody is a no-show at an event where the team checked nobody in.
 - [ ] Change a hand-added guest's details. Another guest's phone number is refused. A guest with a Meda account has no "Change details".
 - [ ] "Erase their details" asks first. After it the guest reads "Details erased" on Guests and "Guest without a name" on the event, their bookings and payments still count, and booking the same phone number again makes a new guest.
+- [ ] MED-86: `/admin/partners` says since when each partner is invited, joined, setting up (with the next step) or set up, and what is still missing. A partner's own page lists every step as done, skipped or not yet. Neither shows guests, bookings or money.
+- [ ] MED-83: for a partner with nothing yet, open Calendar, Events, Bookings, Guests, Money and Reports. Each says what will show there, with one button to the right form. Without a pitch or a place the owner is led to add it, and staff read to ask the owner. A quiet month of a partner with bookings only says that the month is empty.
+- [ ] MED-84: Settings is a menu, "Your venue" and "Your account", with what's there now under each line. Every setting opens on its own page in two presses from the menu, and "All settings" leads back. Staff see only their account, and "not found" at `/partner/settings/team`. A regular account's `/settings` is one page as before.
 - [ ] In Settings, the owner adds two pitches, renames one, and can't use a name twice. Staff don't see the list. A pitch with an upcoming event can't be retired; once it's free it can, and "Use again" brings it back.
 - [ ] Put an event on a pitch, then try a second one there at an overlapping time: by adding, by changing the time or pitch of another event, and with a recurring event. Each is refused and says what is in the way. Straight after, on another pitch, or once the first is cancelled, it works.
 - [ ] Put an event in the way of a recurring event's next new date and run the daily job: the date isn't added, and the series' list says why. Cancel what's in the way and run it again: the date appears.
 - [ ] The calendar and Events narrow to one pitch, and moving between weeks and pages keeps it.
 - [ ] In Settings, the owner saves where the venue is, and opens a pitch's "Hours, rate and closures". A rate, hours for each day, and "Use Monday's hours every day" stay after a reload; half a day or closing before opening is refused. Staff get a "not found" page there.
 - [ ] Close a pitch for two days: no event can be added or moved there until the closure ends or is removed. A closure over an event is refused and names the event.
-- [ ] In the calendar, "Day" shows every pitch side by side (one under the other on a phone): bookings with what is still to pay, closures with their reason, and the free hours. Hours that are over aren't offered. Tapping a date in the month or week opens that day.
+- [ ] In the calendar, "Day" shows every pitch side by side (one under the other on a phone): bookings with what is still to pay, closures with their reason, and the free hours. A phone lists the day first, then each pitch's free hours. Hours that are over aren't offered. Tapping a date in the month or week opens that day.
 - [ ] Tap a free hour: the form has the pitch, date, time and price filled in, and the price follows the pitch and length until you type one. Book it for a name and number with a deposit. The booking opens and says what is still to pay, and that hour is no longer free.
 - [ ] Try to book the same hour again, and an hour in a closure: both are refused and say why. Move a booking to another pitch and time, change its price, record and undo a payment, then cancel it: the hour is free again.
 - [ ] A pitch booking is in Bookings and in the guest's history, not in Events. Staff can do all of this; a paused partner can't add one.
@@ -236,9 +266,10 @@ Recurring events, with "Recurring events" turned on at `/admin/feature-flags`:
 - [ ] With the flag off, "Repeats" is gone and dates already made still work. A regular account never sees it.
 - [ ] MED-62: open a pitch booking with a deposit and pick "Add a payment". The amount left is filled in, more than that is refused, and the page then lists both payments with the total. Undo one: the rest is due again.
 - [ ] The same booking's "History" says who booked, changed, cancelled and took money, and what the booking was before. A booking added by hand on an event has it under its row.
-- [ ] As the owner, "Money" under "Reports" shows this month: paid by guests, other income, expenses and what is left over. Add an expense and an income, for a pitch and for the whole venue, today and last month. Each lands in its own month, and "Remove" takes it out of the totals.
-- [ ] As staff there is no "Reports" in the menu, and `/partner/reports`, `/partner/reports/export?what=guests` and `/partner/money` aren't found.
-- [ ] MED-63: as the owner, "Reports" shows this month. "Booked" matches the prices of the games on those days, "Paid by guests", "Expenses" and "Left over" match "Money" for the same month, and "Still to pay" lists the same guests as the calendar.
+- [ ] As the owner, "Money" under "Reports" opens with what is left over this month, then what came in and what was spent as two bars, and says what came from guests and what from elsewhere. The button at the right opens another month. Add an expense and an income, for a pitch and for the whole venue, today and last month. Each lands in its own month, under its day. Open one: it says who added it, and "Remove" takes it out of the totals.
+- [ ] As a receptionist there is no "Reports" in the menu, and `/partner/reports`, `/partner/reports/export?what=guests` and `/partner/money` aren't found.
+- [ ] MED-96: Events and Bookings are lists under each day, and the main button stays at the bottom on a phone. An event's row says how many spots are taken, a booking's row how it stands or "Paid", and each opens the event. A guest's page starts with their number, the team's notes and how often they came; "Change details" and "Erase their details" are at the end. On a staff member's row the owner changes the role, signs them out or removes them.
+- [ ] MED-63: as the owner, "Reports" shows this month. "Booked" matches the prices of the games on those days, "Paid by guests" and other income add up to "Came in" in "Money" for the same month, "Expenses" and "Left over" match it, and "Still to pay" lists the same guests as the calendar.
 - [ ] Pick "Today", "This week", "Last month", then other days and one pitch: every number, chart and download follows. A long stretch shows weeks or months instead of days.
 - [ ] "How full your pitches are" goes down when a closure is removed, and asks for opening hours when no pitch has any. The darkest cell of "Busiest hours" is when most is played.
 - [ ] Each download opens in a spreadsheet with the same days, and phone numbers keep their first 0.
