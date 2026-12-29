@@ -1,9 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ListedEvent } from "@/lib/organizations/workspace-queries";
 
 const requireWorkspace = vi.fn();
-const load = { loadCalendar: vi.fn(), loadDayBoard: vi.fn(), loadSpaces: vi.fn(), loadSpacesInUse: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceSeries: vi.fn(), loadFilterChoices: vi.fn(), loadWorkspaceBookings: vi.fn() };
+const load = { loadCalendar: vi.fn(), loadDayBoard: vi.fn(), loadNextUp: vi.fn(), loadSpaces: vi.fn(), loadSpacesInUse: vi.fn(), loadWorkspaceEvents: vi.fn(), loadWorkspaceSeries: vi.fn(), loadFilterChoices: vi.fn(), loadWorkspaceBookings: vi.fn() };
 const pathname = vi.fn(() => "/partner");
 const loadFirstThing = vi.fn(async (): Promise<object | null> => null);
 vi.mock("@/lib/organizations/first-thing-service", () => ({ loadFirstThing }));
@@ -61,6 +61,8 @@ const EVENT: ListedEvent = {
 };
 const SERIES_ID = "00000000-0000-4000-8000-000000000001";
 const params = (values: Record<string, string> = {}) => ({ searchParams: Promise.resolve(values) });
+/** Some links are there twice: in the menu phones open, and written out on a computer. */
+const linkTo = (name: string) => [...new Set(screen.getAllByRole("link", { name }).map((link) => link.getAttribute("href")))];
 const page = (items: object[], number = 1, hasNextPage = false) => ({ items, page: number, hasNextPage });
 
 beforeEach(() => {
@@ -68,6 +70,9 @@ beforeEach(() => {
   requireWorkspace.mockResolvedValue(PARTNER);
   load.loadFilterChoices.mockResolvedValue({ kinds: ["5-a-side"], series: [], spaces: [] });
   load.loadSpaces.mockResolvedValue([]);
+  load.loadCalendar.mockResolvedValue({ weeks: [weekDays("2026-12-21")], days: new Map() });
+  load.loadDayBoard.mockResolvedValue({ pitches: [], events: [], elsewhere: [] });
+  load.loadNextUp.mockResolvedValue(null);
   load.loadSpacesInUse.mockResolvedValue([]);
 });
 afterEach(() => {
@@ -78,7 +83,7 @@ afterEach(() => {
 describe("the calendar", () => {
   it("shows the month's events with links to each, to the rest of a busy day and to other months", async () => {
     load.loadCalendar.mockResolvedValue({ weeks: monthWeeks("2026-12"), days: new Map([["2026-12-25", { events: [EVENT], total: 6 }]]) });
-    render(await Calendar(params()));
+    render(await Calendar(params({ month: "2026-12" })));
     expect(load.loadCalendar).toHaveBeenCalledWith({ organizationId: "o1", spaceId: null, span: { month: "2026-12" }, now: NOW });
     expect(screen.getByRole("link", { name: /Friday 5-a-side/ })).toHaveAttribute("href", "/partner/events/e1");
     expect(screen.getByText("4 of 10 booked")).toBeInTheDocument();
@@ -91,11 +96,11 @@ describe("the calendar", () => {
 
   it("shows each day's Ethiopian date, and opens the week from the month (MED-56)", async () => {
     load.loadCalendar.mockResolvedValue({ weeks: monthWeeks("2026-12"), days: new Map() });
-    render(await Calendar(params()));
+    render(await Calendar(params({ month: "2026-12" })));
     expect(screen.getByText("Hedar – Tahsas 2019")).toBeInTheDocument();
     expect(screen.getByText("Tahsas 16").closest("time")).toHaveAttribute("datetime", "2026-12-25");
-    expect(screen.getByRole("link", { name: "Month" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Week" })).toHaveAttribute("href", "/partner?week=2026-12-21");
+    for (const link of screen.getAllByRole("link", { name: "Month" })) expect(link).toHaveAttribute("aria-current", "page");
+    expect(linkTo("Week")).toEqual(["/partner?week=2026-12-21"]);
   });
 
   it("shows a week with its busy and free days (MED-56)", async () => {
@@ -103,14 +108,14 @@ describe("the calendar", () => {
     load.loadCalendar.mockResolvedValue({ weeks: [weekDays("2026-12-21")], days: new Map([["2026-12-25", { events: [EVENT, clash], total: 42 }]]) });
     render(await Calendar(params({ week: "2026-12-25" })));
     expect(load.loadCalendar).toHaveBeenCalledWith({ organizationId: "o1", spaceId: null, span: { monday: "2026-12-21" }, now: NOW });
-    expect(screen.getByRole("heading", { name: /^Dec 21\s–\s27, 2026$/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Dec 21\s–\s27, 2026$/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /4:00\s–\s5:30\sPM.*Friday 5-a-side.*4 of 10 booked/ })).toHaveAttribute("href", "/partner/events/e1");
     expect(screen.getByRole("link", { name: /Far pitch rental/ })).toHaveAttribute("href", "/partner/events/e2");
     expect(screen.getByRole("link", { name: /See everything on/ })).toHaveTextContent("40 more");
     expect(screen.getAllByText("Nothing scheduled")).toHaveLength(6);
     expect(screen.getByRole("link", { name: "Previous week" })).toHaveAttribute("href", "/partner?week=2026-12-14");
     expect(screen.getByRole("link", { name: "Next week" })).toHaveAttribute("href", "/partner?week=2026-12-28");
-    expect(screen.getByRole("link", { name: "Month" })).toHaveAttribute("href", "/partner?month=2026-12");
+    expect(linkTo("Month")).toEqual(["/partner?month=2026-12"]);
     expect(screen.queryByRole("link", { name: "This week" })).not.toBeInTheDocument();
   });
 
@@ -127,12 +132,12 @@ describe("the calendar", () => {
     load.loadSpaces.mockResolvedValue([PITCH, { ...PITCH, id: "p2", name: "Old pitch", retiredAt: NOW }]);
     render(await Calendar(params({ week: "2026-12-21", pitch: PITCH.id })));
     expect(load.loadCalendar).toHaveBeenCalledWith(expect.objectContaining({ spaceId: PITCH.id }));
-    const pitches = within(screen.getByRole("navigation", { name: "Pitch or room" }));
+    const pitches = within(screen.getAllByRole("navigation", { name: "Pitch or room" })[0]);
     expect(pitches.getByRole("link", { current: "page" })).toHaveTextContent("Far pitch");
     expect(pitches.getByRole("link", { name: "All" })).toHaveAttribute("href", "/partner?week=2026-12-21");
     expect(pitches.queryByRole("link", { name: "Old pitch" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Next week" })).toHaveAttribute("href", `/partner?week=2026-12-28&pitch=${PITCH.id}`);
-    expect(screen.getByRole("link", { name: "Month" })).toHaveAttribute("href", `/partner?month=2026-12&pitch=${PITCH.id}`);
+    expect(linkTo("Month")).toEqual([`/partner?month=2026-12&pitch=${PITCH.id}`]);
     expect(screen.getByRole("link", { name: /See everything on/ })).toHaveAttribute("href", `/partner?day=2026-12-25&pitch=${PITCH.id}`);
     expect(screen.getByText(/Far pitch · 4 of 10 booked/)).toBeInTheDocument();
   });
@@ -142,8 +147,43 @@ describe("the calendar", () => {
     load.loadCalendar.mockResolvedValue({ weeks: monthWeeks("2027-02"), days: new Map() });
     render(await Calendar(params({ month: "2027-02" })));
     expect(screen.getByText("Nothing scheduled this month.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "This month" })).toHaveAttribute("href", "/partner");
+    expect(screen.getByRole("link", { name: "This month" })).toHaveAttribute("href", "/partner?month=2026-12");
     expect(screen.queryByRole("link", { name: "Add event" })).not.toBeInTheDocument();
+  });
+
+  it("opens on today: what is next, then the rest of the day (MED-95)", async () => {
+    const next = { ...EVENT, startsAt: new Date("2026-12-22T13:00:00Z"), spaceId: null, spaceName: "Near pitch" };
+    const rented = { ...next, id: "r1", isRental: true, renterName: "Kebede Worku", startsAt: new Date("2026-12-22T15:00:00Z"), priceSantim: 200_000, collectedSantim: 50_000 };
+    const over = { ...next, id: "e0", title: "Morning run", startsAt: new Date("2026-12-22T04:00:00Z") };
+    load.loadDayBoard.mockResolvedValue({ pitches: [], events: [over, next, rented], elsewhere: [] });
+    load.loadNextUp.mockResolvedValue(next);
+    load.loadCalendar.mockResolvedValue({ weeks: [weekDays("2026-12-21")], days: new Map([["2026-12-22", { events: [over, next, rented], total: 3 }]]) });
+    render(await Calendar({ ...params(), notice: <p>One step left</p> }));
+
+    expect(load.loadDayBoard).toHaveBeenCalledWith({ organizationId: "o1", spaceId: null, day: "2026-12-22", now: NOW });
+    expect(screen.getByRole("heading", { level: 1, name: /^Calendar:\s?Tuesday, Dec 22$/ })).toBeInTheDocument();
+    expect(screen.getByText("Tahsas 13 · 3 on the calendar")).toBeInTheDocument();
+    const card = within(screen.getByRole("region", { name: "Friday 5-a-side" }));
+    expect(card.getByText(/^Next, at 4:00\sPM$/)).toBeInTheDocument();
+    expect(card.getByText(/^Near pitch, until 5:30\sPM$/)).toBeInTheDocument();
+    expect(card.getByRole("link", { name: "Check in" })).toHaveAttribute("href", "/partner/events/e1/check-in");
+    expect(within(screen.getByRole("region", { name: "Later today" })).getByRole("listitem")).toHaveTextContent(/Kebede Worku.*1,500 ETB to pay/);
+    expect(within(screen.getByRole("region", { name: "Earlier today" })).getByRole("listitem")).toHaveTextContent(/Morning run.*4 of 10$/);
+    expect(screen.getByText("One step left")).toBeInTheDocument();
+    const week = within(screen.getByRole("navigation", { name: "Week" }));
+    expect(week.getByRole("link", { current: "page" })).toHaveAccessibleName("Tue, Dec 22, 3 on the calendar");
+    expect(week.getByRole("link", { name: "Wed, Dec 23, Nothing scheduled" })).toHaveAttribute("href", "/partner?day=2026-12-23");
+    expect(week.getByRole("link", { name: "Next week" })).toHaveAttribute("href", "/partner?day=2026-12-29");
+  });
+
+  it("says what is on now, and which day the next thing is on", async () => {
+    load.loadNextUp.mockResolvedValue({ ...EVENT, startsAt: new Date("2026-12-22T11:30:00Z"), spaceId: null });
+    const { unmount } = render(await Calendar(params()));
+    expect(screen.getByText(/^On now, until 4:00\sPM$/)).toBeInTheDocument();
+    unmount();
+    load.loadNextUp.mockResolvedValue({ ...EVENT, spaceId: null });
+    render(await Calendar(params()));
+    expect(screen.getByText(/^Next, Fri, Dec 25 at 4:00\sPM$/)).toBeInTheDocument();
   });
 });
 
@@ -189,6 +229,7 @@ describe("before there ever was anything (MED-83)", () => {
 describe("a day of every pitch (MED-61)", () => {
   const OTHER = { ...PITCH, id: "00000000-0000-4000-8000-000000000006", name: "Near pitch" };
   const rental = { ...EVENT, id: "r1", title: "Pitch booking", isRental: true, renterName: "Kebede Worku", capacity: 1, spotsTaken: 1, priceSantim: 300_000, collectedSantim: 100_000, spaceName: "Far pitch", spaceId: PITCH.id };
+  const meeting = { ...EVENT, id: "e9", title: "Coaches' meeting", spaceId: null };
   const board = {
     pitches: [
       {
@@ -203,7 +244,8 @@ describe("a day of every pitch (MED-61)", () => {
       },
       { space: OTHER, open: null, blocks: [] },
     ],
-    elsewhere: [{ ...EVENT, id: "e9", title: "Coaches' meeting", spaceId: null }],
+    events: [rental, meeting],
+    elsewhere: [meeting],
   };
   beforeEach(() => {
     load.loadSpaces.mockResolvedValue([PITCH, OTHER]);
@@ -214,28 +256,30 @@ describe("a day of every pitch (MED-61)", () => {
     render(await Calendar(params({ day: "2026-12-25" })));
     expect(load.loadDayBoard).toHaveBeenCalledWith({ organizationId: "o1", spaceId: null, day: "2026-12-25", now: NOW });
     expect(screen.getByText(/^Open 8:00\sAM to 12:00\sAM$/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Kebede Worku.*2,000 ETB to pay/ })).toHaveAttribute("href", "/partner/events/r1");
+    const list = within(screen.getByRole("region", { name: "Day" }));
+    expect(list.getAllByRole("listitem").map((row) => row.textContent)).toEqual([expect.stringMatching(/Kebede Worku.*2,000 ETB to pay$/), expect.stringMatching(/Coaches' meeting.*4 of 10$/)]);
+    const pitches = within(screen.getByRole("region", { name: "Free hours" }));
+    expect(pitches.getByRole("link", { name: /Kebede Worku.*2,000 ETB to pay/ })).toHaveAttribute("href", "/partner/events/r1");
     expect(screen.getByRole("link", { name: /^Book Far pitch at 3:00\sPM$/ })).toHaveAttribute("href", `/partner/bookings/new?pitch=${PITCH.id}&day=2026-12-25&time=15%3A00`);
     expect(screen.getByRole("link", { name: /^Book Far pitch at 5:30\sPM$/ })).toHaveAttribute("href", `/partner/bookings/new?pitch=${PITCH.id}&day=2026-12-25&time=17%3A30&minutes=30`);
     expect(screen.getByText("Closed: New lights")).toBeInTheDocument();
     expect(screen.getByText("Closed all day")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Not on a pitch" })).getByRole("link")).toHaveAttribute("href", "/partner/events/e9");
     expect(screen.getByRole("link", { name: "Book a pitch" })).toHaveAttribute("href", "/partner/bookings/new?day=2026-12-25");
-    expect(screen.getByRole("link", { name: "Next day" })).toHaveAttribute("href", "/partner?day=2026-12-26");
-    expect(screen.getByRole("link", { name: "Week" })).toHaveAttribute("href", "/partner?week=2026-12-21");
-    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("href", "/partner?day=2026-12-22");
+    expect(linkTo("Week")).toEqual(["/partner?week=2026-12-21"]);
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("href", "/partner");
   });
 
   it("offers no hours while the partner is paused", async () => {
     requireWorkspace.mockResolvedValue({ ...PARTNER, pausedAt: NOW });
     render(await Calendar(params({ day: "2026-12-25" })));
-    expect(screen.getByRole("link", { name: /Kebede Worku/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Kebede Worku/ })).not.toHaveLength(0);
     expect(screen.queryByRole("link", { name: /^Book/ })).not.toBeInTheDocument();
   });
 
   it("tells whoever can add pitches to do it when there are none", async () => {
     load.loadSpaces.mockResolvedValue([]);
-    load.loadDayBoard.mockResolvedValue({ pitches: [], elsewhere: [] });
+    load.loadDayBoard.mockResolvedValue({ pitches: [], events: [], elsewhere: [] });
     const { unmount } = render(await Calendar(params({ day: "2026-12-25" })));
     expect(screen.getByText("Add your pitches in Settings to see their free hours here.")).toBeInTheDocument();
     unmount();
@@ -334,12 +378,12 @@ describe("the lists", () => {
   it("shows who came and the note to everyone, and what was collected only to the owner (MED-57)", async () => {
     load.loadWorkspaceEvents.mockResolvedValue(page([{ ...EVENT, arrived: 3, collectedSantim: 45_000, note: "Lights failed" }]));
     const { unmount } = render(await EventsList(params()));
-    expect(screen.getByText("3 arrived")).toBeInTheDocument();
-    expect(screen.getByText("450 ETB collected")).toBeInTheDocument();
+    expect(screen.getByText(/3 arrived/)).toBeInTheDocument();
+    expect(screen.getByText(/450 ETB collected/)).toBeInTheDocument();
     unmount();
     requireWorkspace.mockResolvedValue({ ...PARTNER, role: "manager" });
     render(await EventsList(params()));
-    expect(screen.getByText("3 arrived")).toBeInTheDocument();
+    expect(screen.getByText(/3 arrived/)).toBeInTheDocument();
     expect(screen.getByText("Lights failed")).toBeInTheDocument();
     expect(screen.queryByText(/collected/)).not.toBeInTheDocument();
   });
@@ -349,7 +393,7 @@ describe("the lists", () => {
     load.loadWorkspaceBookings.mockResolvedValue(page([booking, { ...booking, id: "b2", guestName: null, status: "pending", holdExpiresAt: new Date(NOW.getTime() - 1), paid: false }]));
     render(await BookingsList(params()));
     const [first, second] = screen.getAllByRole("listitem");
-    expect(first).toHaveTextContent(/Tirunesh.*2 spots.*Friday 5-a-side.*Paid/);
+    expect(first).toHaveTextContent(/Tirunesh.*Friday 5-a-side.*2 spots.*Paid/);
     expect(second).toHaveTextContent("Cancelled");
     expect(screen.queryByRole("link", { name: "Book a pitch" })).not.toBeInTheDocument();
   });
@@ -359,8 +403,9 @@ describe("the lists", () => {
     const event = { id: "r1", title: "Pitch booking", startsAt: EVENT.startsAt, isRental: true, spaceName: "Far pitch" };
     load.loadWorkspaceBookings.mockResolvedValue(page([{ id: "b1", guestName: "Kebede", spots: 1, status: "confirmed", holdExpiresAt: null, checkedInAt: null, paid: false, event }]));
     render(await BookingsList(params()));
-    expect(screen.getByRole("link", { name: "Pitch booking, Far pitch" })).toHaveAttribute("href", "/partner/events/r1");
-    expect(screen.queryByText("1 spot")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Kebede" })).toHaveAttribute("href", "/partner/events/r1");
+    expect(screen.getByText("Pitch booking, Far pitch")).toBeInTheDocument();
+    expect(screen.queryByText(/1 spot/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Book a pitch" })).toHaveAttribute("href", "/partner/bookings/new");
   });
 });
@@ -441,12 +486,15 @@ it("shows the owner the deal and a way to remove staff, but not themselves", () 
   expect(pitches.getByRole("button", { name: "Use Old pitch again" })).toBeInTheDocument();
   expect(pitches.queryByText("Retire Old pitch")).not.toBeInTheDocument();
   const staff = screen.getByRole("region", { name: "Staff" });
-  // Behind the closed "Remove" summary until it's opened.
+  // In the closed row until it's opened, and removing asks again.
+  expect(within(staff).getByRole("button", { name: /everywhere$/ })).not.toBeVisible();
+  fireEvent.click(within(staff).getByText("Sara"));
+  fireEvent.click(within(staff).getByText("new@pitch.et"));
   expect(within(staff).getByText("Remove Sara")).toBeInTheDocument();
   expect(within(staff).getAllByRole("button", { name: /everywhere$/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Sign Sara out everywhere"]);
   expect(within(staff).queryByText("Remove Owner")).not.toBeInTheDocument();
   expect(within(staff).getByText("Manager, sees the reports · sara@pitch.et")).toBeInTheDocument();
   expect(within(staff).getByText(/^Receptionist · /)).toBeInTheDocument();
-  expect(within(staff).getAllByText("Change role")).toHaveLength(1);
+  expect(within(staff).getAllByRole("button", { name: "Save role" })).toHaveLength(1);
   expect(within(staff).getByRole("button", { name: /new@pitch\.et/ })).toBeInTheDocument();
 });

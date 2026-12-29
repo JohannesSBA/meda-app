@@ -30,7 +30,7 @@ export function CancelEventForm({ action, inSeries }: { action: (previous: Manag
         {scope === "later" ? series.cancelConfirm : copy.cancelConfirm}
       </label>
       <FieldError of="cancel-confirm" message={confirmError} />
-      <ActionButton type="submit" disabled={pending} className="justify-self-start">
+      <ActionButton type="submit" variant="quiet" disabled={pending} className="justify-self-start">
         {pending ? copy.cancelling : copy.cancelButton}
       </ActionButton>
       <ActionToast state={state} />

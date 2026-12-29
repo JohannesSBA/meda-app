@@ -146,6 +146,11 @@ export function partnerGuestPath(guestId: string): string {
   return `${PARTNER_ROUTES.guests}/${encodeURIComponent(guestId)}`;
 }
 
+/** Where staff book a guest who called or walked in (MED-34). */
+export function partnerAddBookingPath(eventId: string): string {
+  return `${partnerEventPath(eventId)}/book`;
+}
+
 export function partnerCheckInPath(eventId: string): string {
   return `${partnerEventPath(eventId)}/check-in`;
 }

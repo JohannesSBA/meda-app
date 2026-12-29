@@ -6,6 +6,7 @@ import { CheckInDesk } from "@/app/(app)/events/[eventId]/check-in/_components/c
 import { ArrivalSender } from "@/app/_components/arrival-sender";
 import { TicketCard } from "@/components/tickets/ticket-card";
 import { actionClassName } from "@/components/ui/action-styles";
+import { LONE_LINK, TEXT_LINK } from "@/components/ui/link-styles";
 import { Toaster } from "@/components/ui/toaster";
 import { safeReturnPath } from "@/lib/auth/return-path";
 import { formatShortDate, formatTime } from "@/lib/format";
@@ -22,8 +23,6 @@ import { sendArrivals } from "@/lib/tickets/send-arrivals";
 
 /** `wanted` is the page someone tried to open, or null when they came here by themselves. */
 type SavedHere = { wanted: string | null; lists: SavedList[]; tickets: SavedTicket[]; locale: Locale };
-
-const LINK = "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 const createReader = () => createQrReader(async () => jsQR);
 
@@ -69,7 +68,7 @@ export function OfflineScreen() {
           <ArrivalSender />
           {list ? <SavedDesk list={list} /> : ticket ? <SavedTicketView saved={ticket} /> : <SavedIndex saved={saved} />}
           {(list || ticket) && lists.length + tickets.length > 1 ? (
-            <a href={OFFLINE_PATH} className={`justify-self-start text-base ${LINK}`}>
+            <a href={OFFLINE_PATH} className={LONE_LINK}>
               {OFFLINE_COPY[locale].all}
             </a>
           ) : null}
@@ -119,7 +118,7 @@ function SavedTicketView({ saved: { ticket, locale } }: { saved: SavedTicket }) 
       <TicketCard ticket={ticket} locale={locale} />
       <p className="text-base text-muted">
         {copy.ticketOffline}{" "}
-        <a href={livePath(ticketPath(ticket.bookingId))} className={LINK}>
+        <a href={livePath(ticketPath(ticket.bookingId))} className={TEXT_LINK}>
           {copy.tryAgain}
         </a>
       </p>
@@ -166,7 +165,7 @@ function SavedLinks({ title, children }: { title: string; children: ReactNode[] 
 function SavedLink({ href, title, detail }: { href: string; title: string; detail: string }) {
   return (
     <li className="grid gap-0.5 py-3">
-      <a href={href} className={`justify-self-start text-lg ${LINK}`}>
+      <a href={href} className={`tap-area justify-self-start text-lg ${TEXT_LINK}`}>
         {title}
       </a>
       <span className="text-base text-muted">{detail}</span>

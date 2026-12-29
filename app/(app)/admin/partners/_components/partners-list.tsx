@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DealStatus } from "@/app/(app)/admin/partners/_components/deal-status";
 import { SetupStatus } from "@/app/(app)/admin/partners/_components/setup-status";
-import { LINK, NOTICE } from "@/app/(app)/admin/partners/_components/styles";
+import { NOTICE } from "@/app/(app)/admin/partners/_components/styles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_PARTNERS_COPY, parsePartnerNotice } from "@/lib/admin-partners-copy";
@@ -77,7 +78,7 @@ export async function PartnersList({ searchParams }: { searchParams: PageProps<"
       ) : (
         <p className={NOTICE}>
           {copy.closed}{" "}
-          <Link href={ADMIN_ROUTES.featureFlags} className={LINK}>
+          <Link href={ADMIN_ROUTES.featureFlags} className={LONE_LINK}>
             {copy.openFlags}
           </Link>
         </p>
@@ -86,7 +87,7 @@ export async function PartnersList({ searchParams }: { searchParams: PageProps<"
         <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
           <h2 className="text-xl font-semibold">{partners.page > 1 ? copy.pastEnd.title(partners.page) : copy.empty.title}</h2>
           {partners.page > 1 ? (
-            <Link href={hrefFor(1)} className={LINK}>
+            <Link href={hrefFor(1)} className={LONE_LINK}>
               {copy.pastEnd.firstPage}
             </Link>
           ) : (

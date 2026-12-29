@@ -40,14 +40,14 @@ export function SiteOpening({ next, later }: SiteOpeningProps) {
   return (
     <header className="mx-auto grid w-full max-w-[110rem]">
       <div className={`relative flex items-center justify-between gap-6 py-5 ${PAGE_X}`}>
-        <Link href="/" rel="home" className="font-title text-3xl">
+        <Link href="/" rel="home" className="tap-area font-title text-3xl">
           <Brand />
         </Link>
         <nav aria-label="Main" className="flex items-center gap-6 text-base">
           <SectionLinks className="hidden items-center gap-6 lg:flex" />
           {/* Phones and tablets fold the section links behind one button; no script needed. */}
           <details className="group lg:hidden">
-            <summary className={`cursor-pointer list-none py-2 [&::-webkit-details-marker]:hidden ${NAV_LINK}`}>
+            <summary className={`min-h-11 cursor-pointer list-none content-center [&::-webkit-details-marker]:hidden ${NAV_LINK}`}>
               {LANDING_COPY.menu}
             </summary>
             {/* Anchored to the whole bar, not the button, so it stays on screen on the narrowest phones. */}

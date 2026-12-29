@@ -4,6 +4,7 @@ import { GALLERY_MAX } from "@/lib/pictures/rules";
 /** Words for event and group pictures (issue #78), in English. */
 const pictures_copy_en = {
   title: "Pictures",
+  count: (pictures: number) => (pictures === 0 ? "No pictures yet" : pictures === 1 ? "1 picture" : `${pictures} pictures`),
   eventHint: `Up to ${GALLERY_MAX} pictures. The cover shows at the top of the event page and in lists.`,
   groupHint: `Up to ${GALLERY_MAX} pictures. The cover shows at the top of the group page and in your groups list.`,
   add: "Add a picture",
@@ -37,6 +38,7 @@ const pictures_copy_en = {
 /** The same words in every language Meda speaks. The Amharic is a draft for a native speaker to check. */
 export const PICTURES_COPY = defineCopies(pictures_copy_en, {
   title: "ፎቶዎች",
+  count: (pictures: number) => (pictures === 0 ? "ገና ፎቶ የለም" : `${pictures} ፎቶዎች`),
   eventHint: `እስከ ${GALLERY_MAX} ፎቶዎች። የሽፋን ፎቶው በዝግጅቱ ገጽ አናት ላይ እና በዝርዝሮች ውስጥ ይታያል።`,
   groupHint: `እስከ ${GALLERY_MAX} ፎቶዎች። የሽፋን ፎቶው በቡድኑ ገጽ አናት ላይ እና በቡድኖችዎ ዝርዝር ውስጥ ይታያል።`,
   add: "ፎቶ ያክሉ",

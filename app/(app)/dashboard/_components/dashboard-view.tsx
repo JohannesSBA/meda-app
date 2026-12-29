@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { EventSummary } from "@/app/(app)/_components/event-summary";
 import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import { actionClassName } from "@/components/ui/action-styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { nextUpHref } from "@/lib/dashboard/rules";
@@ -15,9 +16,6 @@ import { canUsePublicSide } from "@/lib/public-side";
 import { EVENT_SEARCH_PATH, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
 import { loadCovers } from "@/lib/pictures/service";
-
-const TEXT_LINK =
-  "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -81,7 +79,7 @@ export async function DashboardView() {
                     </li>
                   ))}
                 </ul>
-                <Link href={SIGNED_IN_ROUTES.myEvents} className={TEXT_LINK}>
+                <Link href={SIGNED_IN_ROUTES.myEvents} className={LONE_LINK}>
                   {copy.nextUp.seeAll}
                 </Link>
               </>
@@ -115,7 +113,7 @@ export async function DashboardView() {
                   <p className="text-base text-muted">{copy.soon.emptyBody}</p>
                 </div>
               )}
-              <Link href={EVENT_SEARCH_PATH} className={TEXT_LINK}>
+              <Link href={EVENT_SEARCH_PATH} className={LONE_LINK}>
                 {copy.soon.seeAll}
               </Link>
             </Section>
@@ -146,7 +144,7 @@ export async function DashboardView() {
             ) : (
               <p className="max-w-prose text-base text-muted">{copy.groups.emptyBody}</p>
             )}
-            <Link href={SIGNED_IN_ROUTES.myGroups} className={TEXT_LINK}>
+            <Link href={SIGNED_IN_ROUTES.myGroups} className={LONE_LINK}>
               {view.groups.length > 0 ? copy.groups.seeAll : copy.groups.start}
             </Link>
           </Section>

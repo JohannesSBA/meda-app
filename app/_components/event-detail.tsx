@@ -33,7 +33,7 @@ export function EventDetail({ event }: EventDetailProps) {
         <dl className="grid gap-x-8 md:grid-cols-2">
           {rows.map(([term, value]) => (
             <div key={term} className="grid gap-1 border-t border-chalk/25 py-3">
-              <dt className="text-sm text-chalk/75">{term}</dt>
+              <dt className="text-sm text-chalk/85">{term}</dt>
               <dd className="text-lg leading-snug">{value}</dd>
             </div>
           ))}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CheckInProblems } from "@/app/(app)/events/[eventId]/check-in/_components/check-in-problems";
 import { LiveCheckIn } from "@/app/(app)/events/[eventId]/check-in/_components/live-check-in";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { getSignedInSession, SIGN_IN_PATH } from "@/lib/auth/server";
 import { checkInPath, eventPath } from "@/lib/routes";
 import { CHECK_IN_COPY } from "@/lib/ticket-copy";
@@ -27,7 +28,7 @@ export async function CheckInScreen({ params, backPath = eventPath, pathFor = ch
       <div className="grid gap-1">
         <Link
           href={backPath(eventId)}
-          className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className={LONE_LINK}
         >
           {copy.back}
         </Link>

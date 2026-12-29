@@ -41,7 +41,7 @@ describe("what's left to set up, on the calendar (MED-81)", () => {
   it("links each open step to where it's done, and ticks the rest", async () => {
     loadSetupList.mockResolvedValue({ items: ITEMS, isHidden: false });
     const html = await show();
-    expect(html).toContain("1 of 3 done");
+    expect(html).toContain("2 setup steps left");
     expect(html).toContain('href="/partner/setup/place"');
     expect(html).toContain('href="/auth/second-step/set-up"');
     expect(html).not.toContain('href="/partner/setup/pitches"');

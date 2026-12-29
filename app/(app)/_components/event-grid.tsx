@@ -107,7 +107,7 @@ function ScrollingGrid({ first, source, pageHref, columns = "page" }: EventGridP
               click.preventDefault();
               void loadMore();
             }}
-            className="inline-flex min-h-11 items-center rounded-lg px-4 font-semibold text-clay ring-[1.5px] ring-current ring-inset transition-colors hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-wait aria-disabled:opacity-70"
+            className="inline-flex min-h-11 items-center rounded-lg px-4 bg-ink/8 font-semibold text-ink transition-colors hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:cursor-wait aria-disabled:opacity-70"
           >
             {status === "loading" ? copy.more.loading : status === "failed" ? copy.more.retry : copy.more.show}
           </a>

@@ -4,8 +4,8 @@ import { acceptPartnerInviteAction } from "@/app/(app)/partner-invite/[code]/act
 import { InviteSteps } from "@/app/_components/invite-steps";
 import { LanguageChoice } from "@/app/_components/language-switch";
 import { AcceptInviteForm } from "@/app/(app)/partner-invite/[code]/_components/accept-invite-form";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { LONE_LINK, TEXT_LINK } from "@/components/ui/link-styles";
 import { signInPathFor } from "@/lib/auth/return-path";
 import { getSignedInUser, SIGN_IN_PATH, SIGN_UP_PATH } from "@/lib/auth/server";
 import { getLocale, hasChosenLocale } from "@/lib/i18n/server";
@@ -46,7 +46,7 @@ export async function PartnerInviteView({ params }: { params: PageProps<"/partne
   );
 
   const contact = (
-    <Link href={legalPath("contact")} className={`${TEXT_LINK} justify-self-start text-base`}>
+    <Link href={legalPath("contact")} className={LONE_LINK}>
       {copy.contactMeda}
     </Link>
   );

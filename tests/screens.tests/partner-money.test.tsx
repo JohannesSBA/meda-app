@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const load = { requireWorkspace: vi.fn(), loadMoneyMonth: vi.fn() };
@@ -26,23 +27,35 @@ beforeEach(() => {
 it("shows the owner a month's totals and each entry", async () => {
   await open();
   expect(load.loadMoneyMonth).toHaveBeenCalledWith({ organizationId: "o1", month: "2026-12" });
-  expect(screen.getByText("Left over").nextSibling).toHaveTextContent("−1,500 ETB");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Left over in December 2026 −1,500 ETB");
+  expect(screen.getByText("Came in").nextSibling).toHaveTextContent("2,000 ETB");
+  expect(screen.getByText("Spent").nextSibling).toHaveTextContent("3,500 ETB");
+  // Nothing but bookings came in, so there is nothing to tell apart.
+  expect(screen.queryByText(/other income\./)).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 3, name: "Sunday, Dec 20" })).toBeInTheDocument();
   const row = screen.getByRole("listitem");
   expect(row).toHaveTextContent(/Maintenance, Near pitch/);
   expect(row).toHaveTextContent(/New goal nets/);
-  expect(within(row).getByRole("button", { name: "Remove Maintenance, 3,500 ETB" })).toBeInTheDocument();
+  // Removing takes a second step, in the opened row.
+  const remove = { name: "Remove Maintenance, 3,500 ETB" };
+  expect(within(row).getByRole("button", remove)).not.toBeVisible();
+  await userEvent.click(within(row).getByText("Maintenance, Near pitch"));
+  expect(within(row).getByRole("button", remove)).toBeVisible();
+  expect(within(row).getByText("Added by Tigist")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Add expense" })).toHaveAttribute("href", "/partner/money/new?kind=expense");
-  // This month is the last one there is.
-  expect(screen.queryByRole("link", { name: "Next month" })).not.toBeInTheDocument();
 });
 
-it("goes from month to month, and says when one is empty", async () => {
+it("offers the months around the shown one, and says when one is empty", async () => {
   load.loadMoneyMonth.mockResolvedValue({ entries: [], totals: { bookingsSantim: 0, incomeSantim: 0, expensesSantim: 0, leftSantim: 0 } });
   await open({ month: "2026-01" });
-  expect(screen.getByRole("link", { name: "Previous month" })).toHaveAttribute("href", "/partner/money?month=2025-12");
-  expect(screen.getByRole("link", { name: "Next month" })).toHaveAttribute("href", "/partner/money?month=2026-02");
+  const menu = screen.getByLabelText("Month: January 2026");
+  await userEvent.click(menu);
+  expect(screen.getByRole("link", { name: "December 2025" })).toHaveAttribute("href", "/partner/money?month=2025-12");
+  expect(screen.getByRole("link", { name: "February 2026" })).toHaveAttribute("href", "/partner/money?month=2026-02");
+  // The way back to now is always there.
+  expect(screen.getByRole("link", { name: "December 2026" })).toHaveAttribute("href", "/partner/money");
   expect(screen.getByText("Nothing written down for this month.")).toBeInTheDocument();
-  expect(screen.getByText("Left over").nextSibling).toHaveTextContent("0 ETB");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Left over in January 2026 0 ETB");
 });
 
 it("asks for a first expense, once, while nothing was ever written down (MED-83)", async () => {
@@ -62,7 +75,8 @@ it("shows a manager without the reports what was written down, and no totals (ME
   expect(load.requireWorkspace).toHaveBeenCalledWith("recordMoney");
   expect(screen.getByRole("listitem")).toHaveTextContent(/Maintenance, Near pitch/);
   expect(screen.getByRole("link", { name: "Add expense" })).toBeInTheDocument();
-  expect(screen.queryByText("Left over")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Money: December 2026");
+  expect(screen.queryByText(/Left over|Came in|Spent/)).not.toBeInTheDocument();
   expect(screen.queryByText("−1,500 ETB")).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Overview" })).not.toBeInTheDocument();
 });

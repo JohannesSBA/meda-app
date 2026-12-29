@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { unverifyGroupAction, verifyGroupAction } from "@/app/(app)/admin/groups/actions";
 import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import { ActionButton } from "@/components/ui/action-button";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_GROUPS_COPY, parseGroupVerifyNotice } from "@/lib/admin-groups-copy";
@@ -15,9 +16,6 @@ import { parsePage } from "@/lib/pagination";
 import { ADMIN_ROUTES } from "@/lib/routes";
 import { UrlToast } from "@/components/ui/toaster";
 import { GROUP_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
-
-const LINK =
-  "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 function hrefFor(query: string, page: number): string {
   const params = new URLSearchParams();
@@ -63,11 +61,11 @@ export async function GroupsList({ searchParams }: { searchParams: PageProps<"/a
         <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
           <h2 className="text-xl font-semibold">{page.page > 1 ? copy.pastEnd.title(page.page) : query ? copy.empty.search(query) : copy.empty.title}</h2>
           {page.page > 1 ? (
-            <Link href={hrefFor(query, 1)} className={LINK}>
+            <Link href={hrefFor(query, 1)} className={LONE_LINK}>
               {copy.pastEnd.firstPage}
             </Link>
           ) : query ? (
-            <Link href={ADMIN_ROUTES.groups} className={LINK}>
+            <Link href={ADMIN_ROUTES.groups} className={LONE_LINK}>
               {copy.clear}
             </Link>
           ) : null}

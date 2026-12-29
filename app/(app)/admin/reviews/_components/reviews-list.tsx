@@ -14,8 +14,8 @@ import { UrlToast } from "@/components/ui/toaster";
 import { REVIEW_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 const LINK =
-  "rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
-const TAG = "inline-flex items-center rounded-full bg-clay/15 px-2.5 py-0.5 text-sm font-semibold text-clay";
+  "tap-area rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+const TAG = "inline-flex items-center rounded-full bg-clay/15 px-2.5 py-0.5 text-sm font-semibold text-ink";
 
 /** Held events, each with its red flags and Let it go live / Remove. Admins only (issue #86). */
 export async function ReviewsList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

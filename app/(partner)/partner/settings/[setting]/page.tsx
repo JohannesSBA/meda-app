@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SettingsSections } from "@/app/(app)/settings/_components/settings-sections";
 import { LoadingRows } from "@/app/(partner)/partner/_components/screen";
 import { VenueSection } from "@/app/(partner)/partner/settings/_components/venue-section";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { BackLink } from "@/components/ui/back-link";
 import { getLocale } from "@/lib/i18n/server";
 import { mapTiles } from "@/lib/maps/tiles";
 import { may } from "@/lib/organizations/rules";
@@ -45,9 +44,7 @@ export default async function PartnerSettingPage({ params }: Props) {
   const locale = await getLocale();
   return (
     <main className="grid w-full flex-1 content-start gap-6 px-4 py-8 md:gap-8 md:px-0 md:py-12">
-      <Link href={PARTNER_ROUTES.settings} className={`${TEXT_LINK} min-h-11 content-center justify-self-start`}>
-        {PARTNER_SETTINGS_COPY[locale].back}
-      </Link>
+      <BackLink href={PARTNER_ROUTES.settings}>{PARTNER_SETTINGS_COPY[locale].back}</BackLink>
       <Suspense fallback={<LoadingRows label={PARTNER_WORKSPACE_COPY[locale].loading} />}>
         <Setting params={params} />
       </Suspense>

@@ -33,7 +33,7 @@ export function SetupForm({ spaceId, saved }: { spaceId: string; saved: SetupVal
         <button
           type="button"
           onClick={() => setHours(everyDay(hours[1]))}
-          className="min-h-11 justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="min-h-11 justify-self-start rounded-sm text-base font-semibold text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {copy.copyMonday}
         </button>

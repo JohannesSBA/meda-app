@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PitchForm } from "@/app/(setup)/partner/setup/_components/pitch-form";
 import { PitchLikeForm } from "@/app/(setup)/partner/setup/_components/pitch-like-form";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import type { OrganizationSpaceRow } from "@/lib/db/schema";
 import { santimToEtb } from "@/lib/events/new-event";
 import { formatEtb, formatTime, weekdayName } from "@/lib/format";

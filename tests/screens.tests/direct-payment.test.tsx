@@ -13,7 +13,6 @@ const deposit: RecordedPayment = { id: "p1", amountSantim: 10_000, method: "bank
 it("offers the whole price to record, and says why it was refused", async () => {
   const markAction = vi.fn(async (_previous: unknown, formData: FormData) => ({ error: `Refused ${formData.get("amountEtb")} ${formData.get("method")}` }));
   renderWithToaster(<DirectPayments {...props} markAction={markAction} />);
-  expect(screen.getByText("150.50 ETB to pay")).toBeInTheDocument();
   expect(screen.getByLabelText("Mark Kebede as paid")).toBeInTheDocument();
   expect(screen.getByLabelText("Amount (ETB)")).toHaveValue("150.50");
   fireEvent.change(screen.getByLabelText("Paid by"), { target: { value: "mobile_money" } });

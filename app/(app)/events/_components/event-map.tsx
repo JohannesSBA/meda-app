@@ -34,7 +34,7 @@ function pinCard(pin: MapPin, locale: Locale): HTMLElement {
   add("span", `${formatShortDate(pin.startsAt, locale)}, ${formatTime(pin.startsAt, locale)} ${ADDIS_ABABA_ZONE_LABEL}`);
   add("span", `${pin.venue}, ${pin.area}`, "text-muted");
   add("span", `${formatEtb(pin.priceSantim, locale)} · ${copy.spotsLeft(pin.spotsLeft)}`, "font-medium");
-  const link = add("a", copy.open, "mt-1 font-semibold text-clay underline underline-offset-4") as HTMLAnchorElement;
+  const link = add("a", copy.open, "mt-1 font-semibold text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-ink") as HTMLAnchorElement;
   link.href = pin.href;
   return card;
 }
@@ -190,7 +190,7 @@ export function EventMap({ tiles, filterQuery = "" }: { tiles: MapTiles; filterQ
           type="button"
           onClick={nearMe}
           disabled={locating === "locating"}
-          className="min-h-11 rounded-full px-4 font-semibold text-clay ring-[1.5px] ring-current ring-inset hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+          className="min-h-11 rounded-full px-4 bg-ink/8 font-semibold text-ink hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
         >
           {locating === "locating" ? copy.locating : copy.nearMe}
         </button>

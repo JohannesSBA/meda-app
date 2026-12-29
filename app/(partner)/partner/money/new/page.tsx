@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Screen } from "@/app/(partner)/partner/_components/screen";
 import { MoneyForm } from "@/app/(partner)/partner/money/_components/money-form";
 import { addMoneyAction } from "@/app/(partner)/partner/money/actions";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { BackLink } from "@/components/ui/back-link";
 import { getLocale } from "@/lib/i18n/server";
 import { MONEY_COPY } from "@/lib/money-copy";
 import { moneyKind } from "@/lib/money/rules";
@@ -27,9 +26,6 @@ async function NewMoney({ searchParams }: Pick<Props, "searchParams">) {
     <>
       <p className="max-w-prose text-lg text-muted">{MONEY_COPY[locale].form.intro[kind]}</p>
       <MoneyForm key={kind} kind={kind} spaces={spaces.map(({ id, name }) => ({ id, name }))} today={addisAbabaDate(new Date())} action={addMoneyAction.bind(null, kind)} />
-      <Link href={PARTNER_ROUTES.money} className={`${TEXT_LINK} justify-self-start text-base`}>
-        {MONEY_COPY[locale].form.back}
-      </Link>
     </>
   );
 }
@@ -38,7 +34,7 @@ async function NewMoney({ searchParams }: Pick<Props, "searchParams">) {
 export default async function NewMoneyPage({ searchParams }: Props) {
   const [{ kind }, locale] = await Promise.all([searchParams, getLocale()]);
   return (
-    <Screen title={MONEY_COPY[locale].form.title[moneyKind(kind) ?? "expense"]} loading={PARTNER_WORKSPACE_COPY[locale].loading}>
+    <Screen above={<BackLink href={PARTNER_ROUTES.money}>{MONEY_COPY[locale].form.back}</BackLink>} title={MONEY_COPY[locale].form.title[moneyKind(kind) ?? "expense"]} loading={PARTNER_WORKSPACE_COPY[locale].loading}>
       <NewMoney searchParams={searchParams} />
     </Screen>
   );

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FlagPreview } from "@/app/(app)/admin/feature-flags/_components/preview";
 import { FlagList } from "@/app/(app)/admin/feature-flags/_components/flag-list";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { loadFlagManagement } from "@/lib/feature-flags/manage";
 import { FEATURE_FLAGS_COPY } from "@/lib/feature-flags-copy";
 import { isFeatureKey } from "@/lib/feature-flags/rules";
@@ -16,7 +17,7 @@ async function Content() {
   if (!data) notFound();
   const c = FEATURE_FLAGS_COPY[locale];
   return <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-8 px-4 py-8 md:px-8 md:py-12">
-    <Link href={ADMIN_ROUTES.home} className="justify-self-start text-base font-semibold text-clay underline underline-offset-4">{c.back}</Link>
+    <Link href={ADMIN_ROUTES.home} className={LONE_LINK}>{c.back}</Link>
     <header className="grid gap-3"><h1 className="font-title text-4xl md:text-5xl">{c.title}</h1><p className="max-w-prose text-base text-muted">{c.intro}</p></header>
     {data.flags.length ? <FlagList flags={data.flags} locale={locale} /> : <p>{c.empty}</p>}
     <FlagPreview locale={locale} />

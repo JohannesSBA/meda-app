@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { leaveSetupStepAction } from "@/app/(setup)/partner/setup/actions";
 import { StepButton } from "@/app/(setup)/partner/setup/_components/step-button";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import type { Locale } from "@/lib/i18n/locales";
 import { stepBeside, type PartnerOffer, type SetupStep } from "@/lib/organizations/setup-rules";
 import { PARTNER_SETUP_COPY } from "@/lib/partner-setup-copy";

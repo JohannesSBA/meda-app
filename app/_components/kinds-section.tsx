@@ -28,7 +28,7 @@ export function KindsSection() {
               <Link
                 href={`${EVENT_SEARCH_PATH}?${FILTER_PARAMS.kind}=${category.id}`}
                 aria-label={copy.linkLabel(category.label)}
-                className="font-title w-fit rounded-sm text-2xl underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:text-3xl"
+                className="tap-area font-title w-fit rounded-sm text-2xl underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:text-3xl"
               >
                 {category.label}
               </Link>

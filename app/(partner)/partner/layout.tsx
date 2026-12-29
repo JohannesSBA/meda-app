@@ -28,8 +28,8 @@ async function WorkspaceFrame({ children }: { children: ReactNode }) {
           {children}
         </div>
       </div>
-      {/* The phone's tab bar is fixed over the page, so the footer keeps clear of it. */}
-      <div className="pb-20 md:pb-0">
+      {/* The phone's tab bar is fixed over the page, and so is a screen's docked button, so the footer keeps clear of both. */}
+      <div className="pb-[calc(5rem+var(--dock))] md:pb-0">
         <ReaderSiteFooter />
       </div>
     </>

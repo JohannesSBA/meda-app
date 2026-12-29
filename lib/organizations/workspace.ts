@@ -20,7 +20,7 @@ import { addSpace, listSpaces, renameSpace, restoreSpace, retireSpace } from "@/
 import { addClosure, addSpaceLike, findSpaceDetails, findVenuePlace, listClosuresBetween, listSpaceHours, removeClosure, saveSpaceSetup, saveVenuePlace, saveWholeSpace } from "@/lib/organizations/space-setup";
 import { minutesToTime, type ClosureInput, type SpaceSetup, type VenuePlace } from "@/lib/organizations/space-setup-rules";
 import { changeStaffAccess, inviteStaff, listTeam, removeStaff, withdrawStaffInvite } from "@/lib/organizations/team";
-import { CALENDAR_DAY_EVENTS, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
+import { CALENDAR_DAY_EVENTS, findNextUp, findWorkspaceEvent, listAllWorkspaceEvents, listCalendarDays, listDayEvents, listFilterChoices, listWorkspaceBookings, listWorkspaceEvents } from "@/lib/organizations/workspace-queries";
 import { PARTNER_ROUTES } from "@/lib/routes";
 import { listBlockedDates } from "@/lib/series/extend";
 import { findSeries, listLeftOverDates } from "@/lib/series/queries";
@@ -117,8 +117,14 @@ export const loadDayBoard = withErrorReporting(
         now,
       }),
     }));
-    return { pitches, elsewhere: events.filter((event) => event.spaceId === null) };
+    return { pitches, events, elsewhere: events.filter((event) => event.spaceId === null) };
   },
+);
+
+/** What is on now or comes next, for the calendar's first card. */
+export const loadNextUp = withErrorReporting(
+  ({ organizationId }: Omit<DayRequest, "day">) => ({ operation: "organizations.next_up", details: { organizationId } }),
+  (request: Omit<DayRequest, "day">) => findNextUp(getDb(), request),
 );
 
 /** How many days ahead the next free hour is looked for: a week shows every weekday's hours. */
