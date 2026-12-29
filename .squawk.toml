@@ -1,0 +1,33 @@
+# Settings for Squawk, which reads new migrations for `npm run db:check-additive` (scripts/check-migrations.ts).
+pg_version = "17"
+# Drizzle applies all waiting migrations in one transaction.
+assume_in_transaction = true
+
+included_rules = [
+    "ban-drop-default",
+    "ban-drop-domain",
+    "ban-drop-extension",
+    "ban-drop-schema",
+    "ban-drop-sequence",
+    "ban-drop-type",
+    "ban-drop-view",
+    "ban-set-schema",
+]
+
+excluded_rules = [
+    # `concurrently` can't run inside a transaction, so these ask for something Drizzle can't do.
+    "require-concurrent-index-creation",
+    "require-concurrent-index-deletion",
+    # The locks these avoid are held until that one transaction ends anyway, and Meda's tables are small enough to
+    # scan in moments. Turn them on once a table has about a million rows.
+    "adding-foreign-key-constraint",
+    "constraint-missing-not-valid",
+    "disallowed-unique-constraint",
+    # Drizzle drops a check and adds it again to allow one more value. scripts/check-migrations.ts catches values taken out.
+    "ban-drop-constraint",
+    # scripts/migrate.mjs sets the lock timeout.
+    "require-lock-timeout",
+    "require-statement-timeout",
+    # Meda's integers are counts, minutes and prices in santim, all far below two billion. Sums of money use bigint.
+    "prefer-bigint-over-int",
+]

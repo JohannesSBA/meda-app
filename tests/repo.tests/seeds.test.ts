@@ -28,7 +28,10 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const tables = Object.values(schema as Record<string, unknown>).filter((value): value is PgTable => is(value, PgTable));
+/** Obsolete columns and tables are out of use, so they need no test data (docs/releasing.md). */
+const inUse = ([key]: [string, unknown]) => !key.startsWith("obsolete");
+
+const tables = Object.entries(schema as Record<string, unknown>).filter(inUse).map(([, value]) => value).filter((value): value is PgTable => is(value, PgTable));
 
 /** What is missing from a column's seeded values, or null when they show it in use. */
 function gapIn(column: PgColumn, values: readonly unknown[]): string | null {
@@ -45,7 +48,7 @@ describe("test data covers the schema", () => {
   // AGENTS.md §14: a feature that adds a table or a column adds test data for it.
   it.each(tables.map((table) => [getTableName(table), table] as const))("%s", async (name, table) => {
     const rows = (await test.db.select().from(table)) as Record<string, unknown>[];
-    const gaps = Object.entries(getTableColumns(table)).flatMap(([key, column]) => {
+    const gaps = Object.entries(getTableColumns(table)).filter(inUse).flatMap(([key, column]) => {
       const gap = DEFAULT_ONLY_COLUMNS.has(`${name}.${column.name}`) ? null : gapIn(column as PgColumn, rows.map((row) => row[key]));
       return gap ? [`${column.name} ${gap}`] : [];
     });

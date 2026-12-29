@@ -53,12 +53,30 @@ git push -u origin undo-release
   would leave it out without a word. Start a branch from `origin/release`, run `git revert <the undo commit>`, merge `origin/main` into
   that branch, and open the release pull request from it.
 
-## Migrations take two releases
+## Migrations only add
 
-The app applies its migrations before it starts, while the version before it is still serving people. So every migration has to work with both:
+The app applies its migrations before it starts, while the version before it is still serving people, and an undo puts that version back on the new tables. So a migration may add tables, columns, indexes and allowed values, and never takes anything away. A new column is optional or has a default.
 
-- Adding a table, or a column that is optional or has a default, takes one release.
-- Removing or renaming takes two: the first stops using the old column, the second drops it.
+CI checks this on every pull request (`npm run db:check-additive`). It refuses dropped, renamed or retyped columns and tables, deleted rows, and values taken out of a check.
+
+To stop using a column or a table, mark it obsolete:
+
+1. In `lib/db/schema.ts`, put `obsolete` in front of its key and keep its name in the database: `kind: text("kind")` becomes `obsoleteKind: text("kind")`. Say in its comment since when, and what replaced it.
+2. Remove everything that no longer compiles, and its test data. Then search for the old key and the database name: the compiler misses SQL written as text, and rows built in a helper before they are saved.
+3. If the column is required and has no default, new rows need one: add `.default(…)`, or drop `.notNull()`.
+4. Run `npm run db:generate`. It finds nothing to change unless step 3 did.
+
+Account deletion (`lib/account/queries.ts`) is the one place that still uses obsolete columns and tables, because they can hold personal data.
+
+An allowed value works the same way: the code stops writing it, and the database keeps accepting it.
+
+Squawk also warns about changes that are risky without taking anything away, such as making a column optional. If one is right, say why in a comment, with the ignore on the next line:
+
+```sql
+-- Guests without an account have no user id (MED-34).
+-- squawk-ignore ban-drop-not-null
+ALTER TABLE "bookings" ALTER COLUMN "user_id" DROP NOT NULL;
+```
 
 ## Scheduled jobs follow `main`
 

@@ -230,8 +230,8 @@ Set `APP_PORT`, `POSTGRES_PORT` or `MAILPIT_PORT` if 3000, 5432 or 8025 is taken
 your own Mailpit. `npm run db:down` stops everything. For daily work use `npm run dev`: the image has no live reload.
 
 The container applies new migrations before the server starts. If one fails, the server doesn't start, so a deploy
-keeps the old version running. While a deploy switches over, the old version runs against the new tables, so a
-migration must work with both: to remove a column, stop using it in one release and drop it in the next.
+keeps the old version running. While a deploy switches over, the old version runs against the new tables, so
+migrations only add: a column that is no longer needed is marked obsolete and stays (`docs/releasing.md`).
 
 `npm run docker:check` checks a built image: a first start on an empty database, two starting at once, unusable
 settings, and a broken migration. To run the browser tests against the image instead of `npm run build` (Linux only, it uses the host's network):
