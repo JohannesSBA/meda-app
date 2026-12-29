@@ -1,45 +1,67 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-for (const locale of ["en-US", "am-ET"]) {
-  test.describe(`bundled fonts (${locale})`, () => {
+/** The most a first visit may spend on fonts, in kilobytes. They are the heaviest part of a page on a slow connection. */
+const PAGES = [
+  { language: "English", locale: "en-US", search: "Search events", mostKilobytes: 60 },
+  { language: "Amharic", locale: "am-ET", search: "ዝግጅቶችን ይፈልጉ", mostKilobytes: 140 },
+];
+
+type FontFile = { url: string; status: number; bytes: number };
+
+function watchFonts(page: Page): Promise<FontFile>[] {
+  const files: Promise<FontFile>[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() !== "font") return;
+    files.push(response.body().then((body) => ({ url: response.url(), status: response.status(), bytes: body.length })));
+  });
+  return files;
+}
+
+for (const { language, locale, search, mostKilobytes } of PAGES) {
+  test.describe(`fonts on ${language} pages`, () => {
     test.use({ locale });
 
-    test("loads the Latin and Ethiopic variable faces from Meda", async ({ page }) => {
-      const responses: { url: string; status: number }[] = [];
-      page.on("response", (response) => {
-        if (response.request().resourceType() === "font") {
-          responses.push({ url: response.url(), status: response.status() });
-        }
-      });
-      await page.goto("/events");
-      await expect(page.getByRole("searchbox", {
-        name: locale === "am-ET" ? "ዝግጅቶችን ይፈልጉ" : "Search events",
-      })).toBeVisible();
+    test("come from Meda and stay light", async ({ page }) => {
+      const fonts = watchFonts(page);
+      await page.goto("/auth/sign-in");
+      await expect(page.getByRole("button", { name: /አማርኛ|English/ })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
-      const faces = await page.evaluate(async () => {
+      const files = await Promise.all(fonts);
+      expect(files.length).toBeGreaterThanOrEqual(2);
+      for (const file of files) {
+        expect(new URL(file.url).origin).toBe(new URL(page.url()).origin);
+        expect(file.status).toBe(200);
+      }
+      expect(files.reduce((sum, file) => sum + file.bytes, 0) / 1024).toBeLessThan(mostKilobytes);
+    });
+
+    test("cover Latin, Amharic and other Ethiopic letters", async ({ page }) => {
+      await page.goto("/events");
+      await expect(page.getByRole("searchbox", { name: search })).toBeVisible();
+
+      const loaded = await page.evaluate(async () => {
         const styles = getComputedStyle(document.documentElement);
-        const load = async (variable: string, text: string) => {
+        const load = async (variable: string, font: string, text: string) => {
           const family = styles.getPropertyValue(variable).split(",")[0].trim();
-          const [face] = await document.fonts.load(`400 20px ${family}`, text);
-          if (!face) throw new Error(`No font face loaded for ${variable}`);
-          return { status: face.status, weight: face.weight, stretch: face.stretch, unicodeRange: face.unicodeRange };
+          return (await document.fonts.load(`${font} 20px ${family}`, text)).map((face) => face.status);
         };
         return {
-          figtree: await load("--font-figtree", "Meda, Éthiopie"),
-          anybody: await load("--font-anybody", "Meda, Éthiopie"),
-          ethiopic: await load("--font-ethiopic", "ሜዳ አማርኛ"),
+          figtree: await load("--font-figtree", "400", "Meda, Éthiopie"),
+          anybody: await load("--font-anybody", "560", "Meda, Éthiopie"),
+          ethiopic: await load("--font-ethiopic", "400", "ሜዳ አማርኛ"),
+          ethiopicExtended: await load("--font-ethiopic-extended", "400", "ᎀ ⶀ"),
+          languageNames: await load("--font-language-names", "600", "አማርኛ"),
         };
       });
 
-      expect(faces.figtree).toMatchObject({ status: "loaded", weight: "300 900" });
-      expect(faces.anybody).toMatchObject({ status: "loaded", weight: "100 900", stretch: "50% 150%" });
-      expect(faces.ethiopic).toMatchObject({ status: "loaded", weight: "100 900", stretch: "62.5% 100%" });
-      expect(faces.ethiopic.unicodeRange).toContain("U+1200-139F");
-      expect(responses.length).toBeGreaterThanOrEqual(3);
-      for (const response of responses) {
-        expect(new URL(response.url).origin).toBe(new URL(page.url()).origin);
-        expect(response.status).toBe(200);
-      }
+      expect(loaded).toEqual({
+        figtree: ["loaded"],
+        anybody: ["loaded"],
+        ethiopic: ["loaded"],
+        ethiopicExtended: ["loaded"],
+        languageNames: ["loaded"],
+      });
     });
   });
 }

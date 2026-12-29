@@ -19,7 +19,7 @@ export async function AskSecondStep() {
   if ((await loadSecondStep(workspace.user.id)).isOn) return null;
   const copy = SECOND_STEP_COPY[locale].ask;
   return (
-    <section aria-labelledby="ask-second-step" className="grid gap-4 rounded-lg border border-rule p-4 md:p-6">
+    <section aria-labelledby="ask-second-step" className="grid gap-4 rounded-2xl bg-ink/6 p-4 md:p-6">
       <div className="grid gap-1">
         <h2 id="ask-second-step" className="text-xl font-semibold">
           {copy.title}
@@ -27,7 +27,7 @@ export async function AskSecondStep() {
         <p className="max-w-prose text-base text-muted">{copy.body}</p>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link href={SIGNED_IN_ROUTES.setUpSecondStep} className={actionClassName("primary")}>
+        <Link href={SIGNED_IN_ROUTES.setUpSecondStep} className={actionClassName("quiet")}>
           {copy.setUp}
         </Link>
         <form action={askSecondStepLaterAction}>

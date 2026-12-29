@@ -6,6 +6,7 @@ import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-acti
 import { HostCard } from "@/app/(app)/events/[eventId]/_components/host-card";
 import { ReportEventForm } from "@/app/(app)/events/[eventId]/_components/report-event-form";
 import { GalleryView } from "@/app/(app)/_components/gallery-view";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { getSignedInUser } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { loadMyBooking } from "@/lib/bookings/service";
@@ -24,9 +25,6 @@ import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
 import { geoapifyApiKey, TILE_REFERRER_POLICY } from "@/lib/maps/tiles";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
 import { loadPictures } from "@/lib/pictures/service";
-
-const LINK =
-  "rounded-sm font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /** Reads the event and the session; 404 for an unknown or malformed id. */
 export async function EventDetails({ params }: { params: PageProps<"/events/[eventId]">["params"] }) {
@@ -121,7 +119,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
             <ul className="grid gap-x-8 sm:grid-cols-2">
               {otherDates.map(({ id, startsAt, durationMinutes }) => (
                 <li key={id}>
-                  <Link href={eventPath(id)} className={`${LINK} inline-flex min-h-11 items-center text-lg tabular-nums`}>
+                  <Link href={eventPath(id)} className={`${TEXT_LINK} inline-flex min-h-11 items-center text-lg tabular-nums`}>
                     {formatShortDate(startsAt.toISOString(), locale)}, {formatTimeRange(startsAt.toISOString(), durationMinutes, locale)}
                   </Link>
                 </li>
@@ -180,7 +178,7 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
           />
         )}
         <figcaption>
-          <a href={directionsUrl(event.latitude, event.longitude)} target="_blank" rel="noopener noreferrer" className={LINK}>
+          <a href={directionsUrl(event.latitude, event.longitude)} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>
             {copy.directions}
           </a>
         </figcaption>

@@ -9,13 +9,15 @@ import { useLocale } from "@/lib/i18n/locale-context";
 import { DEFAULT_MAP_CENTER } from "@/lib/events/new-event";
 import type { MapTiles } from "@/lib/maps/tiles";
 
-
 type Pin = { latitude: string; longitude: string };
+
+/** How far below the screen the map starts to load, so it is there by the time someone reaches it. */
+const LOAD_AHEAD = "600px 0px";
 
 /**
  * Picks the venue's position: tap the map, use the phone's location, or type coordinates.
- * Leaflet loads only on this screen and only after the form is on screen, so it never
- * delays the page. The coordinates are plain inputs, so the form also works without the map.
+ * Leaflet and the map load only once the map is nearly on screen, so a form that stays closed
+ * or a map nobody scrolls to costs nothing. The coordinates are plain inputs, so the form also works without the map.
  */
 export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles; defaultValue: Pin; error?: string }) {
   const copy = EVENT_FORM_COPY[useLocale()];
@@ -25,11 +27,30 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
   const map = useRef<LeafletMap | null>(null);
   const tileSource = useRef(tiles);
   const initial = useRef(defaultValue);
-  const place = useRef<(latitude: number, longitude: number) => void>(() => {});
+  // Until the map is there, a found or typed position is where it will open.
+  const place = useRef((latitude: number, longitude: number) => {
+    initial.current = { latitude: String(latitude), longitude: String(longitude) };
+  });
 
   useEffect(() => {
+    const element = container.current;
+    if (!element) return;
     let cancelled = false;
-    import("leaflet").then((L) => {
+    const load = () => void import("leaflet").then(draw);
+    const observer =
+      "IntersectionObserver" in window
+        ? new IntersectionObserver(
+            ([entry]) => {
+              if (!entry.isIntersecting) return;
+              observer?.disconnect();
+              load();
+            },
+            { rootMargin: LOAD_AHEAD },
+          )
+        : null;
+    if (observer) observer.observe(element);
+    else load();
+    function draw(L: typeof import("leaflet")) {
       if (cancelled || !container.current) return;
       const start = toNumbers(initial.current) ?? DEFAULT_MAP_CENTER;
       // The brand colour from app/globals.css, so the pin follows light and dark mode.
@@ -48,9 +69,10 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
         place.current(event.latlng.lat, event.latlng.lng);
       });
       map.current = created;
-    });
+    }
     return () => {
       cancelled = true;
+      observer?.disconnect();
       map.current?.remove();
       map.current = null;
     };
@@ -96,7 +118,7 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
           type="button"
           onClick={useMyLocation}
           disabled={status === "locating"}
-          className="min-h-11 rounded-full px-4 font-semibold text-clay ring-[1.5px] ring-current ring-inset hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+          className="min-h-11 rounded-full px-4 bg-ink/8 font-semibold text-ink hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
         >
           {status === "locating" ? copy.locating : copy.useMyLocation}
         </button>
@@ -105,7 +127,7 @@ export function LocationPicker({ tiles, defaultValue, error }: { tiles: MapTiles
         </p>
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-ink">{copy.coordinates.toggle}</summary>
+        <summary className="tap-area w-fit cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-ink">{copy.coordinates.toggle}</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">
             <span>{copy.coordinates.latitude}</span>

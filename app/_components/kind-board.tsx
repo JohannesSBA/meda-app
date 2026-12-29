@@ -35,7 +35,7 @@ export function KindBoard({ kinds }: { kinds: readonly string[] }) {
       depth={0.35}
       tileColor="var(--pitch)"
       textColor="var(--chalk)"
-      style={{ fontFamily: "var(--font-display)", fontStretch: "75%" }}
+      style={{ fontFamily: "var(--font-display)", fontStretch: "75%", fontWeight: 560 }}
       className="max-w-full align-middle"
     />
   );

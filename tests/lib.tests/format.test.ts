@@ -14,6 +14,7 @@ import {
   formatTime,
   formatTimeRange,
   formatTotal,
+  formatNamedDay,
   formatWeekday,
 } from "@/lib/format";
 
@@ -114,6 +115,12 @@ describe("formatDay", () => {
   it("shows a calendar day as written, whatever the time zone", () => {
     expect(formatDay("2027-01-01")).toBe("Jan 1, 2027");
     expect(formatDay("2026-12-31", "am")).toMatch(/31.*2026|2026.*31/);
+  });
+});
+
+describe("formatNamedDay", () => {
+  it("names the day in full, without the year", () => {
+    expect(formatNamedDay("2026-12-18")).toBe("Friday, Dec 18");
   });
 });
 

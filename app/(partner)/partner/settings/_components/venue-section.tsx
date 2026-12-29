@@ -8,6 +8,7 @@ import { savePlaceAction } from "@/app/(partner)/partner/settings/setup-actions"
 import { DEVICES_COPY } from "@/lib/devices/copy";
 import { PlaceForm } from "@/app/(partner)/partner/settings/_components/place-form";
 import { Spaces } from "@/app/(partner)/partner/settings/_components/spaces";
+import { ListRow } from "@/components/ui/list-row";
 import { formatDay, formatEtb } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import type { MapTiles } from "@/lib/maps/tiles";
@@ -39,38 +40,40 @@ function Team({ members, invites, now, locale }: { members: TeamMember[]; invite
   return (
     <>
       <p className="text-base text-muted">{copy.intro}</p>
-      <ul className="divide-y divide-rule border-y border-rule">
-        {members.map((member) => (
-          <li key={member.userId} className="grid gap-2 py-3">
-            <p className="text-lg font-medium break-words">{member.name}</p>
-            <p className="text-base break-words text-muted">
-              {roleText(member, locale)} · {member.email}
-            </p>
-            {member.role !== "owner" ? (
-              <>
-                <details>
-                  <summary aria-label={copy.changeRoleOf(member.name)} className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">
-                    {copy.changeRole}
-                  </summary>
+      <ul className="border-t border-rule">
+        {members.map((member) => {
+          const row = { title: member.name, detail: `${roleText(member, locale)} · ${member.email}` };
+          if (member.role === "owner") return <ListRow key={member.userId} {...row} />;
+          return (
+            <ListRow
+              key={member.userId}
+              {...row}
+              opens={
+                <>
                   <ChangeRoleForm key={`${member.role}-${member.seesReports}`} access={{ role: member.role, seesReports: member.seesReports }} action={changeRoleAction.bind(null, member.userId)} />
-                </details>
-                <TeamButton action={signOutStaffAction.bind(null, member.userId)} label={devices.signOut} name={devices.signOutFor(member.name)} />
-                <details>
-                  <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-clay">{copy.remove}</summary>
-                  <div className="grid gap-3 py-2">
-                    <p className="text-base">{copy.removeWarning(member.name)}</p>
-                    <TeamButton action={removeStaffAction.bind(null, member.userId)} label={copy.removeConfirm(member.name)} />
-                  </div>
-                </details>
-              </>
-            ) : null}
-          </li>
-        ))}
+                  <TeamButton action={signOutStaffAction.bind(null, member.userId)} label={devices.signOut} name={devices.signOutFor(member.name)} />
+                  <details>
+                    <summary className="min-h-11 cursor-pointer content-center text-base font-semibold">{copy.remove}</summary>
+                    <div className="grid gap-3 py-2">
+                      <p className="text-base">{copy.removeWarning(member.name)}</p>
+                      <TeamButton action={removeStaffAction.bind(null, member.userId)} label={copy.removeConfirm(member.name)} />
+                    </div>
+                  </details>
+                </>
+              }
+            />
+          );
+        })}
         {invites.map((invite) => (
           <InviteRow key={invite.id} invite={invite} withdraw={withdrawInviteAction} now={now} locale={locale} />
         ))}
       </ul>
-      <InviteStaffForm action={inviteStaffAction} />
+      <section aria-labelledby="invite-title" className="grid gap-4 pt-6">
+        <h2 id="invite-title" className="text-xl font-semibold">
+          {copy.inviteTitle}
+        </h2>
+        <InviteStaffForm action={inviteStaffAction} />
+      </section>
     </>
   );
 }

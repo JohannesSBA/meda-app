@@ -37,7 +37,7 @@ export function CancelRentalForm({ action }: { action: (previous: CancelRentalSt
         <input type="checkbox" name="confirm" value="yes" required className="mt-1 size-5 accent-clay" />
         {copy.cancelConfirm}
       </label>
-      <ActionButton type="submit" disabled={isPending} className="justify-self-start">
+      <ActionButton type="submit" variant="quiet" disabled={isPending} className="justify-self-start">
         {isPending ? copy.cancelling : copy.cancel}
       </ActionButton>
       <ActionToast state={state} />

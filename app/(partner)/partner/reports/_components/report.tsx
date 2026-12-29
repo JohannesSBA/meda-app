@@ -4,7 +4,7 @@ import { BusyTable } from "@/app/(partner)/partner/reports/_components/busy-tabl
 import { Bar, Figures, ReportSection } from "@/app/(partner)/partner/reports/_components/figures";
 import { ReportFilters } from "@/app/(partner)/partner/reports/_components/report-filters";
 import { RevenueChart } from "@/app/(partner)/partner/reports/_components/revenue-chart";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { formatCount, formatDay, formatDayRange, formatEtb, formatHour, formatHours, formatShare, formatShortDate, formatTotal, weekdayName } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";

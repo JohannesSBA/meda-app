@@ -1,20 +1,26 @@
 import { Suspense, type ReactNode } from "react";
 
 type ScreenProps = {
-  title: string;
+  /** Above the title: the way back, or a switch between screens that belong together. */
+  above?: ReactNode;
+  /** Left out where the title comes with what the screen loads. */
+  title?: string;
   intro?: string;
   loading: string;
   children: ReactNode;
 };
 
 /** The frame of every workspace page: its title, then what it loads. */
-export function Screen({ title, intro, loading, children }: ScreenProps) {
+export function Screen({ above, title, intro, loading, children }: ScreenProps) {
   return (
     <main className="grid w-full flex-1 content-start gap-6 px-4 py-8 md:gap-8 md:px-0 md:py-12">
-      <div className="grid gap-2">
-        <h1 className="font-title text-4xl md:text-5xl">{title}</h1>
-        {intro ? <p className="max-w-prose text-lg text-muted">{intro}</p> : null}
-      </div>
+      {above}
+      {title ? (
+        <div className="grid gap-2">
+          <h1 className="font-title text-4xl md:text-5xl">{title}</h1>
+          {intro ? <p className="max-w-prose text-lg text-muted">{intro}</p> : null}
+        </div>
+      ) : null}
       <Suspense fallback={<LoadingRows label={loading} />}>{children}</Suspense>
     </main>
   );

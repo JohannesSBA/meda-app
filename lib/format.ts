@@ -104,6 +104,11 @@ export function formatShortDate(iso: string, locale: Locale = DEFAULT_LOCALE, ti
   );
 }
 
+/** "Friday, Dec 18" for a day such as "2026-12-18". */
+export function formatNamedDay(day: string, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+}
+
 /** "December 18, 2026" in Addis Ababa time. */
 export function formatLongDate(iso: string, locale: Locale = DEFAULT_LOCALE, timeZone = ADDIS_ABABA_TIME_ZONE): string {
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "long", day: "numeric", year: "numeric", timeZone }).format(new Date(iso));
@@ -117,6 +122,11 @@ export function formatDay(day: string, locale: Locale = DEFAULT_LOCALE): string 
 /** "December 2026" in Addis Ababa time. */
 export function formatMonthYear(iso: string, locale: Locale = DEFAULT_LOCALE, timeZone = ADDIS_ABABA_TIME_ZONE): string {
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "long", year: "numeric", timeZone }).format(new Date(iso));
+}
+
+/** "Dec" for a day such as "2026-12-18". */
+export function formatShortMonth(day: string, locale: Locale = DEFAULT_LOCALE): string {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { month: "short", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 }
 
 /** A whole count with the reader's digit grouping: "1,250". */

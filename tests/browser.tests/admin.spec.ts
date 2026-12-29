@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { addPeople, person } from "@/tests/support/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
+import { openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
 
@@ -191,6 +192,7 @@ test.describe("admin page", () => {
     // Cancelling an event the person hosts would owe its guests refunds, so it's off too.
     const hostedId = await addEvent(`Viewed host run ${tag}`, `viewed-${tag}`);
     await page.goto(`/events/${hostedId}/manage`);
+    await openSection(page, "More");
     await page.getByLabel("I understand: cancel the event for everyone").check();
     await page.getByRole("button", { name: "Cancel event" }).click();
     await expect(toast(page, "That's off while a Meda admin is viewing Meda as this person.").first()).toBeVisible();

@@ -9,6 +9,7 @@ import brotli
 import fontTools
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 
 
 ROOT = Path(__file__).resolve().parent
@@ -31,6 +32,13 @@ for source in SOURCES["fonts"]:
     font_bytes = download(source["source_path"], source["source_sha256"])
     outputs[source["license_output"]] = download(source["license_path"], source["license_sha256"])
     font = TTFont(BytesIO(font_bytes), recalcTimestamp=False)
+    if source["axes"]:
+        # One number fixes an axis there; two keep only that part of it.
+        limits = {tag: tuple(limit) if isinstance(limit, list) else limit for tag, limit in source["axes"].items()}
+        limited = BytesIO()
+        instantiateVariableFont(font, limits).save(limited)
+        # Read it again: the subsetter needs the glyph tables complete, as they are in a saved file.
+        font = TTFont(limited, recalcTimestamp=False)
     if source["unicode_range"]:
         options = subset.Options()
         options.recalc_timestamp = False
@@ -46,8 +54,9 @@ for source in SOURCES["fonts"]:
     output = BytesIO()
     font.save(output)
     data = output.getvalue()
-    if sha256(data).hexdigest() != source["output_sha256"]:
-        raise RuntimeError(f"Generated checksum mismatch: {source['output']}")
+    output_sha256 = sha256(data).hexdigest()
+    if output_sha256 != source["output_sha256"]:
+        raise RuntimeError(f"Generated checksum mismatch: {source['output']} is now {output_sha256}")
     outputs[source["output"]] = data
 
 # Verify every source and output before replacing any checked-in asset.

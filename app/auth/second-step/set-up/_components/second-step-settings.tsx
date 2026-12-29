@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { FIELD, LABEL, TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { confirmSecondStepAction, renewBackupCodesAction, startSecondStepAction, turnOffSecondStepAction, type ConfirmState, type TurnOffState } from "@/app/auth/second-step/set-up/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { ActionLink } from "@/components/ui/action-link";
 import { CopyLink } from "@/components/ui/copy-link";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { TEXT_LINK } from "@/components/ui/link-styles";
 import { ActionToast } from "@/components/ui/toaster";
 import type { NewSecondStep } from "@/lib/auth/second-step";
 import { SECOND_STEP_COPY } from "@/lib/auth/second-step-copy";
@@ -134,7 +135,7 @@ function SetUp({ isOn, doneHref, children }: { isOn: boolean; doneHref: string; 
   );
 }
 
-const SUMMARY = "min-h-11 cursor-pointer content-center text-base font-semibold text-clay";
+const SUMMARY = "min-h-11 cursor-pointer content-center text-base font-semibold";
 
 /** Once it's on: new backup codes, and turning it off. */
 function Manage({ canTurnOff, turnOffAction, turnOffState, isTurningOff, doneHref }: { canTurnOff: boolean; turnOffAction: (formData: FormData) => void; turnOffState: TurnOffState; isTurningOff: boolean; doneHref: string }) {

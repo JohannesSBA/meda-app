@@ -16,8 +16,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/partner/
   const locale = await getLocale();
   const copy = PARTNER_REPORTS_COPY[locale];
   return (
-    <Screen title={copy.title} intro={copy.intro} loading={PARTNER_WORKSPACE_COPY[locale].loading}>
-      <ReportSections current="overview" locale={locale} />
+    <Screen above={<ReportSections current="overview" locale={locale} />} title={copy.title} intro={copy.intro} loading={PARTNER_WORKSPACE_COPY[locale].loading}>
       <Report searchParams={searchParams} />
     </Screen>
   );

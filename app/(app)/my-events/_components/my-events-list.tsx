@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EventSummary } from "@/app/(app)/_components/event-summary";
 import { actionClassName } from "@/components/ui/action-styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
@@ -92,7 +93,7 @@ export async function MyEventsList({ searchParams }: { searchParams: PageProps<"
         <p className="text-base text-muted">{copy.pastEnd.body}</p>
         <Link
           href={hrefFor(1)}
-          className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className={LONE_LINK}
         >
           {copy.pastEnd.firstPage}
         </Link>

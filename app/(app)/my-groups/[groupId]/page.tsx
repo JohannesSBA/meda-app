@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GroupDetails } from "@/app/(app)/my-groups/[groupId]/_components/group-details";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { SIGNED_IN_ROUTES } from "@/lib/routes";
 import { getLocale } from "@/lib/i18n/server";
@@ -18,7 +19,7 @@ export default async function GroupPage({ params }: PageProps<"/my-groups/[group
     <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-6 px-4 py-8 md:px-8 md:py-12">
       <Link
         href={SIGNED_IN_ROUTES.myGroups}
-        className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className={LONE_LINK}
       >
         {copy.detail.back}
       </Link>

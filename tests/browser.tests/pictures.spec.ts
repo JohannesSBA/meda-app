@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { addPeople } from "@/tests/support/test-people";
 import { openTestDatabase } from "@/tests/support/browser/database";
+import { openSection } from "@/tests/support/browser/menu-sections";
 import { data as png } from "@/tests/support/browser/tiny-png";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
@@ -81,7 +82,7 @@ test.describe("event and group pictures", () => {
     await signInAs(context, { id: host, name: "Host" });
     await context.route(/tile\.openstreetmap\.org|maps\.geoapify\.com/, (route) => route.fulfill({ status: 204 }));
     await page.goto(`/events/${eventId}/manage`);
-    const section = page.getByRole("region", { name: "Pictures", exact: true });
+    const section = await openSection(page, "Pictures");
 
     await section.getByLabel("Add a picture").setInputFiles(file("one.png"));
     await expect(toast(page, "Picture added.").first()).toBeVisible();
@@ -115,6 +116,7 @@ test.describe("event and group pictures", () => {
 
     // Removing the cover passes it on and deletes the stored file.
     await page.goto(`/events/${eventId}/manage`);
+    await openSection(page, "Pictures");
     await section.getByRole("button", { name: "Remove picture 1" }).click();
     await expect(toast(page, "Picture removed.")).toBeVisible();
     await expect(section.getByRole("button", { name: /Remove picture/ })).toHaveCount(1);

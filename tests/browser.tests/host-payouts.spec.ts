@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { openTestDatabase } from "@/tests/support/browser/database";
+import { openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
 
@@ -50,7 +51,7 @@ test.describe("host payouts", () => {
     await signInAs(context, { id: host, name: "Abebe Bikila", password: "abebe-password" });
 
     await page.goto(`/events/${eventId}/manage`);
-    const money = page.getByRole("region", { name: "Money" });
+    const money = await openSection(page, "Money");
     await expect(money).toContainText("Paid by guests150 ETB");
     await expect(money).toContainText("Meda's fee7.50 ETB");
     await expect(money).toContainText("Your share142.50 ETB");

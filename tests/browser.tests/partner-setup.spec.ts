@@ -266,7 +266,7 @@ test.describe("partner setup", () => {
       await page.getByRole("button", { name: "Book pitch" }).click();
       await expect(toast(page, /^Your calendar is ready/)).toBeVisible();
       await expect(page).toHaveURL(`/partner?day=${day}`);
-      await expect(page.getByRole("link", { name: /Kebede/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Kebede/ }).first()).toBeVisible();
       await context.close();
     });
     await removePartner(partner);
@@ -322,6 +322,8 @@ test.describe("partner setup", () => {
       await page.getByRole("button", { name: "Just me" }).click();
       await page.getByRole("button", { name: "I don't have one yet" }).click();
       const list = page.getByRole("region", { name: "Left to set up" });
+      await expect(list.getByRole("link")).toHaveCount(0);
+      await list.getByText("3 setup steps left").click();
       await expect(list.getByRole("link")).toHaveText(["Set where your venue is", "Put something on the calendar", "Protect your account with a code from your phone"]);
 
       await list.getByRole("button", { name: "Hide what's left to set up" }).click();
@@ -339,7 +341,8 @@ test.describe("partner setup", () => {
       await place.getByRole("button", { name: "Save" }).click();
       await expect(toast(page, "Saved.")).toBeVisible();
       await page.goto("/partner");
-      await expect(list.getByText("3 of 5 done")).toBeVisible();
+      await expect(list.getByText("2 setup steps left")).toBeVisible();
+      await list.getByText("2 setup steps left").click();
       await expect(list.getByRole("link", { name: "Set where your venue is" })).toHaveCount(0);
 
       // A step opened from the list comes back to the calendar.

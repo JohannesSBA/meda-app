@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { addPartnerAction } from "@/app/(app)/admin/partners/actions";
 import { LoadingRows } from "@/app/(app)/admin/partners/_components/loading-rows";
 import { PartnerForm } from "@/app/(app)/admin/partners/_components/partner-form";
-import { LINK } from "@/app/(app)/admin/partners/_components/styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_PARTNERS_COPY } from "@/lib/admin-partners-copy";
 import { getSignedInUser } from "@/lib/auth/server";
@@ -23,7 +23,7 @@ async function NewPartner() {
   return (
     <>
       <div className="grid gap-1">
-        <Link href={ADMIN_ROUTES.partners} className={LINK}>
+        <Link href={ADMIN_ROUTES.partners} className={LONE_LINK}>
           {copy.back}
         </Link>
         <h1 className="font-title text-4xl md:text-5xl">{copy.newTitle}</h1>

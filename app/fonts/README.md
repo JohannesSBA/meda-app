@@ -14,15 +14,25 @@ files, licenses and generated outputs.
 | File | Size | Coverage and variation axes |
 | --- | ---: | --- |
 | `figtree.woff2` | 27,788 bytes | Full upstream coverage; weight 300–900 |
-| `anybody.woff2` | 93,032 bytes | Full upstream coverage; weight 100–900, width 50–150% |
-| `noto-sans-ethiopic.woff2` | 334,144 bytes | Ethiopic and combining marks; weight 100–900, width 62.5–100% |
+| `anybody.woff2` | 24,772 bytes | Full upstream coverage; one style, weight 560 at 75% width |
+| `noto-sans-ethiopic.woff2` | 82,996 bytes | The main Ethiopic block, which Amharic uses, and combining marks; weight 400–700 |
+| `noto-sans-ethiopic-extended.woff2` | 34,912 bytes | The other Ethiopic blocks; weight 400–700 |
+| `language-names.woff2` | 1,472 bytes | The letters of "አማርኛ", cut from Noto Sans Ethiopic; weight 600 |
 
-The Latin fonts retain extended Latin glyphs for people's names. The Ethiopic
-font keeps its complete Ethiopic coverage, including extended blocks and combining
-marks, while omitting duplicate Latin glyphs. Font metrics and variation axes are
-preserved. `app/layout.tsx` keeps Ethiopic text on demand with `preload: false`
-and an explicit Unicode range. English headers can still need this font because
-their language switch names Amharic in its own script.
+Fonts are the heaviest part of a first visit, so each file holds only what Meda draws.
+The Latin fonts retain extended Latin glyphs for people's names. Anybody is only used
+for headings (`font-title` in `app/globals.css`), always in one weight and width.
+
+`app/layout.tsx` gives the three Ethiopic files a Unicode range and `preload: false`,
+so a browser fetches one only when a page shows its letters:
+
+- An English page fetches `language-names.woff2` for the language button, and not the
+  Amharic font. A new letter in `LOCALE_NAMES` (`lib/i18n/locales.ts`) needs adding here too.
+- An Amharic page fetches `noto-sans-ethiopic.woff2`.
+- The extended file is for names and titles people write in other languages, such as Sebat Bet.
+
+`tests/browser.tests/fonts.spec.ts` fails when an English page downloads more than 60 KB of
+fonts, or an Amharic one more than 140 KB.
 
 ## Reproduce the assets
 
@@ -38,8 +48,8 @@ python3 -m venv /tmp/meda-font-build
 ```
 
 Run from the repository root. The script downloads the pinned sources over HTTPS,
-checks each source and license checksum, compresses the full Latin fonts and
-subsets Ethiopic with FontTools, then verifies all generated checksums before
+checks each source and license checksum, limits each font to the axes and letters in
+`sources.json` with FontTools, compresses it, then verifies all generated checksums before
 writing any asset. It preserves source timestamps and names for repeatable output.
 When intentionally updating a font, review the new source, license and generated
 checksums together and inspect English and Amharic at phone and desktop sizes.

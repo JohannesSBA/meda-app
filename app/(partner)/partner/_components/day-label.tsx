@@ -28,7 +28,7 @@ export function DayLabel({ day, calendar, isToday, isOutside = false, spaceId, l
           {Number(day.slice(8))}
         </span>
         <span className={`text-sm font-normal text-muted ${grid.ethiopian}`}>{formatEthiopianDay(day, locale)}</span>
-        {isToday ? <span className={`text-sm text-clay ${grid.words}`}>{PARTNER_WORKSPACE_COPY[locale].calendar.todayMark}</span> : null}
+        {isToday ? <span className={`text-sm ${grid.words}`}>{PARTNER_WORKSPACE_COPY[locale].calendar.todayMark}</span> : null}
       </time>
     </Link>
   );
