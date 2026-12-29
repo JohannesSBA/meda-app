@@ -84,16 +84,24 @@ echo "ok: the server refuses to start without its address or its sign-in secret,
 OLD_DATABASE="${DATABASE}_old"
 sql postgres "drop database if exists $OLD_DATABASE" >/dev/null
 sql postgres "create database $OLD_DATABASE" >/dev/null
-start_date="$(node -p 'require("./drizzle/meta/_journal.json").entries[0].when')"
-sql "$OLD_DATABASE" "create schema drizzle" >/dev/null
-sql "$OLD_DATABASE" "create table drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)" >/dev/null
-sql "$OLD_DATABASE" "insert into drizzle.__drizzle_migrations (hash, created_at) values ('old', $start_date - 1)" >/dev/null
+# It has the tables of the starting migration and none of the later ones.
+mkdir "$WORK/start" "$WORK/start/meta"
+cp drizzle/0000_start.sql "$WORK/start"
+start_date="$(node -e '
+  const fs = require("fs"), journal = JSON.parse(fs.readFileSync("drizzle/meta/_journal.json", "utf8"));
+  journal.entries.length = 1;
+  fs.writeFileSync(process.argv[1], JSON.stringify(journal));
+  console.log(journal.entries[0].when);
+' "$WORK/start/meta/_journal.json")"
+chmod -R a+rX "$WORK"
+docker run --rm --network host --volume "$WORK/start:/app/drizzle:ro" --env DATABASE_URL="$NETWORK_DB/$OLD_DATABASE" "$IMAGE" node scripts/migrate.mjs >/dev/null
+sql "$OLD_DATABASE" "update drizzle.__drizzle_migrations set created_at = $start_date - 1" >/dev/null
 migrate_old() { docker run --rm --network host --env DATABASE_URL="$NETWORK_DB/$OLD_DATABASE" "$IMAGE" node scripts/migrate.mjs >"$WORK/log" 2>&1; }
 if migrate_old; then fail "a database that stopped at an older migration was migrated"; fi
 grep --quiet "stopped at an older migration" "$WORK/log" || fail "the reason isn't clear: $(tail -5 "$WORK/log")"
 sql "$OLD_DATABASE" "update drizzle.__drizzle_migrations set created_at = $start_date" >/dev/null
 migrate_old || fail "a database with every old migration was refused: $(tail -5 "$WORK/log")"
-[ "$(sql "$OLD_DATABASE" "select count(*)::int as value from drizzle.__drizzle_migrations where created_at <= $start_date")" = "1" ] || fail "the starting migration ran on a database that has it"
+[ "$(sql "$OLD_DATABASE" "select count(*)::int as value from drizzle.__drizzle_migrations")" = "$expected" ] || fail "a database with every old migration didn't get exactly the later ones"
 sql postgres "drop database $OLD_DATABASE" >/dev/null
 echo "ok: the starting migration skips a database that has every old one, and refuses an unfinished one"
 

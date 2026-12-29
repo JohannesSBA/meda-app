@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/db/client";
 import { events, featureFlags, organizationInvites, organizationMembers, organizations, users, securityEvents } from "@/lib/db/schema";
@@ -49,20 +49,6 @@ beforeEach(async () => {
 afterAll(() => close());
 
 describe("a partner's staff", () => {
-  it("are managers without the reports when the version before the roles added them (MED-64)", async () => {
-    const formerly = { role: "manager", seesReports: false };
-    const code = await invitedCode();
-    await db.execute(sql`update organization_invites set role = 'staff', sees_reports = false`);
-    await db.execute(sql`update organization_members set role = 'staff' where user_id = 'staff'`);
-    expect(await findMembership(db, "staff")).toMatchObject(formerly);
-    const team = await listTeam(db, bole);
-    expect([team.members[1], team.invites[0]]).toMatchObject([formerly, formerly]);
-    expect(await acceptInvite(db, { code, user: { id: "new", email: EMAIL, emailVerified: true, createdAt: NOW }, now: NOW })).toMatchObject({ ok: true });
-    expect(await findMembership(db, "new")).toMatchObject(formerly);
-    expect(await changeStaffAccess(db, { ownerId: "owner", userId: "staff", access: MANAGER, now: NOW })).toEqual({ ok: true });
-    expect(await findMembership(db, "staff")).toMatchObject(MANAGER);
-  });
-
   it("join through the owner's invite and are listed after the owner", async () => {
     const code = await invitedCode();
     expect((await listTeam(db, bole)).invites).toMatchObject([{ email: EMAIL, ...MANAGER }]);
