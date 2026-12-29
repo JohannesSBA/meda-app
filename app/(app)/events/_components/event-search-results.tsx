@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { EventGrid } from "@/app/(app)/_components/event-grid";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { loadSearchCards } from "@/lib/events/browse";
 import type { EventCursor } from "@/lib/events/cursor";
 import { eventFilterParams, hasFilters, NO_FILTERS, type EventFilters } from "@/lib/events/filters";
 import { getLocale } from "@/lib/i18n/server";
 import { EVENT_SEARCH_API, EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH } from "@/lib/routes";
-
-const TEXT_LINK =
-  "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /** This search, with its filters, at the page's address or at the route that answers more of it. */
 function searchUrl(path: string, query: string, filters: EventFilters): string {
@@ -27,7 +25,7 @@ export async function EventSearchResults({ query, filters, after }: { query: str
   const pageHref = searchUrl(EVENT_SEARCH_PATH, query, filters);
   // Only someone who followed the link before JavaScript loaded, or a copy of it, starts partway through the list.
   const fromStart = after ? (
-    <Link href={pageHref} className={TEXT_LINK}>
+    <Link href={pageHref} className={LONE_LINK}>
       {copy.pastEnd.fromStart}
     </Link>
   ) : null;
@@ -55,11 +53,11 @@ export async function EventSearchResults({ query, filters, after }: { query: str
           <h2 className="text-xl font-semibold">{filtered ? copy.filters.emptyTitle : query ? copy.empty.title(query) : copy.noEvents.title}</h2>
           <p className="text-base text-muted">{filtered ? copy.filters.emptyBody : query ? copy.empty.body : copy.noEvents.body}</p>
           {filtered ? (
-            <Link href={searchUrl(EVENT_SEARCH_PATH, query, NO_FILTERS)} className={TEXT_LINK}>
+            <Link href={searchUrl(EVENT_SEARCH_PATH, query, NO_FILTERS)} className={LONE_LINK}>
               {copy.filters.clear}
             </Link>
           ) : query ? (
-            <Link href={EVENT_SEARCH_PATH} className={TEXT_LINK}>
+            <Link href={EVENT_SEARCH_PATH} className={LONE_LINK}>
               {copy.empty.showAll}
             </Link>
           ) : null}

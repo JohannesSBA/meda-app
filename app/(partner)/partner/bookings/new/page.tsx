@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BookPitchForm } from "@/app/(partner)/partner/bookings/_components/book-pitch-form";
 import { bookPitchAction } from "@/app/(partner)/partner/bookings/pitch-actions";
 import { Screen } from "@/app/(partner)/partner/_components/screen";
-import { TEXT_LINK } from "@/app/auth/_components/field-styles";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { RENTAL_LIMITS } from "@/lib/bookings/rental-form";
 import { getLocale } from "@/lib/i18n/server";
 import { parseDay } from "@/lib/organizations/calendar";
@@ -34,7 +34,7 @@ async function BookPitch({ searchParams }: Pick<Props, "searchParams">) {
       <div className="grid max-w-prose gap-2 text-lg">
         <p>{spaces.length === 0 ? copy.setup.noPitches : copy.setup.noPlace}</p>
         {may(workspace, "manageVenue") ? (
-          <Link href={partnerSettingPath(spaces.length === 0 ? "pitches" : "place")} className={`${TEXT_LINK} justify-self-start`}>
+          <Link href={partnerSettingPath(spaces.length === 0 ? "pitches" : "place")} className={LONE_LINK}>
             {copy.setup.open}
           </Link>
         ) : (

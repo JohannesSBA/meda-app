@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { totpCode } from "@/tests/support/test-totp";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
 import { withFlagToItself } from "@/tests/support/browser/feature-flags";
+import { openRow } from "@/tests/support/browser/menu-sections";
 import { countSessions, signInAs } from "@/tests/support/browser/session";
 import { latestToast, toast } from "@/tests/support/browser/toasts";
 
@@ -187,6 +188,7 @@ test("a partner's team stays within three devices, and the owner can sign staff 
   await Promise.all([1, 2, 3, 4].map(() => signInOn(browser, staff.email, phone)));
   expect(await countSessions(staff.id)).toBe(3);
   await fourth.goto("/partner/settings/team");
+  await openRow(fourth.getByRole("listitem").filter({ hasText: staff.email }));
   await fourth.getByRole("button", { name: `Sign ${staff.name} out everywhere` }).click();
   await expect(toast(fourth, "Signed out on all their devices.")).toBeVisible();
   expect(await countSessions(staff.id)).toBe(0);

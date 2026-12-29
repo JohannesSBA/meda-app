@@ -6,6 +6,7 @@ import { addPeople, person } from "@/tests/support/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
 import { readEmail } from "@/tests/support/browser/fake-mailbox";
 import { withFlagToItself } from "@/tests/support/browser/feature-flags";
+import { openRow, openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { confirmEmail, signUp } from "@/tests/support/browser/sign-up";
 import { latestToast, toast } from "@/tests/support/browser/toasts";
@@ -122,7 +123,7 @@ test.describe("partners", () => {
     await staff.page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Guests" }).click();
     await expect(staff.page.getByRole("listitem").filter({ hasText: "Derartu Tulu" })).toBeVisible();
     await staff.page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Bookings" }).click();
-    await expect(staff.page.getByRole("link", { name: title })).toBeVisible();
+    await expect(staff.page.getByRole("listitem").filter({ hasText: title }).first()).toBeVisible();
     await staff.page.goto("/partner/settings");
     await expect(staff.page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
     await expect(staff.page.getByRole("link", { name: /^Name/ })).toBeVisible();
@@ -134,11 +135,12 @@ test.describe("partners", () => {
 
     // Staff change an event the owner added.
     await staff.page.goto(`/partner/events/${eventId}`);
+    await openSection(staff.page, "Time, place and price");
     await staff.page.getByLabel("Name", { exact: true }).fill(`${title} moved`);
     await staff.page.getByRole("button", { name: "Save changes" }).click();
     await expect.poll(async () => (await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].title).toBe(`${title} moved`);
     // The page has the answer: until then it would undo the next choice in the form.
-    await expect(staff.page.getByRole("paragraph").filter({ hasText: `${title} moved` })).toBeVisible();
+    await expect(staff.page.getByRole("heading", { level: 1, name: `${title} moved` })).toBeVisible();
 
     // Hidden, shared by link, then listed (MED-19). It was seeded public.
     const visitorContext = await browser.newContext();
@@ -151,7 +153,8 @@ test.describe("partners", () => {
       await expect.poll(async () => (await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].visibility).toBe(stored);
     };
     await showTo("Private", "private");
-    await expect(staff.page.getByText(/^This event is private/)).toBeVisible();
+    await expect(staff.page.getByText(/ · Private$/)).toBeVisible();
+    await expect(staff.page.getByRole("button", { name: "Share link" })).toHaveCount(0);
     await visitor.goto(`/events/${eventId}`);
     await expect(visitor.getByRole("heading", { name: "We couldn't find that event" })).toBeVisible();
     await expect(visitor).not.toHaveTitle(new RegExp(tag));
@@ -161,7 +164,7 @@ test.describe("partners", () => {
     expect(await mapHasIt()).toBe(false);
 
     await showTo("Link only", "link");
-    await expect(staff.page.getByLabel("Event link")).toHaveValue(new RegExp(`/events/${eventId}$`));
+    await expect(staff.page.getByRole("button", { name: "Share link" })).toBeVisible();
     await visitor.goto(`/events/${eventId}`);
     await expect(visitor.getByRole("link", { name: "Sign in to book" })).toBeVisible();
     await visitor.goto(`/events?q=${tag}`);
@@ -201,6 +204,7 @@ test.describe("partners", () => {
     await expect(owner.page.getByRole("heading", { level: 1, name: "Staff" })).toBeVisible();
     // Signing in saved the name below over the seeded one.
     const removeStaff = `Remove Name ${people.staff}`;
+    await openRow(owner.page.getByRole("listitem").filter({ hasText: `Name ${people.staff}` }));
     await owner.page.getByText("Remove", { exact: true }).click();
     await owner.page.getByRole("button", { name: removeStaff }).click();
     await expect(owner.page.getByRole("button", { name: removeStaff })).toHaveCount(0);
@@ -242,7 +246,7 @@ test.describe("partners", () => {
     const page = await context.newPage();
 
     await page.goto(`/partner/events/${eventId}`);
-    await page.getByText("Add a booking").click();
+    await page.getByRole("link", { name: "Add a booking" }).click();
     await page.getByLabel("Guest's name").fill("Kebede Worku");
     await page.getByLabel("Spots", { exact: true }).fill("5");
     await page.getByLabel("Phone (optional)").fill("0911 23 45 67");
@@ -252,24 +256,30 @@ test.describe("partners", () => {
     await page.getByLabel("Spots", { exact: true }).fill("2");
     await page.getByRole("button", { name: "Add booking" }).click();
     await expect(toast(page, "Kebede Worku is booked for 2 spots.")).toBeVisible();
-    await expect(page.getByText("2 of 4 spots taken")).toBeVisible();
-    await expect(page.getByRole("link", { name: "0911 234 567" })).toBeVisible();
+    // The form stays for the next caller, and the way back leads to the event.
+    await expect(page.getByText("2 of 4 booked")).toBeVisible();
+    await expect(page.getByLabel("Guest's name")).toHaveValue("");
+    await page.getByRole("link", { name: `Evening game ${tag}` }).click();
+    await expect(page.getByRole("heading", { name: "2 of 4 spots booked" })).toBeVisible();
 
     const row = page.getByRole("listitem").filter({ hasText: "Kebede Worku" });
+    await openRow(row);
+    await expect(row.getByRole("link", { name: "0911 234 567" })).toBeVisible();
     await row.getByText("Change", { exact: true }).click();
     await row.getByLabel("Spots").fill("4");
     await row.getByRole("button", { name: "Save spots" }).click();
-    await expect(page.getByText("4 of 4 spots taken")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "4 of 4 spots booked" })).toBeVisible();
 
     await page.goto(`/partner/events/${eventId}/check-in`);
     await page.getByRole("button", { name: "Check in Kebede Worku" }).click();
     await expect(toast(page, "Kebede Worku is in · 4 spots")).toBeVisible();
     await page.goto(`/partner/events/${eventId}`);
+    await openRow(row);
     await row.getByText("Change", { exact: true }).click();
     await expect(row.getByRole("button", { name: "Save spots" })).toBeVisible();
     await expect(row.getByRole("button", { name: /^Cancel/ })).toHaveCount(0);
     await page.goto("/partner/guests");
-    await expect(page.getByRole("listitem").filter({ hasText: "Kebede Worku" })).toContainText("Checked in once");
+    await expect(page.getByRole("listitem").filter({ hasText: "Kebede Worku" })).toContainText("1 booking");
 
     // Found by phone, corrected, then erased when he asks (MED-36).
     await page.getByRole("searchbox", { name: "Find a guest by name or phone" }).fill("0999");
@@ -292,9 +302,10 @@ test.describe("partners", () => {
     await db.update(schema.organizations).set({ pausedAt: new Date() }).where(eq(schema.organizations.id, organizationId));
     await page.goto(`/partner/events/${eventId}`);
     await expect(page.getByText("Add a booking")).toHaveCount(0);
+    await openRow(row);
     await row.getByText("Change", { exact: true }).click();
     await row.getByRole("button", { name: "Cancel Kebede Worku's booking" }).click();
-    await expect(page.getByText("0 of 4 spots taken")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "0 of 4 spots booked" })).toBeVisible();
     await expect(row.getByText("Cancelled", { exact: true })).toBeVisible();
 
     await page.goto(guestUrl);
@@ -354,11 +365,12 @@ test.describe("partners", () => {
       await page.getByRole("checkbox", { name: "Thursday" }).check();
       await page.getByRole("button", { name: "Add event" }).click();
       await expect(page).toHaveURL(/\/partner\/events\/[0-9a-f-]{36}$/);
-      await expect(page.getByText("Every Tuesday and Thursday, until Dec 31, 2099")).toBeVisible();
+      await expect(page.getByText(/Every Tuesday and Thursday, until Dec 31, 2099/)).toBeVisible();
       // Starting far ahead, only its first date exists so far.
       const dates = await db.select({ startsAt: schema.events.startsAt }).from(schema.events).where(eq(schema.events.organizationId, organizationId));
       expect(dates.map(({ startsAt }) => startsAt.toISOString())).toEqual(["2099-12-22T15:00:00.000Z"]);
 
+      await openSection(page, "More");
       await page.getByRole("link", { name: "See all its dates" }).click();
       await expect(page.getByRole("heading", { name: `Weeknight ${tag}` })).toBeVisible();
       await expect(page.getByRole("link", { name: `Weeknight ${tag}` })).toHaveCount(1);
@@ -396,10 +408,12 @@ test.describe("partners", () => {
     const page = await context.newPage();
 
     await page.goto("/partner?month=2099-12");
+    // Phones keep the choices behind one button.
+    if (isMobile) await page.getByLabel(/^What to show: Month/).click();
     await page.getByRole("navigation", { name: "What to show" }).getByRole("link", { name: "Week" }).click();
-    await expect(page.getByRole("heading", { name: /^Nov 30/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Nov 30/ })).toBeVisible();
     await page.goto("/partner?week=2099-12-23");
-    await expect(page.getByRole("heading", { name: /^Dec 21/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Dec 21/ })).toBeVisible();
     const boxes = await Promise.all(["Near pitch", "Far pitch", "Late game"].map((name) => page.getByRole("link", { name }).boundingBox()));
     const [near, far, late] = boxes.map((box) => box ?? { x: 0, y: 0, width: 0, height: 0 }).toSorted((a, b) => a.y - b.y || a.x - b.x);
     if (isMobile) {
@@ -415,6 +429,7 @@ test.describe("partners", () => {
       expect((await page.getByText("Wed, Dec 23", { exact: true }).boundingBox())?.width).toBeGreaterThan(50);
     }
     await page.getByRole("link", { name: "Late game" }).click();
+    await openSection(page, "Time, place and price");
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Late game");
 
     await context.close();
@@ -458,8 +473,8 @@ test.describe("partners", () => {
 
     await withFlagToItself(database, "recurring_events", async () => {
       await db.update(schema.featureFlags).set({ enabled: true }).where(eq(schema.featureFlags.key, "recurring_events"));
-      const details = page.getByRole("region", { name: "Details" });
       await page.goto(`/partner/events/${rows[1].id}`);
+      const details = await openSection(page, "Time, place and price");
       await details.getByRole("radio", { name: "This and later dates" }).check();
       await page.getByLabel("Start time (EAT)").fill("19:00");
       await page.getByRole("button", { name: "Save changes" }).click();
@@ -468,6 +483,7 @@ test.describe("partners", () => {
 
       // Thursdays instead: the booked Tuesday stays, to move or cancel by itself.
       await page.goto(`/partner/events/${rows[1].id}`);
+      await openSection(page, "Time, place and price");
       await details.getByRole("radio", { name: "This and later dates" }).check();
       await page.getByRole("checkbox", { name: "Tuesday" }).uncheck();
       await page.getByRole("checkbox", { name: "Thursday" }).check();
@@ -481,6 +497,7 @@ test.describe("partners", () => {
       await expect(page.getByRole("radio", { name: "This and later dates" })).toHaveCount(0);
 
       await page.goto(`/partner/events/${rows[0].id}`);
+      await openSection(page, "More");
       const cancel = page.getByRole("region", { name: "Cancel this event" });
       await cancel.getByRole("radio", { name: "This and later dates" }).check();
       await cancel.getByRole("checkbox", { name: "I understand: cancel this and every later date for everyone" }).check();
@@ -564,19 +581,21 @@ test.describe("partners", () => {
     await expect(page.getByRole("link", { name: "Training" })).toHaveCount(0);
 
     await page.getByRole("link", { name: "=1+1 cup" }).click();
+    await openSection(page, "Notes for your team");
     await page.getByRole("textbox", { name: "Notes about this event" }).fill("Bring bibs, and cones");
     await page.getByRole("button", { name: "Save notes" }).click();
     await expect(toast(page, "Notes saved.")).toBeVisible();
     await expect(page.getByText(/Last saved by Sara Owner/)).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Notes about this event" })).toHaveValue("Bring bibs, and cones");
 
+    await openSection(page, "More");
     await page.getByRole("link", { name: "Duplicate" }).click();
     await expect(page.getByText(/^Copied from =1\+1 cup\./)).toBeVisible();
     await expect(page.getByLabel("Venue", { exact: true })).toHaveValue("Near pitch");
     await page.getByLabel("Date", { exact: true }).fill("2099-12-30");
     await page.getByRole("button", { name: "Add event" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Manage event" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Notes about this event" })).toHaveValue("");
+    await expect(page.getByRole("heading", { level: 1, name: "=1+1 cup" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Notes for your team" })).toContainText("None yet");
 
     await page.goto("/partner/events?q=near&from=2099-12-23&to=2099-12-30");
     await expect(page.getByRole("link", { name: "=1+1 cup" })).toHaveCount(2);
@@ -594,7 +613,7 @@ test.describe("partners", () => {
     await db.delete(schema.users).where(eq(schema.users.id, ownerId));
   });
 
-  test("a partner lists its pitches, and one never takes two events at once (MED-58)", async ({ browser }) => {
+  test("a partner lists its pitches, and one never takes two events at once (MED-58)", async ({ browser, isMobile }) => {
     test.slow();
     const { db, schema } = database;
     const tag = randomUUID().slice(0, 8);
@@ -636,7 +655,7 @@ test.describe("partners", () => {
       await screen.getByLabel("Date", { exact: true }).fill("2099-12-30");
     }
     await Promise.all([page, other].map((screen) => screen.getByRole("button", { name: "Add event" }).click()));
-    const added = (screen: typeof page) => screen.getByRole("heading", { level: 1, name: "Manage event" });
+    const added = (screen: typeof page) => screen.getByRole("heading", { level: 1, name: "Whole pitch rental" });
     const refused = (screen: typeof page) => screen.getByText(/^Near pitch is taken by Whole pitch rental: /);
     for (const screen of [page, other]) await expect(added(screen).or(refused(screen))).toBeVisible();
     expect((await added(page).count()) + (await added(other).count())).toBe(1);
@@ -645,10 +664,11 @@ test.describe("partners", () => {
     await loser.getByLabel("Pitch or room").selectOption("Far pitch");
     await loser.getByRole("button", { name: "Add event" }).click();
     await expect(added(loser)).toBeVisible();
-    await expect(loser.getByText(/· Far pitch$/)).toBeVisible();
+    await expect(loser.getByText(/^Far pitch · /)).toBeVisible();
 
     await page.goto("/partner?week=2099-12-30");
     await expect(page.getByRole("link", { name: /Whole pitch rental/ })).toHaveCount(2);
+    if (isMobile) await page.getByLabel(/^What to show: Week/).click();
     await page.getByRole("navigation", { name: "Pitch or room" }).getByRole("link", { name: "Far pitch" }).click();
     await expect(page.getByRole("link", { name: /Whole pitch rental/ })).toHaveCount(1);
 
@@ -773,11 +793,12 @@ test.describe("partners", () => {
     await page.getByLabel("Amount (ETB)").fill("5000");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(list.getByRole("listitem")).toHaveCount(2);
-    const left = page.getByText("Left over").filter({ visible: true }).locator("xpath=following-sibling::dd");
-    await expect(left).toHaveText("800 ETB");
+    const left = page.getByRole("heading", { level: 1, name: /^Left over/ });
+    await expect(left).toContainText(" 800 ETB");
+    await openRow(list.getByRole("listitem").filter({ hasText: "Electricity" }));
     await list.getByRole("button", { name: "Remove Electricity, 4,200 ETB" }).click();
     await expect(list.getByRole("listitem")).toHaveCount(1);
-    await expect(left).toHaveText("5,000 ETB");
+    await expect(left).toContainText(" 5,000 ETB");
     await context.close();
 
     const staffContext = await browser.newContext();
@@ -873,14 +894,14 @@ test.describe("partners", () => {
     await staff.goto("/partner/money");
     await expect(menu).toHaveText(["Calendar", "Events", "Bookings", "Guests", "Money", "Settings"]);
     await expect(staff.getByRole("listitem").filter({ hasText: "Water" })).toBeVisible();
-    await expect(staff.getByText("Left over")).toHaveCount(0);
+    await expect(staff.getByText(/^Left over/)).toHaveCount(0);
     await missing("/partner/reports");
 
     await owner.page.goto("/partner/settings/team");
     const row = owner.page.getByRole("region", { name: "Staff" }).getByRole("listitem").filter({ hasText: "Dawit Staff" });
     const seesReports = row.getByLabel("Can see the reports and totals");
     const change = async (role: string, pick?: () => Promise<void>) => {
-      if (!(await row.getByRole("button", { name: "Save role" }).isVisible())) await row.getByText("Change role").click();
+      if (!(await row.getByRole("button", { name: "Save role" }).isVisible())) await openRow(row);
       await row.getByRole("radio", { name: role }).check();
       await pick?.();
       await row.getByRole("button", { name: "Save role" }).click();
@@ -889,7 +910,7 @@ test.describe("partners", () => {
     await expect(row.getByText(/^Manager, sees the reports · /)).toBeVisible();
     await staff.goto("/partner/money");
     await expect(menu).toHaveText(["Calendar", "Events", "Bookings", "Guests", "Reports", "Settings"]);
-    await expect(staff.getByText("Left over").filter({ visible: true })).toBeVisible();
+    await expect(staff.getByRole("heading", { level: 1, name: /^Left over/ })).toBeVisible();
 
     // The event's screen was open while the role changed: saving there is refused.
     await staff.goto(`/partner/events/${eventId}`);
@@ -897,6 +918,7 @@ test.describe("partners", () => {
     await change("Receptionist");
     await expect(seesReports).toBeHidden();
     await expect(row.getByText(/^Receptionist · /)).toBeVisible();
+    await openSection(staff, "Time, place and price");
     await staff.getByLabel("Name", { exact: true }).fill("Changed");
     await staff.getByRole("button", { name: "Save changes" }).click();
     await expect(latestToast(staff)).toHaveAttribute("data-kind", "error");
@@ -986,7 +1008,8 @@ test.describe("partners", () => {
 
     // The hour is gone, and nobody can book over it.
     await page.goto(`/partner?day=${day}`);
-    await expect(page.getByRole("link", { name: /Kebede Worku.*1,750 ETB to pay/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Kebede Worku/ })).toBeVisible();
+    await expect(page.getByText("1,750 ETB to pay").filter({ visible: true })).toHaveCount(1);
     await expect(page.getByRole("link", { name: /^Book Near pitch at 6:00\sPM$/ })).toHaveCount(0);
     await page.goto(`/partner/bookings/new?pitch=${spaces[1].id}&day=${day}&time=19:00`);
     await page.getByLabel("Guest's name").fill("Almaz");
@@ -995,18 +1018,18 @@ test.describe("partners", () => {
 
     await page.goto(`/partner?day=${day}`);
     await page.getByRole("link", { name: /Kebede Worku/ }).click();
-    const change = page.getByRole("region", { name: "Change the time or price" });
+    const change = await openSection(page, "Change the time or price");
     await change.getByLabel("Pitch", { exact: true }).selectOption({ label: "Far pitch" });
     await change.getByRole("button", { name: "Save changes" }).click();
     await expect(toast(page, "Saved.")).toBeVisible();
     await expect(change.getByLabel("Pitch", { exact: true })).toHaveValue(spaces[0].id);
     await expect(page.getByText("Pitch booking, Far pitch")).toBeVisible();
 
-    const cancel = page.getByRole("region", { name: "Cancel this booking" });
+    const cancel = await openSection(page, "Cancel this booking");
     await cancel.getByRole("checkbox").check();
     await cancel.getByRole("button", { name: "Cancel booking" }).click();
     await expect(page.getByText(/^This booking is cancelled\./)).toBeVisible();
-    const history = page.getByRole("region", { name: "History" }).getByRole("listitem");
+    const history = (await openSection(page, "History")).getByRole("listitem");
     await expect(history).toHaveText([/^Booked by Dawit Staff/, /^500 ETB recorded as paid by/, /^750 ETB recorded as paid by/, /^Payment of 750 ETB undone by/, /^Changed by Dawit StaffBefore: Near pitch/, /^Cancelled by Dawit Staff/]);
     await page.goto(`/partner?day=${day}`);
     await expect(page.getByRole("link", { name: /^Book (Far|Near) pitch at/ })).toHaveCount(10);

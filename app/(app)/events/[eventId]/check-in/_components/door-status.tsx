@@ -44,7 +44,7 @@ export function DoorStatus({ eventId, path, savedAt, keeping, door }: { eventId:
           <p>
             {copy.signedOut}{" "}
             {/* A plain link: this also shows on the offline page, which has no router state worth keeping. */}
-            <a href={signInPathFor(SIGN_IN_PATH, path)} className="font-semibold text-clay underline underline-offset-4">
+            <a href={signInPathFor(SIGN_IN_PATH, path)} className="font-semibold text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-ink">
               {copy.signIn}
             </a>
           </p>

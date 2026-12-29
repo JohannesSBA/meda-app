@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EventDetails } from "@/app/(app)/events/[eventId]/_components/event-details";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { getLocale } from "@/lib/i18n/server";
 import { getSignedInUser } from "@/lib/auth/server";
@@ -45,7 +46,7 @@ async function BackToEvents({ label }: { label: string }) {
   return (
     <Link
       href={EVENT_SEARCH_PATH}
-      className="justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className={LONE_LINK}
     >
       {label}
     </Link>

@@ -19,7 +19,7 @@ function Check() {
         fill="currentColor"
         d="M10 1.5l2.1 1.6 2.6-.2.8 2.5 2.2 1.4-.8 2.5.8 2.5-2.2 1.4-.8 2.5-2.6-.2L10 18.5l-2.1-1.6-2.6.2-.8-2.5-2.2-1.4.8-2.5-.8-2.5 2.2-1.4.8-2.5 2.6.2z"
       />
-      <path fill="none" stroke="var(--chalk)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" d="M6.6 10.2l2.2 2.2 4.6-4.8" />
+      <path fill="none" stroke="var(--paper)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" d="M6.6 10.2l2.2 2.2 4.6-4.8" />
     </svg>
   );
 }
@@ -30,7 +30,7 @@ function Check() {
  */
 export function VerifiedBadge({ label, explain, variant = "button" }: VerifiedBadgeProps) {
   const id = useId();
-  const look = "inline-flex items-center gap-1 rounded-full bg-pitch/10 px-2 py-0.5 align-middle text-sm font-semibold text-pitch";
+  const look = "inline-flex items-center gap-1 rounded-full bg-good/10 px-2 py-0.5 align-middle text-sm font-semibold text-good";
   if (variant === "inline") {
     return (
       <span role="img" aria-label={explain} title={explain} className={look}>
@@ -46,7 +46,7 @@ export function VerifiedBadge({ label, explain, variant = "button" }: VerifiedBa
         popoverTarget={id}
         aria-label={`${label}: ${explain}`}
         title={explain}
-        className={`${look} min-h-8 cursor-help focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
+        className={`${look} tap-area min-h-8 cursor-help focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
       >
         <Check />
         {label}

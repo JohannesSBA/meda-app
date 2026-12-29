@@ -54,7 +54,7 @@ type DirectPaymentsProps = {
   undoAction: PaidDirectlyProps["undoAction"];
 };
 
-/** What a guest owes and paid the partner directly (MED-35), in one payment or several (MED-62), with a way to record another or take one back. */
+/** What a guest owes and paid the partner directly (MED-35), in one payment or several (MED-62), with a way to record another or take one back. What is left to pay stands above it, on the row or the card. */
 export function DirectPayments({ bookingId, name, dueSantim, payments, markAction, undoAction }: DirectPaymentsProps) {
   const locale = useLocale();
   const copy = DIRECT_PAYMENT_COPY[locale];
@@ -63,7 +63,6 @@ export function DirectPayments({ bookingId, name, dueSantim, payments, markActio
   const rest = dueSantim === 0 ? copy.gaveBack : leftSantim > 0 ? copy.stillToPay(formatEtb(leftSantim, locale)) : null;
   return (
     <div className="grid w-full gap-2">
-      {payments.length === 0 ? <p className="text-base font-medium tabular-nums">{copy.toPay(formatEtb(dueSantim, locale))}</p> : null}
       {payments.length === 1 ? <PaidDirectly name={name} note={rest} paid={payments[0]} undoAction={undoAction} /> : null}
       {payments.length > 1 ? (
         <>
@@ -94,7 +93,7 @@ function AddPayment({ bookingId, name, leftSantim, isFirst, markAction }: Pick<D
   const methodId = `method-${bookingId}`;
   return (
     <details>
-      <summary aria-label={isFirst ? copy.markPaidFor(name) : copy.addPaymentFor(name)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">
+      <summary aria-label={isFirst ? copy.markPaidFor(name) : copy.addPaymentFor(name)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold">
         {isFirst ? copy.markPaid : copy.addPayment}
       </summary>
       <form action={submitPaid} className="grid gap-4 py-2" noValidate>

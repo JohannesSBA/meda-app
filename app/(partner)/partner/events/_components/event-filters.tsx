@@ -45,7 +45,7 @@ export function EventFilters({ filter, choices, locale }: EventFiltersProps) {
         </ActionButton>
       </div>
       <details open={hasChoices(filter)}>
-        <summary className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">{copy.filters}</summary>
+        <summary className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold">{copy.filters}</summary>
         <div className="grid gap-4 py-3">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className={FIELD_LABEL}>

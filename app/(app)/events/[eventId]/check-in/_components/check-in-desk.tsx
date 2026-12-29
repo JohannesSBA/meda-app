@@ -233,7 +233,7 @@ export function CheckInDesk({
                 <span className="text-base text-muted tabular-nums">{TICKET_COPY[locale].spots(guest.spots)}</span>
               </span>
               {guest.checkedInAt ? (
-                <span className="text-base font-medium text-pitch">{copy.checkedIn}</span>
+                <span className="text-base font-medium text-good">{copy.checkedIn}</span>
               ) : (
                 <ActionButton
                   variant="quiet"

@@ -14,7 +14,7 @@ import { UrlToast } from "@/components/ui/toaster";
 import { REPORT_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 const LINK =
-  "rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+  "tap-area rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 const TAG = "inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold";
 
 /** Events with open reports, each with its reports and Dismiss / Remove. Admins only (issue #85). */
@@ -46,7 +46,7 @@ export async function ReportsList({ searchParams }: { searchParams: Promise<Reco
                       <Link href={eventPath(event.eventId)} className={LINK}>
                         {event.title}
                       </Link>
-                      {event.salesPausedAt ? <span className={`${TAG} bg-clay/15 text-clay`}>{admin.paused}</span> : null}
+                      {event.salesPausedAt ? <span className={`${TAG} bg-clay/15 text-ink`}>{admin.paused}</span> : null}
                     </p>
                     <p className="text-base text-muted">
                       {[when(event.startsAt), event.hostName ? admin.hostedBy(event.hostName) : admin.noHost].join(" · ")}

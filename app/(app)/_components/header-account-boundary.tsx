@@ -16,7 +16,7 @@ function AccountLoadFailed(_props: object, { retry }: ErrorInfo) {
       type="button"
       onClick={() => retry()}
       aria-label={copy.accountFailedLabel}
-      className="flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-clay ring-[1.5px] ring-current ring-inset transition-colors hover:bg-clay/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="flex min-h-11 items-center rounded-full px-3 text-sm bg-ink/8 font-semibold text-ink transition-colors hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       {copy.accountFailedRetry}
     </button>

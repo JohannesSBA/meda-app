@@ -28,7 +28,7 @@ export function ChangeBooking({ bookingId, name, spots, canCancel, changeAction,
   const spotsId = `spots-${bookingId}`;
   return (
     <details className="w-full">
-      <summary aria-label={copy.changeFor(name)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold text-clay">
+      <summary aria-label={copy.changeFor(name)} className="min-h-11 w-fit cursor-pointer content-center text-base font-semibold">
         {copy.change}
       </summary>
       <div className="grid gap-4 py-2">

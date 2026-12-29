@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ManagePage({ params }: PageProps<"/events/[eventId]/manage">) {
   const copy = MANAGE_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-10 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-8 px-4 py-8 md:px-8 md:py-12">
       <Suspense
         fallback={
           <div role="status" aria-label={copy.loading} className="grid gap-3">

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
+import { openRow } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
 
@@ -173,6 +174,7 @@ test.describe("with new payments switched off", () => {
     await page.reload();
     const row = page.getByRole("listitem").filter({ hasText: `Name ${guestId}` });
     await expect(row.getByText("300 ETB to pay")).toBeVisible();
+    await openRow(row);
     await row.getByText("Mark as paid").click();
     await row.getByLabel("Amount (ETB)").fill("3000");
     await row.getByRole("button", { name: "Save payment" }).click();
@@ -181,7 +183,7 @@ test.describe("with new payments switched off", () => {
     await row.getByLabel("Paid by").selectOption("Telebirr or mobile money");
     await row.getByRole("button", { name: "Save payment" }).click();
     await expect(row.getByText("Paid 300 ETB by mobile money.")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Paid to you directly" })).toContainText("Received300 ETB");
+    await expect(page.getByRole("region", { name: "Payments" })).toContainText("300 ETB received");
     await guest.page.reload();
     await expect(guest.page.getByText("You've paid the organizer 300 ETB.")).toBeVisible();
 

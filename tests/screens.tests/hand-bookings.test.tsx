@@ -39,11 +39,19 @@ it("names guests added by hand, with a number to call, and gives each row its co
   );
   const [byHand, cancelled, online] = screen.getAllByRole("listitem");
   expect(within(byHand).getByRole("link", { name: "0911 234 567" })).toHaveAttribute("href", "tel:+251911234567");
-  expect(byHand).toHaveTextContent(/Far pitch.*Added by hand.*Confirmed/);
+  expect(byHand).toHaveTextContent(/^Kebede2 spots · Added by handConfirmed.*Far pitch/);
   expect(within(byHand).getByLabelText("Change Kebede's booking")).toBeInTheDocument();
   expect(cancelled).toHaveTextContent("Cancelled");
   expect(online).not.toHaveTextContent("Added by hand");
   expect(within(online).queryByText("Change")).not.toBeInTheDocument();
+  expect(within(online).queryByRole("group")).not.toBeInTheDocument();
+});
+
+it("says on each row what is left to pay, or how the booking stands", () => {
+  const row: Attendee = { bookingId: "b1", userId: "u1", name: "Kebede", contact: null, spots: 1, status: "confirmed", holdExpiresAt: null, paid: false, direct: [], checkedInAt: null };
+  const attendees: Attendee[] = [row, { ...row, bookingId: "b2", paid: true }, { ...row, bookingId: "b3", checkedInAt: NOW }, { ...row, bookingId: "b4", checkedInAt: NOW }];
+  renderWithToaster(<AttendeeList attendees={attendees} now={NOW} leftSantim={({ bookingId }) => (bookingId === "b1" || bookingId === "b4" ? 15_000 : 0)} />);
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Kebede1 spot150 ETB to pay", "Kebede1 spotPaid", "Kebede1 spotChecked in", "Kebede1 spot · Checked in150 ETB to pay"]);
 });
 
 it("says why a change was refused, and can't cancel a guest who has arrived", async () => {

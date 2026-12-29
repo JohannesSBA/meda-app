@@ -26,7 +26,7 @@ export async function AppHeader() {
         <Link
           href={PUBLIC_ROUTES.home}
           aria-label={copy.homeLabel}
-          className={`font-title shrink-0 rounded-sm text-[1.75rem] md:text-3xl ${FOCUS}`}
+          className={`tap-area font-title shrink-0 rounded-sm text-[1.75rem] md:text-3xl ${FOCUS}`}
         >
           <Brand compact />
         </Link>
@@ -62,7 +62,7 @@ export function AppHeaderFrame() {
   return (
     <header aria-busy="true" className="sticky top-0 z-10 border-b border-rule bg-paper">
       <div className="mx-auto flex min-h-16 max-w-7xl items-center px-4 py-2.5 md:px-8">
-        <Link href={PUBLIC_ROUTES.home} className={`font-title shrink-0 rounded-sm text-[1.75rem] md:text-3xl ${FOCUS}`}>
+        <Link href={PUBLIC_ROUTES.home} className={`tap-area font-title shrink-0 rounded-sm text-[1.75rem] md:text-3xl ${FOCUS}`}>
           <Brand compact />
         </Link>
       </div>

@@ -12,16 +12,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: copy.metaTitle(copy.calendar.title), robots: { index: false } };
 }
 
-/** The workspace's first page: this month's events. An owner still setting up goes to the next step, unless they asked for a certain day, month or pitch. */
+/** The workspace's first page: what is on today. An owner still setting up goes to the next step, unless they asked for a certain day, month or pitch. */
 export default async function PartnerCalendarPage({ searchParams }: PageProps<"/partner">) {
   const params = await searchParams;
   if (Object.keys(params).length === 0) await sendOwnerToSetup();
   const copy = PARTNER_WORKSPACE_COPY[await getLocale()];
   return (
-    <Screen title={copy.calendar.title} loading={copy.loading}>
+    <Screen loading={copy.loading}>
       {params.setup === "done" ? <SetupDone /> : null}
-      <SetupList />
-      <Calendar searchParams={searchParams} />
+      <Calendar searchParams={searchParams} notice={<SetupList />} />
     </Screen>
   );
 }

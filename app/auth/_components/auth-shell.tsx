@@ -20,7 +20,7 @@ function HomeLink() {
     <Link
       href="/"
       rel="home"
-      className="font-title self-start rounded-sm text-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:text-4xl"
+      className="tap-area font-title self-start rounded-sm text-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:text-4xl"
     >
       <Brand />
     </Link>

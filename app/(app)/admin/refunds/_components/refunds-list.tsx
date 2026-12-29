@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ConfirmPasswordForm } from "@/app/(app)/admin/_components/confirm-password-form";
 import { checkRefundAction, markRefundedAction, refundWithChapaAction, retryRefundAction } from "@/app/(app)/admin/refunds/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { LONE_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
@@ -22,9 +23,6 @@ import { UrlToast } from "@/components/ui/toaster";
 import { REFUND_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
 type RefundsCopy = (typeof ADMIN_REFUNDS_COPY)[Locale];
-
-const LINK =
-  "justify-self-start rounded-sm text-base font-semibold text-clay underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 function hrefFor(page: number): string {
   return page > 1 ? `${ADMIN_ROUTES.refunds}?page=${page}` : ADMIN_ROUTES.refunds;
@@ -121,7 +119,7 @@ export async function RefundsList({ searchParams }: { searchParams: PageProps<"/
         <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
           <h2 className="text-xl font-semibold">{page.page > 1 ? copy.pastEnd.title(page.page) : copy.empty.title}</h2>
           {page.page > 1 ? (
-            <Link href={hrefFor(1)} className={LINK}>
+            <Link href={hrefFor(1)} className={LONE_LINK}>
               {copy.pastEnd.firstPage}
             </Link>
           ) : (
