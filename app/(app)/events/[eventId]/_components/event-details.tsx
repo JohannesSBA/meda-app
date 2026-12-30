@@ -3,25 +3,28 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookingPanel } from "@/app/(app)/events/[eventId]/_components/booking-panel";
 import { EventAction } from "@/app/(app)/events/[eventId]/_components/event-action";
+import { EventFacts } from "@/app/(app)/events/[eventId]/_components/event-facts";
 import { HostCard } from "@/app/(app)/events/[eventId]/_components/host-card";
 import { ReportEventForm } from "@/app/(app)/events/[eventId]/_components/report-event-form";
+import { CategoryIcon } from "@/app/(app)/_components/category-icon";
 import { GalleryView } from "@/app/(app)/_components/gallery-view";
+import { LeadCard } from "@/components/ui/lead-card";
 import { TEXT_LINK } from "@/components/ui/link-styles";
 import { getSignedInUser } from "@/lib/auth/server";
 import { isLiveBooking } from "@/lib/bookings/rules";
 import { loadMyBooking } from "@/lib/bookings/service";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
-import { kindName } from "@/lib/events/categories";
+import { categoryOf, kindName } from "@/lib/events/categories";
 import { getLocale } from "@/lib/i18n/server";
 import { eventViewerRole, hasFinished, hasStarted, spotsLeft } from "@/lib/events/rules";
 import { loadCanOpenEvent, loadEventDetails, loadHostCard, loadHostMessages, loadOtherDates } from "@/lib/events/service";
 import { loadIsGroupMember } from "@/lib/groups/service";
 import { canUsePublicSide } from "@/lib/public-side";
 import { loadHasReported } from "@/lib/reports/service";
-import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
+import { formatShortDate, formatTime, formatTimeRange } from "@/lib/format";
 import { SERIES_COPY } from "@/lib/series-copy";
 import { eventPath, groupPath, personPath } from "@/lib/routes";
-import { directionsUrl, PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
+import { PLACE_MAP_SIZE, placeMap } from "@/lib/maps/links";
 import { geoapifyApiKey, TILE_REFERRER_POLICY } from "@/lib/maps/tiles";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
 import { loadPictures } from "@/lib/pictures/service";
@@ -35,7 +38,6 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
 
   const { event, spotsTaken, groupName, groupVerified } = details;
   const now = new Date();
-  const iso = event.startsAt.toISOString();
   const left = spotsLeft(event.capacity, spotsTaken);
   // Geoapify's key is restricted to Meda's domains, so the picture sends the site's origin (TILE_REFERRER_POLICY).
   const map = placeMap(event.latitude, event.longitude, geoapifyApiKey());
@@ -68,79 +70,42 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
   const state = { role, eventId: event.id, isCancelled: event.cancelledAt !== null, isFinished: hasFinished(event, now), hasStarted: started, spotsLeft: left, hasBooking: booking !== null, inReview: event.reviewHeldAt !== null, isPrivate };
 
   return (
-    <article className="grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-12">
-      <div className="grid content-start gap-6">
+    <article className="grid gap-8 md:grid-cols-[minmax(0,1fr)_22rem] md:grid-rows-[auto_1fr] md:gap-x-12">
+      <div className="grid content-start gap-5">
         <GalleryView pictures={pictures} title={event.title} copy={PICTURES_COPY[locale]} />
-        <div className="grid gap-2">
-          <p className="text-base font-medium text-muted">{kindName(event.kind, locale)}</p>
-          <h1 className="font-title text-4xl break-words md:text-6xl">{event.title}</h1>
+        <div className="grid gap-1">
+          <p className="flex items-center gap-2 text-base font-medium text-muted">
+            <CategoryIcon id={categoryOf(event.kind).id} className="size-5" />
+            {kindName(event.kind, locale)}
+          </p>
+          <h1 id="event-title" className="font-title text-4xl break-words md:text-6xl">
+            {event.title}
+          </h1>
         </div>
+        <EventFacts event={event} spotsLeft={left} locale={locale} />
+      </div>
 
-        <dl className="grid gap-x-8 gap-y-4 border-y border-rule py-5 text-lg sm:grid-cols-2">
-          <div>
-            <dt className="text-base text-muted">{copy.when}</dt>
-            <dd className="font-medium">
-              <time dateTime={iso}>
-                {formatShortDate(iso, locale)}, {formatTimeRange(iso, event.durationMinutes, locale)} {ADDIS_ABABA_ZONE_LABEL}
-              </time>
-              <span className="block text-base font-normal text-muted">{copy.minutes(event.durationMinutes)}</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-base text-muted">{copy.where}</dt>
-            <dd className="font-medium">
-              {event.venue}
-              <span className="block text-base font-normal text-muted">{event.area}</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-base text-muted">{copy.price}</dt>
-            <dd className="font-medium tabular-nums">{copy.pricePerSpot(event.priceSantim)}</dd>
-          </div>
-          <div>
-            <dt className="text-base text-muted">{copy.spots}</dt>
-            <dd className="font-medium tabular-nums">{copy.spotsLeft(left, event.capacity)}</dd>
-          </div>
-        </dl>
-
-        <div className="grid gap-3">
+      <div className="grid content-start md:sticky md:top-24 md:col-start-2 md:row-span-2 md:row-start-1 md:self-start">
+        <LeadCard labelledBy="event-title">
           <EventAction
             state={state}
             locale={locale}
             booking={<BookingPanel eventId={event.id} priceSantim={event.priceSantim} payment={event.payment} spotsLeft={left} booking={booking} locked={started} hostBanned={details.hostBanned === true} salesPaused={event.salesPausedAt !== null} inReview={event.reviewHeldAt !== null} partnerPaused={details.partnerPaused} locale={locale} />}
           />
-        </div>
+        </LeadCard>
+      </div>
 
-        {otherDates.length > 0 ? (
-          <section aria-labelledby="other-dates" className="grid gap-1">
-            <h2 id="other-dates" className="text-xl font-semibold">
-              {SERIES_COPY[locale].otherDates}
-            </h2>
-            <ul className="grid gap-x-8 sm:grid-cols-2">
-              {otherDates.map(({ id, startsAt, durationMinutes }) => (
-                <li key={id}>
-                  <Link href={eventPath(id)} className={`${TEXT_LINK} inline-flex min-h-11 items-center text-lg tabular-nums`}>
-                    {formatShortDate(startsAt.toISOString(), locale)}, {formatTimeRange(startsAt.toISOString(), durationMinutes, locale)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        <HostCard host={host} group={group} profileHref={canBrowse && host?.hasPublicProfile && event.organizerId ? personPath(event.organizerId) : null} locale={locale} />
-        {canReport ? <ReportEventForm eventId={event.id} alreadyReported={reported} /> : null}
-
+      <div className="grid content-start gap-8">
         {messages.length > 0 ? (
           <section aria-labelledby="host-messages" className="grid gap-3">
             <h2 id="host-messages" className="text-xl font-semibold">
               {copy.hostMessages}
             </h2>
-            <ol className="grid divide-y divide-rule border-y border-rule">
+            <ol className="grid gap-3">
               {messages.map((message) => {
                 const sent = message.createdAt.toISOString();
                 return (
-                  <li key={message.id} className="grid gap-1 py-4">
+                  <li key={message.id} className="grid gap-1 rounded-2xl bg-raised p-4">
                     <p className="text-lg break-words whitespace-pre-line">{message.body}</p>
                     <time dateTime={sent} className="text-base text-muted">
                       {formatShortDate(sent, locale)}, {formatTime(sent, locale)}
@@ -151,11 +116,28 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
             </ol>
           </section>
         ) : null}
-      </div>
 
-      <figure className="grid content-start gap-2">
+        <HostCard host={host} group={group} profileHref={canBrowse && host?.hasPublicProfile && event.organizerId ? personPath(event.organizerId) : null} locale={locale} />
+
+        {otherDates.length > 0 ? (
+          <section aria-labelledby="other-dates" className="grid gap-1">
+            <h2 id="other-dates" className="text-xl font-semibold">
+              {SERIES_COPY[locale].otherDates}
+            </h2>
+            <ul className="grid gap-x-8 sm:grid-cols-2">
+              {otherDates.map(({ id, startsAt, durationMinutes }) => (
+                <li key={id}>
+                  <Link href={eventPath(id)} className={`${TEXT_LINK} inline-flex min-h-11 items-center text-base tabular-nums`}>
+                    {formatShortDate(startsAt.toISOString(), locale)}, {formatTimeRange(startsAt.toISOString(), durationMinutes, locale)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {map.kind === "image" ? (
-          <>
+          <figure className="grid gap-1.5">
             {/* Geoapify already sizes it for the screen, so Next's image optimizer has nothing to add. */}
             <Image
               src={map.src}
@@ -164,25 +146,16 @@ export async function EventDetails({ params }: { params: PageProps<"/events/[eve
               height={PLACE_MAP_SIZE.height}
               unoptimized
               referrerPolicy={TILE_REFERRER_POLICY}
-              className="aspect-[4/3] w-full rounded-lg border border-rule bg-rule/40 object-cover"
+              className="aspect-[16/9] w-full rounded-2xl bg-rule/40 object-cover"
             />
-            <span className="text-xs text-muted">{map.credit}</span>
-          </>
+            <figcaption className="text-xs text-muted">{map.credit}</figcaption>
+          </figure>
         ) : (
-          <iframe
-            title={copy.mapTitle(event.venue)}
-            src={map.src}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="aspect-[4/3] w-full rounded-lg border border-rule bg-rule/40"
-          />
+          <iframe title={copy.mapTitle(event.venue)} src={map.src} loading="lazy" referrerPolicy="no-referrer" className="aspect-[16/9] w-full rounded-2xl bg-rule/40" />
         )}
-        <figcaption>
-          <a href={directionsUrl(event.latitude, event.longitude)} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>
-            {copy.directions}
-          </a>
-        </figcaption>
-      </figure>
+
+        {canReport ? <ReportEventForm eventId={event.id} alreadyReported={reported} /> : null}
+      </div>
     </article>
   );
 }

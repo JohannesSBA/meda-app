@@ -90,7 +90,7 @@ test.describe("partner invites", () => {
       await expect(staff.getByRole("button", { name: "Accept invite" })).toHaveCount(0);
       await staff.getByRole("main").getByRole("link", { name: "Sign in" }).click();
       await staff.getByLabel("Email").fill(email);
-      await staff.getByLabel("Password").fill("staff-password");
+      await staff.getByLabel("Password", { exact: true }).fill("staff-password");
       await staff.getByRole("button", { name: "Sign in" }).click();
       await expect(staff).toHaveURL(/\/auth\/verify-email$/);
       expect(await isMember(partner.id, email)).toBe(false);

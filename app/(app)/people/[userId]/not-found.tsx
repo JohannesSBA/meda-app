@@ -9,7 +9,7 @@ import { EVENT_SEARCH_PATH } from "@/lib/routes";
 export default async function PersonNotFound() {
   const copy = PERSON_COPY[await getLocale()].notFound;
   return (
-    <main className="mx-auto grid w-full max-w-7xl flex-1 content-start gap-3 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-7xl flex-1 content-start gap-3 px-4 py-5 md:px-8 md:py-10">
       <h1 className="font-title text-4xl">{copy.title}</h1>
       <p className="max-w-prose text-lg text-muted">{copy.body}</p>
       {(await canUsePublicSide()) ? (

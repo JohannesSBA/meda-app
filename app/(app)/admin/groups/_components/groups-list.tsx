@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { unverifyGroupAction, verifyGroupAction } from "@/app/(app)/admin/groups/actions";
-import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
+import { AdminSearch } from "@/app/(app)/admin/_components/admin-search";
 import { ActionButton } from "@/components/ui/action-button";
 import { LONE_LINK } from "@/components/ui/link-styles";
+import { ListRow } from "@/components/ui/list-row";
 import { Pager } from "@/components/ui/pager";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_GROUPS_COPY, parseGroupVerifyNotice } from "@/lib/admin-groups-copy";
@@ -25,7 +26,7 @@ function hrefFor(query: string, page: number): string {
   return search ? `${ADMIN_ROUTES.groups}?${search}` : ADMIN_ROUTES.groups;
 }
 
-/** Every group, unverified first, with a button to verify or un-verify each. Admins only (issue #79). */
+/** Every group, unverified first, each unfolding to a button that verifies or un-verifies it. Admins only (issue #79). */
 export async function GroupsList({ searchParams }: { searchParams: PageProps<"/admin/groups">["searchParams"] }) {
   const [params, user, locale] = await Promise.all([searchParams, getSignedInUser(), getLocale()]);
   // Signed out gets the same 404 as a non-admin: nothing says an admin page is here.
@@ -39,21 +40,7 @@ export async function GroupsList({ searchParams }: { searchParams: PageProps<"/a
 
   return (
     <section aria-label={copy.listLabel} className="grid gap-5">
-      <form role="search" action={ADMIN_ROUTES.groups} className="flex flex-wrap items-end gap-3">
-        <label className="grid min-w-0 flex-1 basis-64 gap-1 text-base font-medium">
-          {copy.search}
-          <input
-            type="search"
-            name="q"
-            defaultValue={query}
-            maxLength={100}
-            className="min-h-12 rounded-lg border border-rule bg-paper px-4 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          />
-        </label>
-        <ActionButton type="submit" variant="quiet">
-          {copy.searchSubmit}
-        </ActionButton>
-      </form>
+      <AdminSearch action={ADMIN_ROUTES.groups} label={copy.search} submit={copy.searchSubmit} query={query} />
 
       {notice ? <UrlToast kind={GROUP_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
 
@@ -72,44 +59,39 @@ export async function GroupsList({ searchParams }: { searchParams: PageProps<"/a
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-rule border-y border-rule">
+          <ul>
             {page.items.map((group) => {
               const verified = group.verifiedAt !== null;
               return (
-                <li key={group.id}>
-                  <article aria-label={group.name} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto] sm:items-center md:px-2">
-                    <div className="grid min-w-0 gap-1">
-                      <p className="text-lg font-semibold break-words">
-                        {group.name} {verified ? <VerifiedBadge variant="inline" {...groupsCopy.verified} /> : null}
-                      </p>
+                <ListRow
+                  key={group.id}
+                  label={group.name}
+                  isOpen={page.items.length === 1}
+                  onlyOneOf="groups"
+                  title={group.name}
+                  detail={[groupsCopy.kinds[group.kind].label, group.area, groupsCopy.members(group.memberCount)].filter(Boolean).join(" · ")}
+                  value={verified ? <span className="text-good">{groupsCopy.verified.label}</span> : null}
+                  opens={
+                    <>
                       <p className="text-base text-muted">
                         {[
-                          groupsCopy.kinds[group.kind].label,
-                          group.area,
-                          groupsCopy.members(group.memberCount),
                           copy.started(formatShortDate(group.createdAt.toISOString(), locale)),
-                          verified ? copy.verifiedOn(formatShortDate(group.verifiedAt!.toISOString(), locale)) : copy.notVerified,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+                          group.verifiedAt ? copy.verifiedOn(formatShortDate(group.verifiedAt.toISOString(), locale)) : copy.notVerified,
+                        ].join(" · ")}
                       </p>
-                    </div>
-                    <form action={verified ? unverifyGroupAction : verifyGroupAction}>
-                      <input type="hidden" name="groupId" value={group.id} />
-                      {/* The name the admin is looking at: verifying is refused if it changed meanwhile. */}
-                      <input type="hidden" name="name" value={group.name} />
-                      <input type="hidden" name="q" value={query} />
-                      <input type="hidden" name="page" value={String(page.page)} />
-                      <ActionButton
-                        type="submit"
-                        variant={verified ? "quiet" : "primary"}
-                        aria-label={verified ? copy.unverifyLabel(group.name) : copy.verifyLabel(group.name)}
-                      >
-                        {verified ? copy.unverify : copy.verify}
-                      </ActionButton>
-                    </form>
-                  </article>
-                </li>
+                      <form action={verified ? unverifyGroupAction : verifyGroupAction}>
+                        <input type="hidden" name="groupId" value={group.id} />
+                        {/* The name the admin is looking at: verifying is refused if it changed meanwhile. */}
+                        <input type="hidden" name="name" value={group.name} />
+                        <input type="hidden" name="q" value={query} />
+                        <input type="hidden" name="page" value={String(page.page)} />
+                        <ActionButton type="submit" variant={verified ? "quiet" : "primary"} aria-label={verified ? copy.unverifyLabel(group.name) : copy.verifyLabel(group.name)}>
+                          {verified ? copy.unverify : copy.verify}
+                        </ActionButton>
+                      </form>
+                    </>
+                  }
+                />
               );
             })}
           </ul>

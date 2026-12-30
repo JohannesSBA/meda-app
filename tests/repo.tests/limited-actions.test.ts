@@ -7,7 +7,7 @@ const LIMITED = /\b(checkLimit|countSignedOutTry|refusedByLimit|goToCheckout|sen
 
 /** Why each of these has no limit. "MED-n" is the Linear issue that gives it one. */
 const UNLIMITED: [reason: string, names: string[]][] = [
-  ["only sets a cookie or ends the visitor's own session or view", ["setLocaleAction", "askSecondStepLaterAction", "signOutAction", "stopViewingAsAction"]],
+  ["only sets a cookie or ends the visitor's own session or view", ["setLocaleAction", "setCityAction", "askSecondStepLaterAction", "signOutAction", "stopViewingAsAction"]],
   ["refuses anyone but an admin", ["app/(app)/admin/", "app/api/admin/"]],
   ["needs a signature or the scheduler's secret, and refusing one would lose a payment or a job", ["app/api/payments/chapa/webhook/", "app/api/cron/"]],
   ["changes only the person's own rows or their partner's one setup row, and doing it again changes nothing more", ["markNotificationReadAction", "markAllNotificationsReadAction", "acceptHostTermsAction", "signOutDevicesAction", "removeProfilePictureAction", "updateNameAction", "saveOffersAction", "leaveSetupStepAction", "putOffSetupAction", "savePlaceStepAction", "hideSetupListAction", "showSetupListAction"]],

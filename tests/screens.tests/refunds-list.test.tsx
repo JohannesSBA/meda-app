@@ -118,33 +118,33 @@ describe("RefundsList", () => {
     await seed();
     await show();
 
-    const owed = screen.getByRole("article", { name: "Derartu Tulu, 300 ETB" });
-    expect(within(owed).getByText("Sunday run club")).toBeInTheDocument();
+    const owed = screen.getByRole("listitem", { name: "Derartu Tulu, 300 ETB" });
+    expect(within(owed).getAllByText("Sunday run club")[0]).toBeInTheDocument();
     expect(within(owed).getByText("APx81")).toBeInTheDocument();
     expect(within(owed).getByText("meda-00000000000000000000000000000001")).toBeInTheDocument();
     expect(within(owed).getByText(/Dec 10/)).toBeInTheDocument();
     expect(within(owed).getByRole("button", { name: "Refund with Chapa" })).toBeInTheDocument();
     expect(within(owed).getByRole("button", { name: "Mark refunded" })).toBeInTheDocument();
 
-    const waiting = screen.getByRole("article", { name: "Deleted account, 150 ETB" });
+    const waiting = screen.getByRole("listitem", { name: "Deleted account, 150 ETB" });
     expect(within(waiting).getByText("Deleted event")).toBeInTheDocument();
     expect(within(waiting).getByText(/^Sent to Chapa .+ Waiting for Chapa to finish\.$/)).toBeInTheDocument();
     expect(within(waiting).getByRole("button", { name: "Check with Chapa" })).toBeInTheDocument();
     expect(within(waiting).queryByRole("button", { name: "Refund with Chapa" })).not.toBeInTheDocument();
 
     // Chapa's refund API needs Chapa's own reference; without it, only refunding by hand is offered.
-    const noReference = screen.getByRole("article", { name: "noref@example.com, 50 ETB" });
+    const noReference = screen.getByRole("listitem", { name: "noref@example.com, 50 ETB" });
     expect(within(noReference).getByText("Not given")).toBeInTheDocument();
     expect(within(noReference).queryByRole("button", { name: "Refund with Chapa" })).not.toBeInTheDocument();
     expect(within(noReference).getByRole("button", { name: "Mark refunded" })).toBeInTheDocument();
 
     // Sent, but Chapa's answer was lost: offer a retry, not a check.
-    const lost = screen.getByRole("article", { name: "lost@example.com, 70 ETB" });
+    const lost = screen.getByRole("listitem", { name: "lost@example.com, 70 ETB" });
     expect(within(lost).getByText(/^Sent to Chapa .+, but Chapa didn't confirm it\.$/)).toBeInTheDocument();
     expect(within(lost).getByRole("button", { name: "Try again with Chapa" })).toBeInTheDocument();
     expect(within(lost).queryByRole("button", { name: "Check with Chapa" })).not.toBeInTheDocument();
 
-    expect(screen.getAllByRole("article")).toHaveLength(4);
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
   });
 
   it("says what the last action did, ignoring notices it doesn't know", async () => {

@@ -30,7 +30,7 @@ export function DoorStatus({ eventId, path, savedAt, keeping, door }: { eventId:
   };
 
   return (
-    <section aria-label={copy.statusLabel} className={["grid gap-3 rounded-lg p-4 text-base", door.canReach ? "ring-1 ring-rule" : "bg-clay/10"].join(" ")}>
+    <section aria-label={copy.statusLabel} className={door.canReach ? "grid gap-1 text-base" : "grid gap-3 rounded-lg bg-clay/10 p-4 text-base"}>
       <div role="status" className="grid gap-1">
         {door.canReach ? (
           <p className="text-muted">{keeping === "ready" ? copy.ready(time) : keeping === "saving" ? copy.saving : keeping === "viewing" ? copy.viewing : copy.notKept}</p>

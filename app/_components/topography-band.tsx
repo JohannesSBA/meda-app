@@ -26,8 +26,8 @@ function canDraw(): boolean {
 
 /**
  * A slowly moving contour map with dots on it: places across a city, each with something on. Pure
- * decoration, hidden from screen readers. Phones in data-saver mode and browsers without WebGL 2
- * keep the plain band.
+ * decoration, hidden from screen readers. Phones don't show it, so they never download it either;
+ * data-saver mode and browsers without WebGL 2 keep the plain band.
  */
 export function TopographyBand() {
   const frame = useRef<HTMLDivElement>(null);
@@ -55,7 +55,7 @@ export function TopographyBand() {
   }, []);
 
   return (
-    <div ref={frame} aria-hidden="true" data-testid="topography-band" className="h-[clamp(15rem,38vw,38rem)] w-full bg-pitch/5">
+    <div ref={frame} aria-hidden="true" data-testid="topography-band" className="hidden h-72 w-full bg-pitch/5 md:block">
       {look ? (
         <Topography
           key={look.color}

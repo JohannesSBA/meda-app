@@ -5,7 +5,6 @@ import { defineCopies } from "@/lib/i18n/copy";
 const en = {
   metaTitle: "Notifications · Meda",
   title: "Notifications",
-  intro: "Bookings, payments and changes to your events.",
   loading: "Loading your notifications",
   listLabel: "Your notifications",
   kinds: {
@@ -49,7 +48,6 @@ const en = {
 export const NOTIFICATIONS_COPY = defineCopies(en, {
   metaTitle: "ማሳወቂያዎች · Meda",
   title: "ማሳወቂያዎች",
-  intro: "ቦታ ማስያዣዎች፣ ክፍያዎች እና በዝግጅቶችዎ ላይ የተደረጉ ለውጦች።",
   loading: "ማሳወቂያዎችዎ እየተጫኑ ነው",
   listLabel: "ማሳወቂያዎችዎ",
   kinds: {

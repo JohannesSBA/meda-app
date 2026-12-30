@@ -1,4 +1,5 @@
 import { EVENT_CATEGORIES, isEventKind, type EventCategoryId, type EventKindName } from "@/lib/events/categories";
+import { parseCity, type CityId } from "@/lib/events/cities";
 import { ADDIS_ABABA_UTC_OFFSET_HOURS, addisAbabaDate, addisAbabaToUtc } from "@/lib/time";
 
 /**
@@ -8,12 +9,14 @@ import { ADDIS_ABABA_UTC_OFFSET_HOURS, addisAbabaDate, addisAbabaToUtc } from "@
  */
 
 /** URL names of each filter, in one place so the form, the links and the map's API agree. */
-export const FILTER_PARAMS = { kind: "kind", when: "when", price: "price", spots: "spots" } as const;
+export const FILTER_PARAMS = { kind: "kind", when: "when", price: "price", spots: "spots", city: "city" } as const;
 /**
- * The form's date box. Its own name, because the form also has a "when" list (today, this
- * weekend); a date is used only when that list is left at "any time". Links always carry `when`.
+ * The form's date box. Its own name, because "when" is a choice there; the date counts only when
+ * that choice is DATE_CHOICE. Links carry the date itself in `when`.
  */
 export const DATE_INPUT_PARAM = "date";
+/** The form's "Pick a date". */
+const DATE_CHOICE = "date";
 
 /** Prices the form offers as "up to", in birr. A link can still ask for any other amount. */
 export const PRICE_STEPS_ETB = [100, 200, 500, 1000] as const;
@@ -34,9 +37,11 @@ export type EventFilters = {
   price: PriceFilter | null;
   /** Only events with at least one spot left. */
   hasSpots: boolean;
+  /** Where to look. Not counted as a filter: people stay in one city while they browse. */
+  city: CityId | null;
 };
 
-export const NO_FILTERS: EventFilters = { kind: null, when: null, price: null, hasSpots: false };
+export const NO_FILTERS: EventFilters = { kind: null, when: null, price: null, hasSpots: false, city: null };
 
 type Param = string | string[] | null | undefined;
 
@@ -56,9 +61,11 @@ function parseWhen(value: string): WhenFilter | null {
   return addisAbabaToUtc(value, "00:00") ? { date: value } : null;
 }
 
-function parseDate(value: string): WhenFilter | null {
-  const when = parseWhen(value);
-  return when && typeof when !== "string" ? when : null;
+function parseWhenFrom(get: (name: string) => Param): WhenFilter | null {
+  const when = first(get(FILTER_PARAMS.when));
+  if (when !== DATE_CHOICE) return parseWhen(when);
+  const date = parseWhen(first(get(DATE_INPUT_PARAM)));
+  return typeof date === "string" ? null : date;
 }
 
 function parsePrice(value: string): PriceFilter | null {
@@ -73,9 +80,10 @@ function parsePrice(value: string): PriceFilter | null {
 export function parseEventFilters(get: (name: string) => Param): EventFilters {
   return {
     kind: parseKind(first(get(FILTER_PARAMS.kind))),
-    when: parseWhen(first(get(FILTER_PARAMS.when))) ?? parseDate(first(get(DATE_INPUT_PARAM))),
+    when: parseWhenFrom(get),
     price: parsePrice(first(get(FILTER_PARAMS.price))),
     hasSpots: first(get(FILTER_PARAMS.spots)) === "1",
+    city: parseCity(first(get(FILTER_PARAMS.city))),
   };
 }
 
@@ -86,11 +94,17 @@ export function eventFilterParams(filters: EventFilters): [string, string][] {
   if (filters.when) params.push([FILTER_PARAMS.when, typeof filters.when === "string" ? filters.when : filters.when.date]);
   if (filters.price) params.push([FILTER_PARAMS.price, filters.price === "free" ? "free" : String(filters.price.maxEtb)]);
   if (filters.hasSpots) params.push([FILTER_PARAMS.spots, "1"]);
+  if (filters.city) params.push([FILTER_PARAMS.city, filters.city]);
   return params;
 }
 
+/** How many filters are set, the city aside. */
+export function countFilters(filters: EventFilters): number {
+  return eventFilterParams({ ...filters, city: null }).length;
+}
+
 export function hasFilters(filters: EventFilters): boolean {
-  return eventFilterParams(filters).length > 0;
+  return countFilters(filters) > 0;
 }
 
 /** The event types a kind filter matches. */

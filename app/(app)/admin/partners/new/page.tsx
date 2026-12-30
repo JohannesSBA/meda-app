@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { addPartnerAction } from "@/app/(app)/admin/partners/actions";
 import { LoadingRows } from "@/app/(app)/admin/partners/_components/loading-rows";
 import { PartnerForm } from "@/app/(app)/admin/partners/_components/partner-form";
-import { LONE_LINK } from "@/components/ui/link-styles";
+import { BackLink } from "@/components/ui/back-link";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_PARTNERS_COPY } from "@/lib/admin-partners-copy";
 import { getSignedInUser } from "@/lib/auth/server";
@@ -23,9 +22,7 @@ async function NewPartner() {
   return (
     <>
       <div className="grid gap-1">
-        <Link href={ADMIN_ROUTES.partners} className={LONE_LINK}>
-          {copy.back}
-        </Link>
+        <BackLink href={ADMIN_ROUTES.partners}>{copy.back}</BackLink>
         <h1 className="font-title text-4xl md:text-5xl">{copy.newTitle}</h1>
         <p className="max-w-prose text-base text-muted">{copy.newIntro}</p>
       </div>
@@ -38,7 +35,7 @@ async function NewPartner() {
 export default async function NewPartnerPage() {
   const copy = ADMIN_PARTNERS_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-8 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-6 px-4 py-5 md:px-8 md:py-10">
       <Suspense fallback={<LoadingRows label={copy.loading} />}>
         <NewPartner />
       </Suspense>

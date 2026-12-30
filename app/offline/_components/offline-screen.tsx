@@ -88,8 +88,8 @@ function SavedDesk({ list }: { list: SavedList }) {
   return (
     <>
       <div className="grid gap-1">
-        <h1 className="font-title text-4xl md:text-5xl">{CHECK_IN_COPY[locale].title}</h1>
-        <p className="text-lg text-muted">{list.title}</p>
+        <h1 className="font-title text-4xl break-words md:text-5xl">{list.title}</h1>
+        <p className="text-lg text-muted">{CHECK_IN_COPY[locale].title}</p>
       </div>
       {canReach ? (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg p-4 ring-1 ring-rule">

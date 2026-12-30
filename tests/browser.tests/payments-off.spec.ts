@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
-import { openRow } from "@/tests/support/browser/menu-sections";
+import { openRow, openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
 
@@ -105,6 +105,7 @@ test.describe("with new payments switched off", () => {
     await expect(page.getByText(UNAVAILABLE)).toBeVisible();
     await expect(page.getByLabel("Price per spot (ETB)")).toHaveCount(0);
     await page.goto("/settings");
+    await openSection(page, "Getting paid");
     await expect(page.getByText("Online payment isn't switched on yet, so there's nothing to set up here.")).toBeVisible();
     await expect(page.getByLabel("Account number")).toHaveCount(0);
   });
@@ -119,7 +120,9 @@ test.describe("with new payments switched off", () => {
     paymentIds.push(owed.id);
     await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto("/admin/refunds");
-    await page.getByRole("article").filter({ hasText: txRef }).getByRole("button", { name: "Refund with Chapa" }).click();
+    const refund = page.getByRole("listitem").filter({ hasText: txRef });
+    await openRow(refund);
+    await refund.getByRole("button", { name: "Refund with Chapa" }).click();
     await expect(toast(page, "Chapa is refunding it. Check back later to confirm it's done.")).toBeVisible();
     const [saved] = await database.db.select().from(payments).where(eq(payments.id, owed.id));
     expect(saved.status).toBe("refund_pending");

@@ -30,10 +30,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/auth/sign
         <RedirectIfSignedIn />
         <PasswordChangedNotice searchParams={searchParams} />
       </Suspense>
-      <AuthForm mode="sign-in" action={signInAction} />
-      <p className="-mt-3">
-        <ReturnPathLink href={FORGOT_PASSWORD_PATH}>{copy.forgotLink}</ReturnPathLink>
-      </p>
+      <AuthForm mode="sign-in" forgotLink={<ReturnPathLink href={FORGOT_PASSWORD_PATH}>{copy.forgotLink}</ReturnPathLink>} action={signInAction} />
     </AuthShell>
   );
 }

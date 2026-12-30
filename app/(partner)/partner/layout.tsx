@@ -28,10 +28,7 @@ async function WorkspaceFrame({ children }: { children: ReactNode }) {
           {children}
         </div>
       </div>
-      {/* The phone's tab bar is fixed over the page, and so is a screen's docked button, so the footer keeps clear of both. */}
-      <div className="pb-[calc(5rem+var(--dock))] md:pb-0">
-        <ReaderSiteFooter />
-      </div>
+      <ReaderSiteFooter />
     </>
   );
 }
@@ -44,7 +41,7 @@ async function WorkspaceFrame({ children }: { children: ReactNode }) {
 export default function WorkspaceLayout({ children }: LayoutProps<"/partner">) {
   return (
     <Suspense fallback={<AppHeaderFrame />}>
-      <LocaleFrame toastsAboveTabBar>
+      <LocaleFrame>
         <FeatureFlagsFrame>
           <Suspense fallback={null}>
             <ViewingAsBanner />

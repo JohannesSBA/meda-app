@@ -10,6 +10,7 @@ import { EVENTS_BATCH, toEventBatch, type EventBatch, type EventCursor } from "@
 import { isUuid } from "@/lib/uuid";
 import type { NewEventInput } from "@/lib/events/new-event";
 import { kindsNamed } from "@/lib/events/categories";
+import { cityBounds } from "@/lib/events/cities";
 import { kindsFor, NO_FILTERS, whenRange, type EventFilters } from "@/lib/events/filters";
 import { escapeLike, searchWords } from "@/lib/events/search";
 import type { MapBounds } from "@/lib/maps/bounds";
@@ -69,6 +70,10 @@ function onePerSeriesSql(db: Database, conditions: (SQL | undefined)[]): SQL {
   return and(...conditions, or(isNull(events.seriesId), inArray(events.id, nextDates))) as SQL;
 }
 
+function insideSql(bounds: MapBounds): SQL {
+  return and(between(events.latitude, bounds.south, bounds.north), between(events.longitude, bounds.west, bounds.east)) as SQL;
+}
+
 /** A word matches when it appears anywhere in the event's name, kind (sport), venue or area. */
 function wordMatches(word: string): SQL {
   const pattern = `%${escapeLike(word)}%`;
@@ -94,6 +99,7 @@ export function eventFiltersSql(filters: EventFilters, now: Date): SQL[] {
     conditions.push(gte(events.startsAt, from), lt(events.startsAt, to));
   }
   if (filters.price) conditions.push(lte(events.priceSantim, filters.price === "free" ? 0 : filters.price.maxEtb * 100));
+  if (filters.city) conditions.push(insideSql(cityBounds(filters.city)));
   if (filters.hasSpots) conditions.push(sql`${spotsTakenSql(now)} < ${events.capacity}`);
   return conditions;
 }
@@ -219,6 +225,17 @@ export function spotsTakenSql(now: Date): SQL<number> {
   )`;
 }
 
+/** How many people have a confirmed spot at each of these events. Events nobody booked are left out. */
+export async function countGoing(db: Database, eventIds: readonly string[]): Promise<Map<string, number>> {
+  if (eventIds.length === 0) return new Map();
+  const rows = await db
+    .select({ eventId: bookings.eventId, going: sql<number>`sum(${bookings.spots})::int` })
+    .from(bookings)
+    .where(and(inArray(bookings.eventId, [...eventIds]), eq(bookings.status, "confirmed")))
+    .groupBy(bookings.eventId);
+  return new Map(rows.map(({ eventId, going }) => [eventId, going]));
+}
+
 /** One event with what its page needs beyond the row itself. */
 export type EventDetails = {
   event: EventRow;
@@ -311,8 +328,7 @@ export async function listEventsInArea(
     .from(events)
     .where(
       onePerSeriesSql(db, [
-        between(events.latitude, bounds.south, bounds.north),
-        between(events.longitude, bounds.west, bounds.east),
+        insideSql(bounds),
         sql`not ${finishedSql(now)}`,
         publiclyListedSql(),
         ...eventFiltersSql(filters, now),

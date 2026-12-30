@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
+import { logOut } from "@/tests/support/browser/menu-sections";
 import { openTestDatabase } from "@/tests/support/browser/database";
 import { signInAs } from "@/tests/support/browser/session";
 import { confirmEmail, readCode, signUp } from "@/tests/support/browser/sign-up";
@@ -14,7 +15,7 @@ const alert = (page: Page) => latestToast(page);
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
@@ -36,15 +37,14 @@ test("signs up, confirms the email, signs out, resets the password and signs in"
   const [account] = await database.db.select().from(users).where(eq(users.email, email));
   expect(account).toMatchObject({ name: person.name, emailVerified: true });
 
-  await page.getByRole("button", { name: "Open your account menu" }).click();
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await expect(page).toHaveURL(/\/$/);
 
   // The same address can't sign up twice.
   await page.goto("/auth/sign-up");
   await page.getByLabel("Your name").fill("Someone Else");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("another-password");
+  await page.getByLabel("Password", { exact: true }).fill("another-password");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(alert(page)).toHaveText("There's already an account with that email. Sign in instead.");
 
@@ -59,7 +59,7 @@ test("signs up, confirms the email, signs out, resets the password and signs in"
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page).toHaveURL(/\/auth\/reset-password$/);
   await page.getByLabel("6-digit code").fill(await readCode(email, "password reset"));
-  await page.getByLabel("New password").fill("second-password");
+  await page.getByLabel("New password", { exact: true }).fill("second-password");
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(toast(page, "Your password has been changed. Sign in with the new one.")).toBeVisible();
   const phonePage = await phone.newPage();

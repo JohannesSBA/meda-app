@@ -23,11 +23,8 @@ function ListPlaceholder({ label }: { label: string }) {
 export default async function MyEventsPage({ searchParams }: PageProps<"/my-events">) {
   const copy = MY_EVENTS_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-8 px-4 py-8 md:px-8 md:py-12">
-      <div className="grid gap-1">
-        <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
-        <p className="text-base text-muted">{copy.intro}</p>
-      </div>
+    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-8 px-4 py-5 md:px-8 md:py-10">
+      <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
       <Suspense fallback={<ListPlaceholder label={copy.loading} />}>
         <MyEventsList searchParams={searchParams} />
       </Suspense>

@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ReturnPathField } from "@/app/auth/_components/return-path";
 import { ActionButton } from "@/components/ui/action-button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { fieldErrorOf } from "@/lib/toasts/queue";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
@@ -15,11 +16,13 @@ type AuthFormProps = {
   mode: "sign-in" | "sign-up";
   /** The address an invite was sent to, already filled in. */
   invitedEmail?: { address: string; hint: string };
+  /** Under the password when signing in: the way back for someone who forgot it. */
+  forgotLink?: ReactNode;
   action: (previous: AuthFormState, formData: FormData) => Promise<AuthFormState>;
 };
 
 /** Email-and-password form for signing in or creating an account. */
-export function AuthForm({ mode, invitedEmail, action }: AuthFormProps) {
+export function AuthForm({ mode, invitedEmail, forgotLink, action }: AuthFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
   const words = AUTH_COPY[useLocale()];
   const copy = mode === "sign-in" ? words.signIn : words.signUp;
@@ -74,16 +77,14 @@ export function AuthForm({ mode, invitedEmail, action }: AuthFormProps) {
         <label htmlFor="password" className={LABEL}>
           {fields.password}
         </label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
           required
           minLength={mode === "sign-up" ? PASSWORD_MIN_LENGTH : undefined}
           maxLength={PASSWORD_MAX_LENGTH}
           {...fieldErrorProps("password", fieldErrorOf(state, "password"), mode === "sign-up" ? "password-hint" : undefined)}
-          className={FIELD}
         />
         {mode === "sign-up" && (
           <p id="password-hint" className="text-sm text-muted">
@@ -91,6 +92,7 @@ export function AuthForm({ mode, invitedEmail, action }: AuthFormProps) {
           </p>
         )}
         <FieldError of="password" message={fieldErrorOf(state, "password")} />
+        {forgotLink ? <p>{forgotLink}</p> : null}
       </div>
 
       <ActionToast state={state} />

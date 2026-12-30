@@ -1,8 +1,8 @@
 import type { MyEvent } from "@/lib/events/rules";
 import { managePath, ticketPath, eventPath } from "@/lib/routes";
 
-/** How many of the person's own events the dashboard's "Next up" shows. */
-export const NEXT_UP_LIMIT = 3;
+/** How many of the person's own events the dashboard shows: the next one, and three after it. */
+export const NEXT_UP_LIMIT = 4;
 /** How many bookable events "Happening soon" shows before linking to the full list. */
 export const HAPPENING_SOON_LIMIT = 6;
 /** How many groups the shortcuts list by name. */

@@ -1,8 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CheckIcon } from "@/app/(app)/_components/icons";
+import { AskFirst } from "@/app/(app)/admin/_components/ask-first";
 import { ConfirmPasswordForm } from "@/app/(app)/admin/_components/confirm-password-form";
 import { releasePayoutAction, stopPayoutAction } from "@/app/(app)/admin/payouts/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LONE_LINK } from "@/components/ui/link-styles";
+import { ListRow } from "@/components/ui/list-row";
+import { ADMIN_COPY } from "@/lib/admin-copy";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_PAYOUTS_COPY, parsePayoutReviewNotice } from "@/lib/admin-payouts-copy";
 import { PASSWORD_NEEDED } from "@/lib/admin-password-copy";
@@ -15,8 +21,6 @@ import { eventPath } from "@/lib/routes";
 import { UrlToast } from "@/components/ui/toaster";
 import { PAYOUT_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
-const LINK =
-  "tap-area rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /** Payouts under review, each with Release and Stop. Admins only (issue #82). */
 export async function PayoutsList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -36,44 +40,48 @@ export async function PayoutsList({ searchParams }: { searchParams: Promise<Reco
       {payouts.length > 0 || passwordAsked ? <ConfirmPasswordForm needed={passwordNeeded} asked={passwordAsked} minutes={RECENT_PASSWORD_MINUTES} hasNotice={notice !== null} /> : null}
 
       {payouts.length === 0 ? (
-        <p className="max-w-prose border-t border-rule pt-6 text-base text-muted">{copy.empty}</p>
+        <EmptyState Icon={CheckIcon} title={ADMIN_COPY[locale].allDone} body={copy.empty} />
       ) : (
-        <ul className="divide-y divide-rule border-y border-rule">
+        <ul>
           {payouts.map((payout) => {
             const title = payout.eventTitle ?? copy.deletedEvent;
             const scanned = payout.reviewReason === "few-check-ins" ? ` (${payout.checkedInSpots} / ${payout.paidSpots})` : "";
             return (
-              <li key={payout.id}>
-                <article aria-label={title} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto] sm:items-center md:px-2">
-                  <div className="grid min-w-0 gap-1">
-                    {payout.eventId ? (
-                      <Link href={eventPath(payout.eventId)} className={LINK}>
-                        {title}
-                      </Link>
-                    ) : (
-                      <p className="text-lg font-semibold">{title}</p>
-                    )}
-                    <p className="text-base">{payout.reviewReason ? copy.reasons[payout.reviewReason](scanned) : null}</p>
+              <ListRow
+                key={payout.id}
+                label={title}
+                isOpen={payouts.length === 1}
+                onlyOneOf="payouts"
+                title={title}
+                detail={payout.reviewReason ? copy.reasons[payout.reviewReason](scanned) : null}
+                value={formatEtb(payout.amountSantim, locale)}
+                opens={
+                  <>
                     <p className="text-base text-muted">
                       {[copy.amount(formatEtb(payout.amountSantim, locale), formatEtb(payout.feeSantim, locale)), copy.dueOn(formatShortDate(payout.dueAt.toISOString(), locale))].join(" · ")}
                     </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+                    {payout.eventId ? (
+                      <Link href={eventPath(payout.eventId)} className={LONE_LINK}>
+                        {ADMIN_COPY[locale].seeEvent}
+                      </Link>
+                    ) : null}
                     <form action={releasePayoutAction}>
                       <input type="hidden" name="payoutId" value={payout.id} />
                       <ActionButton type="submit" aria-label={copy.releaseLabel(title)}>
                         {copy.release}
                       </ActionButton>
                     </form>
-                    <form action={stopPayoutAction}>
-                      <input type="hidden" name="payoutId" value={payout.id} />
-                      <ActionButton type="submit" variant="quiet" aria-label={copy.stopLabel(title)}>
-                        {copy.stop}
-                      </ActionButton>
-                    </form>
-                  </div>
-                </article>
-              </li>
+                    <AskFirst summary={copy.stop} label={copy.stopLabel(title)} help={copy.stopHelp}>
+                      <form action={stopPayoutAction}>
+                        <input type="hidden" name="payoutId" value={payout.id} />
+                        <ActionButton type="submit" variant="quiet">
+                          {copy.stopSubmit}
+                        </ActionButton>
+                      </form>
+                    </AskFirst>
+                  </>
+                }
+              />
             );
           })}
         </ul>

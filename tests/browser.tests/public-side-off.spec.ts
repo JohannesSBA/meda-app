@@ -4,6 +4,7 @@ import { eq, inArray, like } from "drizzle-orm";
 import { addPeople, person } from "@/tests/support/test-people";
 import { hashInviteCode } from "@/lib/organizations/invite-code";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
+import { openRow } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { confirmEmail, signUp } from "@/tests/support/browser/sign-up";
 
@@ -77,7 +78,7 @@ test.describe("with the public side off", () => {
     const stranger = `stranger-${tag}@example.com`;
     await page.getByLabel("Your name").fill("A Stranger");
     await page.getByLabel("Email").fill(stranger);
-    await page.getByLabel("Password").fill("long-enough-password");
+    await page.getByLabel("Password", { exact: true }).fill("long-enough-password");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "there's no invite for that address" })).toBeVisible();
     expect(await db.$count(schema.users, eq(schema.users.email, stranger))).toBe(0);
@@ -113,10 +114,10 @@ test.describe("with the public side off", () => {
 
     await database.db.insert(bookings).values({ eventId, userId: guest.id, spots: 1, status: "confirmed" });
     await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: "Next up" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Happening soon" })).toHaveCount(0);
     await expect(page.locator('a[href="/events"], a[href="/events/new"]')).toHaveCount(0);
-    await page.getByRole("link", { name: new RegExp(title) }).click();
+    await page.getByRole("link", { name: "Show ticket" }).click();
     await page.getByRole("link", { name: "Open the event" }).click();
     await expect(page).toHaveURL(new RegExp(`/events/${eventId}$`));
     await expect(page.getByRole("link", { name: "Show ticket" })).toBeVisible();
@@ -133,6 +134,7 @@ test.describe("with the public side off", () => {
 
     await page.goto("/admin/feature-flags");
     const flag = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Public marketplace" }) });
+    await openRow(flag);
     await flag.getByRole("button", { name: /Turn on/ }).click();
     await expect(flag.getByRole("button", { name: /Turn off/ })).toBeVisible();
 

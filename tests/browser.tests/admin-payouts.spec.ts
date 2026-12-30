@@ -43,18 +43,18 @@ test.describe("admin payouts", () => {
     await page.goto("/admin");
     await page.getByRole("link", { name: "Payouts to check" }).click();
 
-    const row = page.getByRole("article", { name: title });
+    const row = page.getByRole("listitem", { name: title });
     await expect(row).toContainText("Few tickets scanned at the door (0 / 0)");
     await expect(row).toContainText("380 ETB to the host (Meda's fee 20 ETB)");
     // They signed in an hour ago, so nothing moves until they type their password again (MED-45).
     await row.getByRole("button", { name: `Release the payout for ${title}` }).click();
     await expect(page.getByText(/^Nothing was done yet\./)).toBeVisible();
-    await page.getByLabel("Your password").fill("admin-password");
+    await page.getByLabel("Your password", { exact: true }).fill("admin-password");
     await page.getByRole("button", { name: "Confirm password" }).click();
     await expect(toast(page, "Password confirmed. You can go ahead.")).toBeVisible();
     await row.getByRole("button", { name: `Release the payout for ${title}` }).click();
     await expect(toast(page, "Payout released. It goes out with the next payout run.")).toBeVisible();
-    await expect(page.getByRole("article", { name: title })).toHaveCount(0);
+    await expect(page.getByRole("listitem", { name: title })).toHaveCount(0);
 
     const [payout] = await database.db.select().from(database.schema.hostPayouts).where(eq(database.schema.hostPayouts.eventId, eventId));
     expect(payout).toMatchObject({ status: "due", reviewedBy: E2E_ADMIN_ID });

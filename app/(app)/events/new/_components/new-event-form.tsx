@@ -7,6 +7,7 @@ import { LocationPicker } from "@/app/(app)/events/new/_components/location-pick
 import { ScopeChoice } from "@/app/(partner)/partner/events/_components/scope-choice";
 import { RepeatChoice } from "@/app/(partner)/partner/events/new/_components/repeat-choice";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { ActionDock } from "@/components/ui/action-dock";
 import { ActionButton } from "@/components/ui/action-button";
 import { ActionToast } from "@/components/ui/toaster";
 import { EVENT_FORM_COPY } from "@/lib/event-form-copy";
@@ -44,6 +45,8 @@ type NewEventFormProps = {
   canRepeat?: boolean;
   /** When editing a date of a series: later dates can change with it (MED-54). `repeat` is missing while recurring events are off, and then their days can't change. */
   series?: { repeat?: RepeatValues };
+  /** The form is the whole screen, so on phones its button stays within reach. */
+  isDocked?: boolean;
 };
 
 /** Props an input needs to show its label, hint and error together. */
@@ -83,7 +86,7 @@ function VisibilityChoice({ initial }: { initial: EventVisibility }) {
       <legend className="float-left text-lg font-semibold">{copy.legend}</legend>
       {EVENT_VISIBILITIES.map((option) => (
         <label key={option} className="flex items-start gap-3 py-2 text-base">
-          <input type="radio" name="visibility" value={option} checked={option === chosen} onChange={() => setChosen(option)} aria-describedby={`visibility-${option}-hint`} className="mt-1 size-5 shrink-0 accent-clay" />
+          <input type="radio" name="visibility" value={option} checked={option === chosen} onChange={() => setChosen(option)} aria-describedby={`visibility-${option}-hint`} className="mt-1 size-5 shrink-0 accent-ink" />
           <span className="grid gap-0.5">
             <span className="font-medium">{copy.options[option].label}</span>
             <span id={`visibility-${option}-hint`} className="text-sm text-muted">
@@ -121,7 +124,7 @@ function PaymentChoice({ chosen, onChoose, state }: { chosen: EventPayment; onCh
               disabled={isOff}
               onChange={() => onChoose(option)}
               aria-describedby={`payment-${option}-hint`}
-              className="mt-1 size-5 shrink-0 accent-clay"
+              className="mt-1 size-5 shrink-0 accent-ink"
             />
             <span className="grid gap-0.5">
               <span className="font-medium">{copy.options[option].label}</span>
@@ -141,7 +144,7 @@ function PaymentChoice({ chosen, onChoose, state }: { chosen: EventPayment; onCh
  * "Host an event": what, where (with a map pin), when, price and spots. Checked again on the
  * server. Also the host's edit form, started from `initial`.
  */
-export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility, canChooseVisibility = true, spaces = [], canRepeat = false, series }: NewEventFormProps) {
+export function NewEventForm({ action, tiles, minDate, initial, submitLabels, group, visibility, canChooseVisibility = true, spaces = [], canRepeat = false, series, isDocked = false }: NewEventFormProps) {
   const locale = useLocale();
   const copy = EVENT_FORM_COPY[locale];
   const [state, formAction, isPending] = useActionState(action, null);
@@ -163,6 +166,12 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
       <input id="priceEtb" name="priceEtb" type="text" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} className={`${FIELD} tabular-nums`} {...described("priceEtb", state, true)} />
       <FieldMessage field="priceEtb" state={state} hint={fields.priceEtb.hint} />
     </>
+  );
+
+  const submit = (
+    <ActionButton type="submit" disabled={isPending} className={isDocked ? undefined : "justify-self-start"}>
+      {isPending ? (submitLabels?.pending ?? copy.submitting) : (submitLabels?.idle ?? copy.submit)}
+    </ActionButton>
   );
 
   return (
@@ -328,7 +337,7 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
               name="membersOnly"
               value="yes"
               defaultChecked={state?.membersOnly ?? false}
-              className="mt-1 size-5 accent-clay"
+              className="mt-1 size-5 accent-ink"
             />
             <span className="grid gap-0.5">
               <span className="font-medium">{copy.group.membersOnly}</span>
@@ -340,9 +349,7 @@ export function NewEventForm({ action, tiles, minDate, initial, submitLabels, gr
 
       {visibility && canChooseVisibility ? <VisibilityChoice key={state?.visibility ?? visibility} initial={state?.visibility ?? visibility} /> : null}
 
-      <ActionButton type="submit" disabled={isPending} className="justify-self-start">
-        {isPending ? (submitLabels?.pending ?? copy.submitting) : (submitLabels?.idle ?? copy.submit)}
-      </ActionButton>
+      {isDocked ? <ActionDock>{submit}</ActionDock> : submit}
     </form>
   );
 }

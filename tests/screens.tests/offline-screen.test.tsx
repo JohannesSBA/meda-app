@@ -94,6 +94,7 @@ describe("OfflineScreen", () => {
   it("speaks the language the list was saved in", async () => {
     saveList({ ...list, locale: "am" });
     open(list.path);
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("ተሳታፊዎችን ያስገቡ");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Saturday 5-a-side");
+    expect(screen.getByText("ተሳታፊዎችን ያስገቡ")).toBeInTheDocument();
   });
 });

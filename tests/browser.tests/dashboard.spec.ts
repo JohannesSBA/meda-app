@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { inArray } from "drizzle-orm";
 import { addPeople } from "@/tests/support/test-people";
 import { openTestDatabase } from "@/tests/support/browser/database";
+import { isPhone } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 
 test("sends signed-out visitors from the dashboard to sign in", async ({ page }) => {
@@ -17,22 +18,42 @@ test.describe("signed-in header", () => {
     await page.goto("/dashboard");
   });
 
-  test("shows the name, search, notifications and account menu", async ({ page }) => {
+  test("shows the name and notifications, with the main places one press away", async ({ page }) => {
     await expect(page).toHaveTitle("Dashboard · Meda");
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: "Meda home" })).toBeVisible();
-    await expect(header.getByRole("searchbox", { name: "Search events" })).toBeVisible();
     await expect(header.getByRole("link", { name: "Notifications" })).toHaveAttribute("href", "/notifications");
+    if (isPhone(page)) {
+      // A phone's header stays small: the main places are in a bar at the bottom instead.
+      await expect(header.getByRole("searchbox")).toHaveCount(0);
+      const bar = page.getByRole("navigation", { name: "Main pages" });
+      for (const [name, href] of [
+        ["Explore", "/events"],
+        ["My events", "/my-events"],
+        ["Groups", "/my-groups"],
+        ["Profile", "/profile"],
+      ]) {
+        await expect(bar.getByRole("link", { name })).toHaveAttribute("href", href);
+      }
+      await expect(bar.getByRole("link", { name: "Profile" })).toBeInViewport();
+      await bar.getByRole("link", { name: "Groups" }).click();
+      await expect(page).toHaveURL(/\/my-groups$/);
+      await expect(bar.getByRole("link", { name: "Groups" })).toHaveAttribute("aria-current", "page");
+      return;
+    }
+    await expect(header.getByRole("searchbox", { name: "Search events" })).toBeVisible();
     await expect(header.getByRole("button", { name: "Open your account menu" })).toHaveText("AB");
   });
 
   test("search sends the words to the events page", async ({ page }) => {
+    test.skip(isPhone(page), "On a phone the search is on Explore (event-search.spec.ts).");
     await page.getByRole("searchbox", { name: "Search events" }).fill("5-a-side Bole");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/events\?q=5-a-side\+Bole$/);
   });
 
   test("the account menu opens, lists every page and closes with Escape", async ({ page }) => {
+    test.skip(isPhone(page), "On a phone the bottom bar and the profile replace the menu.");
     await page.getByRole("button", { name: "Open your account menu" }).click();
     const nav = page.getByRole("navigation", { name: "Your account" });
     for (const [name, href] of [
@@ -103,7 +124,7 @@ test.describe("dashboard content", () => {
     const me = `dash-${tag}`;
     const soon = new Date(Date.now() + 10 * 60_000);
     const hosted = await addEvent({ title: `Dash ${tag} hosting`, startsAt: soon, organizerId: me });
-    const booked = await addEvent({ title: `Dash ${tag} booked`, startsAt: soon, organizerId: "someone-else" });
+    const booked = await addEvent({ title: `Dash ${tag} booked`, startsAt: new Date(soon.getTime() + 60_000), organizerId: "someone-else" });
     await addEvent({ title: `Dash ${tag} open`, startsAt: new Date(Date.now() + 5 * 60_000), organizerId: "someone-else" });
     await addPeople(database.db, me);
     const [booking] = await database.db
@@ -114,10 +135,13 @@ test.describe("dashboard content", () => {
     await signInAs(context, { id: me, name: "Haile Gebrselassie" });
     await page.goto("/dashboard");
 
-    const nextUp = page.getByRole("region", { name: "Next up" });
-    await expect(nextUp.getByRole("link", { name: `Dash ${tag} hosting` })).toHaveAttribute("href", `/events/${hosted}/manage`);
-    await expect(nextUp.getByRole("link", { name: `Dash ${tag} booked` })).toHaveAttribute("href", `/tickets/${booking.id}`);
-    await expect(nextUp.getByText("Booked 2 spots")).toBeVisible();
+    // The soonest one leads the page; the rest follow it.
+    const next = page.getByRole("region", { name: `Dash ${tag} hosting` });
+    await expect(next.getByRole("heading", { level: 1 })).toHaveText(`Dash ${tag} hosting`);
+    await expect(next.getByRole("link", { name: "Manage event" })).toHaveAttribute("href", `/events/${hosted}/manage`);
+    const later = page.getByRole("region", { name: "Also coming up" });
+    await expect(later.getByRole("link", { name: `Dash ${tag} booked` })).toHaveAttribute("href", `/tickets/${booking.id}`);
+    await expect(later.getByText("2 spots")).toBeVisible();
 
     const happening = page.getByRole("region", { name: "Happening soon" });
     await expect(happening.getByRole("link", { name: `Dash ${tag} open` })).toBeVisible();

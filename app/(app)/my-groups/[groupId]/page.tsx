@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function GroupPage({ params }: PageProps<"/my-groups/[groupId]">) {
   const copy = GROUPS_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-6 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-6 px-4 py-5 md:px-8 md:py-10">
       <Link
         href={SIGNED_IN_ROUTES.myGroups}
         className={LONE_LINK}

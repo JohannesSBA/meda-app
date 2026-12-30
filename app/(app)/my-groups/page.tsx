@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { createGroupAction } from "@/app/(app)/my-groups/actions";
 import { MyGroupsList } from "@/app/(app)/my-groups/_components/my-groups-list";
-import { NewGroupForm } from "@/app/(app)/my-groups/_components/new-group-form";
 import { GROUPS_COPY } from "@/lib/groups-copy";
 import { getLocale } from "@/lib/i18n/server";
 
@@ -25,22 +23,11 @@ function ListPlaceholder({ label }: { label: string }) {
 export default async function MyGroupsPage({ searchParams }: PageProps<"/my-groups">) {
   const copy = GROUPS_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-10 px-4 py-8 md:px-8 md:py-12">
-      <div className="grid gap-6">
-        <div className="grid gap-1">
-          <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
-          <p className="text-base text-muted">{copy.intro}</p>
-        </div>
-        <Suspense fallback={<ListPlaceholder label={copy.loading} />}>
-          <MyGroupsList searchParams={searchParams} />
-        </Suspense>
-      </div>
-      <section aria-labelledby="start-group" className="grid max-w-2xl gap-4">
-        <h2 id="start-group" className="text-2xl font-semibold">
-          {copy.form.title}
-        </h2>
-        <NewGroupForm action={createGroupAction} />
-      </section>
+    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-6 px-4 py-5 md:px-8 md:py-10">
+      <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
+      <Suspense fallback={<ListPlaceholder label={copy.loading} />}>
+        <MyGroupsList searchParams={searchParams} />
+      </Suspense>
     </main>
   );
 }

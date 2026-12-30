@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 
 test("switches the app to Amharic from the header and remembers it", async ({ page }) => {
@@ -31,6 +32,7 @@ test("picks the language in settings", async ({ context, page }) => {
   await signInAs(context, { id: `e2e-${randomUUID()}`, name: "Abebe Bikila" });
   await page.goto("/settings");
 
+  await openSection(page, "Language");
   await page.getByRole("button", { name: "አማርኛ", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ቅንብሮች");
   await expect(page.getByRole("button", { name: "አማርኛ", exact: true })).toHaveAttribute("aria-pressed", "true");

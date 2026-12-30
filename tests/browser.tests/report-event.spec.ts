@@ -70,13 +70,13 @@ test.describe("reporting an event", () => {
     await signInAs(admin, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const adminPage = await admin.newPage();
     await adminPage.goto("/admin/reports");
-    const row = adminPage.getByRole("article", { name: title });
+    const row = adminPage.getByRole("listitem", { name: title });
     await expect(row).toContainText("Sales paused");
     await expect(row).toContainText("3 reports, 3 from guests who booked");
     await expect(row).toContainText("The venue says there is no such concert.");
     await row.getByRole("button", { name: `Dismiss the reports on ${title} and reopen sales` }).click();
     await expect(toast(adminPage, "Reports dismissed.")).toBeVisible();
-    await expect(adminPage.getByRole("article", { name: title })).toHaveCount(0);
+    await expect(adminPage.getByRole("listitem", { name: title })).toHaveCount(0);
     await admin.close();
 
     await visitorPage.reload();

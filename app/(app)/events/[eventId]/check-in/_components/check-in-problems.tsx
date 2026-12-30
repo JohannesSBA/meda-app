@@ -13,14 +13,14 @@ export function CheckInProblems({ problems, locale }: { problems: CheckInProblem
     return checkedInAt ? copy.usedBefore(formatTime(checkedInAt.toISOString(), locale)) : null;
   };
   return (
-    <section aria-labelledby="problems-title" className="grid gap-3">
+    <section aria-labelledby="problems-title" className="grid gap-2">
       <div className="grid gap-1">
         <h2 id="problems-title" className="text-xl font-semibold">
           {copy.problemsTitle}
         </h2>
         <p className="text-base text-muted">{copy.problemsIntro}</p>
       </div>
-      <ul className="grid divide-y divide-rule border-y border-rule">
+      <ul className="grid divide-y divide-rule">
         {problems.map((problem) => (
           <li key={problem.id} className="grid py-3 sm:grid-cols-[1fr_auto] sm:gap-x-4">
             <span className="text-lg font-medium">{problem.name ?? copy.unknownTicket}</span>

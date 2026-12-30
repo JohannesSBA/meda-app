@@ -59,8 +59,8 @@ test.describe("signed-in", () => {
     const upcoming = page.getByRole("region", { name: "Coming up" }).getByRole("listitem");
     await expect(upcoming).toHaveCount(20);
     await expect(upcoming.first()).toContainText("Booked futsal");
-    await expect(upcoming.first()).toContainText("Booked 2 spots");
-    await expect(upcoming.nth(1)).toContainText("You're hosting");
+    await expect(upcoming.first()).toContainText("2 spots");
+    await expect(upcoming.nth(1)).toContainText("Hosting");
 
     await page.getByRole("link", { name: "Next page" }).click();
     await expect(page).toHaveURL(/\/my-events\?page=2$/);

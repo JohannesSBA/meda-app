@@ -5,7 +5,7 @@ import type { RefundNotice } from "@/lib/payments/rules";
 const en = {
   metaTitle: "Refunds owed · Meda",
   title: "Refunds owed",
-  intro: "Payments Meda has to give back: the spots were gone when the money arrived, or the booking or event was cancelled. Oldest first.",
+  intro: "Money Meda has to give back, oldest first.",
   loading: "Loading refunds",
   listLabel: "Refunds owed",
   guest: "Guest",
@@ -23,7 +23,9 @@ const en = {
   retryWithChapa: "Try again with Chapa",
   unconfirmedSince: (since: string) => `Sent to Chapa ${since}, but Chapa didn't confirm it.`,
   markRefunded: "Mark refunded",
-  markRefundedHint: "Use Mark refunded after refunding it yourself in Chapa's dashboard.",
+  refundedElsewhere: "Refunded it yourself?",
+  states: { waiting: "Waiting for Chapa", unconfirmed: "Chapa didn't confirm" },
+  markRefundedHint: "Use this only after refunding it in Chapa's dashboard. It comes off this list.",
   notices: {
     sent: "Chapa is refunding it. Check back later to confirm it's done.",
     refunded: "Marked refunded.",
@@ -55,7 +57,7 @@ const en = {
 export const ADMIN_REFUNDS_COPY = defineCopies(en, {
   metaTitle: "የሚመለሱ ክፍያዎች · Meda",
   title: "የሚመለሱ ክፍያዎች",
-  intro: "Meda መመለስ ያለበት ክፍያዎች፦ ገንዘቡ ሲደርስ ቦታዎቹ አልቀው ነበር፣ ወይም ቦታ ማስያዣው ወይም ዝግጅቱ ተሰርዟል። ከቀደመው ጀምሮ።",
+  intro: "Meda የሚመልሰው ገንዘብ፣ ከቀደመው ጀምሮ።",
   loading: "የሚመለሱ ክፍያዎች እየተጫኑ ነው",
   listLabel: "የሚመለሱ ክፍያዎች",
   guest: "እንግዳ",
@@ -73,7 +75,9 @@ export const ADMIN_REFUNDS_COPY = defineCopies(en, {
   retryWithChapa: "በቻፓ እንደገና ሞክር",
   unconfirmedSince: (since: string) => `${since} ወደ ቻፓ ተልኳል፤ ቻፓ ግን አላረጋገጠም።`,
   markRefunded: "እንደተመለሰ ምልክት አድርግ",
-  markRefundedHint: "በቻፓ ዳሽቦርድ ራስዎ ከመለሱ በኋላ እንደተመለሰ ምልክት ያድርጉ።",
+  refundedElsewhere: "እርስዎ ራስዎ መልሰውታል?",
+  states: { waiting: "ቻፓን በመጠበቅ ላይ", unconfirmed: "ቻፓ አላረጋገጠም" },
+  markRefundedHint: "ይህን የሚጠቀሙት በቻፓ ዳሽቦርድ ገንዘቡን ከመለሱ በኋላ ብቻ ነው። ከዚህ ዝርዝር ይወጣል።",
   notices: {
     sent: "ቻፓ እየመለሰው ነው። መጠናቀቁን ለማረጋገጥ በኋላ ይመልከቱ።",
     refunded: "እንደተመለሰ ምልክት ተደርጓል።",

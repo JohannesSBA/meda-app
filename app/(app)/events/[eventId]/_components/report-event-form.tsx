@@ -36,13 +36,13 @@ export function ReportEventForm({ eventId, alreadyReported }: { eventId: string;
   return (
     <details className="group">
       <summary className={SUMMARY}>{copy.open}</summary>
-      <form action={action} className="mt-3 grid max-w-xl gap-4 rounded-lg border border-rule p-4">
+      <form action={action} className="mt-3 grid max-w-xl gap-4 rounded-2xl bg-raised p-4">
         <input type="hidden" name="eventId" value={eventId} />
         <fieldset {...fieldErrorProps(reasonId, reasonError)} className="grid gap-2">
           <legend className="mb-1 text-lg font-semibold">{copy.heading}</legend>
           {REPORT_REASONS.map((reason) => (
             <label key={reason} className="flex min-h-11 items-start gap-3 text-base">
-              <input type="radio" name="reason" value={reason} required className="mt-1 size-5 accent-clay" />
+              <input type="radio" name="reason" value={reason} required className="mt-1 size-5 accent-ink" />
               {copy.reasons[reason]}
             </label>
           ))}
@@ -54,7 +54,7 @@ export function ReportEventForm({ eventId, alreadyReported }: { eventId: string;
             name="note"
             maxLength={REPORT_NOTE_MAX}
             rows={3}
-            className="rounded-lg border border-rule bg-paper px-4 py-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="rounded-lg border border-field bg-paper px-4 py-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
         </label>
         <p className="text-sm text-muted">{copy.help}</p>

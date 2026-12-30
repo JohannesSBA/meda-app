@@ -12,7 +12,7 @@ export function parseGroupVerifyNotice(value: unknown): GroupVerifyNotice | null
 const en = {
   metaTitle: "Verify groups · Meda",
   title: "Verify groups",
-  intro: "Give a group Meda's verified badge once you've checked who runs it. Renaming a group removes its badge until you verify it again.",
+  intro: "Check who runs a group before you verify it. A new name takes the badge away again.",
   loading: "Loading groups",
   listLabel: "Groups",
   search: "Find a group by name",
@@ -44,7 +44,7 @@ const en = {
 export const ADMIN_GROUPS_COPY = defineCopies(en, {
   metaTitle: "ቡድኖችን ያረጋግጡ · Meda",
   title: "ቡድኖችን ያረጋግጡ",
-  intro: "ማን እንደሚያካሂደው ካረጋገጡ በኋላ ለቡድኑ የMeda የተረጋገጠ ምልክት ይስጡ። ቡድንን እንደገና መሰየም እንደገና እስኪያረጋግጡት ድረስ ምልክቱን ያስወግዳል።",
+  intro: "ከማረጋገጥዎ በፊት ቡድኑን ማን እንደሚያካሂደው ይመልከቱ። ስሙ ሲቀየር ምልክቱ ይነሳል።",
   loading: "ቡድኖችን በመጫን ላይ",
   listLabel: "ቡድኖች",
   search: "ቡድንን በስም ይፈልጉ",

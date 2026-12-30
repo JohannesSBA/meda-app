@@ -4,8 +4,9 @@ import { useActionState } from "react";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
-import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { forgetSaved } from "@/lib/tickets/door-store";
 import { fieldErrorOf } from "@/lib/toasts/queue";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
@@ -26,14 +27,12 @@ export function DeleteAccountForm({ action }: DeleteAccountFormProps) {
         <label htmlFor="delete-password" className={LABEL}>
           {copy.password}
         </label>
-        <input
+        <PasswordInput
           id="delete-password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           {...fieldErrorProps("delete-password", fieldErrorOf(state, "password"))}
-          className={FIELD}
         />
         <FieldError of="delete-password" message={fieldErrorOf(state, "password")} />
       </div>
@@ -46,7 +45,7 @@ export function DeleteAccountForm({ action }: DeleteAccountFormProps) {
             value="yes"
             required
             {...fieldErrorProps("delete-confirm", fieldErrorOf(state, "confirm"))}
-            className="mt-1 size-5 shrink-0 accent-clay"
+            className="mt-1 size-5 shrink-0 accent-ink"
           />
           {copy.confirm}
         </label>

@@ -84,8 +84,8 @@ describe("MyEventsList", () => {
       expect.stringContaining("Bole 5-a-side"),
       expect.stringContaining("Kazanchis futsal"),
     ]);
-    expect(upcoming[0]).toHaveTextContent("You're hosting");
-    expect(upcoming[1]).toHaveTextContent("Booked 2 spots · waiting for payment");
+    expect(upcoming[0]).toHaveTextContent("Hosting");
+    expect(upcoming[1]).toHaveTextContent("To pay");
     // Hosts go straight to managing their event; guests to the event page.
     expect(within(upcoming[0]).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/events\/[0-9a-f-]{36}\/manage$/));
     expect(within(upcoming[1]).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/events\/[0-9a-f-]{36}$/));
@@ -97,7 +97,7 @@ describe("MyEventsList", () => {
 
   it("points to event search when there is nothing yet", async () => {
     await renderList();
-    expect(screen.getByRole("heading", { name: "No events yet" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your next one is out there" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Find an event" })).toHaveAttribute("href", "/events");
   });
 

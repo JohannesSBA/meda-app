@@ -3,9 +3,9 @@
 import "leaflet/dist/leaflet.css";
 import type { LayerGroup, Map as LeafletMap, Marker } from "leaflet";
 import { useEffect, useRef, useState } from "react";
+import { PinIcon } from "@/app/(app)/_components/icons";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import type { MapPin } from "@/lib/events/map-pins";
-import { DEFAULT_MAP_CENTER } from "@/lib/events/new-event";
 import { ADDIS_ABABA_ZONE_LABEL, formatEtb, formatShortDate, formatTime } from "@/lib/format";
 import { formatBounds, MAX_BOUNDS_SPAN_DEGREES } from "@/lib/maps/bounds";
 import type { MapTiles } from "@/lib/maps/tiles";
@@ -44,7 +44,7 @@ function pinCard(pin: MapPin, locale: Locale): HTMLElement {
  * each time the map settles after moving or the filters change (`filterQuery`, the browse filters
  * as URL params, issue #63), and cancels a request the next one makes stale.
  */
-export function EventMap({ tiles, filterQuery = "" }: { tiles: MapTiles; filterQuery?: string }) {
+export function EventMap({ tiles, center, filterQuery = "" }: { tiles: MapTiles; center: { latitude: number; longitude: number }; filterQuery?: string }) {
   const locale = useLocale();
   const copy = EVENT_SEARCH_COPY[locale].map;
   // Pin cards read the language when they open, so switching language keeps the map where it is.
@@ -55,6 +55,8 @@ export function EventMap({ tiles, filterQuery = "" }: { tiles: MapTiles; filterQ
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const tileSource = useRef(tiles);
+  // Where the map opens. The page gives the map a new key for a new city.
+  const start = useRef(center);
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [locating, setLocating] = useState<"idle" | "locating" | "failed">("idle");
   // Read when loading, so new filters reload the pins without rebuilding the map or moving it.
@@ -73,7 +75,7 @@ export function EventMap({ tiles, filterQuery = "" }: { tiles: MapTiles; filterQ
 
     import("leaflet").then((L) => {
       if (cancelled || !container.current) return;
-      const created = L.map(container.current).setView([DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude], 13);
+      const created = L.map(container.current).setView([start.current.latitude, start.current.longitude], 13);
       L.tileLayer(tileSource.current.url, { attribution: tileSource.current.attribution, maxZoom: tileSource.current.maxZoom, referrerPolicy: tileSource.current.referrerPolicy }).addTo(created);
       const pins: LayerGroup = L.layerGroup().addTo(created);
       const pinIcon = (fill: string) =>
@@ -178,29 +180,19 @@ export function EventMap({ tiles, filterQuery = "" }: { tiles: MapTiles; filterQ
             : copy.count(status.shown, status.truncated);
 
   return (
-    <section aria-labelledby="map-title" className="grid gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="grid gap-1">
-          <h1 id="map-title" className="font-title text-4xl md:text-5xl">
-            {copy.title}
-          </h1>
-          <p className="text-base text-muted">{copy.hint}</p>
-        </div>
+    <section aria-label={copy.label} className="grid gap-3">
+      <div className="relative">
+        <div ref={container} role="application" aria-label={copy.label} className="z-0 h-[60dvh] min-h-80 w-full overflow-hidden rounded-2xl bg-rule/40" />
         <button
           type="button"
           onClick={nearMe}
           disabled={locating === "locating"}
-          className="min-h-11 rounded-full px-4 bg-ink/8 font-semibold text-ink hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+          className="absolute top-3 right-3 z-1 inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-4 font-semibold text-ink shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-70"
         >
+          <PinIcon className="size-5" />
           {locating === "locating" ? copy.locating : copy.nearMe}
         </button>
       </div>
-      <div
-        ref={container}
-        role="application"
-        aria-label={copy.label}
-        className="z-0 h-[65dvh] min-h-80 w-full overflow-hidden rounded-lg border border-rule bg-rule/40"
-      />
       <p aria-live="polite" className="text-base text-muted">
         {message}
       </p>

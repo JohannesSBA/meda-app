@@ -69,12 +69,12 @@ test.describe("red-flag review", () => {
     await signInAs(admin, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const adminPage = await admin.newPage();
     await adminPage.goto("/admin/reviews");
-    const row = adminPage.getByRole("article", { name: title });
+    const row = adminPage.getByRole("listitem", { name: title });
     await expect(row).toContainText("New account with a high price");
     await expect(row).toContainText("0 guests paid");
     await row.getByRole("button", { name: `Let ${title} go live` }).click();
     await expect(toast(adminPage, "The event is live and the host was told.")).toBeVisible();
-    await expect(adminPage.getByRole("article", { name: title })).toHaveCount(0);
+    await expect(adminPage.getByRole("listitem", { name: title })).toHaveCount(0);
     await admin.close();
 
     await page.goto(`/events?q=${word}`);

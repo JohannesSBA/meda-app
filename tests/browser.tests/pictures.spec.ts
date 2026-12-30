@@ -127,12 +127,13 @@ test.describe("event and group pictures", () => {
     await signInAs(context, { id: organizer, name: "Organizer" });
     await page.goto(`/my-groups/${groupId}`);
     const section = page.getByRole("region", { name: "Pictures", exact: true });
+    await openSection(page, "Pictures");
     await section.getByLabel("Add a picture").setInputFiles(file("club.png"));
     await expect(toast(page, "Picture added.").first()).toBeVisible();
     await expect(page.getByRole("img", { name: `Cover picture of ${groupName}` })).toBeVisible();
 
     await page.goto("/my-groups");
-    await expect(page.getByRole("link", { name: new RegExp(groupName) }).locator("img")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: groupName }).locator("img")).toBeVisible();
 
     const memberContext = await browser.newContext();
     await signInAs(memberContext, { id: member, name: "Member" });
@@ -143,10 +144,11 @@ test.describe("event and group pictures", () => {
     await memberContext.close();
   });
 
-  test("lists show the type for events without pictures", async ({ page }) => {
+  test("lists draw something for events without pictures", async ({ page }) => {
     await page.goto(`/events?q=${encodeURIComponent(`Plain ${tag}`)}`);
     const row = page.getByRole("listitem").filter({ hasText: `Plain ${tag} run` });
-    await expect(row.getByTestId("cover-fallback")).toHaveText("Group run");
+    await expect(row.getByTestId("cover-fallback")).toBeVisible();
+    await expect(row.getByRole("img")).toHaveCount(0);
   });
 
   test("the scheduled jobs need the scheduler's secret", async ({ request }) => {

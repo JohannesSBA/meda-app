@@ -18,13 +18,18 @@ export async function HeaderAccount() {
     return <SignInLink signInPath={SIGN_IN_PATH} label={DASHBOARD_COPY[await getLocale()].header.signIn} />;
   }
   const [admin, membership, canHost] = await Promise.all([isAdminAccount(user.id), loadMembership(user.id), canUsePublicSide()]);
-  return <UserMenu user={{ name: user.name, email: user.email, image: user.image }} isAdmin={admin} isPartner={membership !== null} canHost={canHost} />;
+  const isPartner = membership !== null;
+  return (
+    <div className={isPartner ? undefined : "max-md:hidden"}>
+      <UserMenu user={{ name: user.name, email: user.email, image: user.image }} isAdmin={admin} isPartner={isPartner} canHost={canHost} />
+    </div>
+  );
 }
 
 /** Holds the avatar's place while the session loads, so the header doesn't shift. */
 export function HeaderAccountPlaceholder({ label }: { label: string }) {
   return (
-    <div role="status" aria-label={label} className="flex min-h-11 items-center gap-1 p-1">
+    <div role="status" aria-label={label} className="hidden md:flex min-h-11 items-center gap-1 p-1">
       <span className="size-9 animate-pulse rounded-full bg-rule motion-reduce:animate-none" />
       <span className="size-5" />
     </div>

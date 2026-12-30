@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventFilterParams, hasFilters, kindsFor, NO_FILTERS, parseEventFilters, whenRange, type EventFilters } from "@/lib/events/filters";
+import { countFilters, eventFilterParams, hasFilters, kindsFor, NO_FILTERS, parseEventFilters, whenRange, type EventFilters } from "@/lib/events/filters";
 
 const parse = (params: Record<string, string | string[]>) => parseEventFilters((name) => params[name]);
 
@@ -10,12 +10,14 @@ describe("parseEventFilters", () => {
       when: "weekend",
       price: { maxEtb: 200 },
       hasSpots: true,
+      city: null,
     });
     expect(parse({ kind: "Group run", when: "2026-12-25", price: "free" })).toEqual({
       kind: { kind: "Group run" },
       when: { date: "2026-12-25" },
       price: "free",
       hasSpots: false,
+      city: null,
     });
   });
 
@@ -36,22 +38,32 @@ describe("parseEventFilters", () => {
     expect(parse({ price: ["500", "100"] }).price).toEqual({ maxEtb: 500 });
   });
 
-  it("uses the form's date box only when the when list is left at any time", () => {
-    expect(parse({ date: "2026-12-25" }).when).toEqual({ date: "2026-12-25" });
+  it("uses the form's date box only when a date was asked for", () => {
+    expect(parse({ when: "date", date: "2026-12-25" }).when).toEqual({ date: "2026-12-25" });
+    expect(parse({ when: "", date: "2026-12-25" }).when).toBeNull();
     expect(parse({ when: "today", date: "2026-12-25" }).when).toBe("today");
-    expect(parse({ date: "weekend" }).when).toBeNull();
+    expect(parse({ when: "date", date: "weekend" }).when).toBeNull();
+    expect(parse({ when: "date" }).when).toBeNull();
+  });
+
+  it("knows the cities, and doesn't count one as a filter", () => {
+    expect(parse({ city: "adama" }).city).toBe("adama");
+    expect(parse({ city: "atlantis" }).city).toBeNull();
+    expect(hasFilters(parse({ city: "adama" }))).toBe(false);
+    expect(countFilters(parse({ city: "adama", price: "free", spots: "1" }))).toBe(2);
   });
 });
 
 describe("eventFilterParams", () => {
   it("writes back what parseEventFilters reads, leaving unset filters out", () => {
-    const filters: EventFilters = { kind: { kind: "Group run" }, when: { date: "2026-12-25" }, price: { maxEtb: 500 }, hasSpots: true };
+    const filters: EventFilters = { kind: { kind: "Group run" }, when: { date: "2026-12-25" }, price: { maxEtb: 500 }, hasSpots: true, city: "hawassa" };
     const params = eventFilterParams(filters);
     expect(params).toEqual([
       ["kind", "Group run"],
       ["when", "2026-12-25"],
       ["price", "500"],
       ["spots", "1"],
+      ["city", "hawassa"],
     ]);
     expect(parse(Object.fromEntries(params))).toEqual(filters);
     expect(eventFilterParams(NO_FILTERS)).toEqual([]);

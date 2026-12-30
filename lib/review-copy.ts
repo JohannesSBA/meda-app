@@ -6,7 +6,7 @@ import type { ReviewFlag } from "@/lib/review/rules";
 const review_copy_en = {
   metaTitle: "Events to check · Meda admin",
   title: "Events to check",
-  intro: "Paid events that tripped a red flag. They aren't listed and can't take bookings or payments until you let them go live. If one is a scam, remove it from the admin page: everyone who paid is refunded.",
+  intro: "Paid events that tripped a red flag. Nobody can find or book them until you let them go live.",
   loading: "Loading events to check",
   empty: "No events waiting to be checked.",
   flagsLabel: "Red flags",
@@ -49,7 +49,7 @@ export function parseReviewNotice(value: unknown): ReviewNotice | null {
 export const REVIEW_COPY = defineCopies(review_copy_en, {
   metaTitle: "የሚጣሩ ዝግጅቶች · Meda አስተዳዳሪ",
   title: "የሚጣሩ ዝግጅቶች",
-  intro: "አጠራጣሪ ምልክት ያሳዩ የሚከፈልባቸው ዝግጅቶች። ይፋ እስኪያደርጓቸው ድረስ በዝርዝሩ ላይ አይታዩም፤ ቦታ ማስያዝም ሆነ ክፍያ አይቀበሉም። ማጭበርበሪያ ከሆነ ከአስተዳዳሪ ገጹ ያስወግዱት፤ የከፈሉ ሁሉ ገንዘባቸው ይመለሳል።",
+  intro: "አጠራጣሪ ምልክት ያሳዩ የሚከፈልባቸው ዝግጅቶች። ይፋ እስኪያደርጓቸው ድረስ ማንም ሊያገኛቸው ወይም ቦታ ሊይዝባቸው አይችልም።",
   loading: "የሚጣሩ ዝግጅቶች እየተጫኑ ነው",
   empty: "የሚጣራ ዝግጅት የለም።",
   flagsLabel: "አጠራጣሪ ምልክቶች",

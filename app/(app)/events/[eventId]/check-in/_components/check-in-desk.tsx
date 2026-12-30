@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { DoorStatus, type Keeping } from "@/app/(app)/events/[eventId]/check-in/_components/door-status";
 import { TicketScanner } from "@/app/(app)/events/[eventId]/check-in/_components/ticket-scanner";
+import { FIELD } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { useToast } from "@/components/ui/toaster";
 import { formatTime } from "@/lib/format";
@@ -149,10 +150,12 @@ export function CheckInDesk({
 
   return (
     <div className="grid gap-6">
-      <p className="font-title text-3xl tabular-nums" aria-live="polite">
-        {copy.counter(arrived, booked)}
-      </p>
-      <DoorStatus eventId={eventId} path={event.path} savedAt={event.savedAt} keeping={keeping} door={door} />
+      <div className="grid gap-3 rounded-2xl bg-raised p-4 md:p-6">
+        <p className="font-title text-4xl tabular-nums" aria-live="polite">
+          {copy.counter(arrived, booked)}
+        </p>
+        <DoorStatus eventId={eventId} path={event.path} savedAt={event.savedAt} keeping={keeping} door={door} />
+      </div>
 
       <section aria-label={copy.scan} className="grid gap-3">
         <TicketScanner createReader={createReader} onCode={(code) => void checkIn({ code })} />
@@ -185,12 +188,12 @@ export function CheckInDesk({
             void checkIn({ code });
             submitted.currentTarget.reset();
           }}
-          className="flex flex-wrap items-end gap-3"
+          className="grid gap-1.5"
         >
-          <div className="grid flex-1 gap-1">
-            <label htmlFor="ticket-code" className="text-base font-medium">
-              {copy.codeLabel}
-            </label>
+          <label htmlFor="ticket-code" className="text-base font-medium">
+            {copy.codeLabel}
+          </label>
+          <div className="flex gap-2">
             <input
               id="ticket-code"
               ref={codeInput}
@@ -199,15 +202,15 @@ export function CheckInDesk({
               autoComplete="off"
               spellCheck={false}
               aria-describedby="code-hint"
-              className="min-h-12 rounded-lg border border-rule bg-paper px-3 font-mono text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className={`${FIELD} min-w-0 flex-1 font-mono`}
             />
-            <span id="code-hint" className="text-sm text-muted">
-              {copy.codeHint}
-            </span>
+            <ActionButton type="submit" variant="quiet" disabled={busy || unsure !== null}>
+              {copy.checkCode}
+            </ActionButton>
           </div>
-          <ActionButton type="submit" disabled={busy || unsure !== null} className="mb-6">
-            {copy.checkCode}
-          </ActionButton>
+          <p id="code-hint" className="text-sm text-muted">
+            {copy.codeHint}
+          </p>
         </form>
       </section>
 
@@ -221,19 +224,19 @@ export function CheckInDesk({
           placeholder={copy.searchHint}
           value={query}
           onChange={(typed) => setQuery(typed.target.value)}
-          className="min-h-12 rounded-lg border border-rule bg-paper px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className={FIELD}
         />
         {guests.length === 0 ? <p className="text-base text-muted">{copy.noGuests}</p> : null}
         {guests.length > 0 && shown.length === 0 ? <p className="text-base text-muted">{copy.noMatch}</p> : null}
-        <ul className="grid divide-y divide-rule border-y border-rule">
+        <ul className="grid divide-y divide-rule">
           {shown.map((guest) => (
             <li key={guest.bookingId} className="flex items-center justify-between gap-3 py-3">
               <span className="grid">
-                <span className="text-lg font-medium">{guest.name ?? copy.unknownName}</span>
+                <span className="text-lg leading-snug font-semibold">{guest.name ?? copy.unknownName}</span>
                 <span className="text-base text-muted tabular-nums">{TICKET_COPY[locale].spots(guest.spots)}</span>
               </span>
               {guest.checkedInAt ? (
-                <span className="text-base font-medium text-good">{copy.checkedIn}</span>
+                <span className="text-base font-semibold text-good">{copy.checkedIn}</span>
               ) : (
                 <ActionButton
                   variant="quiet"

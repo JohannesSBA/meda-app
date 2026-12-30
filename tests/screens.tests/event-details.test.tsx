@@ -73,7 +73,7 @@ describe("EventDetails", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Saturday 5-a-side" })).toBeInTheDocument();
     expect(screen.getByText("Sat, Dec 19, 4:00 – 5:30 PM EAT")).toBeInTheDocument();
-    expect(screen.getByText("Bole community pitch")).toBeInTheDocument();
+    expect(screen.getByText(/^Bole community pitch/)).toBeInTheDocument();
     expect(screen.getByText("150 ETB a spot")).toBeInTheDocument();
     expect(screen.getByText("7 of 10 left")).toBeInTheDocument();
     expect(screen.getByText("Abebe Bikila")).toBeInTheDocument();
@@ -95,8 +95,7 @@ describe("EventDetails", () => {
     const card = within(screen.getByRole("region", { name: "Your host" }));
     expect(card.getByText("Abebe Bikila")).toBeInTheDocument();
     expect(card.getByText("On Meda since November 2025")).toBeInTheDocument();
-    expect(card.getByText("Events hosted").nextElementSibling).toHaveTextContent("1");
-    expect(card.getByText("Guests checked in").nextElementSibling).toHaveTextContent("3");
+    expect(card.getByText("Events hosted: 1 · Guests welcomed: 3")).toBeInTheDocument();
   });
 
   it("opens the host's public profile from the card, unless they have none", async () => {
@@ -144,7 +143,7 @@ describe("EventDetails", () => {
 
     const card = within(screen.getByRole("region", { name: "Your host" }));
     expect(card.getByText("A Meda host")).toBeInTheDocument();
-    expect(card.queryByText("Events hosted")).not.toBeInTheDocument();
+    expect(card.queryByText(/Events hosted/)).not.toBeInTheDocument();
   });
 
   it("lets signed-in guests report the event, but not the host or signed-out visitors (issue #85)", async () => {

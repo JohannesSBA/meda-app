@@ -37,9 +37,11 @@ test.describe("event search", () => {
     await database.close();
   });
 
-  test("finds matching events from the header and loads more while scrolling", async ({ context, page }) => {
+  test("finds matching events and loads more while scrolling", async ({ context, isMobile, page }) => {
     await signInAs(context, { name: "Abebe Bikila" });
+    // On a wide screen the search is in the header on every page; on a phone it's on Explore, one press away.
     await page.goto("/dashboard");
+    if (isMobile) await page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: "Explore" }).click();
     await page.getByRole("searchbox", { name: "Search events" }).fill(word);
     await page.keyboard.press("Enter");
 

@@ -64,12 +64,13 @@ test.describe("partners", () => {
       await ownerContext.close();
 
       await admin.reload();
-      await expect(admin.getByText("Sara Owner")).toBeVisible();
-      const setup = admin.getByRole("region", { name: "Setup" });
+      await expect(admin.getByRole("region", { name: "Owner" })).toContainText("Sara Owner");
+      const setup = await openSection(admin, "Setup");
       await expect(setup.getByText(/^Joined .*, nothing set up yet$/)).toBeVisible();
       await expect(setup.getByRole("listitem")).toHaveText([/What they do/, /Pitches/, /Venue's place/, /Team/, /First booking or event/]);
       await admin.getByRole("button", { name: /^Mark paid until/ }).click();
       await expect(latestToast(admin)).toHaveText("Payment recorded.");
+      await openSection(admin, "Pause");
       await admin.getByRole("button", { name: "Pause partner" }).click();
       await expect(latestToast(admin)).toHaveText("Partner paused.");
       await expect(admin.getByRole("button", { name: "Resume partner" })).toBeVisible();
@@ -262,7 +263,7 @@ test.describe("partners", () => {
     await page.getByRole("link", { name: `Evening game ${tag}` }).click();
     await expect(page.getByRole("heading", { name: "2 of 4 spots booked" })).toBeVisible();
 
-    const row = page.getByRole("listitem").filter({ hasText: "Kebede Worku" });
+    const row = page.getByRole("main").getByRole("listitem").filter({ hasText: "Kebede Worku" });
     await openRow(row);
     await expect(row.getByRole("link", { name: "0911 234 567" })).toBeVisible();
     await row.getByText("Change", { exact: true }).click();
@@ -279,7 +280,7 @@ test.describe("partners", () => {
     await expect(row.getByRole("button", { name: "Save spots" })).toBeVisible();
     await expect(row.getByRole("button", { name: /^Cancel/ })).toHaveCount(0);
     await page.goto("/partner/guests");
-    await expect(page.getByRole("listitem").filter({ hasText: "Kebede Worku" })).toContainText("1 booking");
+    await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "Kebede Worku" })).toContainText("1 booking");
 
     // Found by phone, corrected, then erased when he asks (MED-36).
     await page.getByRole("searchbox", { name: "Find a guest by name or phone" }).fill("0999");

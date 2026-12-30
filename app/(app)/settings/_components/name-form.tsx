@@ -44,7 +44,7 @@ export function NameForm({ name, action }: NameFormProps) {
         <FieldError of="settings-name" message={fieldErrorOf(state, "name")} />
       </div>
       <ActionToast state={state} />
-      <ActionButton type="submit" disabled={isPending} className="justify-self-start">
+      <ActionButton type="submit" variant="quiet" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.submit}
       </ActionButton>
     </form>
