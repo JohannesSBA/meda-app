@@ -135,6 +135,15 @@ describe("EventSearchResults", () => {
     await renderResults({ q: "runners", city: "mekelle" });
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("No upcoming events match “runners”");
     expect(screen.getByRole("button", { name: "See all of Ethiopia" })).toBeInTheDocument();
+    cleanup();
+
+    // With filters on too, looking further keeps them.
+    await renderResults({ q: "runners", kind: "running", city: "mekelle" });
+    const wider = screen.getByRole("button", { name: "See all of Ethiopia" }).closest("form");
+    const kept = new URLSearchParams(new FormData(wider!).get("search") as string);
+    expect(kept.get("q")).toBe("runners");
+    expect(kept.get("kind")).toBe("running");
+    expect(screen.getByRole("link", { name: "Clear filters" })).toBeInTheDocument();
   });
 
   it("keeps to the chosen city, and offers the rest of Ethiopia when nothing is there", async () => {

@@ -45,15 +45,6 @@ export async function EventSearchResults({ query, filters, after }: { query: str
       </EmptyState>
     );
   }
-  if (hasFilters(filters)) {
-    return (
-      <EmptyState Icon={CompassIcon} title={copy.filters.emptyTitle} body={copy.filters.emptyBody}>
-        <Link href={eventSearchHref({ query, filters: { ...NO_FILTERS, city: filters.city } })} className={actionClassName("primary")}>
-          {copy.filters.clear}
-        </Link>
-      </EmptyState>
-    );
-  }
   // The city stays picked between visits, so a search that finds nothing always offers to look further.
   const allOfEthiopia = filters.city ? (
     <form action={setCityAction}>
@@ -61,6 +52,16 @@ export async function EventSearchResults({ query, filters, after }: { query: str
       <ActionButton type="submit">{copy.city.seeAll}</ActionButton>
     </form>
   ) : null;
+  if (hasFilters(filters)) {
+    return (
+      <EmptyState Icon={CompassIcon} title={copy.filters.emptyTitle} body={copy.filters.emptyBody}>
+        {allOfEthiopia}
+        <Link href={eventSearchHref({ query, filters: { ...NO_FILTERS, city: filters.city } })} className={actionClassName(filters.city ? "quiet" : "primary")}>
+          {copy.filters.clear}
+        </Link>
+      </EmptyState>
+    );
+  }
   if (query) {
     return (
       <EmptyState Icon={CompassIcon} title={copy.empty.title(query)} body={copy.empty.body}>
