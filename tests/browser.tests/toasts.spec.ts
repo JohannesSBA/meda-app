@@ -48,6 +48,22 @@ test.describe("toasts", () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   });
 
+  test("shows over an open sheet", async ({ context, page }) => {
+    await signInAs(context, { name: "Abebe Bikila" });
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "Change your picture" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.locator('input[type="file"]').setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+
+    await expect(latestToast(page)).toBeVisible();
+    await expect(sheet).toBeVisible();
+    const isOnTop = await latestToast(page).evaluate((item) => {
+      const box = item.getBoundingClientRect();
+      return item.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    });
+    expect(isOnTop).toBe(true);
+  });
+
   test("doesn't slide in for people who ask for less motion", async ({ context, page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signInAs(context, { name: "Abebe Bikila" });

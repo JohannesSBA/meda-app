@@ -48,6 +48,8 @@ export function EventFiltersSheet({ filters, query, view, locale }: { filters: E
       <Sheet id={SHEET_ID} title={copy.label} close={copy.close}>
         <form action={EVENT_SEARCH_PATH} method="get" aria-label={copy.label} className="grid gap-6">
           {query ? <input type="hidden" name={EVENT_SEARCH_PARAM} value={query} /> : null}
+          {/* A link's own city isn't the remembered one, so it has to come along. */}
+          {filters.city ? <input type="hidden" name={FILTER_PARAMS.city} value={filters.city} /> : null}
           {view === "map" ? <input type="hidden" name={EVENT_VIEW_PARAM} value="map" /> : null}
           <ChoiceChips
             legend={copy.when}

@@ -38,6 +38,7 @@ describe("EventFiltersSheet", () => {
     expect(chosen("Price")).toHaveAttribute("value", "300");
     expect(screen.getByRole("checkbox", { name: "Only with spots left", hidden: true })).toBeChecked();
     expect(container.querySelector('input[type="hidden"][name="q"]')).toHaveValue("bole");
+    expect(container.querySelector('input[type="hidden"][name="city"]')).toHaveValue("adama");
     expect(screen.getByRole("link", { name: "Clear filters", hidden: true })).toHaveAttribute("href", "/events?q=bole&city=adama");
   });
 

@@ -27,6 +27,19 @@ export function Toaster({ children }: { children: ReactNode }) {
   }, []);
   const dismiss = useCallback((id: number) => setToasts((queue) => removeToast(queue, id)), []);
 
+  // An open sheet is in the browser's top layer, over any z-index, so the toasts join it there.
+  const region = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const section = region.current;
+    if (!section?.showPopover) return;
+    if (toasts.length === 0) {
+      section.removeAttribute("popover");
+    } else if (document.querySelector("[popover=auto]:popover-open")) {
+      section.setAttribute("popover", "manual");
+      if (!section.matches(":popover-open")) section.showPopover();
+    }
+  }, [toasts]);
+
   const latest = toasts[0];
   return (
     <ToastContext value={show}>
@@ -38,8 +51,9 @@ export function Toaster({ children }: { children: ReactNode }) {
         {latest && latest.kind === "error" ? <span key={latest.id}>{latest.text}</span> : null}
       </p>
       <section
+        ref={region}
         aria-label={copy.region}
-        className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:w-96 sm:items-stretch sm:px-0 bottom-[calc(1rem+var(--tab-bar)+var(--dock))] md:bottom-6"
+        className="pointer-events-none fixed inset-x-0 top-auto z-50 flex w-full flex-col overflow-visible bg-transparent text-ink items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:w-96 sm:items-stretch sm:px-0 bottom-[calc(1rem+var(--tab-bar)+var(--dock))] md:bottom-6"
       >
         {toasts.length > 0 ? (
           <ol className="grid w-full max-w-sm gap-2 sm:max-w-none">
@@ -83,7 +97,7 @@ function ToastItem({ toast, closeLabel, onClose }: { toast: Toast; closeLabel: s
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose(toast.id);
       }}
-      className="pointer-events-auto flex items-start gap-3 rounded-lg border bg-paper py-3 pr-2 pl-4 text-base shadow-[0_12px_32px_-16px_rgb(0_0_0/0.45)] motion-safe:animate-[toast-in_180ms_ease-out] bottom-[calc(1rem+var(--tab-bar)+var(--dock))] md:bottom-6"
+      className="pointer-events-auto flex items-start gap-3 rounded-lg border bg-paper py-3 pr-2 pl-4 text-base shadow-[0_12px_32px_-16px_rgb(0_0_0/0.45)] motion-safe:animate-[toast-in_180ms_ease-out]"
     >
       <ToastIcon error={isError} />
       <p className="min-w-0 flex-1 py-0.5 font-medium">{toast.text}</p>
