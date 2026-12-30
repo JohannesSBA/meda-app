@@ -1,7 +1,7 @@
 import { defineCopies } from "@/lib/i18n/copy";
 import type { FeatureKey } from "@/lib/feature-flags/rules";
 const en = {
-  title: "Feature Flags", metaTitle: "Feature Flags · Meda", back: "Back to admin",
+  title: "Feature Flags", metaTitle: "Feature Flags · Meda",
   intro: "Control which features are available. Changes apply to new operations; work already in progress may finish.",
   loading: "Loading feature flags", empty: "No features registered.", on: "On", off: "Off", enable: "Turn on", disable: "Turn off", saving: "Saving…",
   saved: "Feature flag saved.", conflict: "Someone changed this feature. Review the current state and try again.", invalid: "The change was not valid. Reload and try again.", error: "The change could not be saved. Try again.",
@@ -17,7 +17,7 @@ const en = {
   } satisfies Record<FeatureKey, { name: string; description: string }>,
 };
 const am = {
-  title: "የባህሪ መቆጣጠሪያዎች", metaTitle: "የባህሪ መቆጣጠሪያዎች · Meda", back: "ወደ አስተዳዳሪ ተመለስ",
+  title: "የባህሪ መቆጣጠሪያዎች", metaTitle: "የባህሪ መቆጣጠሪያዎች · Meda",
   intro: "የትኞቹ ባህሪያት እንደሚገኙ ይቆጣጠሩ። ለውጦች በአዲስ እንቅስቃሴዎች ላይ ይተገበራሉ፤ የተጀመረ ሥራ ሊጠናቀቅ ይችላል።",
   loading: "መቆጣጠሪያዎች እየተጫኑ ነው", empty: "ምንም ባህሪ አልተመዘገበም።", on: "በርቷል", off: "ጠፍቷል", enable: "አብራ", disable: "አጥፋ", saving: "እየተቀመጠ ነው…",
   saved: "መቆጣጠሪያው ተቀምጧል።", conflict: "ሌላ ሰው ይህን ባህሪ ቀይሯል። ያለውን ሁኔታ ይመልከቱና እንደገና ይሞክሩ።", invalid: "ለውጡ ትክክል አልነበረም። እንደገና ጭነው ይሞክሩ።", error: "ለውጡ ሊቀመጥ አልቻለም። እንደገና ይሞክሩ።",

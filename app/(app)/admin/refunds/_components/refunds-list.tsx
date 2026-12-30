@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CheckIcon } from "@/app/(app)/_components/icons";
+import { AskFirst } from "@/app/(app)/admin/_components/ask-first";
 import { ConfirmPasswordForm } from "@/app/(app)/admin/_components/confirm-password-form";
 import { checkRefundAction, markRefundedAction, refundWithChapaAction, retryRefundAction } from "@/app/(app)/admin/refunds/actions";
 import { ActionButton } from "@/components/ui/action-button";
-import { LONE_LINK } from "@/components/ui/link-styles";
+import { actionClassName } from "@/components/ui/action-styles";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ListRow } from "@/components/ui/list-row";
 import { Pager } from "@/components/ui/pager";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_REFUNDS_COPY } from "@/lib/admin-refunds-copy";
@@ -47,7 +51,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function Refund({ item, copy, locale }: { item: OpenRefund; copy: RefundsCopy; locale: Locale }) {
+function Refund({ item, isOpen, copy, locale }: { item: OpenRefund; isOpen: boolean; copy: RefundsCopy; locale: Locale }) {
   const guest = item.guestName ?? item.payerEmail ?? copy.unknownGuest;
   const waiting = item.status === "refund_pending";
   // Sent, but Chapa's answer never arrived: retry with the same reference rather than check.
@@ -60,43 +64,47 @@ function Refund({ item, copy, locale }: { item: OpenRefund; copy: RefundsCopy; l
         ? { action: refundWithChapaAction, label: copy.refundWithChapa }
         : null;
   return (
-    <article aria-label={`${guest}, ${formatEtb(item.amountSantim, locale)}`} className="grid gap-4 py-5 md:grid-cols-[1fr_auto] md:items-start md:px-2">
-      <div className="grid gap-3">
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <p className="text-2xl font-semibold tabular-nums">{formatEtb(item.amountSantim, locale)}</p>
-          <p className="text-lg">{guest}</p>
-        </div>
-        <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-          <Fact label={copy.event}>{item.eventTitle ?? copy.unknownEvent}</Fact>
-          <Fact label={copy.paidOn}>
-            <time dateTime={item.paidAt.toISOString()}>{when(item.paidAt, locale)}</time>
-          </Fact>
-          <Fact label={copy.chapaReference}>
-            <span className="font-mono text-sm">{item.chapaReference ?? copy.noReference}</span>
-          </Fact>
-          <Fact label={copy.txRef}>
-            <span className="font-mono text-sm break-all">{item.txRef}</span>
-          </Fact>
-        </dl>
-        {waiting && item.refundRequestedAt ? (
-          <p className="text-base text-muted">{(unconfirmed ? copy.unconfirmedSince : copy.waiting)(when(item.refundRequestedAt, locale))}</p>
-        ) : null}
-      </div>
-      <div className="flex flex-wrap gap-2 md:grid md:justify-items-end">
-        {chapaStep ? (
-          <form action={chapaStep.action}>
-            <input type="hidden" name="paymentId" value={item.id} />
-            <ActionButton type="submit">{chapaStep.label}</ActionButton>
-          </form>
-        ) : null}
-        <form action={markRefundedAction}>
-          <input type="hidden" name="paymentId" value={item.id} />
-          <ActionButton type="submit" variant="quiet">
-            {copy.markRefunded}
-          </ActionButton>
-        </form>
-      </div>
-    </article>
+    <ListRow
+      label={`${guest}, ${formatEtb(item.amountSantim, locale)}`}
+      isOpen={isOpen}
+      onlyOneOf="refunds"
+      title={guest}
+      detail={waiting ? (unconfirmed ? copy.states.unconfirmed : copy.states.waiting) : (item.eventTitle ?? copy.unknownEvent)}
+      value={formatEtb(item.amountSantim, locale)}
+      opens={
+        <>
+          {waiting && item.refundRequestedAt ? (
+            <p className="text-base">{(unconfirmed ? copy.unconfirmedSince : copy.waiting)(when(item.refundRequestedAt, locale))}</p>
+          ) : null}
+          <dl className="grid w-full gap-x-6 gap-y-2 sm:grid-cols-2">
+            <Fact label={copy.event}>{item.eventTitle ?? copy.unknownEvent}</Fact>
+            <Fact label={copy.paidOn}>
+              <time dateTime={item.paidAt.toISOString()}>{when(item.paidAt, locale)}</time>
+            </Fact>
+            <Fact label={copy.chapaReference}>
+              <span className="font-mono text-sm">{item.chapaReference ?? copy.noReference}</span>
+            </Fact>
+            <Fact label={copy.txRef}>
+              <span className="font-mono text-sm break-all">{item.txRef}</span>
+            </Fact>
+          </dl>
+          {chapaStep ? (
+            <form action={chapaStep.action}>
+              <input type="hidden" name="paymentId" value={item.id} />
+              <ActionButton type="submit">{chapaStep.label}</ActionButton>
+            </form>
+          ) : null}
+          <AskFirst summary={copy.refundedElsewhere} help={copy.markRefundedHint}>
+            <form action={markRefundedAction}>
+              <input type="hidden" name="paymentId" value={item.id} />
+              <ActionButton type="submit" variant="quiet">
+                {copy.markRefunded}
+              </ActionButton>
+            </form>
+          </AskFirst>
+        </>
+      }
+    />
   );
 }
 
@@ -116,24 +124,18 @@ export async function RefundsList({ searchParams }: { searchParams: PageProps<"/
       {notice ? <UrlToast kind={REFUND_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
       {page.items.length > 0 || passwordAsked ? <ConfirmPasswordForm needed={passwordNeeded} asked={passwordAsked} minutes={RECENT_PASSWORD_MINUTES} hasNotice={notice !== null} /> : null}
       {page.items.length === 0 ? (
-        <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
-          <h2 className="text-xl font-semibold">{page.page > 1 ? copy.pastEnd.title(page.page) : copy.empty.title}</h2>
+        <EmptyState Icon={CheckIcon} title={page.page > 1 ? copy.pastEnd.title(page.page) : copy.empty.title} body={copy.empty.body}>
           {page.page > 1 ? (
-            <Link href={hrefFor(1)} className={LONE_LINK}>
+            <Link href={hrefFor(1)} className={actionClassName("quiet")}>
               {copy.pastEnd.firstPage}
             </Link>
-          ) : (
-            <p className="text-base text-muted">{copy.empty.body}</p>
-          )}
-        </div>
+          ) : null}
+        </EmptyState>
       ) : (
         <>
-          <p className="text-sm text-muted">{copy.markRefundedHint}</p>
-          <ul className="divide-y divide-rule border-y border-rule">
+          <ul>
             {page.items.map((item) => (
-              <li key={item.id}>
-                <Refund item={item} copy={copy} locale={locale} />
-              </li>
+              <Refund key={item.id} item={item} isOpen={page.items.length === 1} copy={copy} locale={locale} />
             ))}
           </ul>
           <Pager page={page} hrefFor={hrefFor} locale={locale} />

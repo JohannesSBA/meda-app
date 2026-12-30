@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CheckInProblems } from "@/app/(app)/events/[eventId]/check-in/_components/check-in-problems";
 import { LiveCheckIn } from "@/app/(app)/events/[eventId]/check-in/_components/live-check-in";
-import { LONE_LINK } from "@/components/ui/link-styles";
+import { BackLink } from "@/components/ui/back-link";
 import { getSignedInSession, SIGN_IN_PATH } from "@/lib/auth/server";
 import { checkInPath, eventPath } from "@/lib/routes";
 import { CHECK_IN_COPY } from "@/lib/ticket-copy";
@@ -25,15 +24,10 @@ export async function CheckInScreen({ params, backPath = eventPath, pathFor = ch
 
   return (
     <>
-      <div className="grid gap-1">
-        <Link
-          href={backPath(eventId)}
-          className={LONE_LINK}
-        >
-          {copy.back}
-        </Link>
-        <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
-        <p className="text-lg text-muted">{list.eventTitle}</p>
+      <div className="grid gap-2">
+        <BackLink href={backPath(eventId)}>{copy.back}</BackLink>
+        <p className="text-base text-muted">{copy.title}</p>
+        <h1 className="font-title text-4xl break-words md:text-5xl">{list.eventTitle}</h1>
       </div>
       <LiveCheckIn
         event={{ eventId, path: pathFor(eventId), endsAt: list.endsAt.getTime(), savedAt: now.toISOString() }}

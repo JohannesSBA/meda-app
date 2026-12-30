@@ -13,8 +13,7 @@ export function parsePayoutReviewNotice(value: unknown): PayoutReviewNotice | nu
 const en = {
   metaTitle: "Payouts to check · Meda",
   title: "Payouts to check",
-  intro:
-    "Money Meda held for hosts who aren't verified yet, for events that are over but didn't clearly happen. Release it if the event took place. If it didn't, stop it: every guest's payment is then owed back and goes on the refunds list.",
+  intro: "Release the money if the event took place. Stop it if it didn't.",
   loading: "Loading payouts",
   listLabel: "Payouts under review",
   reasons: {
@@ -26,6 +25,8 @@ const en = {
   deletedEvent: "A deleted event",
   amount: (amount: string, fee: string) => `${amount} to the host (Meda's fee ${fee})`,
   dueOn: (date: string) => `Due ${date}`,
+  stopHelp: "Every guest's payment is then owed back and goes on the refunds list.",
+  stopSubmit: "Stop the payout",
   release: "Release",
   releaseLabel: (title: string) => `Release the payout for ${title}`,
   stop: "Stop",
@@ -46,8 +47,7 @@ const en = {
 const am: typeof en = {
   metaTitle: "የሚጣሩ ክፍያዎች · Meda",
   title: "የሚጣሩ ክፍያዎች",
-  intro:
-    "Meda ገና ላልተረጋገጡ አዘጋጆች የያዘው ገንዘብ፣ ላለፉ ግን በግልጽ መካሄዳቸው ላልታየ ዝግጅቶች። ዝግጅቱ ከተካሄደ ይልቀቁት። ካልተካሄደ ያቁሙት፤ ከዚያ የእያንዳንዱ እንግዳ ክፍያ ተመላሽ ይሆናል፣ በተመላሽ ዝርዝሩም ላይ ይታያል።",
+  intro: "ዝግጅቱ ከተካሄደ ገንዘቡን ይልቀቁ። ካልተካሄደ ያቁሙት።",
   loading: "ክፍያዎችን በመጫን ላይ",
   listLabel: "በማጣራት ላይ ያሉ ክፍያዎች",
   reasons: {
@@ -59,6 +59,8 @@ const am: typeof en = {
   deletedEvent: "የተሰረዘ ዝግጅት",
   amount: (amount: string, fee: string) => `${amount} ለአዘጋጁ (የMeda ክፍያ ${fee})`,
   dueOn: (date: string) => `የሚከፈልበት ${date}`,
+  stopHelp: "የእያንዳንዱ እንግዳ ክፍያ ይመለሳል፤ ወደ ተመላሽ ዝርዝሩም ይገባል።",
+  stopSubmit: "ክፍያውን አቁም",
   release: "ልቀቅ",
   releaseLabel: (title: string) => `የ${title} ክፍያን ልቀቅ`,
   stop: "አቁም",

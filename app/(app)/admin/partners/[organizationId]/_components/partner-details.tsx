@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { changePartnerAction, editPartnerAction, inviteOwnerAction } from "@/app/(app)/admin/partners/actions";
 import { DealStatus } from "@/app/(app)/admin/partners/_components/deal-status";
@@ -6,7 +5,9 @@ import { PartnerForm } from "@/app/(app)/admin/partners/_components/partner-form
 import { SetupStatus } from "@/app/(app)/admin/partners/_components/setup-status";
 import { InviteOwnerForm } from "@/app/(app)/admin/partners/[organizationId]/_components/invite-owner-form";
 import { ActionButton } from "@/components/ui/action-button";
-import { LONE_LINK } from "@/components/ui/link-styles";
+import { BackLink } from "@/components/ui/back-link";
+import { LeadCard } from "@/components/ui/lead-card";
+import { MenuSection } from "@/components/ui/menu-section";
 import { isAdmin } from "@/lib/admin/access";
 import { ADMIN_PARTNERS_COPY, parsePartnerNotice } from "@/lib/admin-partners-copy";
 import { getSignedInUser } from "@/lib/auth/server";
@@ -28,8 +29,6 @@ import { PARTNER_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 type Copy = (typeof ADMIN_PARTNERS_COPY)[Locale];
 type SectionProps = { partner: Partner; copy: Copy; locale: Locale; now: Date };
 
-const HEADING = "text-2xl font-semibold";
-
 /** One button that changes the partner, refused if the partner changed after this page loaded. */
 function ChangeButton({ partner, change, variant, children }: { partner: Partner; change: "payment" | "pause" | "resume"; variant?: "primary" | "quiet"; children: string }) {
   return (
@@ -48,14 +47,14 @@ function DealSection({ partner, copy, locale, now }: SectionProps) {
   const today = addisAbabaDate(now);
   const fee = formatEtb(partner.dealAmountSantim, locale);
   return (
-    <section aria-labelledby="deal-title" className="grid gap-4">
-      <h2 id="deal-title" className={HEADING}>
+    <LeadCard labelledBy="deal-title">
+      <h2 id="deal-title" className="text-base text-muted">
         {copy.deal.title}
       </h2>
       <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
         <div className="grid gap-0.5">
           <dt className="text-sm text-muted">{copy.deal.fee}</dt>
-          <dd className="text-xl font-semibold tabular-nums">{copy.amountPer[partner.dealPeriod](fee)}</dd>
+          <dd className="font-title text-3xl tabular-nums">{copy.amountPer[partner.dealPeriod](fee)}</dd>
         </div>
         <div className="grid gap-0.5">
           <dt className="text-sm text-muted">{copy.deal.status}</dt>
@@ -76,7 +75,7 @@ function DealSection({ partner, copy, locale, now }: SectionProps) {
         </ChangeButton>
         <p className="text-sm text-muted">{copy.deal.markPaidHint(fee)}</p>
       </div>
-    </section>
+    </LeadCard>
   );
 }
 
@@ -84,10 +83,7 @@ function OwnerSection({ partner, copy, locale, now }: SectionProps) {
   const { owner, invite } = partner;
   const words = copy.owner;
   return (
-    <section aria-labelledby="owner-title" className="grid gap-4 border-t border-rule pt-8">
-      <h2 id="owner-title" className={HEADING}>
-        {words.title}
-      </h2>
+    <MenuSection id="owner-title" title={words.title} state={owner ? (owner.name ?? owner.userId) : (invite?.email ?? words.none)} isOpen={!owner}>
       {owner ? (
         <div className="grid gap-0.5">
           <p className="text-lg font-semibold break-words">{owner.name ?? owner.userId}</p>
@@ -107,7 +103,7 @@ function OwnerSection({ partner, copy, locale, now }: SectionProps) {
           <InviteOwnerForm key={invite?.expiresAt.toISOString()} action={inviteOwnerAction.bind(null, partner.id, partner.updatedAt.toISOString())} invitedEmail={invite?.email} />
         </>
       )}
-    </section>
+    </MenuSection>
   );
 }
 
@@ -115,10 +111,7 @@ function OwnerSection({ partner, copy, locale, now }: SectionProps) {
 function SetupSection({ setup, owner, locale }: { setup: Setup; owner: PartnerOwner | null; locale: Locale }) {
   const copy = SETUP_PROGRESS_COPY[locale];
   return (
-    <section aria-labelledby="setup-title" className="grid gap-4 border-t border-rule pt-8">
-      <h2 id="setup-title" className={HEADING}>
-        {copy.title}
-      </h2>
+    <MenuSection id="setup-title" title={copy.title}>
       {owner ? (
         <>
           <p className="text-lg">
@@ -136,7 +129,7 @@ function SetupSection({ setup, owner, locale }: { setup: Setup; owner: PartnerOw
       ) : (
         <p className="text-base text-muted">{copy.waiting}</p>
       )}
-    </section>
+    </MenuSection>
   );
 }
 
@@ -155,33 +148,27 @@ export async function PartnerDetails({ params, searchParams }: PageProps<"/admin
   return (
     <>
       <div className="grid gap-3">
-        <Link href={ADMIN_ROUTES.partners} className={LONE_LINK}>
-          {copy.back}
-        </Link>
+        <BackLink href={ADMIN_ROUTES.partners}>{copy.back}</BackLink>
         <h1 className="font-title text-4xl break-words md:text-5xl">{partner.name}</h1>
         {notice ? <UrlToast kind={PARTNER_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
       </div>
       <DealSection partner={partner} copy={copy} locale={locale} now={now} />
+      <div>
       <OwnerSection partner={partner} copy={copy} locale={locale} now={now} />
       <SetupSection setup={partner.setup} owner={partner.owner} locale={locale} />
-      <section aria-labelledby="edit-title" className="grid gap-4 border-t border-rule pt-8">
-        <h2 id="edit-title" className={HEADING}>
-          {copy.edit.title}
-        </h2>
+      <MenuSection id="edit-title" title={copy.edit.title}>
         {/* Keyed by the version, so a saved form starts over from what was saved. */}
         <PartnerForm key={seen} action={editPartnerAction.bind(null, partner.id, seen)} initial={dealValues(partner)} />
-      </section>
-      <section aria-labelledby="pause-title" className="grid gap-4 border-t border-rule pt-8">
-        <h2 id="pause-title" className={HEADING}>
-          {copy.pause.title}
-        </h2>
+      </MenuSection>
+      <MenuSection id="pause-title" title={copy.pause.title} state={partner.pausedAt ? copy.paused : undefined} isOpen={partner.pausedAt !== null}>
         <p className="max-w-prose text-base text-muted">
           {partner.pausedAt ? copy.pause.pausedSince(formatDay(addisAbabaDate(partner.pausedAt), locale)) : copy.pause.help}
         </p>
         <ChangeButton partner={partner} change={partner.pausedAt ? "resume" : "pause"} variant="quiet">
           {partner.pausedAt ? copy.pause.resume : copy.pause.submit}
         </ChangeButton>
-      </section>
+      </MenuSection>
+      </div>
     </>
   );
 }

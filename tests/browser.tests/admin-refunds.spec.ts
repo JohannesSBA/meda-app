@@ -29,14 +29,14 @@ test.describe("admin refunds", () => {
     await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
 
     await page.goto("/admin/refunds");
-    const row = page.getByRole("article").filter({ hasText: owed.txRef });
+    const row = page.getByRole("listitem").filter({ hasText: owed.txRef });
     await expect(row).toContainText("refund-guest@example.com");
     await row.getByRole("button", { name: "Refund with Chapa" }).click();
 
     await expect(toast(page, "Chapa is refunding it. Check back later to confirm it's done.")).toBeVisible();
-    await page.getByRole("article").filter({ hasText: owed.txRef }).getByRole("button", { name: "Check with Chapa" }).click();
+    await page.getByRole("listitem").filter({ hasText: owed.txRef }).getByRole("button", { name: "Check with Chapa" }).click();
     await expect(toast(page, "Marked refunded.")).toBeVisible();
-    await expect(page.getByRole("article").filter({ hasText: owed.txRef })).toHaveCount(0);
+    await expect(page.getByRole("listitem").filter({ hasText: owed.txRef })).toHaveCount(0);
 
     const [saved] = await database.db.select().from(database.schema.payments).where(eq(database.schema.payments.id, owed.id));
     expect(saved).toMatchObject({ status: "refunded", refundMethod: "chapa", refundedBy: E2E_ADMIN_ID });

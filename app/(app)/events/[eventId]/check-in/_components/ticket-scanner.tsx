@@ -77,7 +77,7 @@ export function TicketScanner({ createReader, onCode }: { createReader: () => Pr
     <>
       <ActionButton
         variant={scanning ? "quiet" : "primary"}
-        className="justify-self-start"
+        className="md:justify-self-start"
         onClick={() => {
           if (!scanning && !canUseCamera()) return setCameraProblem(copy.noCamera);
           setCameraProblem(null);

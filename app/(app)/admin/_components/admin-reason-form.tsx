@@ -2,15 +2,13 @@
 
 import { startTransition, useActionState, useId } from "react";
 import type { AdminFieldState } from "@/app/(app)/admin/actions";
+import { FIELD } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ADMIN_COPY } from "@/lib/admin-copy";
 import { ADMIN_REASON_MAX } from "@/lib/admin/rules";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { fieldErrorOf } from "@/lib/toasts/queue";
-
-const FIELD =
-  "min-h-12 rounded-lg border border-rule bg-paper px-4 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 type AdminReasonFormProps = {
   action: (previous: AdminFieldState, formData: FormData) => Promise<AdminFieldState>;
@@ -45,7 +43,7 @@ export function AdminReasonForm({ action, hidden, confirmName, submit }: AdminRe
   }
 
   return (
-    <form onSubmit={send} className="grid gap-3">
+    <form onSubmit={send} className="grid w-full gap-3">
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
@@ -68,7 +66,7 @@ export function AdminReasonForm({ action, hidden, confirmName, submit }: AdminRe
           <FieldError of={confirmId} message={confirmError} />
         </div>
       )}
-      <ActionButton type="submit" disabled={pending} className="justify-self-start">
+      <ActionButton type="submit" variant="quiet" disabled={pending} className="justify-self-start">
         {submit}
       </ActionButton>
     </form>

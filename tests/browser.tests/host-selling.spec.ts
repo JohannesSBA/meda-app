@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
 import { person } from "@/tests/support/test-people";
+import { openRow, openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
 
@@ -38,7 +39,8 @@ test.describe("host selling on the admin page", () => {
   test("an admin approves paying a host at checkout and lifts their limit, and both are logged", async ({ context, page }) => {
     await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto(`/admin?q=${encodeURIComponent(tag)}`);
-    const row = () => page.getByRole("article", { name: hostName });
+    const row = () => page.getByRole("listitem", { name: hostName });
+    await openRow(row());
     await expect(row()).toContainText("Paid after each event");
     await expect(row()).toContainText("New-host limit on");
 
@@ -54,6 +56,7 @@ test.describe("host selling on the admin page", () => {
     await expect(toast(page, "New-host limit lifted.")).toBeVisible();
     await expect(row().getByRole("button", { name: `Put the new-host limit back for ${hostName}` })).toBeVisible();
 
+    await openSection(page, "Recent admin actions");
     await expect(page.getByText(`Approved paying at checkout for ${hostName}`).first()).toBeVisible();
     await expect(page.getByText(`Lifted the new-host limit for ${hostName}`).first()).toBeVisible();
   });
