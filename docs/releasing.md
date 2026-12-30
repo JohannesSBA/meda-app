@@ -8,7 +8,7 @@ Nobody pushes to `release`. It changes only through pull requests with green CI,
 ## Cut a release
 
 1. Check that CI on `main` is green.
-2. Open a pull request from `main` into `release`, titled `Release v2027.01.15` (the date; a second one that day is `v2027.01.15.2`).
+2. Open a pull request from `main` into `release`, titled `Release v0.03`: the number after the last one on GitHub's Releases page.
    In the description, list:
    - the Linear issues it brings;
    - new or changed settings: compare `.env.example` with `git diff origin/release origin/main -- .env.example`;
@@ -18,7 +18,8 @@ Nobody pushes to `release`. It changes only through pull requests with green CI,
    Git would lose track of what is already there, and the next release would conflict with this one.
 5. Wait for the "App started" email and check that the commit it names is the newest one on `release`.
    If it doesn't come, the new version didn't start, and the reason is in AletCloud's log.
-6. Tag it: `git fetch origin && git tag v2027.01.15 origin/release && git push origin v2027.01.15`.
+6. Publish it on GitHub under Releases, with the tag `v0.03` on `release` and notes in plain words:
+   what people see on the live site now, what is behind a switch and whether that switch is on, known limits, and pictures of the live site.
 
 ## Urgent fix
 
@@ -31,7 +32,7 @@ git cherry-pick -x -m 1 <merge commit of the fix on main>   # without "-m 1" if 
 git push -u origin fix-on-release
 ```
 
-Open a pull request from that branch into `release`, titled `Release v2027.01.15.2: <what it fixes>`, then continue from step 3 above.
+Open a pull request from that branch into `release`, titled `Release v0.03.1: <what it fixes>`, then continue from step 3 above.
 Git now counts the fix as two different changes, so the next release can conflict with it. If it does, open that release from a branch instead of `main`:
 check that `release` holds nothing `main` lacks, then `git switch -c next-release origin/main && git merge -s ours origin/release`.
 
