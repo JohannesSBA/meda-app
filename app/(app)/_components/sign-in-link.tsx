@@ -26,7 +26,7 @@ export function SignInLink({ signInPath, label }: { signInPath: string; label: s
     <Link
       href={signInPathFor(signInPath, pathname)}
       onClick={withQuery}
-      className="flex min-h-11 items-center rounded-full px-4 text-base font-semibold text-ink ring-[1.5px] ring-ink ring-inset transition-colors hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="flex min-h-11 items-center rounded-full bg-ink/8 px-4 text-base font-semibold text-ink transition-colors hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       {label}
     </Link>

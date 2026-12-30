@@ -57,17 +57,19 @@ beforeEach(async () => {
 afterAll(() => close());
 
 describe("ProfileDetails", () => {
-  it("shows someone new their details, what to do next and that they have no public profile yet", async () => {
+  it("shows someone new who they are and what to do next, with no public profile and no hosting figures", async () => {
     render(await ProfileDetails());
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Abebe Bikila");
-    expect(screen.getByText("abebe@example.com")).toBeInTheDocument();
-    expect(screen.getByText("November 2026")).toBeInTheDocument();
+    // Their email and password are in Settings.
+    expect(screen.queryByText("abebe@example.com")).toBeNull();
+    expect(screen.getByText("On Meda since November 2026")).toBeInTheDocument();
     expect(screen.getByText("AB")).toBeInTheDocument();
     expect(screen.getByLabelText("Choose a picture")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Settings/ })).toHaveAttribute("href", "/settings");
-    expect(screen.getByText("Events attended").nextElementSibling).toHaveTextContent("0");
-    expect(screen.getByText(/You don't have a public profile yet/)).toBeInTheDocument();
+    expect(screen.getByText("Events joined").nextElementSibling).toHaveTextContent("0");
+    expect(screen.queryByText("Guests checked in")).toBeNull();
+    expect(screen.queryByText("Events hosted")).toBeNull();
     expect(screen.queryByRole("link", { name: "See your public profile" })).toBeNull();
     expect(screen.getByRole("link", { name: "Find an event" })).toHaveAttribute("href", "/events");
     expect(screen.getByRole("link", { name: "Start a group" })).toHaveAttribute("href", "/my-groups");
@@ -84,11 +86,11 @@ describe("ProfileDetails", () => {
     await db.insert(groupMembers).values({ groupId: group.id, userId: abebe.id, role: "organizer" });
     render(await ProfileDetails());
 
-    expect(screen.getByText("Events attended").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("Events joined").nextElementSibling).toHaveTextContent("1");
     const next = within(screen.getByRole("region", { name: "Coming up" }));
     expect(next.getAllByRole("listitem")).toHaveLength(1);
     expect(next.getByRole("link", { name: "My own run" })).toHaveAttribute("href", `/events/${mine.id}/manage`);
-    expect(next.getByText("You're hosting")).toBeInTheDocument();
+    expect(next.getByText("Hosting")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Entoto runners/ })).toHaveAttribute("href", `/my-groups/${group.id}`);
     expect(screen.getByRole("link", { name: "See your public profile" })).toHaveAttribute("href", "/people/user-me");
   });
@@ -98,7 +100,7 @@ describe("ProfileDetails", () => {
     const { container } = render(await ProfileDetails());
 
     expect(container.querySelector("img")).toHaveAttribute("src", "/api/profile-pictures/user-me?v=1");
-    expect(screen.getByRole("button", { name: "Remove picture" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove picture", hidden: true })).toBeInTheDocument();
   });
 
   it("sends someone whose session expired to sign in", async () => {

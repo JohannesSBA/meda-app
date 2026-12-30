@@ -15,7 +15,7 @@ describe("landing page", () => {
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.querySelector(".sr-only")).toHaveTextContent(LANDING_COPY.opening.title);
     expect(heading.querySelector('[aria-hidden="true"]')).toHaveTextContent(/Find a.*Book your spot\./);
-    expect(screen.getByRole("link", { name: "See what's on" })).toHaveAttribute("href", "#schedule");
+    expect(screen.getByRole("link", { name: "See what's on" })).toHaveAttribute("href", "/events");
     expect(screen.getAllByRole("link", { name: "Host an event" })[0]).toHaveAttribute(
       "href",
       "#organizers",
@@ -24,15 +24,7 @@ describe("landing page", () => {
 
   it("has every section a visitor scrolls through", () => {
     render(<Home />);
-    for (const name of [
-      "This week",
-      "Every kind of event",
-      "Morning yoga in the park",
-      "For guests and for hosts",
-      "Paying for a spot",
-      "Book a spot",
-      "Running something? Fill it.",
-    ]) {
+    for (const name of ["A week on Meda", "What are you into?", "How it works", "Bring people together"]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
   });
@@ -49,16 +41,19 @@ describe("landing page", () => {
 
   it("links each kind of event to its upcoming events, and nothing on it is football-only", () => {
     render(<Home />);
-    const kinds = screen.getByRole("region", { name: "Every kind of event" });
+    const kinds = screen.getByRole("region", { name: "What are you into?" });
     expect(within(kinds).getByRole("link", { name: "Running events" })).toHaveAttribute("href", "/events?kind=running");
     expect(within(kinds).getByRole("link", { name: "Fitness and wellness events" })).toHaveAttribute("href", "/events?kind=wellness");
     expect(within(kinds).queryByRole("link", { name: "Something else events" })).toBeNull();
     expect(document.body.textContent).not.toMatch(/\bmatch(es)?\b|kick-off|\bpitch booked\b|\bplayers?\b/i);
   });
 
-  it("labels the listings as samples", () => {
+  it("says the week's events are examples, and links none of them", () => {
     render(<Home />);
-    expect(screen.getAllByText(/sample listings/i).length).toBeGreaterThan(0);
+    const week = screen.getByRole("region", { name: "A week on Meda" });
+    expect(within(week).getByText(/these are examples/i)).toBeInTheDocument();
+    expect(within(week).getAllByRole("article")).toHaveLength(6);
+    expect(within(week).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/events"]);
   });
 
   it("shows the main navigation", () => {

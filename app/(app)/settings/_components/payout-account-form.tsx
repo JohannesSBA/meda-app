@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import type { PayoutFormState } from "@/app/(app)/settings/actions";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { submitInPlace } from "@/components/ui/submit-in-place";
 import { ActionToast } from "@/components/ui/toaster";
@@ -93,14 +94,12 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
         <label htmlFor="payout-password" className={LABEL}>
           {copy.password}
         </label>
-        <input
+        <PasswordInput
           id="payout-password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           {...fieldErrorProps("payout-password", fieldErrorOf(state, "password"), "payout-password-hint")}
-          className={FIELD}
         />
         <p id="payout-password-hint" className="text-sm text-muted">
           {copy.passwordHint}
@@ -108,7 +107,7 @@ export function PayoutAccountForm({ banks, action }: PayoutAccountFormProps) {
         <FieldError of="payout-password" message={fieldErrorOf(state, "password")} />
       </div>
       <ActionToast state={state} />
-      <ActionButton type="submit" disabled={isPending} className="justify-self-start">
+      <ActionButton type="submit" variant="quiet" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.submit}
       </ActionButton>
     </form>

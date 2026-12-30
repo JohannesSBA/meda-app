@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { bookSpotsAction, type BookingFormState } from "@/app/(app)/events/[eventId]/actions";
+import { ActionDock } from "@/components/ui/action-dock";
 import { ActionButton } from "@/components/ui/action-button";
 import { ActionToast } from "@/components/ui/toaster";
 import { bookingTotalSantim, clampSpots } from "@/lib/events/rules";
@@ -10,7 +11,7 @@ import { useLocale } from "@/lib/i18n/locale-context";
 import { BOOKING_COPY } from "@/lib/booking-copy";
 
 const STEP =
-  "grid size-12 place-items-center rounded-lg text-2xl ring-1 ring-rule ring-inset hover:bg-rule/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40 disabled:hover:bg-transparent";
+  "grid size-12 place-items-center rounded-lg bg-ink/8 text-2xl hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40 disabled:hover:bg-ink/8";
 
 const initialState: BookingFormState = { error: null };
 
@@ -56,15 +57,17 @@ export function BookForm({ eventId, priceSantim, payment, spotsLeft }: { eventId
         </div>
         <div className="grid gap-1 text-right">
           <p className="text-base text-muted">{copy.total}</p>
-          <p data-testid="booking-total" className="font-title text-3xl tabular-nums md:text-4xl">
+          <p data-testid="booking-total" className="font-title text-3xl tabular-nums ">
             {copy.totalFor(bookingTotalSantim(priceSantim, spots))}
           </p>
         </div>
       </div>
-      <ActionButton type="submit" disabled={pending} className="w-full md:w-auto md:justify-self-start">
-        {pending ? copy.booking : copy.bookFree(spots)}
-      </ActionButton>
       <p className="text-base text-muted">{payment === "direct" ? copy.direct.note : copy.note(priceSantim)}</p>
+      <ActionDock>
+        <ActionButton type="submit" disabled={pending} className="md:flex-1">
+          {pending ? copy.booking : copy.bookFree(spots)}
+        </ActionButton>
+      </ActionDock>
       <ActionToast state={state} />
     </form>
   );

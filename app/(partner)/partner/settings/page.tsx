@@ -31,7 +31,7 @@ async function WorkspaceSettings() {
   return (
     <div className="grid gap-10">
       {setupList?.isHidden && setupList.items.length > 0 ? (
-        <Section id="settings-setup-title" title={setup.title}>
+        <Section id="settings-setup-title" title={setup.title} isOpen>
           <p className="text-base">{setup.hidden}</p>
           <TeamButton action={showSetupListAction} label={setup.show} />
         </Section>

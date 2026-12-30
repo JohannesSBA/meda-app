@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { eq, sql } from "drizzle-orm";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
+import { openRow } from "@/tests/support/browser/menu-sections";
 import { withFlagToItself } from "@/tests/support/browser/feature-flags";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
@@ -28,6 +29,7 @@ test.describe("feature flags console", () => {
       await page.getByRole("link", { name: "Feature Flags" }).click();
       const row = flagRow(page);
       await expect(row.getByText("Off", { exact: true })).toBeVisible();
+      await openRow(row);
 
       await row.getByRole("button", { name: `Turn on: ${NAME}` }).click();
       await expect(toast(page, "Feature flag saved.").first()).toBeVisible();
@@ -37,6 +39,7 @@ test.describe("feature flags console", () => {
 
       await page.reload();
       await expect(row.getByText("On", { exact: true })).toBeVisible();
+      await openRow(row);
       await row.getByRole("button", { name: `Turn off: ${NAME}` }).click();
       await expect(page.getByText(`${NAME}: On → Off`)).toBeVisible();
       await expect(row.getByText("Off", { exact: true })).toBeVisible();
@@ -49,6 +52,7 @@ test.describe("feature flags console", () => {
       await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
       await page.goto("/admin/feature-flags");
       const row = flagRow(page);
+      await openRow(row);
       await expect(row.getByRole("button", { name: `Turn on: ${NAME}` })).toBeEnabled();
 
       const { featureFlags } = database.schema;
@@ -111,6 +115,7 @@ test.describe("feature flags console", () => {
         await expect(preview).toHaveCount(0);
         expect(await callApi(guest, PREVIEW)).toEqual({ status: 503, body: { error: "feature_disabled" } });
 
+        await openRow(row);
         await row.getByRole("button", { name: `Turn on: ${NAME}` }).click();
         await preview.click();
         await expect(page.getByText("The protected backend operation ran.")).toBeVisible();
@@ -127,6 +132,7 @@ test.describe("feature flags console", () => {
         await expect(row.getByText("Off", { exact: true })).toBeVisible();
         await expect(preview).toHaveCount(0);
 
+        await openRow(row);
         await row.getByRole("button", { name: `Turn on: ${NAME}` }).click();
         await expect(preview).toBeVisible();
         expect(await callApi(guest, PREVIEW)).toMatchObject({ status: 200 });

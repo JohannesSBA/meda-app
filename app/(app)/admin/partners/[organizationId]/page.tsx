@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdminPartnerPage({ params, searchParams }: PageProps<"/admin/partners/[organizationId]">) {
   const copy = ADMIN_PARTNERS_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-10 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-6 px-4 py-5 md:px-8 md:py-10">
       <Suspense fallback={<LoadingRows label={copy.loading} />}>
         <PartnerDetails params={params} searchParams={searchParams} />
       </Suspense>

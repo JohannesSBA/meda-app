@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 function ProfilePlaceholder({ label }: { label: string }) {
   return (
     <div role="status" aria-label={label} className="flex items-center gap-6">
-      <span className="size-32 animate-pulse rounded-full bg-rule motion-reduce:animate-none" />
+      <span className="size-20 animate-pulse rounded-full bg-rule motion-reduce:animate-none" />
       <span className="h-10 w-48 animate-pulse rounded-md bg-rule motion-reduce:animate-none" />
     </div>
   );
@@ -21,7 +21,7 @@ function ProfilePlaceholder({ label }: { label: string }) {
 export default async function ProfilePage() {
   const copy = PROFILE_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-7xl flex-1 content-start px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-7xl flex-1 content-start px-4 py-5 md:px-8 md:py-10">
       <Suspense fallback={<ProfilePlaceholder label={copy.loading} />}>
         <ProfileDetails />
       </Suspense>

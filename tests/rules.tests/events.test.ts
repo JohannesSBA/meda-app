@@ -5,7 +5,6 @@ import {
   clampSpots,
   eventEndsAt,
   eventViewerRole,
-  groupEventsByDay,
   hasFinished,
   hasStarted,
   isOwnEvent,
@@ -44,27 +43,6 @@ describe("sortByStart", () => {
     ];
     expect(sortByStart(input).map((e) => e.id)).toEqual(["early", "late"]);
     expect(input[0]?.id).toBe("late");
-  });
-});
-
-describe("groupEventsByDay", () => {
-  it("groups by Addis Ababa day, in order", () => {
-    const days = groupEventsByDay([
-      makeEvent({ id: "sun", startsAt: "2026-12-20T09:00:00Z" }),
-      makeEvent({ id: "sat-pm", startsAt: "2026-12-19T13:00:00Z" }),
-      makeEvent({ id: "sat-am", startsAt: "2026-12-19T05:00:00Z" }),
-    ]);
-    expect(days.map((d) => d.weekday)).toEqual(["Saturday", "Sunday"]);
-    expect(days[0]?.events.map((e) => e.id)).toEqual(["sat-am", "sat-pm"]);
-  });
-
-  it("puts an event at 1 AM EAT on its Addis day, not its UTC day", () => {
-    const days = groupEventsByDay([makeEvent({ startsAt: "2026-12-18T22:00:00Z" })]);
-    expect(days[0]?.key).toBe("2026-12-19");
-  });
-
-  it("returns nothing for no events", () => {
-    expect(groupEventsByDay([])).toEqual([]);
   });
 });
 

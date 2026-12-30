@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { ActionDock } from "@/components/ui/action-dock";
 import { actionClassName } from "@/components/ui/action-styles";
 import { signInPathFor } from "@/lib/auth/return-path";
 import { SIGN_IN_PATH } from "@/lib/auth/server";
 import { EVENT_PAGE_COPY } from "@/lib/event-page-copy";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import type { EventViewerRole } from "@/lib/events/rules";
-import { checkInPath, eventPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { checkInPath, eventPath, managePath } from "@/lib/routes";
 
 export type EventActionState = {
   role: EventViewerRole;
@@ -24,7 +25,7 @@ export type EventActionState = {
 };
 
 /**
- * The event page's main action for whoever is looking: the host sees their events, visitors are
+ * The event page's main action for whoever is looking: the host manages it, visitors are
  * asked to sign in, and a finished or full event says so. Guests get `booking` (issue #29).
  */
 export function EventAction({
@@ -44,21 +45,18 @@ export function EventAction({
       <div className="grid gap-3">
         <p className="text-lg font-medium">{copy.hosting}</p>
         {state.inReview ? (
-          <p role="status" className="max-w-prose rounded-md border border-rule bg-paper px-4 py-3 text-base">
+          <p role="status" className="max-w-prose text-base text-muted">
             {copy.hostInReview}
           </p>
         ) : null}
-        <div className="flex flex-wrap gap-3">
+        <ActionDock>
           <Link href={managePath(state.eventId)} className={actionClassName("primary")}>
             {copy.manage}
           </Link>
           <Link href={checkInPath(state.eventId)} className={actionClassName("quiet")}>
             {copy.checkIn}
           </Link>
-          <Link href={SIGNED_IN_ROUTES.myEvents} className={actionClassName("quiet")}>
-            {copy.yourEvents}
-          </Link>
-        </div>
+        </ActionDock>
       </div>
     );
   }
@@ -69,9 +67,14 @@ export function EventAction({
   if (state.role === "visitor") {
     if (state.inReview) return <p className="text-lg font-medium">{copy.inReview}</p>;
     return (
-      <Link href={signInPathFor(SIGN_IN_PATH, eventPath(state.eventId))} className={actionClassName("primary", "justify-self-start")}>
-        {copy.signInToBook}
-      </Link>
+      <>
+        <p className="text-base text-muted">{copy.signInNote}</p>
+        <ActionDock>
+          <Link href={signInPathFor(SIGN_IN_PATH, eventPath(state.eventId))} className={actionClassName("primary")}>
+            {copy.signInToBook}
+          </Link>
+        </ActionDock>
+      </>
     );
   }
   return booking ?? null;

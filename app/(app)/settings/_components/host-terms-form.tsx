@@ -13,7 +13,7 @@ export function HostTermsForm({ action }: { action: (previous: SettingsFormState
   const [state, formAction, isPending] = useActionState(action, null);
   return (
     <form action={formAction} className="grid gap-3">
-      <ActionButton type="submit" disabled={isPending} className="justify-self-start">
+      <ActionButton type="submit" variant="quiet" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.accept}
       </ActionButton>
       <ActionToast state={state} />

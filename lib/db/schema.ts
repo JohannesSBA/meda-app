@@ -28,7 +28,7 @@ import { EVENT_VISIBILITIES } from "@/lib/events/visibility";
 import { GROUP_KINDS, GROUP_ROLES } from "@/lib/groups/rules";
 import { ALL_MONEY_CATEGORIES, MONEY_CATEGORIES, MONEY_KINDS } from "@/lib/money/rules";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
-import { DEAL_PERIODS, ORGANIZATION_ROLES, type OrganizationRole } from "@/lib/organizations/rules";
+import { DEAL_PERIODS, ORGANIZATION_ROLES } from "@/lib/organizations/rules";
 import { PARTNER_OFFERS, SETUP_STEPS } from "@/lib/organizations/setup-rules";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/reports/rules";
 import { SECURITY_EVENTS, type AnyLimit } from "@/lib/security-log/rules";
@@ -1023,15 +1023,10 @@ export const eventSeries = pgTable(
 export type EventSeriesRow = typeof eventSeries.$inferSelect;
 
 /**
- * "staff" is what everyone but the owner was before the roles (MED-64). The version before still
- * writes it while a new one starts, so it is stored as it is and read as "manager". The next
- * release turns the rows into "manager" and drops it (MED-88).
+ * "staff" is obsolete since December 28, 2026 (MED-88): the roles of MED-64 replaced it, and its rows became "manager".
+ * Nothing writes it, but the database keeps accepting it.
  */
 const STORED_ROLES = [...ORGANIZATION_ROLES, "staff"];
-const organizationRole = customType<{ data: OrganizationRole; driverData: string }>({
-  dataType: () => "text",
-  fromDriver: (stored) => (stored === "staff" ? "manager" : (stored as OrganizationRole)),
-});
 
 /** Who runs a partner. An account belongs to one partner at most, so its workspace is never ambiguous. */
 export const organizationMembers = pgTable(
@@ -1042,7 +1037,7 @@ export const organizationMembers = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    role: organizationRole("role").notNull(),
+    role: text("role", { enum: ORGANIZATION_ROLES }).notNull(),
     /** Whether the owner lets this manager see the reports (MED-64). The other roles always do or never do. */
     seesReports: boolean("sees_reports").notNull().default(false),
     joinedAt: timestamp("joined_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -1067,7 +1062,7 @@ export const organizationInvites = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     /** Lowercase. */
     email: text("email").notNull(),
-    role: organizationRole("role").notNull(),
+    role: text("role", { enum: ORGANIZATION_ROLES }).notNull(),
     /** Whether the owner lets this manager see the reports (MED-64). The other roles always do or never do. */
     seesReports: boolean("sees_reports").notNull().default(false),
     codeHash: text("code_hash").notNull(),

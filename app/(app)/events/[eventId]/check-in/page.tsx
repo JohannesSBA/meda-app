@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CheckInPage({ params }: PageProps<"/events/[eventId]/check-in">) {
   const copy = CHECK_IN_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-2xl flex-1 content-start gap-6 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-2xl flex-1 content-start gap-6 px-4 py-5 md:px-8 md:py-10">
       <Suspense
         fallback={
           <div role="status" aria-label={copy.loading} className="grid gap-3">

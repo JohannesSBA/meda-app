@@ -5,7 +5,7 @@ import { createTestDb } from "@/tests/support/test-db";
 import { addPeople } from "@/tests/support/test-people";
 import type { Database } from "@/lib/db/client";
 import { NO_FILTERS, type EventFilters } from "@/lib/events/filters";
-import { finishedSql, searchEvents } from "@/lib/events/queries";
+import { countGoing, finishedSql, searchEvents } from "@/lib/events/queries";
 import { hasFinished } from "@/lib/events/rules";
 import { EVENTS_BATCH } from "@/lib/events/cursor";
 
@@ -33,7 +33,7 @@ describe("searchEvents", () => {
 
   beforeAll(async () => {
     ({ db, close } = await createTestDb());
-    await addPeople(db, "a");
+    await addPeople(db, "a", "b", "c", "d");
   });
 
   beforeEach(async () => {
@@ -58,6 +58,29 @@ describe("searchEvents", () => {
     expect((await titles("KIRKOS")).sort()).toEqual(["Evening run", "Kazanchis futsal"]);
     expect(await titles("training")).toEqual(["Evening run"]);
     expect(await titles("kirkos bole")).toEqual([]);
+  });
+
+  it("finds events in and around a city, by where they are and not by what they're called", async () => {
+    await db.insert(events).values([
+      sampleEvent({ title: "In Bole" }),
+      sampleEvent({ title: "Addis runners in Adama", latitude: 8.55, longitude: 39.28 }),
+    ]);
+    const titles = async (city: EventFilters["city"]) => (await searchEvents(db, { query: "", filters: { ...NO_FILTERS, city }, now: NOW })).items.map((event) => event.title);
+    expect(await titles("addis-ababa")).toEqual(["In Bole"]);
+    expect(await titles("adama")).toEqual(["Addis runners in Adama"]);
+    expect(await titles("harar")).toEqual([]);
+  });
+
+  it("counts the spots of confirmed bookings as people going", async () => {
+    const [booked, empty] = await db.insert(events).values([sampleEvent(), sampleEvent()]).returning({ id: events.id });
+    await db.insert(bookings).values([
+      { eventId: booked.id, userId: "a", spots: 3, status: "confirmed" },
+      { eventId: booked.id, userId: "b", spots: 2, status: "confirmed" },
+      { eventId: booked.id, userId: "c", spots: 4, status: "cancelled" },
+      { eventId: booked.id, userId: "d", spots: 1, status: "pending" },
+    ]);
+    expect(await countGoing(db, [booked.id, empty.id])).toEqual(new Map([[booked.id, 5]]));
+    expect(await countGoing(db, [])).toEqual(new Map());
   });
 
   it("finds an event by its type's Amharic name, the way Amharic readers see it", async () => {

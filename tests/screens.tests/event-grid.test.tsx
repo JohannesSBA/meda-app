@@ -4,7 +4,7 @@ import { EventGrid } from "@/app/(app)/_components/event-grid";
 import type { EventCardBatch } from "@/lib/events/cards";
 
 const batch = (names: string[], next: string | null): EventCardBatch => ({
-  events: names.map((title) => ({ id: title, title, kind: "Group run", venue: "Entoto", area: "Gullele", startsAt: "2099-01-01T05:00:00.000Z", durationMinutes: 60, priceSantim: 0, cover: null })),
+  events: names.map((title) => ({ id: title, title, kind: "Group run", venue: "Entoto", area: "Gullele", startsAt: "2099-01-01T05:00:00.000Z", durationMinutes: 60, priceSantim: 0, cover: null, going: 0 })),
   next,
 });
 

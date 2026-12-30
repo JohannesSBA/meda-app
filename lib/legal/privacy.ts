@@ -143,6 +143,7 @@ export const PRIVACY: LegalDocument = {
           items: [
             "A sign-in cookie that keeps you signed in, for 7 days after you last used Meda.",
             "A language cookie that remembers English or Amharic, for a year.",
+            "A cookie that remembers the city you chose to see events in, for a year.",
             "A cookie that marks a browser you signed in from, for a year or until your password changes, so someone guessing your password can't keep you out. It can't sign anyone in.",
             "Short-lived cookies while you sign up or sign in: the email waiting for its code (30 minutes) and the page to go back to (15 minutes).",
             "If you turned on the second step, a cookie that waits for its code after your password (10 minutes). If you own a partner account and said not now to it, one that remembers so for 30 days.",

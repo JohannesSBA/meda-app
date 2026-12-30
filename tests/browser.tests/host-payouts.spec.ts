@@ -68,11 +68,11 @@ test.describe("host payouts", () => {
     await section.getByRole("textbox", { name: "Account number" }).fill("12");
     // An unlocked phone isn't enough: the password is asked for every time (MED-45).
     await section.getByRole("button", { name: "Save bank account" }).click();
-    await expect(section.getByLabel("Your Meda password")).toHaveAccessibleDescription(/Enter your password\./);
-    await section.getByLabel("Your Meda password").fill("not-the-password");
+    await expect(section.getByLabel("Your Meda password", { exact: true })).toHaveAccessibleDescription(/Enter your password\./);
+    await section.getByLabel("Your Meda password", { exact: true }).fill("not-the-password");
     await section.getByRole("button", { name: "Save bank account" }).click();
     await expect(toast(page, "That's not your current password.")).toBeVisible();
-    await section.getByLabel("Your Meda password").fill("abebe-password");
+    await section.getByLabel("Your Meda password", { exact: true }).fill("abebe-password");
     await section.getByRole("button", { name: "Save bank account" }).click();
     await expect(section.getByRole("textbox", { name: "Account number" })).toHaveAccessibleDescription(/Enter the account number: 6 to 20 digits\./);
 
@@ -88,7 +88,7 @@ test.describe("host payouts", () => {
     // The form for another account starts empty, password included.
     await section.getByRole("combobox", { name: "Bank" }).selectOption({ label: "telebirr" });
     await section.getByRole("textbox", { name: "Name on the account" }).fill("Abebe Bikila");
-    await section.getByLabel("Your Meda password").fill("abebe-password");
+    await section.getByLabel("Your Meda password", { exact: true }).fill("abebe-password");
     await section.getByRole("textbox", { name: "Account number" }).fill("0911 000 111");
     await section.getByRole("button", { name: "Save bank account" }).click();
     await expect(section).toContainText("Paid to telebirr, account ending 0111");

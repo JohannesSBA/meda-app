@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BellIcon, CheckIcon } from "@/app/(app)/_components/icons";
 import { markAllNotificationsReadAction, markNotificationReadAction } from "@/app/(app)/notifications/actions";
-import { ActionButton } from "@/components/ui/action-button";
+import { actionClassName } from "@/components/ui/action-styles";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LONE_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
-import { ADDIS_ABABA_ZONE_LABEL, formatShortDate, formatTime } from "@/lib/format";
+import { formatShortDate, formatTime } from "@/lib/format";
 import { NOTIFICATIONS_COPY } from "@/lib/notifications-copy";
 import { listNotifications, type NotificationItem } from "@/lib/notifications/queries";
 import { parsePage } from "@/lib/pagination";
@@ -33,44 +35,44 @@ const findNotifications = withErrorReporting(
 
 function when(date: Date, locale: Locale): string {
   const iso = date.toISOString();
-  return `${formatShortDate(iso, locale)}, ${formatTime(iso, locale)} ${ADDIS_ABABA_ZONE_LABEL}`;
+  return `${formatShortDate(iso, locale)}, ${formatTime(iso, locale)}`;
 }
 
 function Notification({ item, copy, locale, href }: { item: NotificationItem; copy: NotificationsCopy; locale: Locale; href: string }) {
   const isUnread = item.readAt === null;
   const message = copy.kinds[item.kind];
   return (
-    <article className="grid gap-x-6 gap-y-2 py-4 md:grid-cols-[1fr_auto] md:items-center md:px-2">
-      <div className="grid min-w-0 gap-0.5">
-        <h3 className={`flex flex-wrap items-baseline gap-x-2 text-lg leading-snug ${isUnread ? "font-semibold" : "font-medium text-muted"}`}>
-          {isUnread ? (
-            <span className="rounded-full bg-clay px-2 py-0.5 text-sm font-semibold text-on-clay">{copy.unread}</span>
-          ) : null}
-          <span>{message}</span>
-        </h3>
-        <p className="text-base break-words">
-          <Link href={href} className={LONE_LINK}>
+    <li className="relative flex items-start gap-3 py-3">
+      <span className={`mt-2 size-2.5 shrink-0 rounded-full ${isUnread ? "bg-ink" : ""}`}>{isUnread ? <span className="sr-only">{copy.unread}</span> : null}</span>
+      <div className="grid min-w-0 flex-1 gap-0.5">
+        <h2 className={`text-base leading-snug ${isUnread ? "font-semibold" : "text-muted"}`}>{message}</h2>
+        <p className="text-base leading-snug break-words">
+          <Link href={href} className="font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-ink">
             {item.event.title}
-          </Link>{" "}
-          · {formatShortDate(item.event.startsAt.toISOString(), locale)}, {item.event.area}
+          </Link>
+          <span className="text-muted">
+            {" "}
+            · {formatShortDate(item.event.startsAt.toISOString(), locale)}, {item.event.area}
+          </span>
         </p>
-        <p className="text-sm text-muted">
-          <time dateTime={item.createdAt.toISOString()}>{copy.sentAt(when(item.createdAt, locale))}</time>
-        </p>
+        <time dateTime={item.createdAt.toISOString()} className="text-sm text-muted">
+          {copy.sentAt(when(item.createdAt, locale))}
+        </time>
       </div>
       {isUnread ? (
-        <form action={markNotificationReadAction}>
+        <form action={markNotificationReadAction} className="relative z-1">
           <input type="hidden" name="id" value={item.id} />
           <button
             type="submit"
             aria-label={copy.markReadLabel(message)}
-            className="-ml-3 min-h-11 rounded-lg px-3 text-base font-semibold text-ink md:ml-0 transition-colors hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            title={copy.markRead}
+            className="grid size-11 place-items-center rounded-full text-muted transition-colors hover:bg-ink/8 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
           >
-            {copy.markRead}
+            <CheckIcon />
           </button>
         </form>
       ) : null}
-    </article>
+    </li>
   );
 }
 
@@ -87,15 +89,13 @@ export async function NotificationsList({ searchParams, paths = REGULAR_PATHS }:
   if (page.items.length === 0) {
     const pastEnd = page.page > 1;
     return (
-      <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
-        <h2 className="text-xl font-semibold">{pastEnd ? copy.pastEnd.title(page.page) : copy.empty.title}</h2>
-        <p className="text-base text-muted">{pastEnd ? copy.pastEnd.body : copy.empty.body}</p>
+      <EmptyState Icon={BellIcon} title={pastEnd ? copy.pastEnd.title(page.page) : copy.empty.title} body={pastEnd ? copy.pastEnd.body : copy.empty.body}>
         {pastEnd ? (
-          <Link href={hrefFor(1)} className={LONE_LINK}>
+          <Link href={hrefFor(1)} className={actionClassName("quiet")}>
             {copy.pastEnd.firstPage}
           </Link>
         ) : null}
-      </div>
+      </EmptyState>
     );
   }
 
@@ -104,16 +104,14 @@ export async function NotificationsList({ searchParams, paths = REGULAR_PATHS }:
     <section aria-label={copy.listLabel} className="grid gap-3">
       {anyUnread ? (
         <form action={markAllNotificationsReadAction} className="justify-self-end">
-          <ActionButton type="submit" variant="quiet">
+          <button type="submit" className={`${LONE_LINK} min-h-11`}>
             {copy.markAllRead}
-          </ActionButton>
+          </button>
         </form>
       ) : null}
-      <ul className="divide-y divide-rule border-y border-rule">
+      <ul className="divide-y divide-rule">
         {page.items.map((item) => (
-          <li key={item.id}>
-            <Notification item={item} copy={copy} locale={locale} href={paths.event(item.event.id)} />
-          </li>
+          <Notification key={item.id} item={item} copy={copy} locale={locale} href={paths.event(item.event.id)} />
         ))}
       </ul>
       <Pager page={page} hrefFor={hrefFor} locale={locale} />

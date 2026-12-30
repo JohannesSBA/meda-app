@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useTransition } from "react";
+import { startTransition, useActionState, useEffect, useRef, useTransition } from "react";
 import type { PictureFormState } from "@/app/(app)/profile/actions";
 import { resizePicture } from "@/app/(app)/profile/_components/resize-picture";
 import { ActionButton } from "@/components/ui/action-button";
@@ -25,6 +25,12 @@ export function PictureForm({ hasPicture, uploadAction, removeAction, resize = r
   const toast = useToast();
   const [isResizing, startResizing] = useTransition();
 
+  // Saved or removed: the sheet it may be in has done its job.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if ([uploadState, removeState].some((state) => state && "notice" in state)) root.current?.closest<HTMLElement>("[popover]")?.hidePopover?.();
+  }, [uploadState, removeState]);
+
   const isBusy = isUploading || isRemoving || isResizing;
 
   function onChoose(event: React.ChangeEvent<HTMLInputElement>) {
@@ -48,7 +54,7 @@ export function PictureForm({ hasPicture, uploadAction, removeAction, resize = r
   }
 
   return (
-    <div className="grid gap-3">
+    <div ref={root} className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <label
           className={actionClassName(

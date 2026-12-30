@@ -27,24 +27,24 @@ test.describe("accounts", () => {
     await page.goto("/auth/sign-up");
     await page.getByLabel("Your name").fill("Abebe Bikila");
     await page.getByLabel("Email").fill("abebe.example.com");
-    await page.getByLabel("Password").fill("marathon1960");
+    await page.getByLabel("Password", { exact: true }).fill("marathon1960");
     await page.getByRole("button", { name: "Create account" }).click();
 
     await expect(page.getByLabel("Email")).toHaveAccessibleDescription("Enter a valid email address.");
     await expect(page.getByLabel("Your name")).toHaveValue("Abebe Bikila");
     await expect(page.getByLabel("Email")).toHaveValue("abebe.example.com");
-    await expect(page.getByLabel("Password")).toHaveValue("");
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
   });
 
   test("asks for a longer password before creating an account", async ({ page }) => {
     await page.goto("/auth/sign-up");
     await page.getByLabel("Your name").fill("Abebe Bikila");
     await page.getByLabel("Email").fill("abebe@example.com");
-    await page.getByLabel("Password").fill("short");
+    await page.getByLabel("Password", { exact: true }).fill("short");
     await page.keyboard.press("Enter");
 
     // A mistake in one field stays beside that field (issue #102).
-    await expect(page.getByLabel("Password")).toHaveAccessibleDescription(/Use at least 8 characters for your password\./);
+    await expect(page.getByLabel("Password", { exact: true })).toHaveAccessibleDescription(/Use at least 8 characters for your password\./);
   });
 });
 
@@ -100,7 +100,7 @@ test.describe("staying signed in", () => {
     test(`skips ${path} for someone already signed in`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.getByRole("button", { name: "Open your account menu" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Notifications/ })).toBeVisible();
     });
   }
 });

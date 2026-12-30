@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { addPeople, person } from "@/tests/support/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
-import { openSection } from "@/tests/support/browser/menu-sections";
+import { openRow, openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
 
@@ -60,17 +60,16 @@ test.describe("admin page", () => {
     await page.goto("/admin");
     // The page streams, so the 404 shows as Next's not-found page rather than the HTTP status.
     await expect(page.getByText("This page could not be found.")).toBeVisible();
-    await page.goto("/dashboard");
-    await page.getByRole("button", { name: "Open your account menu" }).click();
+    await page.goto("/profile");
+    await expect(page.getByRole("main").getByRole("link", { name: "Settings" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
     await context.close();
 
     const adminContext = await browser.newContext();
     await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const admin = await adminContext.newPage();
-    await admin.goto("/dashboard");
-    await admin.getByRole("button", { name: "Open your account menu" }).click();
-    await admin.getByRole("link", { name: "Admin", exact: true }).click();
+    await admin.goto("/profile");
+    await admin.getByRole("main").getByRole("link", { name: "Admin", exact: true }).click();
     await expect(admin.getByRole("heading", { level: 1, name: "Admin" })).toBeVisible();
     await expect(admin.getByRole("link", { name: "Refunds" })).toHaveAttribute("href", "/admin/refunds");
     await adminContext.close();
@@ -82,8 +81,9 @@ test.describe("admin page", () => {
     await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto(`/admin?q=${encodeURIComponent(title)}`);
 
-    const row = page.getByRole("article", { name: title });
-    await row.locator("summary").click();
+    const row = page.getByRole("listitem", { name: title });
+    await openRow(row);
+    await row.getByLabel(`Delete the event ${title}`).click();
     await row.getByLabel("Reason").fill("Not a real event");
     await row.getByLabel(`Type “${title}” to confirm`).fill("Fake run");
     await row.getByRole("button", { name: "Delete event for good" }).click();
@@ -95,7 +95,7 @@ test.describe("admin page", () => {
     await confirm.fill(title.toUpperCase());
     await row.getByRole("button", { name: "Delete event for good" }).click();
     await expect(toast(page, "Event deleted. Its guests have been told.")).toBeVisible();
-    await expect(page.getByRole("article", { name: title })).toContainText("Cancelled");
+    await expect(page.getByRole("listitem", { name: title })).toContainText("Cancelled");
     await expect(page.getByRole("region", { name: "Recent admin actions" })).toContainText(`Deleted the event ${title}`);
 
     const [saved] = await database.db.select().from(database.schema.events).where(eq(database.schema.events.id, eventId));
@@ -139,21 +139,23 @@ test.describe("admin page", () => {
     await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const admin = await adminContext.newPage();
     await admin.goto(`/admin?q=${encodeURIComponent(tag)}`);
-    const account = admin.getByRole("article", { name: hostName });
+    const account = admin.getByRole("listitem", { name: hostName });
     await expect(account).toContainText("Banned");
+    await openRow(account);
     await expect(account).toContainText("Fake events");
     await expect(account.getByRole("button", { name: `Lift the ban on ${hostName}` })).toBeVisible();
     await expect(account.getByRole("button", { name: `View Meda as ${hostName}` })).toHaveCount(0);
-    await expect(admin.getByRole("article", { name: title })).toContainText("Hidden: host is banned");
+    await expect(admin.getByRole("listitem", { name: title })).toContainText("Hidden: host is banned");
     await adminContext.close();
   });
 
   test("won't let admins ban or delete themselves", async ({ context, page }) => {
     await signInAs(context, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     await page.goto(`/admin?q=${E2E_ADMIN_ID}`);
-    const me = page.getByRole("article", { name: "Meda Owner" });
-    await expect(me).toContainText("Admins can't be banned or deleted here.");
-    await expect(me.locator("summary")).toHaveCount(0);
+    const me = page.getByRole("listitem", { name: "Meda Owner" });
+    await openRow(me);
+    await expect(me.getByText("Admins can't be banned or deleted here.")).toBeVisible();
+    await expect(me.getByRole("button")).toHaveCount(0);
   });
 
   test("an admin can open View as on someone, and while viewing, the banner shows and money and the account are off", async ({ browser }) => {
@@ -161,7 +163,9 @@ test.describe("admin page", () => {
     await signInAs(adminContext, { id: E2E_ADMIN_ID, name: "Meda Owner" });
     const admin = await adminContext.newPage();
     await admin.goto(`/admin?q=${encodeURIComponent(hostName)}`);
-    await expect(admin.getByRole("article", { name: hostName }).getByRole("button", { name: `View Meda as ${hostName}` })).toBeVisible();
+    const account = admin.getByRole("listitem", { name: hostName });
+    await openRow(account);
+    await expect(account.getByRole("button", { name: `View Meda as ${hostName}` })).toBeVisible();
     await adminContext.close();
 
     const title = `Viewed run ${tag}`;
@@ -180,12 +184,14 @@ test.describe("admin page", () => {
     expect(booked).toEqual([]);
 
     await page.goto("/settings");
+    await openSection(page, "Name");
     await page.getByLabel("Your name").fill("Someone Else");
     await page.getByRole("button", { name: "Save name" }).click();
     await expect(toast(page, "That's off while a Meda admin is viewing Meda as this person.").first()).toBeVisible();
     await page.reload();
-    await page.getByLabel("Current password").fill("old-secret-1");
-    await page.getByLabel("New password").fill("new-secret-1");
+    await openSection(page, "Password");
+    await page.getByLabel("Current password", { exact: true }).fill("old-secret-1");
+    await page.getByLabel("New password", { exact: true }).fill("new-secret-1");
     await page.getByRole("button", { name: "Change password" }).click();
     await expect(toast(page, "That's off while a Meda admin is viewing Meda as this person.").first()).toBeVisible();
 

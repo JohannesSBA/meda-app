@@ -20,7 +20,7 @@ export function EditGroupFields({ name, kind, area, locale }: { name: string; ki
         <legend className={`${LABEL} mb-2`}>{copy.kind}</legend>
         {GROUP_KINDS.map((option) => (
           <label key={option} className="flex items-start gap-3 text-base">
-            <input type="radio" name="kind" value={option} defaultChecked={option === kind} className="mt-1 size-5 accent-clay" />
+            <input type="radio" name="kind" value={option} defaultChecked={option === kind} className="mt-1 size-5 accent-ink" />
             <span className="grid">
               <span className="font-medium">{groups.kinds[option].label}</span>
               <span className="text-sm text-muted">{groups.kinds[option].hint}</span>

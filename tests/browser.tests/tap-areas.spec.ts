@@ -20,11 +20,13 @@ test.describe("links that stand alone", () => {
     await page.goto("/events");
     expect(await reachesAFingertip(page.getByRole("link", { name: "Meda", exact: true }))).toBe(true);
     expect(await reachesAFingertip(page.getByRole("link", { name: "Map", exact: true }))).toBe(true);
+    expect(await reachesAFingertip(page.getByRole("button", { name: "Filter events" }))).toBe(true);
+    expect(await reachesAFingertip(page.getByRole("button", { name: /All of Ethiopia/ }))).toBe(true);
   });
 
   test("are as tall as a fingertip on the profile", async ({ page }) => {
     await signInAs(page.context(), { name: "Abebe Bikila" });
     await page.goto("/profile");
-    expect(await reachesAFingertip(page.getByRole("main").getByRole("link", { name: "Change your name or password in Settings" }))).toBe(true);
+    expect(await reachesAFingertip(page.getByRole("main").getByRole("link", { name: "Settings" }))).toBe(true);
   });
 });

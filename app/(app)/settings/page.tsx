@@ -22,7 +22,7 @@ function SettingsPlaceholder({ label }: { label: string }) {
 export default async function SettingsPage() {
   const copy = SETTINGS_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-8 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-8 px-4 py-5 md:px-8 md:py-10">
       <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
       <Suspense fallback={<SettingsPlaceholder label={copy.loading} />}>
         <SettingsSections />

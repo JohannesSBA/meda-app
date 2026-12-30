@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CheckIcon } from "@/app/(app)/_components/icons";
 import { dismissReportsAction } from "@/app/(app)/admin/reports/actions";
 import { ActionButton } from "@/components/ui/action-button";
-import { ActionLink } from "@/components/ui/action-link";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LONE_LINK } from "@/components/ui/link-styles";
+import { ListRow } from "@/components/ui/list-row";
+import { ADMIN_COPY } from "@/lib/admin-copy";
 import { isAdmin } from "@/lib/admin/access";
 import { getSignedInUser } from "@/lib/auth/server";
 import { formatShortDate, formatTime } from "@/lib/format";
@@ -13,9 +17,6 @@ import { ADMIN_ROUTES, eventPath } from "@/lib/routes";
 import { UrlToast } from "@/components/ui/toaster";
 import { REPORT_NOTICE_KINDS } from "@/lib/toasts/notice-kinds";
 
-const LINK =
-  "tap-area rounded-sm text-lg font-semibold break-words text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
-const TAG = "inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold";
 
 /** Events with open reports, each with its reports and Dismiss / Remove. Admins only (issue #85). */
 export async function ReportsList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -33,29 +34,26 @@ export async function ReportsList({ searchParams }: { searchParams: Promise<Reco
       {notice ? <UrlToast kind={REPORT_NOTICE_KINDS[notice]} text={admin.notices[notice]} param="notice" /> : null}
 
       {reported.length === 0 ? (
-        <p className="max-w-prose border-t border-rule pt-6 text-base text-muted">{admin.empty}</p>
+        <EmptyState Icon={CheckIcon} title={ADMIN_COPY[locale].allDone} body={admin.empty} />
       ) : (
-        <ul className="divide-y divide-rule border-y border-rule">
+        <ul>
           {reported.map((event) => {
             const booked = event.reports.filter((report) => report.reporterBooked).length;
             return (
-              <li key={event.eventId}>
-                <article aria-label={event.title} className="grid gap-4 py-5 md:px-2">
-                  <div className="grid min-w-0 gap-1">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <Link href={eventPath(event.eventId)} className={LINK}>
-                        {event.title}
-                      </Link>
-                      {event.salesPausedAt ? <span className={`${TAG} bg-clay/15 text-ink`}>{admin.paused}</span> : null}
-                    </p>
-                    <p className="text-base text-muted">
-                      {[when(event.startsAt), event.hostName ? admin.hostedBy(event.hostName) : admin.noHost].join(" · ")}
-                    </p>
-                    <p className="text-base font-medium">{admin.reportCount(event.reports.length, booked)}</p>
-                  </div>
-                  <ol className="grid gap-3">
+              <ListRow
+                key={event.eventId}
+                label={event.title}
+                isOpen={reported.length === 1}
+                onlyOneOf="reports"
+                title={event.title}
+                detail={admin.reportCount(event.reports.length, booked)}
+                value={event.salesPausedAt ? admin.paused : null}
+                opens={
+                  <>
+                    <p className="text-base text-muted">{[when(event.startsAt), event.hostName ? admin.hostedBy(event.hostName) : admin.noHost].join(" · ")}</p>
+                  <ol className="grid w-full gap-2">
                     {event.reports.map((report, index) => (
-                      <li key={index} className="grid gap-0.5 border-l-2 border-rule pl-3">
+                      <li key={index} className="grid gap-0.5 rounded-lg bg-raised px-4 py-3">
                         <p className="text-base font-medium">{copy.reasons[report.reason]}</p>
                         {report.note ? <p className="text-base break-words whitespace-pre-line">{report.note}</p> : null}
                         <p className="text-sm text-muted">
@@ -64,7 +62,9 @@ export async function ReportsList({ searchParams }: { searchParams: Promise<Reco
                       </li>
                     ))}
                   </ol>
-                  <div className="flex flex-wrap gap-2">
+                    <Link href={eventPath(event.eventId)} className={LONE_LINK}>
+                      {ADMIN_COPY[locale].seeEvent}
+                    </Link>
                     <form action={dismissReportsAction}>
                       <input type="hidden" name="eventId" value={event.eventId} />
                       <ActionButton type="submit" variant="quiet" aria-label={admin.dismissLabel(event.title)}>
@@ -72,13 +72,13 @@ export async function ReportsList({ searchParams }: { searchParams: Promise<Reco
                       </ActionButton>
                     </form>
                     {event.cancelledAt ? null : (
-                      <ActionLink href={`${ADMIN_ROUTES.home}?${new URLSearchParams({ q: event.eventId })}`} aria-label={admin.removeLabel(event.title)}>
+                      <Link href={`${ADMIN_ROUTES.home}?${new URLSearchParams({ q: event.eventId })}`} className={LONE_LINK} aria-label={admin.removeLabel(event.title)}>
                         {admin.remove}
-                      </ActionLink>
+                      </Link>
                     )}
-                  </div>
-                </article>
-              </li>
+                  </>
+                }
+              />
             );
           })}
         </ul>

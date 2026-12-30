@@ -1,6 +1,5 @@
 import type { BookingStatus, EventRow } from "@/lib/db/schema";
 import type { EventKindName } from "@/lib/events/categories";
-import { dayKey, formatWeekday } from "@/lib/format";
 import { may, type Access } from "@/lib/organizations/rules";
 
 export type EventListing = {
@@ -19,26 +18,8 @@ export type EventListing = {
   spotsLeft: number;
 };
 
-export type EventDay = {
-  key: string;
-  weekday: string;
-  events: EventListing[];
-};
-
 export function sortByStart(events: readonly EventListing[]): EventListing[] {
   return [...events].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-}
-
-/** Groups events by their Addis Ababa calendar day, earliest day and time first. */
-export function groupEventsByDay(events: readonly EventListing[]): EventDay[] {
-  const days = new Map<string, EventDay>();
-  for (const event of sortByStart(events)) {
-    const key = dayKey(event.startsAt);
-    const day = days.get(key) ?? { key, weekday: formatWeekday(event.startsAt), events: [] };
-    day.events.push(event);
-    days.set(key, day);
-  }
-  return [...days.values()];
 }
 
 export function isSoldOut(event: Pick<EventListing, "spotsLeft">): boolean {

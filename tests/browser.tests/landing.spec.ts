@@ -14,33 +14,17 @@ test.describe("landing page", () => {
     await expect(seeWhatsOn).toBeInViewport();
   });
 
-  test("'See what's on' takes you to this week's schedule", async ({ page }) => {
+  test("'See what's on' opens the event list", async ({ page }) => {
     await page.getByRole("link", { name: "See what's on" }).click();
-    await expect(page).toHaveURL(/#schedule$/);
-    await expect(page.getByRole("heading", { level: 2, name: "This week" })).toBeInViewport();
+    await expect(page).toHaveURL(/\/events$/);
+    await expect(page.getByRole("heading", { level: 1, name: "What's on" })).toBeVisible();
   });
 
-  test("filters the schedule by day", async ({ page }) => {
-    const schedule = page.locator("#schedule");
-    await schedule.getByRole("button", { name: "Sunday" }).click();
-    await expect(schedule.getByRole("heading", { level: 3 })).toHaveText(["Sunday"]);
-    await schedule.getByRole("button", { name: "All days" }).click();
-    await expect(schedule.getByRole("heading", { level: 3 })).toHaveText(["Saturday", "Sunday", "Monday"]);
-  });
-
-  test("works the booking preview with the keyboard", async ({ page }) => {
-    const reserve = page.locator("#reserve");
-    const more = reserve.getByRole("button", { name: "One spot more" });
-    await more.focus();
-    await page.keyboard.press("Enter");
-    await expect(reserve.getByTestId("booking-total")).toHaveText("500 ETB");
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter");
-    // The featured sample event has 4 spots left.
-    await expect(reserve.getByRole("status")).toHaveText("4");
-    await expect(more).toBeDisabled();
-    await expect(reserve.getByRole("button", { name: "Booking opens soon" })).toBeDisabled();
+  test("shows a week of examples right under the opening", async ({ page }) => {
+    const week = page.getByRole("region", { name: "A week on Meda" });
+    await expect(week.getByRole("heading", { level: 2 })).toBeInViewport();
+    await expect(week.getByText(/These are examples/)).toBeVisible();
+    await expect(week.getByRole("article")).toHaveCount(6);
   });
 
   test("the heading's board flips through kinds of event, and holds still for reduced motion", async ({ page }) => {

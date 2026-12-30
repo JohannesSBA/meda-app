@@ -28,7 +28,7 @@ export function OffersForm({ offers }: { offers: PartnerOffer | null }) {
               key={offer}
               className="flex cursor-pointer items-start gap-3 rounded-lg border border-rule p-4 transition-colors hover:bg-ink/6 has-checked:border-clay has-checked:bg-clay/10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
             >
-              <input type="radio" name="offers" value={offer} defaultChecked={offer === offers} aria-describedby={`${FORM_ID}-${offer}`} className="mt-1 size-5 shrink-0 accent-clay outline-none" />
+              <input type="radio" name="offers" value={offer} defaultChecked={offer === offers} aria-describedby={`${FORM_ID}-${offer}`} className="mt-1 size-5 shrink-0 accent-ink outline-none" />
               <span className="grid gap-0.5">
                 <span className="text-lg font-semibold">{copy.welcome.offers[offer].label}</span>
                 <span id={`${FORM_ID}-${offer}`} className="text-base text-muted">

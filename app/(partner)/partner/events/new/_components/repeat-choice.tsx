@@ -62,7 +62,7 @@ export function RepeatChoice({ state, initial }: { state?: RepeatState; /** How 
                   key={day}
                   className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rule px-3 text-base has-checked:border-ink has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
                 >
-                  <input type="checkbox" name="weekdays" value={day} defaultChecked={sent?.weekdays.includes(day)} aria-label={weekdayName(day, locale)} className="size-5 accent-clay focus-visible:outline-none" />
+                  <input type="checkbox" name="weekdays" value={day} defaultChecked={sent?.weekdays.includes(day)} aria-label={weekdayName(day, locale)} className="size-5 accent-ink focus-visible:outline-none" />
                   <span aria-hidden="true">{weekdayName(day, locale, "short")}</span>
                 </label>
               ))}

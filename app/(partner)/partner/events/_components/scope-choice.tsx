@@ -24,7 +24,7 @@ export function ScopeChoice({ id, legend, hints, chosen, onChoose }: { /** Two o
             checked={option === chosen}
             onChange={() => onChoose(option)}
             aria-describedby={`${id}-scope-${option}-hint`}
-            className="mt-1 size-5 shrink-0 accent-clay"
+            className="mt-1 size-5 shrink-0 accent-ink"
           />
           <span className="grid gap-0.5">
             <span className="font-medium">{words[option]}</span>

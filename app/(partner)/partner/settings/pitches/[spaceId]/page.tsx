@@ -59,10 +59,10 @@ async function PitchSetup({ params }: Pick<Props, "params">) {
     <>
       <h1 className="font-title text-4xl break-words md:text-5xl">{space.name}</h1>
       <div className="grid gap-10">
-        <Section id="pitch-setup-title" title={copy.setup.title}>
+        <Section id="pitch-setup-title" title={copy.setup.title} isOpen>
           <SetupForm spaceId={spaceId} saved={{ rate: space.hourlyRateSantim === null ? "" : santimToEtb(space.hourlyRateSantim), hours: typedHours(hours) }} />
         </Section>
-        <Section id="pitch-closures-title" title={copy.closures.title}>
+        <Section id="pitch-closures-title" title={copy.closures.title} isOpen>
           <p className="text-base text-muted">{copy.closures.intro}</p>
           <ClosureList spaceId={spaceId} closures={closures} locale={locale} />
           <ClosureForm spaceId={spaceId} minDate={addisAbabaDate(now)} />

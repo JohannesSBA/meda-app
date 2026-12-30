@@ -57,7 +57,7 @@ async function BackToEvents({ label }: { label: string }) {
 export default async function EventPage({ params }: PageProps<"/events/[eventId]">) {
   const copy = EVENT_PAGE_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-6 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-6 px-4 py-5 md:px-8 md:py-10">
       <Suspense fallback={null}>
         <BackToEvents label={copy.back} />
       </Suspense>

@@ -12,8 +12,13 @@ import { PayoutAccountForm } from "@/app/(app)/settings/_components/payout-accou
 import { loadPayoutSettings, type PayoutSettings } from "@/lib/payouts/service";
 import { bankHoldUntil } from "@/lib/payouts/release";
 import { formatFeePercent } from "@/lib/payouts/rules";
-import type { Locale } from "@/lib/i18n/locales";
+import { LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";
 import { DeleteAccountForm } from "@/app/(app)/settings/_components/delete-account-form";
+import { removeProfilePictureAction, uploadProfilePictureAction } from "@/app/(app)/profile/actions";
+import { PictureForm } from "@/app/(app)/profile/_components/picture-form";
+import { MenuSection } from "@/components/ui/menu-section";
+import { OpenAtHash } from "@/components/ui/open-at-hash";
+import { PROFILE_COPY } from "@/lib/profile-copy";
 import { NameForm } from "@/app/(app)/settings/_components/name-form";
 import { PasswordForm } from "@/app/(app)/settings/_components/password-form";
 import { findPasswordOwner } from "@/lib/auth/password-rules";
@@ -29,9 +34,10 @@ import { getLocale } from "@/lib/i18n/server";
 import { LanguageChoice } from "@/app/_components/language-switch";
 import { TEXT_LINK } from "@/components/ui/link-styles";
 
-type SectionProps = { id: string; title: string; /** The only one on its page, so its title is the page's (MED-84). */ isPage?: boolean; children: ReactNode };
+type SectionProps = { id: string; title: string; /** How it stands now, on its line of the menu. */ state?: string; /** Starts opened, where the page is about little else. */ isOpen?: boolean; /** The only one on its page, so its title is the page's (MED-84). */ isPage?: boolean; children: ReactNode };
 
-export function Section({ id, title, isPage = false, children }: SectionProps) {
+/** One setting: a line of the menu that opens, or a page of its own. */
+export function Section({ id, title, state, isOpen, isPage = false, children }: SectionProps) {
   if (isPage) {
     return (
       <section aria-labelledby={id} className="grid gap-6">
@@ -43,12 +49,9 @@ export function Section({ id, title, isPage = false, children }: SectionProps) {
     );
   }
   return (
-    <section aria-labelledby={id} className="grid gap-4 border-t border-rule pt-6 md:grid-cols-[14rem_1fr] md:gap-8">
-      <h2 id={id} className="text-xl font-semibold">
-        {title}
-      </h2>
+    <MenuSection id={id} title={title} state={state} isOpen={isOpen}>
       <div className="grid max-w-xl gap-3">{children}</div>
-    </section>
+    </MenuSection>
   );
 }
 
@@ -135,7 +138,7 @@ function Devices({ devices, limit, currentId, locale }: Awaited<ReturnType<typeo
 type OneSetting = AccountSetting | "payouts";
 
 /**
- * Every account setting the signed-in person can change, one section each. The partner workspace
+ * Every account setting the signed-in person can change, one line of a short menu each. The partner workspace
  * (MED-84) has a page for each instead, and asks for that one with `only`.
  */
 export async function SettingsSections({ only, deleteNote }: { only?: OneSetting; deleteNote?: string } = {}) {
@@ -153,16 +156,25 @@ export async function SettingsSections({ only, deleteNote }: { only?: OneSetting
     only ? null : loadSecondStep(user.id),
   ]);
   const copy = SETTINGS_COPY[locale];
+  const { states } = copy;
+  const bank = payouts?.paymentsOn && payouts.account ? states.bank(payouts.account.bankName, payouts.account.accountLast4) : states.noBank;
 
   return (
-    <div className="grid gap-8">
+    <div className={isPage ? "grid gap-8" : "border-t border-rule"}>
+      {isPage ? null : <OpenAtHash />}
       {has("name") ? (
-        <Section id="settings-name-title" title={copy.name.title} isPage={isPage}>
+        <Section id="settings-name-title" title={copy.name.title} state={user.name} isPage={isPage}>
           <NameForm name={user.name} action={updateNameAction} />
         </Section>
       ) : null}
+      {only ? null : (
+        <Section id="settings-picture-title" title={PROFILE_COPY[locale].picture.title} state={user.image ? states.picture : states.noPicture}>
+          <p className="text-base text-muted">{PROFILE_COPY[locale].picture.hint}</p>
+          <PictureForm hasPicture={Boolean(user.image)} uploadAction={uploadProfilePictureAction} removeAction={removeProfilePictureAction} />
+        </Section>
+      )}
       {has("email") ? (
-        <Section id="settings-email-title" title={copy.email.title} isPage={isPage}>
+        <Section id="settings-email-title" title={copy.email.title} state={user.email} isPage={isPage}>
           <p className="text-lg font-medium break-all">{user.email}</p>
           <p className="text-base text-muted">{copy.email.body}</p>
         </Section>
@@ -173,7 +185,7 @@ export async function SettingsSections({ only, deleteNote }: { only?: OneSetting
         </Section>
       ) : null}
       {secondStep && (secondStep.isOn || secondStep.use !== "not-offered") ? (
-        <Section id="settings-second-step-title" title={SECOND_STEP_COPY[locale].settings.title}>
+        <Section id="settings-second-step-title" title={SECOND_STEP_COPY[locale].settings.title} state={secondStep.isOn ? states.on : states.off}>
           <p className="text-base">{SECOND_STEP_COPY[locale].settings[secondStep.isOn ? "on" : "off"]}</p>
           <p className="text-base">
             <Link href={SIGNED_IN_ROUTES.setUpSecondStep} className={TEXT_LINK}>
@@ -183,28 +195,28 @@ export async function SettingsSections({ only, deleteNote }: { only?: OneSetting
         </Section>
       ) : null}
       {devices ? (
-        <Section id="settings-devices-title" title={DEVICES_COPY[locale].title} isPage={isPage}>
+        <Section id="settings-devices-title" title={DEVICES_COPY[locale].title} state={states.devices(devices.devices.length)} isPage={isPage}>
           <Devices {...devices} currentId={session.id} locale={locale} />
         </Section>
       ) : null}
       {has("language") ? (
-        <Section id="settings-language-title" title={copy.language.title} isPage={isPage}>
+        <Section id="settings-language-title" title={copy.language.title} state={LOCALE_NAMES[locale]} isPage={isPage}>
           <LanguageChoice locale={locale} label={copy.language.label} />
           <p className="text-base text-muted">{copy.language.body}</p>
         </Section>
       ) : null}
       {payouts ? (
         <>
-          <Section id="settings-payouts-title" title={copy.payouts.title} isPage={isPage}>
+          <Section id="settings-payouts-title" title={copy.payouts.title} state={payouts.paymentsOn ? bank : states.paymentsOff} isPage={isPage}>
             <Payouts settings={payouts} locale={locale} />
           </Section>
-          <Section id="settings-host-terms-title" title={copy.hostTerms.title}>
+          <Section id="settings-host-terms-title" title={copy.hostTerms.title} state={hostTermsAt ? states.accepted : states.notAccepted}>
             <HostTerms acceptedAt={hostTermsAt} locale={locale} />
           </Section>
         </>
       ) : null}
-      {has("notifications") ? (
-        <Section id="settings-notifications-title" title={copy.notifications.title} isPage={isPage}>
+      {only === "notifications" ? (
+        <Section id="settings-notifications-title" title={copy.notifications.title} isPage>
           <p className="text-base text-muted">{copy.notifications.body}</p>
         </Section>
       ) : null}

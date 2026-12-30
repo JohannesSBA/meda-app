@@ -1,35 +1,28 @@
 import { io } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { EventSummary } from "@/app/(app)/_components/event-summary";
-import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
+import { EventCard } from "@/app/(app)/_components/event-card";
+import { EVENT_GRIDS } from "@/app/(app)/_components/event-grid-styles";
+import { EventLine } from "@/app/(app)/_components/event-line";
+import { GroupLine } from "@/app/(app)/_components/group-line";
+import { CompassIcon } from "@/app/(app)/_components/icons";
+import { MyPart } from "@/app/(app)/_components/my-part";
+import { NextEventCard } from "@/app/(app)/dashboard/_components/next-event-card";
 import { actionClassName } from "@/components/ui/action-styles";
-import { LONE_LINK } from "@/components/ui/link-styles";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { nextUpHref } from "@/lib/dashboard/rules";
 import { loadDashboard } from "@/lib/dashboard/service";
-import { spotsLeft } from "@/lib/events/rules";
-import { GROUPS_COPY } from "@/lib/groups-copy";
-import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
-import { canUsePublicSide } from "@/lib/public-side";
-import { EVENT_SEARCH_PATH, eventPath, SIGNED_IN_ROUTES } from "@/lib/routes";
+import { loadGoing } from "@/lib/events/browse";
+import { toEventCard } from "@/lib/events/cards";
 import { getLocale } from "@/lib/i18n/server";
 import { loadCovers } from "@/lib/pictures/service";
+import { canUsePublicSide } from "@/lib/public-side";
+import { EVENT_SEARCH_PATH, SIGNED_IN_ROUTES } from "@/lib/routes";
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <section aria-label={title} className="grid content-start gap-3">
-      <div className="grid gap-0.5">
-        <h2 className="text-xl font-semibold">{title}</h2>
-        {hint ? <p className="text-base text-muted">{hint}</p> : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** The signed-in person's dashboard: next events, bookable events soon, and shortcuts with their groups. */
+/** The signed-in person's dashboard. It opens with their next event; after it come the rest, events they could join, and their groups. */
 export async function DashboardView() {
   const [user, locale] = await Promise.all([getSignedInUser(), getLocale()]);
   // proxy.ts already redirects signed-out visitors; this guards against a session that expired since.
@@ -39,116 +32,94 @@ export async function DashboardView() {
   // What's next depends on the current time: read it per request, never in a prerender.
   await io();
   const canBrowse = await canUsePublicSide();
-  const view = await loadDashboard({ userId: user.id, now: new Date(), canBrowse });
-  const covers = await loadCovers({ kind: "event", ids: [...view.nextUp.map((item) => item.event.id), ...(view.soon ?? []).map(({ event }) => event.id)] });
+  const { nextUp, soon, groups } = await loadDashboard({ userId: user.id, now: new Date(), canBrowse });
+  const [next, ...later] = nextUp;
+  const soonIds = (soon ?? []).map(({ event }) => event.id);
+  const [covers, groupCovers, going] = await Promise.all([
+    loadCovers({ kind: "event", ids: [...nextUp.map(({ event }) => event.id), ...soonIds] }),
+    loadCovers({ kind: "group", ids: groups.map(({ id }) => id) }),
+    loadGoing(soonIds),
+  ]);
 
   return (
-    <div className="grid gap-10">
-      <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
-        <div className="grid gap-1">
-          <h1 className="font-title text-4xl md:text-5xl">{copy.greeting(user.name)}</h1>
-          <p className="text-base text-muted">{view.soon ? copy.intro : copy.introWithoutBrowsing}</p>
+    <div className="grid gap-8 md:gap-10">
+      {next ? (
+        <NextEventCard item={next} cover={covers.get(next.event.id) ?? null} locale={locale} />
+      ) : (
+        <div className="grid gap-4">
+          <div className="grid gap-1">
+            <h1 className="font-title text-4xl break-words md:text-5xl">{copy.greeting(user.name)}</h1>
+            <p className="max-w-prose text-lg text-muted">{soon ? copy.next.empty : copy.next.emptyWithoutBrowsing}</p>
+          </div>
+          {canBrowse ? (
+            <nav aria-label={copy.shortcuts.label} className="flex flex-wrap gap-3">
+              <Link href={EVENT_SEARCH_PATH} className={actionClassName("primary")}>
+                {copy.shortcuts.find}
+              </Link>
+              <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet")}>
+                {copy.shortcuts.host}
+              </Link>
+            </nav>
+          ) : null}
         </div>
-        {canBrowse ? (
-          <nav aria-label={copy.shortcuts.label} className="flex flex-wrap gap-3">
-            <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("primary")}>
-              {copy.shortcuts.host}
-            </Link>
-            <Link href={EVENT_SEARCH_PATH} className={actionClassName("quiet")}>
-              {copy.shortcuts.find}
-            </Link>
-          </nav>
-        ) : null}
-      </div>
+      )}
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-14">
         <div className="grid content-start gap-10">
-          <Section title={copy.nextUp.title}>
-            {view.nextUp.length > 0 ? (
-              <>
-                <ul className="divide-y divide-rule border-y border-rule">
-                  {view.nextUp.map((item) => (
-                    <li key={item.event.id}>
-                      <EventSummary
-                        event={item.event}
-                        note={MY_EVENTS_COPY[locale].role(item.role)}
-                        cover={covers.get(item.event.id) ?? null}
-                        href={nextUpHref(item)}
-                        locale={locale}
-                      />
-                    </li>
-                  ))}
-                </ul>
-                <Link href={SIGNED_IN_ROUTES.myEvents} className={LONE_LINK}>
-                  {copy.nextUp.seeAll}
-                </Link>
-              </>
-            ) : (
-              <div className="grid max-w-prose gap-1 border-t border-rule pt-4">
-                <p className="text-lg font-semibold">{copy.nextUp.emptyTitle}</p>
-                <p className="text-base text-muted">{view.soon ? copy.nextUp.emptyBody : copy.nextUp.emptyWithoutBrowsing}</p>
-              </div>
-            )}
-          </Section>
+          {later.length > 0 ? (
+            <section aria-labelledby="later" className="grid gap-3">
+              <SectionHeading id="later" title={copy.later.title} more={{ href: SIGNED_IN_ROUTES.myEvents, text: copy.later.seeAll }} />
+              <ul className="grid gap-1">
+                {later.map((item) => (
+                  <EventLine key={item.event.id} event={item.event} cover={covers.get(item.event.id) ?? null} href={nextUpHref(item)} value={<MyPart item={item} locale={locale} />} locale={locale} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-          {view.soon ? (
-            <Section title={copy.soon.title} hint={copy.soon.hint}>
-              {view.soon.length > 0 ? (
-                <ul className="divide-y divide-rule border-y border-rule">
-                  {view.soon.map(({ event, spotsTaken }) => (
+          {soon ? (
+            <section aria-labelledby="soon" className="grid gap-3">
+              <SectionHeading id="soon" title={copy.soon.title} more={{ href: EVENT_SEARCH_PATH, text: copy.soon.seeAll }} />
+              {soon.length > 0 ? (
+                <ul className={EVENT_GRIDS.beside}>
+                  {soon.map(({ event }) => (
                     <li key={event.id}>
-                      <EventSummary
-                        event={event}
-                        note={copy.soon.spotsLeft(spotsLeft(event.capacity, spotsTaken))}
-                        cover={covers.get(event.id) ?? null}
-                        href={eventPath(event.id)}
-                        locale={locale}
-                      />
+                      <EventCard event={toEventCard(event, covers.get(event.id) ?? null, going.get(event.id))} locale={locale} titleAs="h3" />
                     </li>
                   ))}
                 </ul>
               ) : (
-                <div className="grid max-w-prose gap-1 border-t border-rule pt-4">
-                  <p className="text-lg font-semibold">{copy.soon.emptyTitle}</p>
-                  <p className="text-base text-muted">{copy.soon.emptyBody}</p>
-                </div>
+                <EmptyState Icon={CompassIcon} heading="h3" title={copy.soon.emptyTitle} body={copy.soon.empty}>
+                  {next ? (
+                    <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet")}>
+                      {copy.shortcuts.host}
+                    </Link>
+                  ) : null}
+                </EmptyState>
               )}
-              <Link href={EVENT_SEARCH_PATH} className={LONE_LINK}>
-                {copy.soon.seeAll}
-              </Link>
-            </Section>
+            </section>
           ) : null}
         </div>
 
-        <aside className="grid content-start gap-3 lg:border-l lg:border-rule lg:pl-8">
-          <Section title={copy.groups.title}>
-            {view.groups.length > 0 ? (
-              <ul className="divide-y divide-rule border-y border-rule">
-                {view.groups.map((group) => (
-                  <li key={group.id}>
-                    <Link
-                      href={`${SIGNED_IN_ROUTES.myGroups}/${group.id}`}
-                      className="grid gap-0.5 py-3 transition-colors hover:bg-ink/4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    >
-                      <span className="text-base font-semibold leading-snug">
-                        {group.name}{" "}
-                        {group.verifiedAt ? <VerifiedBadge variant="inline" {...GROUPS_COPY[locale].verified} /> : null}
-                      </span>
-                      <span className="text-sm text-muted">
-                        {[GROUPS_COPY[locale].kinds[group.kind].label, GROUPS_COPY[locale].members(group.memberCount)].join(" · ")}
-                      </span>
-                    </Link>
-                  </li>
+        <div className="grid content-start gap-10">
+          <section aria-labelledby="groups" className="grid gap-3">
+            <SectionHeading id="groups" title={copy.groups.title} more={{ href: SIGNED_IN_ROUTES.myGroups, text: groups.length > 0 ? copy.groups.seeAll : copy.groups.start }} />
+            {groups.length > 0 ? (
+              <ul className="grid gap-1">
+                {groups.map((group) => (
+                  <GroupLine key={group.id} group={group} cover={groupCovers.get(group.id) ?? null} locale={locale} />
                 ))}
               </ul>
             ) : (
-              <p className="max-w-prose text-base text-muted">{copy.groups.emptyBody}</p>
+              <p className="max-w-prose text-base text-muted">{copy.groups.empty}</p>
             )}
-            <Link href={SIGNED_IN_ROUTES.myGroups} className={LONE_LINK}>
-              {view.groups.length > 0 ? copy.groups.seeAll : copy.groups.start}
+          </section>
+          {next && canBrowse ? (
+            <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet", "justify-self-start")}>
+              {copy.shortcuts.host}
             </Link>
-          </Section>
-        </aside>
+          ) : null}
+        </div>
       </div>
     </div>
   );

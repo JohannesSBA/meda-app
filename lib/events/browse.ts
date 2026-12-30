@@ -5,7 +5,7 @@ import { withErrorReporting } from "@/lib/errors";
 import { toEventCardBatch, type EventCardBatch } from "@/lib/events/cards";
 import { formatEventCursor, type EventCursor } from "@/lib/events/cursor";
 import { eventFilterParams, type EventFilters } from "@/lib/events/filters";
-import { listHostedEvents, searchEvents, type HostedView } from "@/lib/events/queries";
+import { countGoing, listHostedEvents, searchEvents, type HostedView } from "@/lib/events/queries";
 import { loadCovers } from "@/lib/pictures/service";
 
 /** The lists of event cards people scroll through. The page loads the first batch, the matching route the rest. */
@@ -21,7 +21,9 @@ export const loadSearchCards = withErrorReporting(
     // Results depend on the current time: read it per request, never in a prerender.
     await io();
     const batch = await searchEvents(getDb(), { ...search, now: new Date() });
-    return toEventCardBatch(batch, await loadCovers({ kind: "event", ids: batch.items.map(({ id }) => id) }));
+    const ids = batch.items.map(({ id }) => id);
+    const [covers, going] = await Promise.all([loadCovers({ kind: "event", ids }), countGoing(getDb(), ids)]);
+    return toEventCardBatch(batch, covers, going);
   },
 );
 
@@ -33,6 +35,11 @@ export const loadHostedCards = withErrorReporting(
   async (hosted: Hosted): Promise<EventCardBatch> => {
     await io();
     const batch = await listHostedEvents(getDb(), { ...hosted, now: new Date() });
-    return toEventCardBatch(batch, await loadCovers({ kind: "event", ids: batch.items.map(({ id }) => id) }));
+    const ids = batch.items.map(({ id }) => id);
+    const [covers, going] = await Promise.all([loadCovers({ kind: "event", ids }), hosted.view === "upcoming" ? countGoing(getDb(), ids) : undefined]);
+    return toEventCardBatch(batch, covers, going);
   },
 );
+
+/** How many are going to each of these events, for cards that don't come from a list here. */
+export const loadGoing = withErrorReporting({ operation: "events.going" }, async (eventIds: readonly string[]) => countGoing(getDb(), eventIds));

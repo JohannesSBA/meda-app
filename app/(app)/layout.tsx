@@ -1,6 +1,7 @@
 import { FeatureFlagsFrame } from "@/components/feature-flags/frame";
 import { Suspense } from "react";
 import { AppHeader, AppHeaderFrame } from "@/app/(app)/_components/app-header";
+import { ReaderTabBar } from "@/app/(app)/_components/reader-tab-bar";
 import { ViewingAsBanner } from "@/app/(app)/_components/viewing-as-banner";
 import { ArrivalSender } from "@/app/_components/arrival-sender";
 import { LocaleFrame } from "@/app/_components/locale-frame";
@@ -25,6 +26,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <AppHeader />
         {children}
         <ReaderSiteFooter />
+        <Suspense fallback={null}>
+          <ReaderTabBar />
+        </Suspense>
         </FeatureFlagsFrame>
       </LocaleFrame>
     </Suspense>

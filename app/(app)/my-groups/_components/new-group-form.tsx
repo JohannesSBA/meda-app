@@ -55,7 +55,7 @@ export function NewGroupForm({ action }: NewGroupFormProps) {
                 value={kind}
                 required
                 defaultChecked={state?.values.kind === kind}
-                className="mt-1 size-4 accent-clay focus-visible:outline-none"
+                className="mt-1 size-4 accent-ink focus-visible:outline-none"
               />
               <span className="font-medium">{groups.kinds[kind].label}</span>
               <span className="col-start-2 text-sm text-muted">{groups.kinds[kind].hint}</span>

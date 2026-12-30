@@ -26,7 +26,7 @@ export function CancelEventForm({ action, inSeries }: { action: (previous: Manag
     <form action={formAction} className="grid gap-3">
       {inSeries ? <ScopeChoice id="cancel" legend={series.cancelLegend} hints={series.cancelHints} chosen={scope} onChoose={setScope} /> : null}
       <label className="flex items-start gap-3 text-base">
-        <input id="cancel-confirm" type="checkbox" name="confirm" value="yes" required {...fieldErrorProps("cancel-confirm", confirmError)} className="mt-1 size-5 accent-clay" />
+        <input id="cancel-confirm" type="checkbox" name="confirm" value="yes" required {...fieldErrorProps("cancel-confirm", confirmError)} className="mt-1 size-5 accent-ink" />
         {scope === "later" ? series.cancelConfirm : copy.cancelConfirm}
       </label>
       <FieldError of="cancel-confirm" message={confirmError} />

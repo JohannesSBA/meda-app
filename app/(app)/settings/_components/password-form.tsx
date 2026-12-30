@@ -4,8 +4,9 @@ import { useActionState } from "react";
 import type { SettingsFormState } from "@/app/(app)/settings/actions";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
-import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
+import { LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { fieldErrorOf } from "@/lib/toasts/queue";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/forms";
 import { SETTINGS_COPY } from "@/lib/settings-copy";
@@ -28,14 +29,12 @@ export function PasswordForm({ action, minLength = PASSWORD_MIN_LENGTH }: Passwo
         <label htmlFor="current-password" className={LABEL}>
           {copy.current}
         </label>
-        <input
+        <PasswordInput
           id="current-password"
           name="currentPassword"
-          type="password"
           autoComplete="current-password"
           required
           {...fieldErrorProps("current-password", fieldErrorOf(state, "currentPassword"))}
-          className={FIELD}
         />
         <FieldError of="current-password" message={fieldErrorOf(state, "currentPassword")} />
       </div>
@@ -43,16 +42,14 @@ export function PasswordForm({ action, minLength = PASSWORD_MIN_LENGTH }: Passwo
         <label htmlFor="new-password" className={LABEL}>
           {copy.next}
         </label>
-        <input
+        <PasswordInput
           id="new-password"
           name="newPassword"
-          type="password"
           autoComplete="new-password"
           required
           minLength={minLength}
           maxLength={PASSWORD_MAX_LENGTH}
           {...fieldErrorProps("new-password", fieldErrorOf(state, "newPassword"), "new-password-hint")}
-          className={FIELD}
         />
         <p id="new-password-hint" className="text-sm text-muted">
           {copy.hint(minLength)}
@@ -60,7 +57,7 @@ export function PasswordForm({ action, minLength = PASSWORD_MIN_LENGTH }: Passwo
         <FieldError of="new-password" message={fieldErrorOf(state, "newPassword")} />
       </div>
       <ActionToast state={state} />
-      <ActionButton type="submit" disabled={isPending} className="justify-self-start">
+      <ActionButton type="submit" variant="quiet" disabled={isPending} className="justify-self-start">
         {isPending ? copy.pending : copy.submit}
       </ActionButton>
     </form>

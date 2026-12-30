@@ -39,7 +39,7 @@ test.describe("events on the map", () => {
     await page.getByRole("navigation", { name: "Show events as" }).getByRole("link", { name: "Map" }).click();
 
     await expect(page).toHaveURL(/\/events\?view=map$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Events on the map");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("What's on");
     await expect(page.getByText(/events? here\.$/)).toBeVisible();
 
     // Pins are buttons named after their event. Open ours by keyboard: tests running in parallel
@@ -65,7 +65,7 @@ test.describe("events on the map", () => {
     await expect(page.locator(".leaflet-popup").getByText(title)).toBeVisible();
 
     await page.getByRole("button", { name: "Switch language to አማርኛ" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Events on the map");
+    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("What's on");
     // The map wasn't rebuilt: the card the reader opened is still open.
     await expect(page.locator(".leaflet-popup").getByText(title)).toBeVisible();
 
@@ -76,7 +76,7 @@ test.describe("events on the map", () => {
     await page.getByRole("button", { name: "Zoom in" }).click();
     await reloaded;
     await page.getByRole("button", { name: "ቋንቋውን ወደ English ቀይር" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Events on the map");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("What's on");
     await page.getByRole("button", { name: title }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator(".leaflet-popup").getByRole("link", { name: "Open event" })).toBeVisible();

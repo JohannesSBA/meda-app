@@ -23,7 +23,7 @@ function DashboardPlaceholder({ label }: { label: string }) {
 export default async function DashboardPage() {
   const copy = DASHBOARD_COPY[await getLocale()];
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 md:px-8 md:py-10">
       <Suspense fallback={<DashboardPlaceholder label={copy.loading} />}>
         <DashboardView />
       </Suspense>

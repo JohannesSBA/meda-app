@@ -2,9 +2,10 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { makeCoverAction, removePictureAction, uploadPictureAction } from "@/app/(app)/_actions/pictures";
-import { EventSummary } from "@/app/(app)/_components/event-summary";
+import { EventLine } from "@/app/(app)/_components/event-line";
 import { GalleryEditor } from "@/app/(app)/_components/gallery-editor";
 import { GalleryView } from "@/app/(app)/_components/gallery-view";
+import { UserAvatar } from "@/app/(app)/_components/user-avatar";
 import { VerifiedBadge } from "@/app/(app)/_components/verified-badge";
 import {
   deleteGroupAction,
@@ -17,6 +18,10 @@ import {
 import { EditGroupFields } from "@/app/(app)/my-groups/[groupId]/_components/edit-group-fields";
 import { CopyLink } from "@/components/ui/copy-link";
 import { NoticeForm } from "@/app/(app)/my-groups/[groupId]/_components/notice-form";
+import { ActionDock } from "@/components/ui/action-dock";
+import { ListRow } from "@/components/ui/list-row";
+import { MenuSection } from "@/components/ui/menu-section";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { actionClassName } from "@/components/ui/action-styles";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { spotsLeft } from "@/lib/events/rules";
@@ -28,15 +33,6 @@ import { getLocale } from "@/lib/i18n/server";
 import { PICTURES_COPY } from "@/lib/pictures-copy";
 import type { PictureOwner } from "@/lib/pictures/rules";
 import { loadCovers, loadPictures, picturesEnabled } from "@/lib/pictures/service";
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section aria-label={title} className="grid gap-3 border-t border-rule pt-6">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 /** One group, for its members only: anyone else gets a 404, so ids don't reveal that a group exists. */
 export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[groupId]">["params"] }) {
@@ -57,140 +53,139 @@ export async function GroupDetails({ params }: { params: PageProps<"/my-groups/[
   const [pictures, covers, canHost] = await Promise.all([loadPictures(owner), loadCovers({ kind: "event", ids: games.map(({ event }) => event.id) }), canUsePublicSide()]);
   const picturesCopy = PICTURES_COPY[locale];
 
+  const facts = [copy.kinds[group.kind].label, group.area, copy.members(group.memberCount), isOrganizer ? copy.organizing : null];
+
   return (
     <article className="grid gap-8">
       <div className="grid gap-4">
         <GalleryView pictures={pictures} title={group.name} copy={picturesCopy} />
-        <div className="grid gap-2">
-          <p className="text-base font-medium text-muted">{copy.kinds[group.kind].label}</p>
+        <div className="grid gap-1">
           <h1 className="font-title text-4xl break-words md:text-5xl">
             {group.name} {group.verifiedAt ? <VerifiedBadge {...copy.verified} /> : null}
           </h1>
+          <p className="text-lg text-muted">{facts.filter(Boolean).join(" · ")}</p>
         </div>
-        <ul className="grid gap-x-8 gap-y-3 border-t border-rule pt-5 text-lg sm:grid-cols-3">
-          {group.area ? <li>{detail.playsIn(group.area)}</li> : null}
-          <li>{copy.members(group.memberCount)}</li>
-          <li className="font-medium">{copy.roles[group.role]}</li>
-        </ul>
       </div>
 
-      <Section title={detail.games.title}>
+      <section aria-labelledby="group-events" className="grid gap-3">
+        <SectionHeading id="group-events" title={detail.games.title} />
         {canHost && games.length > 0 ? (
-          <ul className="divide-y divide-rule border-y border-rule">
+          <ul className="grid gap-1">
             {games.map(({ event, spotsTaken }) => (
-              <li key={event.id}>
-                <EventSummary
-                  event={event}
-                  cover={covers.get(event.id) ?? null}
-                  href={eventPath(event.id)}
-                  locale={locale}
-                  note={[event.membersOnly ? detail.games.membersOnly : null, detail.games.spotsLeft(spotsLeft(event.capacity, spotsTaken))]
-                    .filter(Boolean)
-                    .join(" · ")}
-                />
-              </li>
+              <EventLine
+                key={event.id}
+                event={event}
+                cover={covers.get(event.id) ?? null}
+                href={eventPath(event.id)}
+                value={
+                  <>
+                    {detail.games.spotsLeft(spotsLeft(event.capacity, spotsTaken))}
+                    {event.membersOnly ? <span className="block font-normal text-muted">{detail.games.membersOnly}</span> : null}
+                  </>
+                }
+                locale={locale}
+              />
             ))}
           </ul>
         ) : (
           <p className="max-w-prose text-base text-muted">{isOrganizer ? detail.games.emptyOrganizer : detail.games.empty}</p>
         )}
         {isOrganizer && canHost ? (
-          <Link href={newGroupGamePath(group.id)} className={actionClassName("primary", "justify-self-start")}>
-            {detail.games.schedule}
-          </Link>
+          <ActionDock>
+            <Link href={newGroupGamePath(group.id)} className={actionClassName("primary")}>
+              {detail.games.schedule}
+            </Link>
+          </ActionDock>
         ) : null}
-      </Section>
+      </section>
 
-      <Section title={detail.members.title}>
-        <ul className="divide-y divide-rule border-y border-rule">
+      <section aria-labelledby="group-members" className="grid gap-3">
+        <SectionHeading id="group-members" title={detail.members.title} />
+        <ul className="border-t border-rule">
           {members.map((member) => {
             const name = member.name ?? detail.members.unknownName;
             const canManage = isOrganizer && member.role === "member" && member.userId !== user.id;
             return (
-              <li key={member.userId} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto] sm:items-center">
-                <div className="min-w-0">
-                  <p className="text-lg font-semibold break-words">
+              <ListRow
+                key={member.userId}
+                picture={<UserAvatar user={{ name, email: "" }} />}
+                title={
+                  <>
                     {name} {member.userId === user.id ? <span className="font-normal text-muted">{detail.members.you}</span> : null}
-                  </p>
-                  <p className="text-base text-muted">{detail.members.roles[member.role]}</p>
-                </div>
-                {canManage ? (
-                  <div className="flex flex-wrap gap-3">
-                    <NoticeForm
-                      action={promoteMemberAction.bind(null, group.id)}
-                      submit={detail.members.promote}
-                      submitLabel={detail.members.promoteLabel(name)}
-                      variant="quiet"
-                    >
-                      <input type="hidden" name="userId" value={member.userId} />
-                    </NoticeForm>
-                    <NoticeForm
-                      action={removeMemberAction.bind(null, group.id)}
-                      submit={detail.members.remove}
-                      submitLabel={detail.members.removeLabel(name)}
-                      variant="quiet"
-                    >
-                      <input type="hidden" name="userId" value={member.userId} />
-                    </NoticeForm>
-                  </div>
-                ) : null}
-              </li>
+                  </>
+                }
+                value={member.role === "organizer" ? <span className="font-normal text-muted">{detail.members.roles.organizer}</span> : null}
+                opens={
+                  canManage ? (
+                    <>
+                      <NoticeForm action={promoteMemberAction.bind(null, group.id)} submit={detail.members.promote} submitLabel={detail.members.promoteLabel(name)} variant="quiet">
+                        <input type="hidden" name="userId" value={member.userId} />
+                      </NoticeForm>
+                      <p className="pt-2 text-base text-muted">{detail.members.removeAsk}</p>
+                      <NoticeForm action={removeMemberAction.bind(null, group.id)} submit={detail.members.remove} submitLabel={detail.members.removeLabel(name)} variant="quiet">
+                        <input type="hidden" name="userId" value={member.userId} />
+                      </NoticeForm>
+                    </>
+                  ) : undefined
+                }
+              />
             );
           })}
         </ul>
-      </Section>
+      </section>
 
-      {inviteUrl ? (
-        <Section title={detail.invite.title}>
-          <p className="max-w-prose text-base text-muted">{detail.invite.body}</p>
-          <CopyLink id="invite-link" url={inviteUrl} words={copy.detail.invite} />
-          <NoticeForm action={resetInviteAction.bind(null, group.id)} submit={detail.invite.reset} variant="quiet">
-            <p className="text-sm text-muted">{detail.invite.resetHint}</p>
-          </NoticeForm>
-        </Section>
-      ) : null}
+      <div className="border-t border-rule">
+        {inviteUrl ? (
+          <MenuSection id="group-invite" title={detail.invite.title} state={detail.invite.state}>
+            <p className="max-w-prose text-base text-muted">{detail.invite.body}</p>
+            <CopyLink id="invite-link" url={inviteUrl} words={copy.detail.invite} />
+            <NoticeForm action={resetInviteAction.bind(null, group.id)} submit={detail.invite.reset} variant="quiet">
+              <p className="text-base text-muted">{detail.invite.resetHint}</p>
+            </NoticeForm>
+          </MenuSection>
+        ) : null}
 
-      {isOrganizer ? (
-        <Section title={picturesCopy.title}>
-          <GalleryEditor
-            pictures={pictures}
-            enabled={picturesEnabled()}
-            hint={picturesCopy.groupHint}
-            uploadAction={uploadPictureAction.bind(null, owner)}
-            removeAction={removePictureAction.bind(null, owner)}
-            coverAction={makeCoverAction.bind(null, owner)}
-          />
-        </Section>
-      ) : null}
+        {isOrganizer ? (
+          <>
+            <MenuSection id="group-pictures" title={picturesCopy.title} state={picturesCopy.count(pictures.length)}>
+              <GalleryEditor
+                pictures={pictures}
+                enabled={picturesEnabled()}
+                hint={picturesCopy.groupHint}
+                uploadAction={uploadPictureAction.bind(null, owner)}
+                removeAction={removePictureAction.bind(null, owner)}
+                coverAction={makeCoverAction.bind(null, owner)}
+              />
+            </MenuSection>
+            <MenuSection id="group-edit" title={detail.edit.title} state={detail.edit.state}>
+              <NoticeForm action={editGroupAction.bind(null, group.id)} submit={detail.edit.submit} pending={detail.edit.submitting} variant="quiet" className="max-w-xl gap-5">
+                <EditGroupFields name={group.name} kind={group.kind} area={group.area} locale={locale} />
+              </NoticeForm>
+            </MenuSection>
+          </>
+        ) : null}
 
-      {isOrganizer ? (
-        <Section title={detail.edit.title}>
-          <NoticeForm action={editGroupAction.bind(null, group.id)} submit={detail.edit.submit} pending={detail.edit.submitting} className="max-w-xl gap-5">
-            <EditGroupFields name={group.name} kind={group.kind} area={group.area} locale={locale} />
-          </NoticeForm>
-        </Section>
-      ) : null}
+        <MenuSection id="group-leave" title={detail.leave.title}>
+          <p className="max-w-prose text-base text-muted">{group.memberCount <= 1 ? detail.leave.lastBody : detail.leave.body}</p>
+          {isOrganizer && organizers <= 1 && group.memberCount > 1 ? (
+            <p className="max-w-prose text-base">{detail.refusals["last-organizer"]}</p>
+          ) : (
+            <NoticeForm action={leaveGroupAction.bind(null, group.id)} submit={detail.leave.submit} variant="quiet" />
+          )}
+        </MenuSection>
 
-      <Section title={detail.leave.title}>
-        <p className="max-w-prose text-base text-muted">{group.memberCount <= 1 ? detail.leave.lastBody : detail.leave.body}</p>
-        {isOrganizer && organizers <= 1 && group.memberCount > 1 ? (
-          <p className="max-w-prose text-base">{detail.refusals["last-organizer"]}</p>
-        ) : (
-          <NoticeForm action={leaveGroupAction.bind(null, group.id)} submit={detail.leave.submit} variant="quiet" />
-        )}
-      </Section>
-
-      {isOrganizer ? (
-        <Section title={detail.remove.title}>
-          <p className="max-w-prose text-base text-muted">{detail.remove.body}</p>
-          <NoticeForm action={deleteGroupAction.bind(null, group.id)} submit={detail.remove.submit}>
-            <label className="flex items-start gap-3 text-base">
-              <input type="checkbox" name="confirm" value="yes" className="mt-1 size-5 accent-clay" />
-              {detail.remove.confirm}
-            </label>
-          </NoticeForm>
-        </Section>
-      ) : null}
+        {isOrganizer ? (
+          <MenuSection id="group-delete" title={detail.remove.title}>
+            <p className="max-w-prose text-base text-muted">{detail.remove.body}</p>
+            <NoticeForm action={deleteGroupAction.bind(null, group.id)} submit={detail.remove.submit} variant="quiet">
+              <label className="flex min-h-11 items-center gap-3 text-base">
+                <input type="checkbox" name="confirm" value="yes" className="size-5 shrink-0 accent-ink" />
+                {detail.remove.confirm}
+              </label>
+            </NoticeForm>
+          </MenuSection>
+        ) : null}
+      </div>
     </article>
   );
 }

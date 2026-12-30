@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { addPeople } from "@/tests/support/test-people";
 import { E2E_ADMIN_ID, openTestDatabase } from "@/tests/support/browser/database";
 import { signInAs } from "@/tests/support/browser/session";
+import { openSection } from "@/tests/support/browser/menu-sections";
 import { toast } from "@/tests/support/browser/toasts";
 
 /** Meda admins verify groups; the badge shows next to the group's name (issue #79). */
@@ -48,6 +49,7 @@ test.describe("verified groups", () => {
     await expect(page.getByText(/a Meda admin checked this group/)).toBeVisible();
     await page.keyboard.press("Escape");
 
+    await openSection(page, "Edit the group");
     await page.getByLabel("Group name").fill(`${name} renamed`);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${name} renamed`);

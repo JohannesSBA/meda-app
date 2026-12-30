@@ -29,7 +29,7 @@ const report_copy_en = {
   admin: {
     metaTitle: "Reported events · Meda admin",
     title: "Reported events",
-    intro: "Events guests reported. When enough guests who booked report one, its bookings and payments pause and its payout is held until you look.",
+    intro: "When enough guests who booked report an event, bookings pause and its payout is held until you look.",
     loading: "Loading reported events",
     empty: "No open reports.",
     paused: "Sales paused",
@@ -90,7 +90,7 @@ export const REPORT_COPY = defineCopies(report_copy_en, {
   admin: {
     metaTitle: "ሪፖርት የተደረጉ ዝግጅቶች · Meda አስተዳዳሪ",
     title: "ሪፖርት የተደረጉ ዝግጅቶች",
-    intro: "እንግዶች ሪፖርት ያደረጓቸው ዝግጅቶች። ቦታ የያዙ በቂ እንግዶች ሪፖርት ሲያደርጉ ቦታ ማስያዝና ክፍያ ይቆማል፤ የአዘጋጁ ክፍያም እርስዎ እስኪያዩት ይያዛል።",
+    intro: "ቦታ የያዙ በቂ እንግዶች ሪፖርት ሲያደርጉ ቦታ ማስያዝ ይቆማል፤ የአዘጋጁ ክፍያም እርስዎ እስኪያዩት ይያዛል።",
     loading: "ሪፖርት የተደረጉ ዝግጅቶች እየተጫኑ ነው",
     empty: "ክፍት ሪፖርቶች የሉም።",
     paused: "ሽያጭ ቆሟል",

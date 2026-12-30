@@ -1,10 +1,13 @@
 import { io } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { EventSummary } from "@/app/(app)/_components/event-summary";
+import { EventLine } from "@/app/(app)/_components/event-line";
+import { TicketIcon } from "@/app/(app)/_components/icons";
+import { MyPart } from "@/app/(app)/_components/my-part";
 import { actionClassName } from "@/components/ui/action-styles";
-import { LONE_LINK } from "@/components/ui/link-styles";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Pager } from "@/components/ui/pager";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { getSignedInUser, SIGN_IN_PATH } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/client";
 import { withErrorReporting } from "@/lib/errors";
@@ -12,33 +15,31 @@ import { MY_EVENTS_COPY } from "@/lib/my-events-copy";
 import type { MyEvent } from "@/lib/events/rules";
 import { listMyEvents } from "@/lib/events/queries";
 import { parsePage } from "@/lib/pagination";
+import { loadCovers } from "@/lib/pictures/service";
 import { canUsePublicSide } from "@/lib/public-side";
 import { EVENT_SEARCH_PATH, eventPath, managePath, SIGNED_IN_ROUTES } from "@/lib/routes";
 import type { Locale } from "@/lib/i18n/locales";
 import { getLocale } from "@/lib/i18n/server";
-import { loadCovers } from "@/lib/pictures/service";
 
 function hrefFor(page: number): string {
   return page > 1 ? `${SIGNED_IN_ROUTES.myEvents}?page=${page}` : SIGNED_IN_ROUTES.myEvents;
 }
 
-function EventGroup({ title, items, covers, locale }: { title: string; items: MyEvent[]; covers: Map<string, string>; locale: Locale }) {
-  const copy = MY_EVENTS_COPY[locale];
+function EventGroup({ id, title, items, covers, locale }: { id: string; title: string; items: MyEvent[]; covers: ReadonlyMap<string, string>; locale: Locale }) {
   if (items.length === 0) return null;
   return (
-    <section aria-label={title} className="grid gap-2">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <ul className="divide-y divide-rule border-y border-rule">
+    <section aria-labelledby={id} className="grid gap-3">
+      <SectionHeading id={id} title={title} />
+      <ul className="grid gap-1">
         {items.map((item) => (
-          <li key={item.event.id}>
-            <EventSummary
-              event={item.event}
-              note={copy.role(item.role)}
-              cover={covers.get(item.event.id) ?? null}
-              href={item.role.kind === "hosting" ? managePath(item.event.id) : eventPath(item.event.id)}
-              locale={locale}
-            />
-          </li>
+          <EventLine
+            key={item.event.id}
+            event={item.event}
+            cover={covers.get(item.event.id) ?? null}
+            href={item.role.kind === "hosting" ? managePath(item.event.id) : eventPath(item.event.id)}
+            value={<MyPart item={item} locale={locale} />}
+            locale={locale}
+          />
         ))}
       </ul>
     </section>
@@ -67,45 +68,42 @@ export async function MyEventsList({ searchParams }: { searchParams: PageProps<"
   await io();
   const page = await findMyEvents(getDb(), { userId: user.id, page: parsePage(params.page), now: new Date() });
 
+  const canHost = await canUsePublicSide();
+  const hostLink = canHost ? (
+    <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet", "justify-self-start")}>
+      {copy.empty.host}
+    </Link>
+  ) : null;
+
   if (page.items.length === 0 && page.page === 1) {
     return (
-      <div className="grid max-w-prose gap-3 border-t border-rule pt-6">
-        <h2 className="text-xl font-semibold">{copy.empty.title}</h2>
-        <p className="text-base text-muted">{copy.empty.body}</p>
-        {(await canUsePublicSide()) ? (
-          <>
-            <Link href={EVENT_SEARCH_PATH} className={actionClassName("primary", "justify-self-start")}>
-              {copy.empty.browse}
-            </Link>
-            <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName("quiet", "justify-self-start")}>
-              {copy.empty.host}
-            </Link>
-          </>
+      <EmptyState Icon={TicketIcon} title={copy.empty.title} body={copy.empty.body}>
+        {canHost ? (
+          <Link href={EVENT_SEARCH_PATH} className={actionClassName("primary")}>
+            {copy.empty.browse}
+          </Link>
         ) : null}
-      </div>
+        {hostLink}
+      </EmptyState>
     );
   }
 
   if (page.items.length === 0) {
     return (
-      <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
-        <h2 className="text-xl font-semibold">{copy.pastEnd.title(page.page)}</h2>
-        <p className="text-base text-muted">{copy.pastEnd.body}</p>
-        <Link
-          href={hrefFor(1)}
-          className={LONE_LINK}
-        >
+      <EmptyState Icon={TicketIcon} title={copy.pastEnd.title(page.page)} body={copy.pastEnd.body}>
+        <Link href={hrefFor(1)} className={actionClassName("quiet")}>
           {copy.pastEnd.firstPage}
         </Link>
-      </div>
+      </EmptyState>
     );
   }
 
-  const covers = await loadCovers({ kind: "event", ids: page.items.map((item) => item.event.id) });
+  const covers = await loadCovers({ kind: "event", ids: page.items.map(({ event }) => event.id) });
   return (
     <div className="grid gap-8">
-      <EventGroup title={copy.upcoming} items={page.items.filter((item) => !item.isFinished)} covers={covers} locale={locale} />
-      <EventGroup title={copy.finished} items={page.items.filter((item) => item.isFinished)} covers={covers} locale={locale} />
+      <EventGroup id="upcoming" title={copy.upcoming} items={page.items.filter((item) => !item.isFinished)} covers={covers} locale={locale} />
+      <EventGroup id="finished" title={copy.finished} items={page.items.filter((item) => item.isFinished)} covers={covers} locale={locale} />
+      {hostLink}
       <Pager page={page} hrefFor={hrefFor} locale={locale} />
     </div>
   );

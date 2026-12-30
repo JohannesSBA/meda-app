@@ -24,7 +24,6 @@ const en = {
   page: {
     metaTitle: (title: string) => `${title} · Meda`,
     updated: (date: string) => `Last updated ${date}`,
-    contents: "On this page",
     englishOnly: "This page is in English only for now.",
   },
   contact: {
@@ -50,7 +49,6 @@ const am = {
   page: {
     metaTitle: (title: string) => `${title} · Meda`,
     updated: (date: string) => `ለመጨረሻ ጊዜ የተሻሻለው ${date}`,
-    contents: "በዚህ ገጽ ላይ",
     englishOnly: "ይህ ገጽ ለጊዜው በእንግሊዝኛ ብቻ ነው።",
   },
   contact: {

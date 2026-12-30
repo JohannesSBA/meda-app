@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDownIcon } from "@/app/(app)/_components/icons";
+import { SignOutForm } from "@/app/(app)/_components/sign-out-form";
 import { UserAvatar, type AvatarUser } from "@/app/(app)/_components/user-avatar";
-import { signOutAction } from "@/app/auth/actions";
 import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { ADMIN_ROUTES, PARTNER_ROUTES, SIGNED_IN_ROUTES } from "@/lib/routes";
 import { useLocale } from "@/lib/i18n/locale-context";
-import { forgetSaved } from "@/lib/tickets/door-store";
-import { ActionToast } from "@/components/ui/toaster";
 
 type MenuLink = { href: string; name: "workspace" | "hostEvent" | "myEvents" | "myGroups" | "profile" | "settings" | "admin" };
 
@@ -43,7 +41,6 @@ export function UserMenu({ user, isAdmin = false, isPartner = false, canHost = t
   const links = isPartner ? PARTNER_LINKS : canHost ? [HOST_LINK, ...MENU_LINKS] : MENU_LINKS;
   const copy = DASHBOARD_COPY[useLocale()];
   const [isOpen, setIsOpen] = useState(false);
-  const [signOutState, signOut, isSigningOut] = useActionState(signOutAction, null);
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -105,12 +102,7 @@ export function UserMenu({ user, isAdmin = false, isPartner = false, canHost = t
             ))}
           </ul>
         </nav>
-        <form action={signOut} onSubmit={forgetSaved} className="mt-2 border-t border-rule pt-2">
-          <button type="submit" disabled={isSigningOut} className={`${ITEM} disabled:cursor-wait disabled:opacity-70`}>
-            {isSigningOut ? copy.menu.signingOut : copy.menu.signOut}
-          </button>
-          <ActionToast state={signOutState} />
-        </form>
+        <SignOutForm className="mt-2 border-t border-rule pt-2" buttonClassName={ITEM} />
       </div>
     </div>
   );

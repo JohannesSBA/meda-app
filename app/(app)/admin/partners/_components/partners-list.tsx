@@ -4,6 +4,8 @@ import { DealStatus } from "@/app/(app)/admin/partners/_components/deal-status";
 import { SetupStatus } from "@/app/(app)/admin/partners/_components/setup-status";
 import { NOTICE } from "@/app/(app)/admin/partners/_components/styles";
 import { actionClassName } from "@/components/ui/action-styles";
+import { ActionDock } from "@/components/ui/action-dock";
+import { ListRow } from "@/components/ui/list-row";
 import { LONE_LINK } from "@/components/ui/link-styles";
 import { Pager } from "@/components/ui/pager";
 import { isAdmin } from "@/lib/admin/access";
@@ -37,24 +39,25 @@ function ownerLine({ owner, invite }: Partner, copy: Copy, now: Date, locale: Lo
 function PartnerItem({ partner, setup, now, locale }: { partner: Partner; setup: Setup | undefined; now: Date; locale: Locale }) {
   const copy = ADMIN_PARTNERS_COPY[locale];
   return (
-    <li className="relative grid gap-1 py-4 hover:bg-clay/5 sm:grid-cols-[1fr_auto] sm:gap-x-6 md:px-2">
-      <Link
-        href={adminPartnerPath(partner.id)}
-        className="min-w-0 text-lg font-semibold break-words after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ink"
-      >
-        {partner.name}
-      </Link>
-      <p className="text-base font-medium tabular-nums sm:text-right">{copy.amountPer[partner.dealPeriod](formatEtb(partner.dealAmountSantim, locale))}</p>
-      <p className="min-w-0 text-base break-words text-muted">{ownerLine(partner, copy, now, locale)}</p>
-      <p className="text-base text-muted sm:text-right">
-        <DealStatus partner={partner} today={addisAbabaDate(now)} copy={copy} locale={locale} />
-      </p>
-      {partner.owner && setup ? (
-        <p className="text-base text-muted sm:col-span-2">
-          <SetupStatus setup={setup} joinedAt={partner.owner.joinedAt} locale={locale} />
-        </p>
-      ) : null}
-    </li>
+    <ListRow
+      title={partner.name}
+      href={adminPartnerPath(partner.id)}
+      detail={
+        <>
+          {ownerLine(partner, copy, now, locale)}
+          <span className="block">
+            {copy.amountPer[partner.dealPeriod](formatEtb(partner.dealAmountSantim, locale))}
+            {" · "}
+            <DealStatus partner={partner} today={addisAbabaDate(now)} copy={copy} locale={locale} />
+          </span>
+          {partner.owner && setup ? (
+            <span className="block">
+              <SetupStatus setup={setup} joinedAt={partner.owner.joinedAt} locale={locale} />
+            </span>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -72,9 +75,11 @@ export async function PartnersList({ searchParams }: { searchParams: PageProps<"
     <section aria-label={copy.listLabel} className="grid gap-5">
       {notice ? <UrlToast kind={PARTNER_NOTICE_KINDS[notice]} text={copy.notices[notice]} param="notice" /> : null}
       {isOpen ? (
-        <Link href={NEW_PARTNER_PATH} className={actionClassName("primary", "justify-self-start")}>
-          {copy.add}
-        </Link>
+        <ActionDock>
+          <Link href={NEW_PARTNER_PATH} className={actionClassName("primary")}>
+            {copy.add}
+          </Link>
+        </ActionDock>
       ) : (
         <p className={NOTICE}>
           {copy.closed}{" "}
@@ -96,7 +101,7 @@ export async function PartnersList({ searchParams }: { searchParams: PageProps<"
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-rule border-y border-rule">
+          <ul>
             {partners.items.map((partner) => (
               <PartnerItem key={partner.id} partner={partner} setup={setups.get(partner.id)} now={now} locale={locale} />
             ))}

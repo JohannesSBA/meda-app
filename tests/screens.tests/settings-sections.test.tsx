@@ -48,11 +48,11 @@ describe("SettingsSections", () => {
     signedInUser.mockResolvedValue({ id: "user-me", name: "Abebe Bikila", email: "abebe@example.com" });
     render(await SettingsSections());
 
-    for (const name of ["Name", "Email", "Password", "Where you're signed in", "Getting paid", "Host terms", "Language", "Notifications", "Delete your account"]) {
+    for (const name of ["Name", "Email", "Password", "Where you're signed in", "Getting paid", "Host terms", "Language", "Profile picture", "Delete your account"]) {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue("Abebe Bikila");
-    expect(screen.getByText("abebe@example.com")).toBeInTheDocument();
+    expect(screen.getAllByText("abebe@example.com")[0]).toBeInTheDocument();
     expect(screen.getByText(/^At least 12 characters/)).toBeInTheDocument();
   });
 

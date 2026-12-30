@@ -100,7 +100,7 @@ export function PartnerForm({ action, initial }: PartnerFormProps) {
         <textarea id="notes" name="notes" rows={3} maxLength={PARTNER_LIMITS.notesMax} defaultValue={value("notes")} className={FIELD} {...described("notes", true)} />
         {message("notes", copy.form.notesHint)}
       </div>
-      <ActionButton type="submit" disabled={isPending} className="justify-self-start">
+      <ActionButton type="submit" variant={initial ? "quiet" : "primary"} disabled={isPending} className="justify-self-start">
         {initial ? (isPending ? copy.edit.pending : copy.edit.submit) : isPending ? copy.form.pending : copy.form.submit}
       </ActionButton>
     </form>
