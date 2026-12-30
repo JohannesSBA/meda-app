@@ -64,13 +64,13 @@ describe("SecondStepSettings (MED-44)", () => {
     expect(screen.queryByText("Admins can't turn this off.")).toBeNull();
     const turnOff = within(screen.getByText("Turn it off").closest("details")!);
     await user.click(screen.getByText("Turn it off"));
-    await user.click(turnOff.getByRole("button"));
+    await user.click(turnOff.getByRole("button", { name: SECOND_STEP_COPY.en.setUp.turnOffSubmit }));
     expect(await turnOff.findByText("Type your password.")).toBeInTheDocument();
     expect(turnOff.getByLabelText("Your password")).toHaveAccessibleDescription("Type your password.");
     expect(queryToast("Type your password.")).toBeNull();
 
     await user.type(turnOff.getByLabelText("Your password"), "secret");
-    await user.click(turnOff.getByRole("button"));
+    await user.click(turnOff.getByRole("button", { name: SECOND_STEP_COPY.en.setUp.turnOffSubmit }));
     expect(await findToast(SECOND_STEP_COPY.en.setUp.turnedOff)).toBeInTheDocument();
   });
 });

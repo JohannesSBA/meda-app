@@ -89,7 +89,7 @@ describe("NotificationsList", () => {
     expect(within(items[0]).getByRole("link", { name: "Saturday 5-a-side" })).toHaveAttribute("href", `/events/${eventId}`);
     expect(within(items[0]).getByRole("button", { name: "Mark “Your booking is confirmed” as read" })).toBeInTheDocument();
     expect(items[1]).toHaveTextContent("The time or place changed");
-    expect(items[1]).toHaveTextContent("Sent Tue, Dec 1, 12:00 PM EAT");
+    expect(items[1]).toHaveTextContent("Sent Tue, Dec 1, 12:00 PM");
     expect(within(items[1]).queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mark all as read" })).toBeInTheDocument();
   });

@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/people/[userId]">
 export default async function PersonPage({ params, searchParams }: PageProps<"/people/[userId]">) {
   const copy = PERSON_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-7xl flex-1 content-start px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-7xl flex-1 content-start px-4 py-5 md:px-8 md:py-10">
       <Suspense fallback={<EventGridPlaceholder label={copy.loading} />}>
         <PersonProfile params={params} searchParams={searchParams} />
       </Suspense>

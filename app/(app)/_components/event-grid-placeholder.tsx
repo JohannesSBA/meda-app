@@ -5,8 +5,8 @@ export function EventGridPlaceholder({ label, count = 6 }: { label: string; coun
   return (
     <div role="status" aria-label={label} className={EVENT_GRIDS.page}>
       {Array.from({ length: count }, (_, card) => (
-        <span key={card} className="grid gap-3">
-          <span className="aspect-[3/2] animate-pulse rounded-lg bg-rule motion-reduce:animate-none" />
+        <span key={card} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 sm:grid-cols-1 sm:gap-3">
+          <span className="row-span-2 aspect-square animate-pulse rounded-xl sm:row-auto sm:aspect-[3/2] bg-rule motion-reduce:animate-none" />
           <span className="h-6 w-3/4 animate-pulse rounded-md bg-rule/60 motion-reduce:animate-none" />
           <span className="h-5 w-1/2 animate-pulse rounded-md bg-rule/60 motion-reduce:animate-none" />
         </span>

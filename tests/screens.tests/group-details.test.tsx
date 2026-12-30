@@ -52,10 +52,7 @@ describe("GroupDetails", () => {
     render(await GroupDetails({ params: Promise.resolve({ groupId }) }));
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Bole Lions");
-    expect(screen.getAllByText("Club")[0]).toBeInTheDocument();
-    expect(screen.getByText("Meets in Bole")).toBeInTheDocument();
-    expect(screen.getByText("1 member")).toBeInTheDocument();
-    expect(screen.getByText("You organize this group")).toBeInTheDocument();
+    expect(screen.getByText(/^Club · .*Bole.* · 1 member/)).toBeInTheDocument();
     expect((screen.getByLabelText("Invite link") as HTMLInputElement).value).toMatch(/\/join\/[0-9a-f]{32}$/);
     expect(screen.getByRole("link", { name: "Schedule an event" })).toHaveAttribute("href", `/events/new?group=${groupId}`);
     expect(screen.getByRole("button", { name: "Delete group" })).toBeInTheDocument();
@@ -92,7 +89,7 @@ describe("GroupDetails", () => {
     expect(screen.getByRole("button", { name: "Make Abebe Bikila an organizer" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove Abebe Bikila from the group" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tuesday 7s" })).toBeInTheDocument();
-    expect(screen.getByText("Members only · 14 spots left")).toBeInTheDocument();
+    expect(screen.getByText("Members only")).toBeInTheDocument();
     // The only organizer, with others in the group, is asked to hand over before leaving.
     expect(screen.getByText("Make someone else an organizer before you leave.")).toBeInTheDocument();
   });

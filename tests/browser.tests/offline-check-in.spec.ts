@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { addPeople, person } from "@/tests/support/test-people";
+import { logOut } from "@/tests/support/browser/menu-sections";
 import { openTestDatabase } from "@/tests/support/browser/database";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
@@ -146,8 +147,7 @@ test.describe("without internet", () => {
     const page = await openDesk(context);
     const lists = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("meda.")).length);
     expect(await lists()).toBe(1);
-    await page.getByRole("button", { name: "Open your account menu" }).click();
-    await page.getByRole("button", { name: "Log out" }).click();
+    await logOut(page);
     await expect(page).not.toHaveURL(/check-in/);
     expect(await lists()).toBe(0);
   });

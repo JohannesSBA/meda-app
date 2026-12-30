@@ -28,11 +28,11 @@ test("opens every policy page from the footer of an app screen", async ({ page }
   }
 });
 
-test("jumps to a section from the contents", async ({ page }) => {
-  await page.goto("/how-meda-works");
-  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Refunds" }).click();
-  await expect(page).toHaveURL(/#refunds$/);
+test("a link to one part of a policy opens that part", async ({ page }) => {
+  await page.goto("/how-meda-works#refunds");
   await expect(page.getByRole("heading", { level: 2, name: "Refunds" })).toBeInViewport();
+  await expect(page.getByRole("region", { name: "Refunds" }).locator("details")).toHaveAttribute("open", "");
+  await expect(page.getByRole("region", { name: "Paying" }).locator("details")).not.toHaveAttribute("open", "");
 });
 
 test("shows the footer on sign-in and to signed-in people", async ({ context, page }) => {

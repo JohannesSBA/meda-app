@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { events, type NewEventRow } from "@/lib/db/schema";
 import { createTestDb } from "@/tests/support/test-db";
@@ -61,17 +61,16 @@ afterAll(async () => {
 });
 
 describe("EventSearchResults", () => {
-  it("names the search and lists matching events with time, place and price", async () => {
+  it("lists matching events with time, place and price", async () => {
     await db.insert(events).values([sampleEvent(), sampleEvent({ title: "Kazanchis futsal", venue: "Kazanchis hall", area: "Kirkos" })]);
     await renderResults({ q: "  bole " });
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Events matching “bole”");
     const list = screen.getByRole("region", { name: "Events" });
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent("Saturday 5-a-side");
     expect(items[0]).toHaveTextContent("Sat, Dec 19");
-    expect(items[0]).toHaveTextContent("Pickup game · Bole community pitch, Bole");
+    expect(items[0]).toHaveTextContent("Bole community pitch, Bole");
     expect(items[0]).toHaveTextContent("150 ETB");
     expect(within(items[0]).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/events\/[0-9a-f-]{36}$/));
   });
@@ -88,7 +87,6 @@ describe("EventSearchResults", () => {
     await db.insert(events).values([sampleEvent(), sampleEvent({ title: "Kazanchis futsal" })]);
     await renderResults({});
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Upcoming events");
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
@@ -129,7 +127,25 @@ describe("EventSearchResults", () => {
     await db.insert(events).values(sampleEvent());
     await renderResults({ q: "bole", price: "free" });
 
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("No upcoming events match these filters");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Nothing like that right now");
     expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute("href", "/events?q=bole");
+  });
+
+  it("offers to look beyond the chosen city when a search finds nothing there", async () => {
+    await renderResults({ q: "runners", city: "mekelle" });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("No upcoming events match “runners”");
+    expect(screen.getByRole("button", { name: "See all of Ethiopia" })).toBeInTheDocument();
+  });
+
+  it("keeps to the chosen city, and offers the rest of Ethiopia when nothing is there", async () => {
+    await db.insert(events).values(sampleEvent());
+    await renderResults({ city: "addis-ababa" });
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    cleanup();
+
+    await renderResults({ city: "mekelle" });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Nothing planned in Mekelle yet");
+    expect(screen.getByRole("button", { name: "See all of Ethiopia" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Host an event" })).toHaveAttribute("href", "/events/new");
   });
 });

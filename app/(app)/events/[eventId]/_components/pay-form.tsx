@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { payBookingAction, type BookingFormState } from "@/app/(app)/events/[eventId]/actions";
+import { ActionDock } from "@/components/ui/action-dock";
 import { ActionButton } from "@/components/ui/action-button";
 import { ActionToast } from "@/components/ui/toaster";
 import { useLocale } from "@/lib/i18n/locale-context";
@@ -16,9 +17,11 @@ export function PayForm({ eventId, totalSantim }: { eventId: string; totalSantim
   return (
     <form action={action} className="grid gap-2">
       <input type="hidden" name="eventId" value={eventId} />
-      <ActionButton type="submit" disabled={pending} className="w-full md:w-auto md:justify-self-start">
-        {pending ? copy.paying : copy.pay(totalSantim)}
-      </ActionButton>
+      <ActionDock>
+        <ActionButton type="submit" disabled={pending} className="md:flex-1">
+          {pending ? copy.paying : copy.pay(totalSantim)}
+        </ActionButton>
+      </ActionDock>
       <ActionToast state={state} />
     </form>
   );

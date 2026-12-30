@@ -19,7 +19,7 @@ async function WorkspaceNotifications({ searchParams }: { searchParams: PageProp
 export default async function PartnerNotificationsPage({ searchParams }: PageProps<"/partner/notifications">) {
   const copy = NOTIFICATIONS_COPY[await getLocale()];
   return (
-    <Screen title={copy.title} intro={copy.intro} loading={copy.loading}>
+    <Screen title={copy.title} loading={copy.loading}>
       <WorkspaceNotifications searchParams={searchParams} />
     </Screen>
   );

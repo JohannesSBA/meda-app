@@ -1,5 +1,6 @@
 import { FeatureGate } from "@/components/feature-flags/provider";
 import Link from "next/link";
+import { ActionDock } from "@/components/ui/action-dock";
 import { actionClassName } from "@/components/ui/action-styles";
 import { legalPath, ticketPath } from "@/lib/routes";
 import { TICKET_COPY } from "@/lib/ticket-copy";
@@ -106,9 +107,11 @@ export function BookingPanel({
         </div>
       ) : null}
       {confirmed ? (
-        <Link href={ticketPath(booking.id)} className={actionClassName("primary", "justify-self-start")}>
-          {TICKET_COPY[locale].showTicket}
-        </Link>
+        <ActionDock>
+          <Link href={ticketPath(booking.id)} className={actionClassName("primary", "md:flex-1")}>
+            {TICKET_COPY[locale].showTicket}
+          </Link>
+        </ActionDock>
       ) : locked ? null : hostBanned ? (
         <p className="text-base text-muted">{copy.hostBannedNote}</p>
       ) : pausedNote ? (

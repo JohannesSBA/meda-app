@@ -29,7 +29,7 @@ test("leaves the app header on one row, with a named link home", async ({ contex
   await page.goto("/dashboard");
   const header = page.getByRole("banner");
   const home = await header.getByRole("link", { name: "Meda home" }).boundingBox();
-  const account = await header.getByRole("button", { name: /Hana Bekele|account/i }).boundingBox();
+  const bell = await header.getByRole("link", { name: /^Notifications/ }).boundingBox();
   const middle = (box: typeof home) => box!.y + box!.height / 2;
-  expect(Math.abs(middle(home) - middle(account))).toBeLessThan(8);
+  expect(Math.abs(middle(home) - middle(bell))).toBeLessThan(8);
 });

@@ -14,9 +14,9 @@ const ToastContext = createContext<Show>(() => {});
  * The shared toasts (issue #102, AGENTS.md §17 "Messages and toasts"), mounted once per frame by
  * LocaleFrame. Visible toasts stack bottom center on phones and bottom right from `sm`; two
  * visually hidden live regions announce each one (`role="status"`, or `role="alert"` for errors),
- * so focus never moves. `aboveTabBar` lifts the stack over a fixed phone tab bar.
+ * so focus never moves.
  */
-export function Toaster({ children, aboveTabBar = false }: { children: ReactNode; aboveTabBar?: boolean }) {
+export function Toaster({ children }: { children: ReactNode }) {
   const copy = TOAST_COPY[useLocale()];
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
@@ -39,10 +39,7 @@ export function Toaster({ children, aboveTabBar = false }: { children: ReactNode
       </p>
       <section
         aria-label={copy.region}
-        className={[
-          "pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:w-96 sm:items-stretch sm:px-0",
-          aboveTabBar ? "bottom-[calc(5.5rem+var(--dock)+env(safe-area-inset-bottom))] md:bottom-6" : "bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-6",
-        ].join(" ")}
+        className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:w-96 sm:items-stretch sm:px-0 bottom-[calc(1rem+var(--tab-bar)+var(--dock))] md:bottom-6"
       >
         {toasts.length > 0 ? (
           <ol className="grid w-full max-w-sm gap-2 sm:max-w-none">
@@ -86,10 +83,7 @@ function ToastItem({ toast, closeLabel, onClose }: { toast: Toast; closeLabel: s
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose(toast.id);
       }}
-      className={[
-        "pointer-events-auto flex items-start gap-3 rounded-lg border bg-paper py-3 pr-2 pl-4 text-base shadow-[0_12px_32px_-16px_rgb(0_0_0/0.45)] motion-safe:animate-[toast-in_180ms_ease-out]",
-        isError ? "border-clay text-clay" : "border-rule text-ink",
-      ].join(" ")}
+      className="pointer-events-auto flex items-start gap-3 rounded-lg border bg-paper py-3 pr-2 pl-4 text-base shadow-[0_12px_32px_-16px_rgb(0_0_0/0.45)] motion-safe:animate-[toast-in_180ms_ease-out] bottom-[calc(1rem+var(--tab-bar)+var(--dock))] md:bottom-6"
     >
       <ToastIcon error={isError} />
       <p className="min-w-0 flex-1 py-0.5 font-medium">{toast.text}</p>

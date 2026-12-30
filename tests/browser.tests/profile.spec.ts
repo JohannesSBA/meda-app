@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { addPeople } from "@/tests/support/test-people";
 import { openTestDatabase } from "@/tests/support/browser/database";
+import { isPhone } from "@/tests/support/browser/menu-sections";
 import { data } from "@/tests/support/browser/tiny-png";
 import { signInAs } from "@/tests/support/browser/session";
 
@@ -17,25 +18,35 @@ test.describe("profile", () => {
     ({ email } = await signInAs(context, { name: "Abebe Bikila" }));
   });
 
-  test("shows the name, email and picture controls", async ({ page }) => {
+  test("leads with the person, and leaves the account details to settings", async ({ page }) => {
     await page.goto("/profile");
     await expect(page).toHaveTitle("Your profile · Meda");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Abebe Bikila");
-    await expect(page.getByRole("main").getByText(email)).toBeVisible();
+    await expect(page.getByRole("main").getByText(email)).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Coming up" })).toBeVisible();
+    // Someone who never hosted sees no figures about guests.
+    await expect(page.getByText("Events joined")).toBeVisible();
+    await expect(page.getByText(/checked in/i)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Change your picture" }).click();
     await expect(page.getByText("Choose a picture")).toBeVisible();
   });
 
   test("the Settings link opens settings", async ({ page }) => {
     await page.goto("/profile");
-    await page.getByRole("link", { name: /Settings/ }).click();
+    await page.getByRole("main").getByRole("link", { name: "Settings" }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
   });
 
-  test("the account menu's View profile opens it", async ({ page }) => {
+  test("opens from the account menu, or the bottom bar on a phone", async ({ page }) => {
     await page.goto("/dashboard");
-    await page.getByRole("button", { name: "Open your account menu" }).click();
-    await page.getByRole("link", { name: "View profile" }).click();
+    if (isPhone(page)) {
+      await page.getByRole("navigation", { name: "Main pages" }).getByRole("link", { name: "Profile" }).click();
+    } else {
+      await page.getByRole("button", { name: "Open your account menu" }).click();
+      await page.getByRole("link", { name: "View profile" }).click();
+    }
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Abebe Bikila");
   });
 
@@ -68,9 +79,9 @@ test.describe("with an uploaded picture", () => {
     await signInAs(context, { id: userId, name: "Abebe Bikila", image });
     await page.goto("/profile");
 
-    await expect(page.getByText("Change picture")).toBeVisible();
-    await expect(page.getByRole("main").locator("img")).toHaveJSProperty("complete", true);
-    expect(await page.getByRole("main").locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.getByRole("button", { name: "Change your picture" })).toBeVisible();
+    await expect(page.getByRole("main").locator("img").first()).toHaveJSProperty("complete", true);
+    expect(await page.getByRole("main").locator("img").first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
     const response = await request.get(image);
     expect(response.status()).toBe(200);

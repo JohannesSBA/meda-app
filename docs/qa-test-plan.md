@@ -33,30 +33,35 @@ Legend: **Expect** is what should happen. Anything else is a bug.
 | 1.8 | Edit the URL to `/auth/sign-in?next=https://evil.example` and sign in | You land on the dashboard. Also try `next=//evil.example`, `next=/\evil.example`, `next=javascript:alert(1)`. Never leave the site. |
 | 1.9 | Signed in, open `/auth/sign-in` | Straight to the dashboard. |
 | 1.10 | Log out, press Back | No signed-in page shows real data. Signing in again lands on the dashboard. |
-| 1.11 | Delete your account in Settings | Asks for the password. Afterwards you can't sign in, your bookings and memberships are gone, and payments stay but without your name or email. |
+| 1.11 | Press the eye in a password field, on sign-in and in Settings | The password shows, and hides again. |
+| 1.12 | Delete your account in Settings | Asks for the password. Afterwards you can't sign in, your bookings and memberships are gone, and payments stay but without your name or email. |
 
 ## 2. Profile and settings
 
 | # | Try | Expect |
 |---|---|---|
 | 2.1 | Change your name | Header, menu and profile update without a reload. |
-| 2.2 | Upload a picture: a JPEG, a PNG, a 10 MB file, a `.txt` renamed to `.png` | Real images work; too big and fake images are refused with a message. |
+| 2.2 | Press the pencil on your picture in `/profile`, or Settings → Profile picture. Upload: a JPEG, a PNG, a 10 MB file, a `.txt` renamed to `.png` | Real images work; too big and fake images are refused with a message. |
 | 2.3 | Name of only spaces, or 500 characters | Refused with a clear message. |
-| 2.4 | `/profile`, as a new person and as a host | What you attended and hosted, what's coming up, your groups, and what others see. A new person sees how to start. |
+| 2.4 | `/profile`, as a new person and as a host | Events joined and groups in one row; hosting figures only for someone who has hosted. Then what's coming up and your groups. Email and password are only in Settings. |
+| 2.5 | Open Settings | Each part is a line with how it stands now, and opens when pressed. A link such as `/settings#settings-payouts-title` opens that part. |
 
 ## 3. Browsing events (signed out and signed in)
 
 | # | Try | Expect |
 |---|---|---|
 | 3.1 | `/events` signed out | A grid of cards; more load as you scroll, "Sign in" in the header. Pressing anywhere on a card opens the event, and going back keeps your place. |
-| 3.2 | Search `bole`, `BOLE`, `5-a-side bole`, `%`, `_`, `'`, a 300-character string | Sensible results or "no matches", never an error page. `%` and `_` match literally. |
-| 3.3 | `?after=abc`, `?after=`, an `after` past the last event | The first events, or a friendly note that there are no more. Never an error page. |
-| 3.4 | Map view, pan and zoom | Pins load for the visible area only. Zoomed far out: "Zoom in to see events". |
-| 3.5 | Open a pin's card, then zoom in | The card stays open. |
-| 3.6 | Cancelled events, finished events, members-only group games | Never shown in search, the map or "Happening soon". |
-| 3.7 | `/events/not-a-uuid`, a random UUID | Not-found page. |
-| 3.8 | Press the host card on an event page | The host's public profile opens with their upcoming and past public events. No email, bookings or groups. A partner's host card is not a link. |
-| 3.9 | `/people/not-an-id`, someone who only hosts members-only or link-only events | Not-found page. |
+| 3.2 | On a phone, `/events` | The first events show without scrolling. Category chips slide sideways; one press filters. |
+| 3.3 | Filters: a day, a price, only with spots left | They open from the bottom on a phone, as a dialog on a computer. The button says how many are on. "Clear filters" keeps the words and the city. |
+| 3.4 | Pick another city, leave and come back | Still that city. With nothing there, "See all of Ethiopia" is offered. The map centres on it. |
+| 3.5 | Search `bole`, `BOLE`, `5-a-side bole`, `%`, `_`, `'`, a 300-character string | Sensible results or "no matches", never an error page. `%` and `_` match literally. |
+| 3.6 | `?after=abc`, `?after=`, an `after` past the last event | The first events, or a friendly note that there are no more. Never an error page. |
+| 3.7 | Map view, pan and zoom | Pins load for the visible area only. Zoomed far out: "Zoom in to see events". |
+| 3.8 | Open a pin's card, then zoom in | The card stays open. |
+| 3.9 | Cancelled events, finished events, members-only group games | Never shown in search, the map or "Happening soon". |
+| 3.10 | `/events/not-a-uuid`, a random UUID | Not-found page. |
+| 3.11 | Press the host card on an event page | The host's public profile opens with their upcoming and past public events. No email, bookings or groups. A partner's host card is not a link. |
+| 3.12 | `/people/not-an-id`, someone who only hosts members-only or link-only events | Not-found page. |
 
 ## 4. Hosting an event
 
@@ -139,7 +144,7 @@ Use Chapa's test numbers (`0900123456`, OTP `12345`). Any other number fails.
 | # | Try | Expect |
 |---|---|---|
 | 9.1 | Brand-new account | "Nothing booked yet", ways to host or find, "Start a group". |
-| 9.2 | With bookings and hosted events | "Next up" shows the soonest 3; hosted rows open Manage, confirmed bookings open the ticket, held ones open the event. |
+| 9.2 | With bookings and hosted events | The soonest one leads the page with its main button; "Also coming up" has the next ones. Hosted rows open Manage, confirmed bookings the ticket, held ones the event. |
 | 9.3 | "Happening soon" | Only events you could book: not yours, not booked, not full, not started. |
 
 ## 10. Groups
@@ -285,12 +290,20 @@ Turn off "Public marketplace" at `/admin/feature-flags`. Every other section nee
 - [ ] As an admin: browsing, the map and event pages all work.
 - [ ] Turn it on again: public and link-only events are back, as their hosts left them.
 
+## 12c. Admin
+
+- [ ] `/admin` opens with refunds, payouts, reported events and events to check, those that wait for you on top with how many. With nothing waiting it says so.
+- [ ] Search for a person or an event: one result is already open; with more, opening one closes the other.
+- [ ] Banning, deleting and removing each sit behind one more press, and ask for a reason. Deleting also asks for the name.
+- [ ] On a phone, Admin is in the profile.
+
 ## 13. Everywhere
 
 | # | Try | Expect |
 |---|---|---|
 | 12.1 | Every screen at 390px wide | No sideways scrolling, nothing cut off, buttons at least thumb-sized. |
-| 12.2 | Keyboard only (Tab, Enter, Esc) | Everything reachable, focus visible, menus close with Esc. |
+| 12.2 | Keyboard only (Tab, Enter, Esc) | Everything reachable, focus visible, menus and sheets close with Esc. |
+| 12.2b | On a phone, move between Explore, My events, Groups and Profile | The bar at the bottom marks where you are and never covers a button. |
 | 12.3 | Chrome DevTools → Network → "Slow 3G" | Pages show placeholders, then content. No blank screens. |
 | 12.4 | Stop the database (`npm run db:down`) and click around | Friendly error pages with "Try again". An alert email for each error (throttled). |
 | 12.5 | Double-click every submit button | One action, not two. |

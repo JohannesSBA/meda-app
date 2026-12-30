@@ -20,10 +20,11 @@ describe("pickNextUp", () => {
       item("b"),
       item("c"),
       item("d"),
+      item("e"),
       item("done", { isFinished: true }),
     ];
-    expect(pickNextUp(items).map((entry) => entry.event.id)).toEqual(["a", "b", "c"]);
-    expect(NEXT_UP_LIMIT).toBe(3);
+    expect(pickNextUp(items).map((entry) => entry.event.id)).toEqual(["a", "b", "c", "d"]);
+    expect(NEXT_UP_LIMIT).toBe(4);
   });
 
   it("is empty when nothing is coming up", () => {

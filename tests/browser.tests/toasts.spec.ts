@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { latestToast, toast, toasts } from "@/tests/support/browser/toasts";
 
@@ -7,7 +8,7 @@ test.describe("toasts", () => {
   test("a wrong password is an error toast that leaves focus alone and closes", async ({ page }) => {
     await page.goto("/auth/sign-in");
     await page.getByLabel("Email").fill(`nobody-${Date.now()}@example.com`);
-    await page.getByLabel("Password").fill("not-the-password");
+    await page.getByLabel("Password", { exact: true }).fill("not-the-password");
     await page.getByRole("button", { name: "Sign in" }).click();
 
     const message = toast(page, "That email and password don't match. Try again.");
@@ -23,6 +24,7 @@ test.describe("toasts", () => {
   test("saving settings says so, then goes away on its own", async ({ context, page }) => {
     await signInAs(context, { name: "Abebe Bikila" });
     await page.goto("/settings");
+    await openSection(page, "Name");
     await page.getByRole("textbox", { name: "Your name" }).fill("Abebe B.");
     await page.getByRole("button", { name: "Save name" }).click();
 
@@ -35,6 +37,7 @@ test.describe("toasts", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAs(context, { name: "Abebe Bikila" });
     await page.goto("/settings");
+    await openSection(page, "Name");
     await page.getByRole("textbox", { name: "Your name" }).fill("Abebe B.");
     await page.getByRole("button", { name: "Save name" }).click();
 
@@ -49,6 +52,7 @@ test.describe("toasts", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signInAs(context, { name: "Abebe Bikila" });
     await page.goto("/settings");
+    await openSection(page, "Name");
     await page.getByRole("textbox", { name: "Your name" }).fill("Abebe B.");
     await page.getByRole("button", { name: "Save name" }).click();
 

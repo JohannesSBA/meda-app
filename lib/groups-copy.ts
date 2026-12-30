@@ -5,7 +5,6 @@ import { defineCopies } from "@/lib/i18n/copy";
 const en = {
   metaTitle: "Your groups · Meda",
   title: "Your groups",
-  intro: "Teams, clubs and regular meetups you join or organize.",
   listLabel: "Your groups",
   loading: "Loading your groups",
   kinds: {
@@ -14,14 +13,16 @@ const en = {
     club: { label: "Club", hint: "Runs several teams or activities" },
   } satisfies Record<GroupKind, { label: string; hint: string }>,
   roles: { organizer: "You organize this group", member: "Member" } satisfies Record<GroupRole, string>,
+  /** At the end of the row of a group the person runs. */
+  organizing: "You run it",
   members: (count: number) => (count === 1 ? "1 member" : `${count} members`),
   verified: {
     label: "Verified",
     explain: "Verified by Meda: a Meda admin checked this group. Renaming it removes the badge until it is checked again.",
   },
   empty: {
-    title: "You're not in a group yet",
-    body: "A group is the people you meet again and again: your team, your run club, or the Tuesday night class. Start one below and you'll organize it. To join someone else's, ask its organizer to add you.",
+    title: "Find your regulars",
+    body: "A group is the people you meet again and again: your team, your run club, or the Tuesday night class. Start one below, or ask a friend for their group's invite link.",
   },
   pastEnd: {
     title: (page: number) => `Nothing on page ${page}`,
@@ -30,6 +31,7 @@ const en = {
   },
   form: {
     title: "Start a group",
+    state: "A team, a run club, a weekly class",
     name: "Group name",
     namePlaceholder: "Bole Tuesday run club",
     kind: "What kind of group is it?",
@@ -67,9 +69,11 @@ const en = {
       promoteLabel: (name: string) => `Make ${name} an organizer`,
       remove: "Remove",
       removeLabel: (name: string) => `Remove ${name} from the group`,
+      removeAsk: "They lose the group's events and need a new invite to come back.",
     },
     invite: {
       title: "Invite people",
+      state: "Share a link",
       body: "Share this link on Telegram, WhatsApp or anywhere. Anyone with a Meda account who opens it can join.",
       label: "Invite link",
       copy: "Copy link",
@@ -80,6 +84,7 @@ const en = {
     },
     edit: {
       title: "Edit the group",
+      state: "Name, kind and area",
       submit: "Save changes",
       submitting: "Saving…",
       saved: "Saved.",
@@ -128,7 +133,6 @@ const en = {
 export const GROUPS_COPY = defineCopies(en, {
   metaTitle: "ቡድኖችዎ · Meda",
   title: "ቡድኖችዎ",
-  intro: "የሚቀላቀሏቸው ወይም የሚያስተባብሯቸው ቡድኖች፣ ክለቦች እና መደበኛ ስብሰባዎች።",
   listLabel: "ቡድኖችዎ",
   loading: "ቡድኖችዎ እየተጫኑ ነው",
   kinds: {
@@ -137,14 +141,15 @@ export const GROUPS_COPY = defineCopies(en, {
     club: { label: "ክለብ", hint: "በርካታ ቡድኖችን ወይም እንቅስቃሴዎችን የሚያካሂድ" },
   },
   roles: { organizer: "ይህን ቡድን እርስዎ ያስተባብራሉ", member: "አባል" },
+  organizing: "እርስዎ ያስተባብሩታል",
   members: (count: number) => (count === 1 ? "1 አባል" : `${count} አባላት`),
   verified: {
     label: "የተረጋገጠ",
     explain: "በMeda የተረጋገጠ፦ የMeda አስተዳዳሪ ይህን ቡድን አረጋግጧል። ስሙን መቀየር እንደገና እስኪረጋገጥ ድረስ ምልክቱን ያስወግዳል።",
   },
   empty: {
-    title: "እስካሁን ቡድን ውስጥ የሉም",
-    body: "ቡድን ማለት በተደጋጋሚ የሚያገኟቸው ሰዎች ናቸው፦ ቡድንዎ፣ የሩጫ ክለብዎ ወይም የማክሰኞ ምሽት ክፍልዎ። ከታች አንዱን ይጀምሩ፤ እርስዎ ያስተባብሩታል። የሌላ ሰውን ለመቀላቀል አስተባባሪውን እንዲጨምርዎ ይጠይቁ።",
+    title: "ሁልጊዜ የሚያገኟቸውን ሰዎች ያሰባስቡ",
+    body: "ቡድን ማለት ደጋግመው የሚያገኟቸው ሰዎች ናቸው፦ የጨዋታ ቡድንዎ፣ የሩጫ ክበብዎ ወይም የማክሰኞ ምሽት ክፍል። ከታች አንድ ይጀምሩ፤ ወይም ጓደኛዎን የቡድኑን የግብዣ አገናኝ ይጠይቁ።",
   },
   pastEnd: {
     title: (page: number) => `በገጽ ${page} ላይ ምንም የለም`,
@@ -153,6 +158,7 @@ export const GROUPS_COPY = defineCopies(en, {
   },
   form: {
     title: "ቡድን ይጀምሩ",
+    state: "ቡድን፣ የሩጫ ክበብ፣ ሳምንታዊ ክፍል",
     name: "የቡድኑ ስም",
     namePlaceholder: "የቦሌ ማክሰኞ ሩጫ ክለብ",
     kind: "ምን ዓይነት ቡድን ነው?",
@@ -190,9 +196,11 @@ export const GROUPS_COPY = defineCopies(en, {
       promoteLabel: (name: string) => `${name}ን አስተባባሪ አድርግ`,
       remove: "አስወግድ",
       removeLabel: (name: string) => `${name}ን ከቡድኑ አስወግድ`,
+      removeAsk: "የቡድኑን ዝግጅቶች ያጣሉ፤ ለመመለስም አዲስ ግብዣ ያስፈልጋቸዋል።",
     },
     invite: {
       title: "ሰዎችን ይጋብዙ",
+      state: "አገናኝ ያጋሩ",
       body: "ይህን ሊንክ በቴሌግራም፣ በዋትስአፕ ወይም በማንኛውም ቦታ ያጋሩ። የMeda መለያ ያለው ማንኛውም ሰው ሲከፍተው መቀላቀል ይችላል።",
       label: "የግብዣ ሊንክ",
       copy: "ሊንኩን ቅዳ",
@@ -203,6 +211,7 @@ export const GROUPS_COPY = defineCopies(en, {
     },
     edit: {
       title: "ቡድኑን ያስተካክሉ",
+      state: "ስም፣ ዓይነት እና አካባቢ",
       submit: "ለውጦቹን አስቀምጥ",
       submitting: "በማስቀመጥ ላይ…",
       saved: "ተቀምጧል።",

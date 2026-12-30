@@ -14,14 +14,15 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 
 /**
  * The header on every in-app screen: the Meda name and event search on the left, notifications
- * and the account menu on the right (or a sign-in link for visitors on public screens).
+ * and the account menu on the right (or a sign-in link for visitors on public screens). On phones the
+ * tab bar has the main places, so the search and a regular account's menu aren't here.
  */
 export async function AppHeader() {
   const locale = await getLocale();
   const copy = DASHBOARD_COPY[locale].header;
   return (
     <header className="sticky top-0 z-10 border-b border-rule bg-paper">
-      <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-2 px-4 py-2.5 md:gap-x-6 md:px-8">
+      <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center gap-2 px-4 py-1.5 md:min-h-16 md:gap-x-6 md:px-8">
         {/* Home: the landing page for visitors, which sends signed-in people on to their dashboard. */}
         <Link
           href={PUBLIC_ROUTES.home}
@@ -32,7 +33,7 @@ export async function AppHeader() {
         </Link>
 
         {/* Holds the search's place until it's known whether this visitor can browse. */}
-        <Suspense fallback={<div className="min-w-0 flex-1 basis-28 md:max-w-md" />}>
+        <Suspense fallback={<div className="hidden max-w-md flex-1 md:block" />}>
           <HeaderSearch />
         </Suspense>
 
@@ -61,7 +62,7 @@ export async function AppHeader() {
 export function AppHeaderFrame() {
   return (
     <header aria-busy="true" className="sticky top-0 z-10 border-b border-rule bg-paper">
-      <div className="mx-auto flex min-h-16 max-w-7xl items-center px-4 py-2.5 md:px-8">
+      <div className="mx-auto flex min-h-14 max-w-7xl items-center px-4 py-1.5 md:min-h-16 md:px-8">
         <Link href={PUBLIC_ROUTES.home} className={`tap-area font-title shrink-0 rounded-sm text-[1.75rem] md:text-3xl ${FOCUS}`}>
           <Brand compact />
         </Link>

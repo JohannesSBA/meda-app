@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { confirmSecondStepAction, renewBackupCodesAction, startSecondStepAction, turnOffSecondStepAction, type ConfirmState, type TurnOffState } from "@/app/auth/second-step/set-up/actions";
 import { ActionButton } from "@/components/ui/action-button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { ActionLink } from "@/components/ui/action-link";
 import { CopyLink } from "@/components/ui/copy-link";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
@@ -33,7 +34,7 @@ function PasswordForm({ id, action, state, isPending, submit }: { id: string; ac
         <label htmlFor={id} className={LABEL}>
           {copy.password}
         </label>
-        <input id={id} name="password" type="password" autoComplete="current-password" required {...fieldErrorProps(id, error)} className={FIELD} />
+        <PasswordInput id={id} name="password" autoComplete="current-password" required {...fieldErrorProps(id, error)} />
         <FieldError of={id} message={error} />
       </div>
       <ActionButton type="submit" disabled={isPending} className="w-full">

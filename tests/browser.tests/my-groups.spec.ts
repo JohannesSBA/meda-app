@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { inArray } from "drizzle-orm";
 import { addPeople } from "@/tests/support/test-people";
 import { openTestDatabase } from "@/tests/support/browser/database";
+import { openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 import { toast } from "@/tests/support/browser/toasts";
 
@@ -35,7 +36,7 @@ test.describe("signed-in", () => {
   test("starts a group, opens it and finds it in the list", async ({ context, page }) => {
     await signInAs(context, { id: userId, name: "Abebe Bikila" });
     await page.goto("/my-groups");
-    await expect(page.getByRole("heading", { name: "You're not in a group yet" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Find your regulars" })).toBeVisible();
 
     await page.getByRole("textbox", { name: "Group name" }).fill(RUN_CLUB);
     await page.getByRole("radio", { name: /Regular meetup/ }).check();
@@ -44,12 +45,13 @@ test.describe("signed-in", () => {
 
     await expect(page).toHaveURL(/\/my-groups\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(RUN_CLUB);
-    await expect(page.getByText("Meets in Bole")).toBeVisible();
+    await expect(page.getByText("Regular meetup · Bole · 1 member · You run it")).toBeVisible();
 
     await page.getByRole("link", { name: "All your groups" }).click();
-    await expect(page.getByRole("link", { name: RUN_CLUB })).toContainText("Regular meetup · Bole · 1 member");
+    await expect(page.getByRole("listitem").filter({ hasText: RUN_CLUB })).toContainText("1 member");
 
     // Nobody can start a second group with the same name, whatever its capitals or spaces.
+    await openSection(page, "Start a group");
     await page.getByRole("textbox", { name: "Group name" }).fill(` ${RUN_CLUB.toUpperCase()} `);
     await page.getByRole("radio", { name: /Regular meetup/ }).check();
     await page.getByRole("button", { name: "Start the group" }).click();

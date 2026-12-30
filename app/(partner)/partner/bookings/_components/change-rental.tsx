@@ -34,7 +34,7 @@ export function CancelRentalForm({ action }: { action: (previous: CancelRentalSt
   return (
     <form action={formAction} className="grid gap-3">
       <label className="flex items-start gap-3 text-base">
-        <input type="checkbox" name="confirm" value="yes" required className="mt-1 size-5 accent-clay" />
+        <input type="checkbox" name="confirm" value="yes" required className="mt-1 size-5 accent-ink" />
         {copy.cancelConfirm}
       </label>
       <ActionButton type="submit" variant="quiet" disabled={isPending} className="justify-self-start">

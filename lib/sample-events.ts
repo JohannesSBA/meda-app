@@ -81,6 +81,3 @@ export const SAMPLE_EVENTS: readonly EventListing[] = [
     spotsLeft: 12,
   },
 ];
-
-/** The listing the page opens up in detail and uses for the booking preview. */
-export const FEATURED_EVENT_ID = "friendship-park-yoga";

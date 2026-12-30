@@ -1,3 +1,4 @@
+import { GROUPS_COPY } from "@/lib/groups-copy";
 import { render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { groupMembers, groups } from "@/lib/db/schema";
@@ -56,16 +57,17 @@ describe("MyGroupsList", () => {
     const links = within(screen.getByRole("region", { name: "Your groups" })).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([`/my-groups/${lions}`, `/my-groups/${futsal}`]);
     expect(links[0]).toHaveTextContent("Bole Lions");
-    expect(links[0]).toHaveTextContent("Team · Bole · 1 member");
-    expect(links[0]).toHaveTextContent("You organize this group");
-    expect(links[1]).toHaveTextContent("Regular meetup · 2 members");
-    expect(links[1]).toHaveTextContent("Member");
+    const rows = within(screen.getByRole("region", { name: "Your groups" })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Team · Bole · 1 member");
+    expect(rows[0]).toHaveTextContent(GROUPS_COPY.en.organizing);
+    expect(rows[1]).toHaveTextContent("Regular meetup · 2 members");
+    expect(rows[1]).not.toHaveTextContent(GROUPS_COPY.en.organizing);
   });
 
   it("explains groups when the person has none", async () => {
     await renderList();
-    expect(screen.getByRole("heading", { name: "You're not in a group yet" })).toBeInTheDocument();
-    expect(screen.getByText(/ask its organizer to add you/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Find your regulars" })).toBeInTheDocument();
+    expect(screen.getByText(/ask a friend for their group's invite link/)).toBeInTheDocument();
   });
 
   it("says a page past the end is empty and links to the first page", async () => {

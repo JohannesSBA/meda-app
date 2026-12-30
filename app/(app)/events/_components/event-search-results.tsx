@@ -1,28 +1,28 @@
 import Link from "next/link";
 import { EventGrid } from "@/app/(app)/_components/event-grid";
+import { CompassIcon } from "@/app/(app)/_components/icons";
+import { setCityAction } from "@/app/(app)/events/actions";
+import { actionClassName } from "@/components/ui/action-styles";
+import { ActionButton } from "@/components/ui/action-button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LONE_LINK } from "@/components/ui/link-styles";
+import { DASHBOARD_COPY } from "@/lib/dashboard-copy";
 import { EVENT_SEARCH_COPY } from "@/lib/event-search-copy";
 import { loadSearchCards } from "@/lib/events/browse";
+import { cityOf } from "@/lib/events/cities";
 import type { EventCursor } from "@/lib/events/cursor";
-import { eventFilterParams, hasFilters, NO_FILTERS, type EventFilters } from "@/lib/events/filters";
+import { hasFilters, NO_FILTERS, type EventFilters } from "@/lib/events/filters";
+import { eventSearchHref, eventSearchParams } from "@/lib/events/links";
 import { getLocale } from "@/lib/i18n/server";
-import { EVENT_SEARCH_API, EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH } from "@/lib/routes";
-
-/** This search, with its filters, at the page's address or at the route that answers more of it. */
-function searchUrl(path: string, query: string, filters: EventFilters): string {
-  const params = new URLSearchParams();
-  if (query) params.set(EVENT_SEARCH_PARAM, query);
-  for (const [name, value] of eventFilterParams(filters)) params.set(name, value);
-  const search = params.toString();
-  return search ? `${path}?${search}` : path;
-}
+import { EVENT_SEARCH_API, SIGNED_IN_ROUTES } from "@/lib/routes";
 
 /** Searches on the server, narrowed by the filters, and shows the first cards; the grid loads the rest. */
 export async function EventSearchResults({ query, filters, after }: { query: string; filters: EventFilters; after: EventCursor | null }) {
-  const copy = EVENT_SEARCH_COPY[await getLocale()];
-  const filtered = hasFilters(filters);
-  const first = await loadSearchCards({ query, filters, after });
-  const pageHref = searchUrl(EVENT_SEARCH_PATH, query, filters);
+  const locale = await getLocale();
+  const copy = EVENT_SEARCH_COPY[locale];
+  const search = { query, filters };
+  const first = await loadSearchCards({ ...search, after });
+  const pageHref = eventSearchHref(search);
   // Only someone who followed the link before JavaScript loaded, or a copy of it, starts partway through the list.
   const fromStart = after ? (
     <Link href={pageHref} className={LONE_LINK}>
@@ -30,39 +30,63 @@ export async function EventSearchResults({ query, filters, after }: { query: str
     </Link>
   ) : null;
 
+  if (first.events.length > 0) {
+    return (
+      <>
+        {fromStart}
+        <EventGrid first={first} source={eventSearchHref(search, EVENT_SEARCH_API)} pageHref={pageHref} />
+      </>
+    );
+  }
+  if (after) {
+    return (
+      <EmptyState Icon={CompassIcon} title={copy.pastEnd.title} body={copy.pastEnd.body}>
+        {fromStart}
+      </EmptyState>
+    );
+  }
+  if (hasFilters(filters)) {
+    return (
+      <EmptyState Icon={CompassIcon} title={copy.filters.emptyTitle} body={copy.filters.emptyBody}>
+        <Link href={eventSearchHref({ query, filters: { ...NO_FILTERS, city: filters.city } })} className={actionClassName("primary")}>
+          {copy.filters.clear}
+        </Link>
+      </EmptyState>
+    );
+  }
+  // The city stays picked between visits, so a search that finds nothing always offers to look further.
+  const allOfEthiopia = filters.city ? (
+    <form action={setCityAction}>
+      <input type="hidden" name="search" value={eventSearchParams(search)} />
+      <ActionButton type="submit">{copy.city.seeAll}</ActionButton>
+    </form>
+  ) : null;
+  if (query) {
+    return (
+      <EmptyState Icon={CompassIcon} title={copy.empty.title(query)} body={copy.empty.body}>
+        {allOfEthiopia}
+        <Link href={eventSearchHref({ query: "", filters })} className={actionClassName(filters.city ? "quiet" : "primary")}>
+          {copy.empty.showAll}
+        </Link>
+      </EmptyState>
+    );
+  }
+  const host = (
+    <Link href={SIGNED_IN_ROUTES.newEvent} className={actionClassName(filters.city ? "quiet" : "primary")}>
+      {DASHBOARD_COPY[locale].shortcuts.host}
+    </Link>
+  );
+  if (filters.city) {
+    return (
+      <EmptyState Icon={CompassIcon} title={copy.city.emptyTitle(cityOf(filters.city).name[locale])} body={copy.city.emptyBody}>
+        {allOfEthiopia}
+        {host}
+      </EmptyState>
+    );
+  }
   return (
-    <>
-      <div className="grid gap-1">
-        <h1 className="font-title text-4xl break-words md:text-5xl">{query ? copy.resultsTitle(query) : copy.allTitle}</h1>
-        <p className="text-base text-muted">{copy.matchHint}</p>
-      </div>
-
-      {first.events.length > 0 ? (
-        <>
-          {fromStart}
-          <EventGrid first={first} source={searchUrl(EVENT_SEARCH_API, query, filters)} pageHref={pageHref} />
-        </>
-      ) : after ? (
-        <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
-          <h2 className="text-xl font-semibold">{copy.pastEnd.title}</h2>
-          <p className="text-base text-muted">{copy.pastEnd.body}</p>
-          {fromStart}
-        </div>
-      ) : (
-        <div className="grid max-w-prose gap-2 border-t border-rule pt-6">
-          <h2 className="text-xl font-semibold">{filtered ? copy.filters.emptyTitle : query ? copy.empty.title(query) : copy.noEvents.title}</h2>
-          <p className="text-base text-muted">{filtered ? copy.filters.emptyBody : query ? copy.empty.body : copy.noEvents.body}</p>
-          {filtered ? (
-            <Link href={searchUrl(EVENT_SEARCH_PATH, query, NO_FILTERS)} className={LONE_LINK}>
-              {copy.filters.clear}
-            </Link>
-          ) : query ? (
-            <Link href={EVENT_SEARCH_PATH} className={LONE_LINK}>
-              {copy.empty.showAll}
-            </Link>
-          ) : null}
-        </div>
-      )}
-    </>
+    <EmptyState Icon={CompassIcon} title={copy.noEvents.title} body={copy.noEvents.body}>
+      {host}
+    </EmptyState>
   );
 }

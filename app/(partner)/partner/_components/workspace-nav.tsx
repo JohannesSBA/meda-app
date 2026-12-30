@@ -38,7 +38,8 @@ export function WorkspaceNav({ access }: { access: Access }) {
   return (
     <nav
       aria-label={copy.label}
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] max-md:in-[:root:has([data-action-dock])]:border-t-0 md:sticky md:top-16 md:bottom-auto md:z-auto md:w-48 md:shrink-0 md:self-start md:border-0 md:py-12"
+      data-tab-bar
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] max-md:in-[:root:has([data-action-dock])]:border-t-0 md:sticky md:top-16 md:bottom-auto md:z-auto md:w-48 md:shrink-0 md:self-start md:border-0 md:py-12"
     >
       <ul className="grid auto-cols-fr grid-flow-col md:grid-flow-row md:auto-cols-auto md:grid-cols-1 md:gap-1">
         {tabs.map(({ name, Icon }) => {

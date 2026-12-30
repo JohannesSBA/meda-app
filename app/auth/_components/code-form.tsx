@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { FIELD, LABEL } from "@/app/auth/_components/field-styles";
 import { ActionButton } from "@/components/ui/action-button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { fieldErrorOf } from "@/lib/toasts/queue";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { ActionToast } from "@/components/ui/toaster";
@@ -49,16 +50,14 @@ export function CodeForm({ action, submitLabel, pendingLabel, withNewPassword = 
           <label htmlFor="password" className={LABEL}>
             {fields.newPassword}
           </label>
-          <input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={PASSWORD_MIN_LENGTH}
             maxLength={PASSWORD_MAX_LENGTH}
             {...fieldErrorProps("password", fieldErrorOf(state, "password"), "password-hint")}
-            className={FIELD}
           />
           <p id="password-hint" className="text-sm text-muted">
             {fields.passwordHint}

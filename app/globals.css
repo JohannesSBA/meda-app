@@ -19,6 +19,7 @@
   --mark: #23603a;
   --good: #23603a;
   --raised: #fffbf1;
+  --field: #857e6b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,6 +37,7 @@
     --mark: #ece6d6;
     --good: #7cc795;
     --raised: #1d261f;
+  --field: #788479;
   }
 }
 
@@ -57,6 +59,8 @@
   --color-good: var(--good);
   /* The one card that holds what matters most on a screen (components/ui/lead-card.tsx). */
   --color-raised: var(--raised);
+  /* The edge of an input: at least 3 to 1 on the page, so it can be seen in the sun. */
+  --color-field: var(--field);
   --font-sans: var(--font-figtree), var(--font-ethiopic), var(--font-ethiopic-extended), system-ui, sans-serif;
   --font-display: var(--font-anybody), var(--font-ethiopic), var(--font-ethiopic-extended), system-ui, sans-serif;
   /* The languages' own names, in the language switch. */
@@ -110,18 +114,38 @@ body {
   line-height: 2.75rem;
 }
 
+/* Ethiopic letters are wider and taller than Anybody's, so Amharic titles get room above and below, no squeezing, and a weight that matches. */
+:lang(am) .font-title,
+.font-title:lang(am) {
+  font-synthesis: none;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
 /*
- * Phones: a screen's main button is docked above the tab bar (components/ui/action-dock.tsx). What
- * would end up under it, the end of the page and the toasts, moves up by its height.
+ * Phones: the tab bar is fixed to the bottom, and a screen's main button is docked above it
+ * (components/ui/action-dock.tsx). What would end up under them, the end of the page and the toasts, moves up
+ * by their height.
  */
 :root {
+  --tab-bar: env(safe-area-inset-bottom);
   --dock: 0rem;
 }
 
 @media (width < 48rem) {
+  :root:has([data-tab-bar]) {
+    --tab-bar: calc(3.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: 4.5rem;
+  }
+
   :root:has([data-action-dock]) {
     --dock: 4.5rem;
     scroll-padding-bottom: 9rem;
+  }
+
+  body {
+    padding-bottom: calc(var(--tab-bar) + var(--dock));
   }
 }
 

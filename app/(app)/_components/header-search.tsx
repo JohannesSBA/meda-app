@@ -5,15 +5,15 @@ import { canUsePublicSide } from "@/lib/public-side";
 import { EVENT_SEARCH_PARAM, EVENT_SEARCH_PATH } from "@/lib/routes";
 
 /**
- * A plain GET form, so search works before JavaScript loads (results page: issue #18). Its basis lets
- * it wrap to a second row when someone enlarges the text, instead of overflowing. Not there while the
+ * A plain GET form, so search works before JavaScript loads (results page: issue #18). Phones search on the
+ * events page itself. Not there while the
  * public side is off (MED-59), when there is nothing to search.
  */
 export async function HeaderSearch() {
   if (!(await canUsePublicSide())) return null;
   const copy = DASHBOARD_COPY[await getLocale()].header;
   return (
-    <form action={EVENT_SEARCH_PATH} method="get" role="search" className="min-w-0 flex-1 basis-28 md:max-w-md">
+    <form action={EVENT_SEARCH_PATH} method="get" role="search" aria-label={copy.searchLabel} className="hidden max-w-md min-w-0 flex-1 md:block">
       <label className="relative block">
         <span className="sr-only">{copy.searchLabel}</span>
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-5 -translate-y-1/2 text-muted" />

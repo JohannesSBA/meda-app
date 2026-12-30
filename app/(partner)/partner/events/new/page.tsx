@@ -27,7 +27,7 @@ async function AddEvent({ searchParams }: Pick<PageProps<"/partner/events/new">,
   return (
     <div className="grid max-w-3xl gap-6">
       {original ? <p className="max-w-prose text-base">{PARTNER_EVENTS_COPY[locale].copiedFrom(original.title)}</p> : null}
-      <NewEventForm action={addPartnerEventAction} tiles={mapTiles()} minDate={addisAbabaDate(new Date())} submitLabels={PARTNER_WORKSPACE_COPY[locale].newEvent.submit} visibility={original?.visibility ?? "private"} canChooseVisibility={isPublicOpen} canRepeat={canRepeat} spaces={spaces}
+      <NewEventForm isDocked action={addPartnerEventAction} tiles={mapTiles()} minDate={addisAbabaDate(new Date())} submitLabels={PARTNER_WORKSPACE_COPY[locale].newEvent.submit} visibility={original?.visibility ?? "private"} canChooseVisibility={isPublicOpen} canRepeat={canRepeat} spaces={spaces}
         // Without online payments a copy can't be sold that way, so it starts from paying directly.
         initial={copied ? { ...copied, payment: canSellOnline ? copied.payment : "direct" } : undefined}
       />

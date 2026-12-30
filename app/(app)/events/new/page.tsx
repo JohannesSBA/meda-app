@@ -35,6 +35,7 @@ async function FormWithToday({ searchParams }: { searchParams: PageProps<"/event
     <>
       {group ? <p className="text-lg font-medium">{EVENT_FORM_COPY[locale].group.intro(group.name)}</p> : null}
       <NewEventForm
+        isDocked
         action={createEventAction}
         tiles={mapTiles()}
         minDate={addisAbabaDate(new Date())}
@@ -53,7 +54,7 @@ const findGroup = withErrorReporting(
 export default async function NewEventPage({ searchParams }: PageProps<"/events/new">) {
   const copy = EVENT_FORM_COPY[await getLocale()];
   return (
-    <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-8 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-8 px-4 py-5 md:px-8 md:py-10">
       <div className="grid gap-2">
         <h1 className="font-title text-4xl md:text-5xl">{copy.title}</h1>
         <p className="max-w-prose text-lg text-muted">{copy.intro}</p>

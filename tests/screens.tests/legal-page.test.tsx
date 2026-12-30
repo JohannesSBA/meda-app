@@ -31,11 +31,11 @@ describe("LegalPage", () => {
     expect(screen.queryByText("This page is in English only for now.")).not.toBeInTheDocument();
   });
 
-  it("links each section from the contents", () => {
-    render(<LegalPage doc={doc} locale="en" />);
-    const contents = within(screen.getByRole("navigation", { name: "On this page" }));
-    expect(contents.getByRole("link", { name: "Refunds" })).toHaveAttribute("href", "#refunds");
-    expect(contents.getByRole("link", { name: "Payouts" })).toHaveAttribute("href", "#payouts");
+  it("folds each section behind its heading, at an address of its own", () => {
+    const { container } = render(<LegalPage doc={doc} locale="en" />);
+    for (const id of ["refunds", "payouts"]) {
+      expect(container.querySelector(`#${id} details`)).not.toHaveAttribute("open");
+    }
   });
 
   it("marks what isn't live and what isn't decided", () => {
@@ -49,6 +49,5 @@ describe("LegalPage", () => {
   it("tells Amharic readers the text is English for now", () => {
     render(<LegalPage doc={doc} locale="am" />);
     expect(screen.getByText("ይህ ገጽ ለጊዜው በእንግሊዝኛ ብቻ ነው።")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "በዚህ ገጽ ላይ" })).toBeInTheDocument();
   });
 });

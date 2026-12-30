@@ -77,7 +77,7 @@ test.describe("event page", () => {
   test("the host card opens the host's public profile, with their upcoming and past events", async ({ page }) => {
     await page.goto(`/events/${eventId}`);
     // Anywhere on the card, not only the name.
-    await page.getByRole("region", { name: "Your host" }).click({ position: { x: 30, y: 180 } });
+    await page.getByRole("region", { name: "Your host" }).click({ position: { x: 30, y: 70 } });
 
     await expect(page).toHaveURL(new RegExp(`/people/${host}$`));
     await expect(page).toHaveTitle("Tirunesh Dibaba · Meda");
@@ -98,12 +98,11 @@ test.describe("event page", () => {
     const card = page.getByRole("region", { name: "Your host" });
     await expect(card).toContainText("Tirunesh Dibaba");
     await expect(card).toContainText("On Meda since November 2025");
-    await expect(card.getByRole("definition").nth(0)).toHaveText("1");
-    await expect(card.getByRole("definition").nth(1)).toHaveText("4");
+    await expect(card).toContainText("Events hosted: 1 · Guests welcomed: 4");
 
     await context.addCookies([{ name: "meda_locale", value: "am", url: page.url() }]);
     await page.reload();
-    await expect(page.getByRole("region", { name: "አዘጋጅዎ" })).toContainText("ያዘጋጃቸው ዝግጅቶች");
+    await expect(page.getByRole("region", { name: "አዘጋጅዎ" })).toContainText("ያዘጋጇቸው ዝግጅቶች");
   });
 
   test("tells the host they're hosting", async ({ context, page }) => {

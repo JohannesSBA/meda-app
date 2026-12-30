@@ -30,14 +30,14 @@ export function HostCard({ host, group, profileHref, locale }: HostCardProps) {
   const name = host?.name ?? copy.unknownHost;
 
   return (
-    <section aria-labelledby="host-card" className={`relative grid gap-4 rounded-lg border border-rule p-5 ${profileHref ? "transition-colors hover:border-clay has-[a[data-profile]:focus-visible]:outline-2 has-[a[data-profile]:focus-visible]:outline-offset-2 has-[a[data-profile]:focus-visible]:outline-ink" : ""}`}>
-      <h2 id="host-card" className="text-base text-muted">
+    <section aria-labelledby="host-card" className="relative grid gap-3 rounded-xl has-[a[data-profile]:focus-visible]:outline-2 has-[a[data-profile]:focus-visible]:outline-offset-4 has-[a[data-profile]:focus-visible]:outline-ink">
+      <h2 id="host-card" className="text-xl font-semibold">
         {words.heading}
       </h2>
       <div className="flex items-center gap-4">
         <UserAvatar user={{ name, email: "", image: host?.image ?? null }} size="medium" />
         <div className="grid min-w-0 gap-0.5">
-          <p className="text-xl font-semibold break-words">
+          <p className="text-lg font-semibold break-words">
             {profileHref ? (
               <Link href={profileHref} data-profile className="underline decoration-rule decoration-2 underline-offset-4 outline-none after:absolute after:inset-0">
                 {name}
@@ -54,27 +54,12 @@ export function HostCard({ host, group, profileHref, locale }: HostCardProps) {
         </div>
       </div>
 
-      {host ? (
-        host.eventsHosted === 0 ? (
-          <p className="text-base">{words.newHost}</p>
-        ) : (
-          <dl className="grid grid-cols-2 gap-4">
-            <div className="grid gap-0.5">
-              <dt className="text-base text-muted">{words.eventsHosted}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{formatCount(host.eventsHosted, locale)}</dd>
-            </div>
-            <div className="grid gap-0.5">
-              <dt className="text-base text-muted">{words.guestsCheckedIn}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{formatCount(host.guestsCheckedIn, locale)}</dd>
-            </div>
-          </dl>
-        )
-      ) : null}
+      {host ? <p className="text-base">{host.eventsHosted === 0 ? words.newHost : words.record(formatCount(host.eventsHosted, locale), formatCount(host.guestsCheckedIn, locale))}</p> : null}
 
       {group ? (
-        <div className="grid gap-1 border-t border-rule pt-4">
+        <div className="grid gap-1">
           {/* Raised above the stretched link, so the badge and the group link keep working. */}
-          <p className="text-lg">
+          <p className="text-base">
             {words.groupOf(group.membersOnly ? copy.membersOnlyGame(group.name) : group.name)}{" "}
             {group.verified ? (
               <span className="relative z-10">

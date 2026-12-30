@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { openTestDatabase } from "@/tests/support/browser/database";
+import { openSection } from "@/tests/support/browser/menu-sections";
 import { signInAs } from "@/tests/support/browser/session";
 
 test("sends signed-out visitors from Host an event to sign in", async ({ page }) => {
@@ -20,7 +21,7 @@ test.describe("host an event", () => {
     await database.close();
   });
 
-  test("publishes an event from the account menu and opens its page", async ({ context, page }) => {
+  test("publishes an event from the profile and opens its page", async ({ context, page }) => {
     const title = `Friday ${randomUUID().slice(0, 8)} 7-a-side`;
     await signInAs(context, { id: host, name: "Haile Gebrselassie" });
     // Tests never reach the network: map tiles come back empty.
@@ -29,9 +30,8 @@ test.describe("host an event", () => {
       tileReferrers.push(route.request().headers().referer);
       return route.fulfill({ status: 204 });
     });
-    await page.goto("/my-events");
-    await page.getByRole("button", { name: "Open your account menu" }).click();
-    await page.getByRole("navigation", { name: "Your account" }).getByRole("link", { name: "Host an event" }).click();
+    await page.goto("/profile");
+    await page.getByRole("main").getByRole("link", { name: "Host an event" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Host an event");
 
     // Submitting empty explains what's missing, beside each field.
@@ -61,6 +61,7 @@ test.describe("host an event", () => {
     await expect(page.getByText(/To sell tickets, accept Meda's host terms/)).toBeVisible();
     const settings = await context.newPage();
     await settings.goto("/settings");
+    await openSection(settings, "Host terms");
     await expect(settings.getByRole("link", { name: "Read the host terms" })).toHaveAttribute("href", "/terms#host-terms");
     await settings.getByRole("button", { name: "I accept the host terms" }).click();
     await expect(settings.getByText(/^You accepted the host terms on /)).toBeVisible();

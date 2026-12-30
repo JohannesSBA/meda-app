@@ -77,7 +77,7 @@ test.describe("with the public side off", () => {
     const stranger = `stranger-${tag}@example.com`;
     await page.getByLabel("Your name").fill("A Stranger");
     await page.getByLabel("Email").fill(stranger);
-    await page.getByLabel("Password").fill("long-enough-password");
+    await page.getByLabel("Password", { exact: true }).fill("long-enough-password");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "there's no invite for that address" })).toBeVisible();
     expect(await db.$count(schema.users, eq(schema.users.email, stranger))).toBe(0);

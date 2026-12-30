@@ -4,6 +4,19 @@ const en = {
   metaTitle: "Settings · Meda",
   title: "Settings",
   loading: "Loading your settings",
+  /** How each setting stands, on its line of the menu. */
+  states: {
+    picture: "Added",
+    noPicture: "None yet",
+    on: "On",
+    off: "Off",
+    devices: (count: number) => (count === 1 ? "1 device" : `${count} devices`),
+    bank: (bank: string, last4: string) => `${bank}, ending ${last4}`,
+    noBank: "No bank account yet",
+    paymentsOff: "Not available yet",
+    accepted: "Accepted",
+    notAccepted: "Not accepted yet",
+  },
   name: {
     title: "Name",
     label: "Your name",
@@ -96,6 +109,18 @@ export const SETTINGS_COPY = defineCopies(en, {
   metaTitle: "ቅንብሮች · Meda",
   title: "ቅንብሮች",
   loading: "ቅንብሮችዎ እየተጫኑ ነው",
+  states: {
+    picture: "ታክሏል",
+    noPicture: "እስካሁን የለም",
+    on: "በርቷል",
+    off: "ጠፍቷል",
+    devices: (count) => (count === 1 ? "1 መሣሪያ" : `${count} መሣሪያዎች`),
+    bank: (bank, last4) => `${bank}፣ በ${last4} የሚያልቅ`,
+    noBank: "እስካሁን የባንክ ሂሳብ የለም",
+    paymentsOff: "እስካሁን አይገኝም",
+    accepted: "ተቀብለዋል",
+    notAccepted: "እስካሁን አልተቀበሉም",
+  },
   name: {
     title: "ስም",
     label: "ስምዎ",

@@ -9,7 +9,7 @@ import { getLocale } from "@/lib/i18n/server";
 export default async function EventNotFound() {
   const copy = EVENT_PAGE_COPY[await getLocale()].notFound;
   return (
-    <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-3 px-4 py-8 md:px-8 md:py-12">
+    <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-3 px-4 py-5 md:px-8 md:py-10">
       <h1 className="font-title text-4xl">{copy.title}</h1>
       <p className="max-w-prose text-lg text-muted">{copy.body}</p>
       {(await canUsePublicSide()) ? (
